@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A recording that keeps only a stretch of a program, such as fifteen minutes booked by hand, no longer counts as the program: the program's sheet goes on offering "Record", which now records the whole program also when the stretch begins with it, a cancel names the booking it takes away, and a game, search and history no longer treat the stretch as the whole.
 - Fixed in the web app: signing out, or choosing a child's profile, could leave the page where it was ("Couldn't load the devices", or what the one before had open), because a sheet that closed at the same moment called the new page off.
 - History keeps its chart in its card on a small phone and the time of a row on one line on a TV, and its menu says "Watch live" for the channel beside "Watch again" for the program.
 - A title page says "Plays without using your provider connection" only where the saved copy is the one that plays, and otherwise that another version is saved for when the connection is in use. A game is no longer marked as recorded by the recording of another game on its channel.

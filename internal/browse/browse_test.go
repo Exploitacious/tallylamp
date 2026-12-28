@@ -586,7 +586,7 @@ func TestAGameSaysWhatBecameOfItsRecording(t *testing.T) {
 	if g := game(); g.Record || g.RecordState != "" {
 		t.Fatalf("nothing is recorded: %v %q", g.Record, g.RecordState)
 	}
-	begins := game().Begins
+	begins, ends := game().Begins, game().Ends
 	for _, c := range []struct {
 		state, clash string
 		since        int64
@@ -599,7 +599,7 @@ func TestAGameSaysWhatBecameOfItsRecording(t *testing.T) {
 		{state: "recording", since: begins, want: "recording"},
 	} {
 		title := game().Title
-		w.h.recs = []api.Recording{{Card: api.Card{Title: title}, Start: begins, Stop: begins + 3600, State: c.state, Clash: c.clash, Since: c.since}}
+		w.h.recs = []api.Recording{{Card: api.Card{Title: title}, Start: begins, Stop: ends, State: c.state, Clash: c.clash, Since: c.since}}
 		if g := game(); !g.Record || g.RecordState != c.want {
 			t.Errorf("%s %q %d: %v %q, want %q", c.state, c.clash, c.since, g.Record, g.RecordState, c.want)
 		}
@@ -674,5 +674,96 @@ func TestAGameWithNoTimeKnowsItsRecording(t *testing.T) {
 	w.h.recs[0].Event = g.Key
 	if x := game(); !x.Record || x.RecordState != "scheduled" {
 		t.Errorf("its own recording: %v %q", x.Record, x.RecordState)
+	}
+}
+
+// A stretch booked by hand is not the program around it: the sheet goes on offering "Record" and names what a cancel would
+// take away, so does a booking of more than the program, and a game is not marked by it.
+func TestAStretchIsNotTheProgram(t *testing.T) {
+	w := newWorld(t)
+	next := w.at.Add(30 * time.Minute)
+	p, err := w.b.Program(ctx, w.sam, "c:us:cnn", next.Unix())
+	w.ok(err)
+	start, stop := p.Program.Start, p.Program.Stop
+	book := func(title string, from, to int64, state string) []api.Action {
+		w.h.recs = []api.Recording{{ID: 4, Card: api.Card{Key: "r:4", Title: title}, Channel: "c:us:cnn", Start: from, Stop: to, State: state}}
+		p, err := w.b.Program(ctx, w.sam, "c:us:cnn", next.Unix())
+		w.ok(err)
+		return slices.DeleteFunc(p.Actions, func(a api.Action) bool { return !strings.HasSuffix(a.ID, "record") })
+	}
+	words := func(all []api.Action) string {
+		var s []string
+		for _, a := range all {
+			s = append(s, strings.TrimSpace(a.Label+" "+a.Note))
+		}
+		return strings.Join(s, ", ")
+	}
+	clock := func(t int64) string { return time.Unix(t, 0).In(evening.Location()).Format("3:04") }
+	half := func(t int64) string { return time.Unix(t, 0).In(evening.Location()).Format("PM") }
+	at := func(from, to int64) string {
+		if half(from) == half(to) {
+			return clock(from) + " to " + clock(to) + " " + half(to)
+		}
+		return clock(from) + " " + half(from) + " to " + clock(to) + " " + half(to)
+	}
+	for name, c := range map[string]struct {
+		got  []api.Action
+		want string
+	}{
+		"its own":               {book(p.Program.Title, start, stop, "scheduled"), "Cancel recording"},
+		"its end by hand":       {book("Last bit", stop-300, stop, "scheduled"), "Record, Cancel “Last bit” " + at(stop-300, stop)},
+		"its end, running":      {book("Last bit", stop-300, stop, "recording"), "Record, Stop and delete “Last bit” " + at(stop-300, stop)},
+		"more than it, by hand": {book("All night", start-3600, stop+3600, "scheduled"), "Cancel “All night” " + at(start-3600, stop+3600)},
+		"the program before it": {book("Before", start-3600, start, "scheduled"), "Record"},
+	} {
+		if got := words(c.got); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+func TestAGameIsNotMarkedByAStretchOfIt(t *testing.T) {
+	w := newWorld(t)
+	game := func() api.EventCard {
+		e, err := w.b.Events(ctx, w.sam, "today", "hockey", "")
+		w.ok(err)
+		i := slices.IndexFunc(e.Events, func(x api.EventCard) bool { return strings.Contains(x.Key, "bruins-sabres") })
+		if i < 0 {
+			t.Fatalf("no game: %+v", e.Events)
+		}
+		return e.Events[i]
+	}
+	g := game()
+	w.h.recs = []api.Recording{{Channel: g.Feeds[0].Channel, Card: api.Card{Title: "Last fifteen minutes"}, Start: g.Ends - 900, Stop: g.Ends, State: "scheduled"}}
+	if x := game(); x.Record || x.RecordState != "" {
+		t.Errorf("a stretch of it: %v %q", x.Record, x.RecordState)
+	}
+	w.h.recs = []api.Recording{{Channel: g.Feeds[0].Channel, Card: api.Card{Title: "All evening"}, Start: g.Begins - 900, Stop: g.Ends + 900, State: "scheduled"}}
+	if x := game(); !x.Record {
+		t.Error("a booking around it keeps it")
+	}
+}
+
+// What was recorded of a stretch is not played as the program: from history the archive or nothing is.
+func TestAStretchDoesNotReplayAsTheProgram(t *testing.T) {
+	w := newWorld(t)
+	begun := w.at.Add(-30 * time.Minute)
+	p, err := w.b.Program(ctx, w.sam, "c:us:disney-channel", w.at.Add(-10*time.Minute).Unix())
+	w.ok(err)
+	start, stop := p.Program.Start, p.Program.Stop
+	w.at = w.at.Add(24 * time.Hour)
+	row := store.Watched{Key: "c:us:disney-channel", At: begun.Add(20 * time.Minute).Unix()}
+	row.Secs = float64(row.At - start)
+	replay := func(title string, from, to int64) api.Replay {
+		w.h.recs = []api.Recording{{ID: 4, Card: api.Card{Key: "r:4", Title: title, Play: &api.Target{Key: "r:4"}}, Channel: "c:us:disney-channel", Start: from, Stop: to, State: "done"}}
+		out, err := w.b.Replays(ctx, w.sam, []store.Watched{row})
+		w.ok(err)
+		return out[0]
+	}
+	if r := replay("Its last two thirds", stop-(stop-start)*2/3, stop); r.Playable {
+		t.Errorf("a stretch of it: %+v", r)
+	}
+	if r := replay(p.Program.Title, start, stop-(stop-start)/3); !r.Playable {
+		t.Error("its own recording, stopped early, is what there is of it")
 	}
 }

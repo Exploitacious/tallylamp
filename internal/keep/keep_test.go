@@ -627,6 +627,68 @@ func TestTwoAtOnce(t *testing.T) {
 	})
 }
 
+// "Record" on a program of which a stretch is booked records the whole program, also when both begin at the same moment,
+// and the stretch stays. Both come from the one connection. What is booked for all of it already is the answer itself.
+func TestTheWholeOfWhatIsBookedInPart(t *testing.T) {
+	inDen(t, func(d *den) {
+		from := time.Now().Add(10 * time.Minute).Unix()
+		add := func(title string, minutes int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: title, Start: from, Stop: from + minutes*60})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		part := add("First fifteen minutes", 15)
+		whole := add("Jeopardy", 90)
+		if whole.ID == part.ID || whole.Had || whole.Warn || whole.Say != "Jeopardy will be recorded." {
+			t.Errorf("the whole program: %+v", whole)
+		}
+		if again := add("Jeopardy", 90); again.ID != whole.ID || !again.Had {
+			t.Errorf("asked twice: %+v", again)
+		}
+		if len(d.k.List(sam)) != 2 {
+			t.Errorf("%d recordings", len(d.k.List(sam)))
+		}
+		time.Sleep(105 * time.Minute)
+		d.expect(part.ID, Done, "")
+		d.expect(whole.ID, Done, "")
+	})
+}
+
+// The player asks for what is on by no hour of its own: a stretch of it that somebody runs under the program's name is not
+// the program.
+func TestWhatIsOnWhileAStretchOfItRuns(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Unix(), Stop: now.Add(time.Hour).Unix()})
+		short, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: now.Unix(), Stop: now.Add(15 * time.Minute).Unix()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Minute)
+		here := func(stop int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: stop, FromReel: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		whole := here(now.Add(time.Hour).Unix())
+		if whole.ID == short.ID || whole.Had {
+			t.Errorf("the whole of what is on: %+v", whole)
+		}
+		if again := here(now.Add(time.Hour).Unix()); again.ID != whole.ID || !again.Had {
+			t.Errorf("asked twice: %+v", again)
+		}
+		if len(d.k.List(sam)) != 2 {
+			t.Errorf("%d recordings", len(d.k.List(sam)))
+		}
+	})
+}
+
 func TestAGameThatMoves(t *testing.T) {
 	inDen(t, func(d *den) {
 		game := func(ch, src string) model.Event {

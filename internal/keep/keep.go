@@ -458,9 +458,11 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if o.open() && o.Profile == who.Profile {
 			theirs++
 		}
-		// One that somebody has stopped is no answer to whoever wants the rest of it.
+		// One that somebody has stopped is no answer to whoever wants the rest of it, and one that keeps only a stretch of
+		// what is asked for is none either: both are recorded then, from one connection.
 		same := o.Start.Equal(r.Start) && (o.Stop.After(now) || !r.Stop.After(now)) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
-		if o.Channel == r.Channel && same && o.State != Missed && o.State != Skipped {
+		all := q.Stop == 0 || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false) != model.CoversPart
+		if o.Channel == r.Channel && same && all && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
 			if r.Series != 0 && o.Series != r.Series {
 				k.mark(ctx, o.ID, func(o *Rec) { o.Series = r.Series })

@@ -205,15 +205,21 @@ func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 	for _, r := range v.p.reminders {
 		c.Reminder = c.Reminder || r.Key == e.Key && !r.Fired
 	}
-	for _, r := range planned {
-		if _, another := v.s.EventAt(r.Event); another && r.Event != e.Key {
-			continue // asked for another game that is on the same channel around then
-		}
-		if r.Event == e.Key || (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
-			r.Start < c.Ends && r.Stop > c.Begins {
-			c.Record, c.RecordState = true, recordState(r)
-			break
-		}
+	// The one asked for this game, else one that keeps all of it. What keeps a part is not said here: the game would be shown
+	// as recorded.
+	at := slices.IndexFunc(planned, func(r api.Recording) bool { return r.Event == e.Key })
+	if at < 0 {
+		at = slices.IndexFunc(planned, func(r api.Recording) bool {
+			if _, another := v.s.EventAt(r.Event); another || c.Begins == 0 {
+				return false // asked for another game that is on the same channel around then, or nobody knows the hour
+			}
+			same := r.Card.Title == e.Title
+			return (same || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
+				model.Covers(r.Start, r.Stop, c.Begins, c.Ends, same) >= model.CoversAll
+		})
+	}
+	if at >= 0 {
+		c.Record, c.RecordState = true, recordState(planned[at])
 	}
 	return c
 }

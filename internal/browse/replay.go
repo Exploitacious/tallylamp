@@ -30,10 +30,12 @@ func (v *view) kept() []api.Recording {
 	return slices.DeleteFunc(slices.Clone(v.all()), func(r api.Recording) bool { return r.Card.Play == nil })
 }
 
-// recordingOf is a recording that holds most of a stretch of a channel.
-func (v *view) recordingOf(channel string, start, stop int64) (api.Recording, bool) {
+// recordingOf is a recording that can stand for a stretch of a channel. title is the program's, and empty where nobody knows
+// which it was: then what holds most of the stretch will do.
+func (v *view) recordingOf(channel, title string, start, stop int64) (api.Recording, bool) {
 	for _, r := range v.kept() {
-		if v.s.Resolve(v.b.st.Resolve(r.Channel)) == channel && min(stop, r.Stop)-max(start, r.Start) > (stop-start)/2 {
+		same := title == "" || strings.EqualFold(r.Card.Title, title)
+		if v.s.Resolve(v.b.st.Resolve(r.Channel)) == channel && model.Keeps(r.Start, r.Stop, start, stop, same) {
 			return r, true
 		}
 	}
@@ -125,7 +127,7 @@ func (v *view) replayChannel(channel string, at int64, secs float64) api.Replay 
 		}
 	}
 	if !shut {
-		if r, ok := v.recordingOf(channel, began, at); ok && r.Card.Lock != api.LockShut {
+		if r, ok := v.recordingOf(channel, p.Title, began, at); ok && r.Card.Lock != api.LockShut {
 			out := api.Replay{Playable: true, Target: &api.Target{Key: r.Card.Key}}
 			if known && catalog.Suits(v.p.reach, &p) {
 				out.Then = p.Title

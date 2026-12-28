@@ -111,7 +111,7 @@ func (v *view) recorded(out *api.Results, q string) {
 	g := &out.Groups[at]
 	for _, c := range g.Cards {
 		if !slices.ContainsFunc(held, func(r api.Recording) bool {
-			return v.s.Resolve(r.Channel) == c.Key && min(c.Ends, r.Stop)-max(c.Starts, r.Start) > (c.Ends-c.Starts)/2
+			return v.s.Resolve(r.Channel) == c.Key && model.Keeps(r.Start, r.Stop, c.Starts, c.Ends, strings.EqualFold(r.Card.Title, c.Title))
 		}) {
 			cards = append(cards, c)
 		}
