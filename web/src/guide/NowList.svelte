@@ -310,6 +310,12 @@
     background: var(--glass-0);
     box-shadow: 0 1px var(--line-1);
   }
+  /* A window shorter than its tools and a row, in the text's size: they scroll away with the page. */
+  @media (max-height: 20em) {
+    .top {
+      position: static;
+    }
+  }
   .top > :global(.field) {
     margin: var(--s4) var(--gutter) 0;
   }

@@ -50,6 +50,10 @@
 
   const roomy = matchMedia('(min-width: 700px)');
   let isRoomy = $state(roomy.matches);
+  // Too short in the text's size for a row of the grid between its tools and its reader: the list scrolls as a page, and
+  // a row's menu and sheet do what the reader did.
+  const squeezed = matchMedia('(max-height: 22em), (max-width: 39em) and (max-height: 34em)');
+  let isSqueezed = $state(squeezed.matches);
   // Counted in the text's size: beside the rail and under the reader's buttons, large text needs a wider window. The
   // second is what the picture beside the reader needs on top of that.
   const spread = matchMedia('(min-width: 60rem)');
@@ -58,9 +62,14 @@
   let isVast = $state(vast.matches);
   let height = $state(innerHeight);
   onMount(() => {
-    const sized = () => ((isRoomy = roomy.matches), (isSpread = spread.matches), (isVast = vast.matches));
+    const sized = () => (
+      (isRoomy = roomy.matches),
+      (isSqueezed = squeezed.matches),
+      (isSpread = spread.matches),
+      (isVast = vast.matches)
+    );
     const tall = () => (height = innerHeight);
-    const widths = [roomy, spread, vast];
+    const widths = [roomy, squeezed, spread, vast];
     widths.forEach((m) => m.addEventListener('change', sized));
     addEventListener('resize', tall);
     return () => {
@@ -69,7 +78,13 @@
     };
   });
   const shape = $derived(
-    look.frame === 'tv' ? 'tv' : look.frame === 'desktop' && isSpread ? 'wide' : isRoomy ? 'mid' : 'list',
+    look.frame === 'tv'
+      ? 'tv'
+      : !isRoomy || isSqueezed
+        ? 'list'
+        : look.frame === 'desktop' && isSpread
+          ? 'wide'
+          : 'mid',
   );
   const size = $derived(
     shape === 'tv'
@@ -278,9 +293,18 @@
     if (i > 0) grid.show(i, true);
   });
   const picture = $derived(player.view !== 'none' && shape === 'wide' && isVast && height >= 700);
+  /** The narrower reader is as tall as what it holds. */
+  let reader = $state(0);
+  // How far the tools reach: the small picture in a corner stays under them (frame/MiniPlayer.svelte).
+  let tools = $state(0);
   $effect(() => {
-    // The narrower reader says its own height (guide/Reader.svelte).
-    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? 'var(--reader)' : '0rem';
+    if (!tools || (shape !== 'mid' && shape !== 'wide')) return;
+    document.documentElement.style.setProperty('--head', `calc(var(--bar) + ${tools}px)`);
+    return () => document.documentElement.style.removeProperty('--head');
+  });
+  $effect(() => {
+    const own = reader ? `${reader}px` : 'var(--reader)';
+    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? own : '0rem';
     document.documentElement.style.setProperty('--foot', foot);
     return () => document.documentElement.style.removeProperty('--foot');
   });
@@ -301,7 +325,7 @@
     {#if shape === 'tv'}
       <TvTop p={pointed} />
     {:else}
-      <div class="tools">
+      <div class="tools" bind:clientHeight={tools}>
         {#if shape === 'mid'}<ScopeChips value={scope} onpick={pick} />{/if}
         <Strip
           bind:this={strip}
@@ -355,6 +379,7 @@
         {items}
         {picture}
         tight={shape === 'mid'}
+        bind:tall={reader}
         onopen={(p) => p.cell?.p && about(p.channel, p.cell.p)}
       />{/if}
   </div>

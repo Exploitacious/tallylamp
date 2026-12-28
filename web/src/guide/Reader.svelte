@@ -19,8 +19,10 @@
     picture?: boolean;
     /** A narrow screen: what it is above, what can be done below. */
     tight?: boolean;
+    /** How tall it is drawn, for what stands above the foot of the page. */
+    tall?: number;
   }
-  let { p, items, onopen, picture = false, tight = false }: Props = $props();
+  let { p, items, onopen, picture = false, tight = false, tall = $bindable(0) }: Props = $props();
 
   const now = $derived(clock.minute);
   const program = $derived(p?.cell?.p);
@@ -57,28 +59,32 @@
   });
 </script>
 
-<section class={['reader', { picture, tight }]} aria-label="About the program">
+<section class={['reader', { picture, tight }]} aria-label="About the program" bind:offsetHeight={tall}>
   {#if p}
     <div class="what">
-      <p class="t-head cut">
+      <p class={['t-head', tight ? 'cut-2' : 'cut']}>
         {#if program}{program.t}{#if program.sub || program.n}<span class="sub t-label ink-2">
               {[program.n, program.sub].filter(Boolean).join(', ')}
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
-      <p class="t-small ink-2 num cut">
+      <p class={['t-small ink-2 num', tight ? 'cut-2' : 'cut']}>
         {#if planned}<RecordMark state={planned} said />{/if}
         {facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
       </p>
     </div>
+    <!-- Where there is no room for the description, what is booked of the program is still said. -->
     <p class="desc t-small ink-2">
-      {#if program}{#if booked}<span class="part">{booked}</span>{/if}{about?.desc ?? ''}{:else if p.cell?.bare}No
-        program information. You can still watch this channel.{:else}No program information for this time.{/if}
+      {#if program && booked}<span class="part">{booked}</span>{/if}<span class="more">
+        {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No
+          program information for this time.{/if}
+      </span>
     </p>
     <div class="do">
       {#if program}
         {#each shown as a (a.id)}
           <Button
             size="s"
+            class={a.id.startsWith('record:') || (a.id === 'record' && a.on) ? 'named' : ''}
             kind={a.first && a.id !== 'record' ? 'primary' : 'plain'}
             icon={a.icon}
             pressed={a.on}
@@ -88,17 +94,20 @@
             {a.label}
           </Button>
         {/each}
-        <IconButton icon="info" label="Program details" hint="i" size="s" onclick={() => onopen(p)} />
       {:else}
         <Button size="s" kind="primary" icon="play" onclick={() => watch(p.channel)}>Watch</Button>
       {/if}
-      <IconButton
-        icon="more"
-        label="More"
-        hint="."
-        size="s"
-        onclick={(e) => menu.open(items(p), { at: e.currentTarget, title: program?.t ?? p.channel.name })}
-      />
+      <!-- The two small ones go to a next row together. -->
+      <span class="ends">
+        {#if program}<IconButton icon="info" label="Program details" hint="i" size="s" onclick={() => onopen(p)} />{/if}
+        <IconButton
+          icon="more"
+          label="More"
+          hint="."
+          size="s"
+          onclick={(e) => menu.open(items(p), { at: e.currentTarget, title: program?.t ?? p.channel.name })}
+        />
+      </span>
     </div>
   {/if}
   {#if picture}<div class="set" data-mini {@attach player.asDock}>
@@ -148,20 +157,25 @@
     justify-content: flex-end;
     gap: 0.25rem 0.375rem;
   }
+  .ends {
+    display: flex;
+    gap: inherit;
+  }
   /*
-   * There is room for two rows. A booking goes by whatever somebody called it: a long name ends in dots here, and is
-   * whole in the sentence beside it, so that no button is pushed off the screen.
+   * A button that names a booking goes by whatever somebody called it: a long name ends in dots here, and is whole in the
+   * sentence beside it. Every other button keeps its words, and takes a second row where they do not fit beside each other.
    */
-  .do :global(.button) {
+  .do :global(.named) {
     max-width: 16rem;
   }
-  .do :global(.says) {
+  .do :global(.named .says) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* A picture does not grow with the text: its column is counted in px. */
   .picture {
-    grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 14.6667rem;
+    grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 235px;
     height: 9.25rem;
     padding-right: var(--s8);
   }
@@ -172,25 +186,30 @@
   :global(:root) {
     --reader: 6.75rem;
   }
+  /* Words and buttons decide how tall it is here: large text or a booking's sentence takes what it needs. */
   .tight {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, auto);
     align-content: center;
     gap: var(--s4) var(--s16);
-    height: var(--reader);
+    height: auto;
+    min-height: var(--reader);
+    padding-block: var(--s4);
   }
-  /* One row there, beside the title: narrower names, so that the title keeps some room. */
-  .tight .do {
-    flex-wrap: nowrap;
-  }
-  .tight .do :global(.button) {
+  .tight .do :global(.named) {
     max-width: 12rem;
   }
   .tight .desc {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-row: 2;
+    grid-column: 1 / -1;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     min-height: 2rem;
     max-width: none;
+  }
+  /* The sentence about a booking is read to its end, before the description gets a line. */
+  .desc:has(.part) {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
   }
   .set {
     position: relative;
@@ -202,29 +221,45 @@
     :global(:root) {
       --reader: 4.5rem;
     }
+    .tight {
+      padding-block: 2px; /* every px here is one off the grid's second row */
+    }
+    .tight .more {
+      display: none;
+    }
     .tight .desc {
+      display: block;
+      min-height: 0;
+    }
+    .tight .desc:not(:has(.part)) {
       display: none;
     }
   }
-  /* Large text: the words keep a line's worth of room, and the buttons beside them take a second row. */
-  @media (max-width: 43rem) {
+  /* Where the buttons beside them would leave the words a few letters, the buttons stand under them. */
+  @media (max-width: 46rem) {
     .tight {
-      grid-template-columns: minmax(14rem, 1fr) minmax(0, auto);
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tight .do {
+      justify-content: flex-start;
+    }
+    .tight .do :global(.named) {
+      max-width: 16rem;
     }
   }
-  /* Where the buttons beside them would leave the words a few letters, the buttons stand under them. */
   @media (max-width: 39rem) {
     :global(:root) {
       --reader: 8rem;
     }
-    .tight {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .tight .desc {
+    .tight .more {
       display: none;
     }
-    .tight .do {
-      justify-content: flex-start;
+    .tight .desc {
+      display: block;
+      min-height: 0;
+    }
+    .tight .desc:not(:has(.part)) {
+      display: none;
     }
   }
 </style>
