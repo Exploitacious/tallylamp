@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.each
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
@@ -104,7 +105,7 @@ private fun TheHistory(page: Page.History) {
     val view = HistoryView(kind, withoutNow, days)
     val shown = list.items.filter { it.id !in list.gone && view.has(it, now, say) }
     val state = rememberLazyListState()
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
 
     // Opened anew it begins on its first line, and that is the newest there is: what was watched since the last visit comes a moment after the page, and stands above the line that was first until then. On the way back from
     // what was opened here it is where it was. Whoever has gone somewhere already stays there, in sight.

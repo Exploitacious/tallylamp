@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: with something on, Home, search and Recordings no longer draw themselves again several times a second while nobody presses anything, which kept a weak box busy.
 - Fixed in the TV app: the guide said "Will be recorded" about a program that lost its hour to another recording. It says "Recording conflict" now, and "Waiting to record" while a recording waits.
 - Fixed in the TV app: choosing several in the watchlist no longer ticks protected recordings, which it cannot take off, and Back ends the choosing.
 - Fixed in the TV app: Undo of a settings reset (and of a new group order, copied settings and remote buttons) gives back only what that changed, so a choice made after it stays; a refused hide, genre, device or Trakt switch goes back alone.

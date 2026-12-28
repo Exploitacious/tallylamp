@@ -95,7 +95,7 @@ fun PageFrame(page: Page, title: String, sub: String = "", content: @Composable 
 @Composable
 fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.graphics.Color? = look.tones.glass0) {
     val hub = LocalHub.current
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
     if (s.card == null || s.phase == Phase.IDLE) return // no room for what is not there (a page that keeps its place says so itself)
     val tv = LocalTv.current
     val heard by remember(tv) { tv.player.state.map { it.isOnlyHeard }.distinctUntilChanged() }.collectAsState(tv.player.state.value.isOnlyHeard)

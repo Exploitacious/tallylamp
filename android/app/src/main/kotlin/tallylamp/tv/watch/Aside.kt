@@ -38,6 +38,7 @@ import tallylamp.player.Range
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Words
 import tallylamp.tv.look.look
@@ -80,7 +81,7 @@ internal fun BoxScope.CornerClock() {
     val times = remember(prefs?.clock24) { Say(prefs?.clock24 == true) }
     val now = LocalNow.current
     val at = settings[All.Banner.cornerAt]
-    val typed = LocalHub.current.tuner.state.collectAsState().value.typed != null
+    val typed = LocalHub.current.onAir().value.typed != null
     val low = at in setOf(Corner.BOTTOM_LEFT, Corner.BOTTOM, Corner.BOTTOM_RIGHT)
     if (typed && at == Corner.TOP_RIGHT || low && tv.watch.over.shows != tallylamp.core.watch.Shows.NOTHING) return
     val solid = when (settings[All.Banner.cornerGlass]) {

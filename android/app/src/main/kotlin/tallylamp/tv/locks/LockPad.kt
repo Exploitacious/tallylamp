@@ -1,5 +1,6 @@
 package tallylamp.tv.locks
 
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.LocalPanel
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
@@ -66,7 +67,7 @@ internal fun LockPad(tv: Tv) {
 /** Somebody pressed for a channel that is locked, wherever that was: the pad comes, and after the PIN the picture, without another press. */
 @Composable
 internal fun AsksForLocked(tv: Tv, hub: Hub) {
-    val shut = hub.tuner.state.collectAsState().value.shut
+    val shut = hub.onAir().value.shut
     LaunchedEffect(shut) {
         if (shut == null) return@LaunchedEffect
         if (tv.locks.opens(LockDesk.CHANNELS, shut.key, shut.card?.title.orEmpty())) hub.tuner.unlocked() else hub.tuner.dismiss()
