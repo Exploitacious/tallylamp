@@ -152,9 +152,7 @@
           <div class="episode">
             <RowCard card={card(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
               {#snippet trailing()}
-                {#if r.note || r.goes || r.keep}<span class="t-small ink-2 fate cut">
-                    {r.keep ? 'Protected' : r.note || r.goes}
-                  </span>{/if}
+                {#if r.goes || r.keep}<span class="t-small ink-2 fate cut">{r.keep ? 'Protected' : r.goes}</span>{/if}
                 {#if seen(r)}<span class="t-small ink-2">Watched</span>{/if}
                 <IconButton
                   icon="more"
@@ -166,6 +164,7 @@
                 />
               {/snippet}
             </RowCard>
+            {#if r.note}<p class="t-small ink-2 say">{r.note}</p>{/if}
             {#if r.about && !seen(r)}<p class="t-small ink-2 cut-2 say">{r.about}</p>{/if}
           </div>
         {/each}

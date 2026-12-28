@@ -151,7 +151,7 @@
     <p class="reason t-label">
       {#if live}<span class="lamp"></span>{/if}<span class="cut">{lead.reason}</span>
     </p>
-    <h2 class={['t-display', { two: lead.plot }]} id="lead-title">
+    <h2 class={['t-display', { two: lead.plot && !event?.sides }]} id="lead-title">
       <a href={pageHref(card)} tabindex={look.remote ? -1 : undefined}>
         {#if event?.sides}<span class="side">{event.sides[0]}</span>
           <span class="side">{event.sides[1]}</span>{:else}{title}{/if}
@@ -293,11 +293,9 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
+  /* A team's name is whole: where a line has no room for it, it takes two. */
   .side {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   h2 a {
     /* A title of two lines is two boxes with a sliver between them, and a press there went to the picture behind. */
@@ -353,6 +351,10 @@
   .lead:not(.art) .do > :global(.plain) {
     background: var(--glass-0);
   }
+  /* Two plates stand further to the right than a picture begins: the names get that room. */
+  .sides .words {
+    width: 50%;
+  }
   :global([data-tv]) .words {
     padding-left: 2.25rem;
   }
@@ -407,9 +409,13 @@
     :global(:root:not([data-tv])) :is(.rail, .plot) {
       max-width: none;
     }
-    /* One wide button for a thumb. What the second one does is in the menu beside it. */
+    /* One wide button for a thumb. What the second one does is in the menu beside it, which goes under at large text. */
+    :global(:root:not([data-tv])) .do {
+      flex-wrap: wrap;
+    }
     :global(:root:not([data-tv])) .do > :global(.primary) {
       flex: 1 1 auto;
+      min-width: min-content;
     }
     :global(:root:not([data-tv])) .do > :global(.plain.button) {
       display: none;

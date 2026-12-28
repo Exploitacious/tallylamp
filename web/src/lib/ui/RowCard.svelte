@@ -131,6 +131,10 @@
     flex: none;
     width: 4rem;
   }
+  /* A plate is given its width in the markup: where the column is narrower it follows, or it lies over the name. */
+  .art-box > :global(*) {
+    max-width: 100%;
+  }
   .poster {
     width: 2.5rem;
   }
@@ -165,6 +169,12 @@
     }
     .wide {
       width: 4rem;
+    }
+  }
+  /* Large text on a phone: the picture would leave the name a few letters, and the name is what it stands for. */
+  @media (max-width: 16rem) {
+    .art-box {
+      display: none;
     }
   }
   @media (hover: hover) {

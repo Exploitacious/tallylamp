@@ -44,7 +44,9 @@
   const facts = $derived.by(() => {
     if (!p) return '';
     if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
-    const words = [p.channel.name, whenOf(program, now, session.prefs.clock24)];
+    // What is planned leads the line: in the markup the space after its comma was trimmed away.
+    const words = planned ? [recordingWords(planned)] : [];
+    words.push(p.channel.name, whenOf(program, now, session.prefs.clock24));
     if (phaseOf(program, now) === 'on') words.push(left(program.e - now));
     return words.join(', ');
   });
@@ -59,8 +61,8 @@
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
       <p class="t-small ink-2 num cut">
-        {#if planned}<RecordMark state={planned} said /> {recordingWords(planned)},
-        {/if}{facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
+        {#if planned}<RecordMark state={planned} said />{/if}
+        {facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
       </p>
     </div>
     <p class="desc t-small ink-2">

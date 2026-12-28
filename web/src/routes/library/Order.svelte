@@ -298,6 +298,16 @@
       flex-direction: column;
     }
   }
+  /* Large text: the number goes, and the two buttons stop growing, so that the name has the row. */
+  @media (max-width: 16rem) {
+    .card :global(.nr) {
+      display: none;
+    }
+    .handle,
+    .card :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
   .handle {
     display: grid;
     place-items: center;

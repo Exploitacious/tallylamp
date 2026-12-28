@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, data, house, notices, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, data, house, notices, type Screen } from '../../lib/api';
   import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
@@ -74,13 +74,12 @@
   }
 
   // TV apps: only an address and the name we gave it. Nothing else is known about them.
-  let names = $state.raw<DeviceName[]>();
-  const apps = $derived(names ?? houseSettings.now?.names ?? []);
-  const changed = $derived(!!names);
-  const setName = (i: number, v: string) => (names = apps.map((d, k) => (k === i ? { ...d, name: v } : d)));
+  /** What is typed and not saved, by address: the rest of the list stays the server's, which another device may change. */
+  let typed = $state.raw<Record<string, string>>({});
+  const apps = $derived((houseSettings.now?.names ?? []).map((d) => ({ ...d, name: typed[d.addr] ?? d.name })));
+  const changed = $derived(Object.keys(typed).length > 0);
   async function saveNames() {
-    if (names && (await houseSettings.set({ names: names.map((d) => ({ ...d, name: d.name.trim() })) })))
-      names = undefined;
+    if (await houseSettings.set({ names: apps.map((d) => ({ ...d, name: d.name.trim() })) })) typed = {};
   }
 </script>
 
@@ -171,10 +170,10 @@
           Other TV apps that play straight from the server have no name, only an address. The name you type here is what
           everyone sees, as in “Living room TV is watching”.
         </p>
-        {#each apps as d, i (d.addr)}
+        {#each apps as d (d.addr)}
           <Field
             value={d.name}
-            oninput={(e) => setName(i, e.currentTarget.value)}
+            oninput={(e) => (typed = { ...typed, [d.addr]: e.currentTarget.value })}
             label={d.addr}
             placeholder="Living room TV"
             maxlength={40}

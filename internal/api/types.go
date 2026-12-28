@@ -1658,7 +1658,7 @@ type Stopped struct {
 
 type Changed struct {
 	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "house": the household's settings; "channels": the
 	// house changed something about its channels or groups, so names, numbers, logos, locks and
 	// lists are to be read again; "locks": what needs a PIN on this screen; "config":
 	// somebody else wrote this screen's settings; "all" after events were missed: refetch

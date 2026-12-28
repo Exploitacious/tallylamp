@@ -338,3 +338,28 @@ test('a restored backup says so, a child is not told to search for a PIN, and a 
   await expect(none.getByText('No matching settings')).toBeVisible();
   await expect(none.getByText('Try a shorter word, such as theme or subtitles.')).toBeVisible();
 });
+
+test('what another device saves for the household shows on a page left open', async ({ app, otherScreen }) => {
+  const { page } = app;
+  const other = await otherScreen('Den');
+  await other.api('POST', 'house/device', { addr: '192.0.2.10', name: 'Attic box' });
+  await app.visit('settings/storage');
+  const cache = page.getByRole('group', { name: 'Movie and episode cache' });
+  await expect(cache).toContainText('100 GB');
+  await other.api('PUT', 'house', { filmGb: 200 });
+  await expect(cache).toContainText('200 GB');
+  await page.getByRole('button', { name: 'More: Movie and episode cache' }).click();
+  await expect(cache).toContainText('250 GB');
+
+  // A name being typed stays, and saving it does not take back what was named meanwhile.
+  await app.visit('settings/screens');
+  const attic = page.getByRole('textbox', { name: '192.0.2.10' });
+  await attic.fill('Loft box');
+  await other.api('POST', 'house/device', { addr: '192.0.2.11', name: 'Shed box' });
+  await expect(page.getByRole('textbox', { name: '192.0.2.11' })).toHaveValue('Shed box');
+  await expect(attic).toHaveValue('Loft box');
+  await page.getByRole('button', { name: 'Save device names' }).click();
+  await expect(page.getByRole('button', { name: 'Save device names' })).toHaveCount(0);
+  const { names } = await other.api<{ names: { name: string }[] }>('GET', 'house');
+  expect(names.map((n) => n.name).sort()).toEqual(['Loft box', 'Shed box']);
+});

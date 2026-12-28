@@ -502,6 +502,7 @@ export const STALE: Record<string, string[]> = {
   prefs: [],
   screens: ['screens'],
   guides: ['guides'],
+  house: ['house'],
   config: [],
 };
 

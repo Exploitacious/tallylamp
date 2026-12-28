@@ -6,7 +6,7 @@
   import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
   import { shelve, upNext, type Group } from '../../lib/series/shelf';
-  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard, tip } from '../../lib/ui';
+  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard } from '../../lib/ui';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
@@ -128,6 +128,7 @@
             </span>
           </p>
           <h2 class="t-title cut-2">{r.card.title}</h2>
+          {#if r.note}<p class="t-label ink-2">{r.note}</p>{/if}
           <div class="rail t-small num">
             <span>{when(r.since ?? r.start, now, h24)}</span>
             <Progress value={through(r.start, r.stop, now)} hue label={left(r.stop - now)} />
@@ -203,14 +204,21 @@
         <h2 id="r-done" class="t-head">Recorded</h2>
         <div class="rows" data-nav="list">
           {#each shelves.single as r (r.id)}
-            <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
-              {#snippet trailing()}
-                {#if r.note}<span class="ink-2 note" {@attach tip(() => r.note ?? '')}>
-                    <Icon name="warn" size={1.125} /><span class="t-small cut">{r.note}</span>
-                  </span>{/if}
-                <IconButton icon="more" label="More for {r.card.title}" size="s" tabindex={-1} onclick={openMenu(r)} />
-              {/snippet}
-            </RowCard>
+            <div>
+              <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
+                {#snippet trailing()}
+                  <IconButton
+                    icon="more"
+                    label="More for {r.card.title}"
+                    size="s"
+                    tabindex={-1}
+                    onclick={openMenu(r)}
+                  />
+                {/snippet}
+              </RowCard>
+              <!-- Whole and in words, under its row: a finger finds no tooltip, and beside the name it was cut or gone. -->
+              {#if r.note}<p class="note t-small ink-2"><Icon name="warn" size={1.125} /><span>{r.note}</span></p>{/if}
+            </div>
           {/each}
         </div>
       </section>
@@ -366,10 +374,8 @@
   }
   .note {
     display: flex;
-    align-items: center;
     gap: 0.375rem;
-    min-width: 0;
-    max-width: 40%;
+    margin: 0 var(--s8) var(--s8) 6.75rem;
   }
   .note > :global(svg) {
     flex: none;
@@ -384,14 +390,17 @@
     }
   }
   @media (max-width: 699px) {
+    /* No room for two columns: why it was missed goes under what was. */
     .line {
-      gap: var(--s12);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.125rem;
     }
     .why {
-      display: none;
+      flex: none;
     }
-    .note .cut {
-      display: none;
+    .note {
+      margin-left: var(--s8);
     }
     .now {
       padding: var(--s16);

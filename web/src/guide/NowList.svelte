@@ -391,10 +391,19 @@
     color: var(--ink-3);
     white-space: nowrap;
   }
-  /* On the narrowest the channel's name has the line: the bar says how far what is on has got. */
-  @media (max-width: 359px) {
+  /* On the narrowest the channel's name has the line: the bar says how far what is on has got. In rem, so that large text counts. */
+  @media (max-width: 22.45rem) {
     .left.on {
       display: none;
+    }
+  }
+  /* At large text the logo and a full button would leave a program a few letters: the channel is named in words anyway. */
+  @media (max-width: 16rem) {
+    .hit > :global(.plate) {
+      display: none;
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
     }
   }
   .bar {

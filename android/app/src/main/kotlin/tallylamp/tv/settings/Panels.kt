@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.followHousehold
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.MenuButton
@@ -75,7 +76,7 @@ internal fun rememberHouse(): Pair<House?, (House) -> Unit> {
     val tv = LocalTv.current
     val hub = LocalHub.current
     var now by remember { mutableStateOf<House?>(null) }
-    LaunchedEffect(hub) { (hub.client.houseSettings() as? Good)?.let { now = it.value } }
+    LaunchedEffect(hub) { followHousehold(hub.changed) { (hub.client.houseSettings() as? Good)?.let { now = it.value } } }
     return now to { next ->
         val was = now
         now = next // it is seen at once, and put back when the house does not take it

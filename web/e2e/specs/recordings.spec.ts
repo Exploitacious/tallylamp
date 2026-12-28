@@ -200,3 +200,14 @@ test('what was missed is taken off the list, with Undo', async ({ app, panel }) 
   await open(app);
   await expect(app.page.getByRole('main')).not.toContainText('Lost Hour');
 });
+
+test('the guide says "Recording," and then the channel, with a space between them', async ({ app }) => {
+  // The first row of the guide is the one chosen as it opens: what is on there now, recorded as its button does it.
+  const key = channelKey(other.name);
+  const { schedule } = await app.api<{ schedule: { s: number; e: number; t: string }[] }>('GET', `channels/${key}`);
+  const now = Date.now() / 1000;
+  const on = schedule.find((p) => p.s <= now && p.e > now)!;
+  await app.api('POST', 'recordings', { channel: key, start: on.s, stop: on.e, title: on.t });
+  await app.visit('guide');
+  await expect(app.page.getByRole('region', { name: 'About the program' })).toContainText(`Recording, ${other.name}, `);
+});

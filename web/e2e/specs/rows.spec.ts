@@ -108,6 +108,19 @@ test('on a narrow phone a row still says what it is', async ({ app, panel }) => 
     await app.visit('library/favorites');
     await expect(page.getByRole('main').locator('a[data-item]')).toHaveCount(3);
     expect(await whole(page, 'main a[data-item] .t-label'), `favorites at ${width}`).toEqual([]);
+    // And no logo lies over a name: it has the width its column has, not the one it was drawn for.
+    const over = await page
+      .getByRole('main')
+      .locator('a[data-item]')
+      .evaluateAll(
+        (rows) =>
+          rows.filter(
+            (row) =>
+              row.querySelector('.art-box > *')!.getBoundingClientRect().right >
+              row.querySelector('.words')!.getBoundingClientRect().left,
+          ).length,
+      );
+    expect(over, `logos over names at ${width}`).toBe(0);
 
     await app.visit(`channel/${first}`);
     const days = page.getByRole('region', { name: 'Schedule' });
@@ -119,6 +132,37 @@ test('on a narrow phone a row still says what it is', async ({ app, panel }) => 
     await expect(page.getByRole('button', { name: /^Stop following/ })).toBeInViewport({ ratio: 1 });
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(wide, `teams at ${width} are wider than the phone`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('why a recording is incomplete or was missed can be read on every screen', async ({ app }) => {
+  const guide = await app.api<{ channels: { key: string }[] }>('GET', 'guide?scope=mine&limit=1');
+  const start = Math.floor(Date.now() / 1000) + 86_400;
+  const booked = { channel: guide.channels[0]!.key, start, stop: start + 1800, title: 'Porch Hour' };
+  await app.api('POST', 'recordings', booked);
+  const short = 'Starts 30 minutes late. Ends 60 minutes early. Stopped at 10:00 PM.';
+  const never = 'Your server was turned off for the whole of this program, so nothing of it was recorded.';
+
+  const { page } = app;
+  // Both states take hours to come about on a real server: the answer is changed on its way here.
+  await page.route(/\/api\/library$/, async (route) => {
+    const answer = await route.fetch();
+    const json = (await answer.json()) as { recordings: { id: number; state: string; note?: string }[] };
+    const [one] = json.recordings;
+    json.recordings = [
+      { ...one!, state: 'partial', note: short },
+      { ...one!, id: one!.id + 1, state: 'missed', note: never },
+    ];
+    await route.fulfill({ response: answer, json });
+  });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await app.visit('library/recordings');
+    for (const why of [short, never]) {
+      const said = page.getByRole('main').getByText(why);
+      await expect(said, `at ${width}`).toBeVisible();
+      expect(await said.evaluate((el) => el.scrollWidth - el.clientWidth), `cut at ${width}`).toBeLessThanOrEqual(1);
+    }
   }
 });
 

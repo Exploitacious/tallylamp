@@ -157,6 +157,10 @@
 {/snippet}
 
 <style>
+  /* Its own width, counted in the text's size: a narrow phone and a large text leave the same little room. */
+  .days {
+    container-type: inline-size;
+  }
   section {
     content-visibility: auto;
     contain-intrinsic-size: auto calc(var(--n) * 3.5rem + 2.75rem);
@@ -296,6 +300,44 @@
   @media (max-width: 359px) {
     .line.line .tools {
       flex-direction: column;
+    }
+  }
+  /* Where a time and a name do not fit side by side, the name goes under the time and the buttons under both. */
+  @container (max-width: 17rem) {
+    .line {
+      flex-wrap: wrap;
+    }
+    .hit {
+      display: grid;
+      flex-basis: 100%;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.125rem var(--s8);
+    }
+    .time {
+      grid-area: 1 / 1;
+      width: auto;
+    }
+    .go {
+      grid-area: 1 / 2;
+    }
+    .words {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .long {
+      display: none;
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .line.line .tools {
+      flex-direction: row;
+      min-width: 0;
+      margin-left: auto;
     }
   }
 </style>

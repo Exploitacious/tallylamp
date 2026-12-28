@@ -133,7 +133,7 @@
   }
   .doors {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--s8);
     margin-bottom: var(--s24);
   }
@@ -146,6 +146,10 @@
     padding: var(--s8) var(--s12);
     border-radius: var(--round);
     background: var(--glass-1);
+  }
+  /* A word longer than its door breaks, rather than running into the count. */
+  .doors span {
+    overflow-wrap: anywhere;
   }
   .doors a > :global(svg) {
     color: var(--ink-2);

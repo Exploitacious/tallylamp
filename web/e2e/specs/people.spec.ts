@@ -107,6 +107,7 @@ test('somebody is added, changed and removed; leaving the form, keeping them and
   await broke.mend();
   await save(app, 'Robin').click();
   await expect.poll(() => names(app)).toEqual(['Ada', 'Sam']);
+  await app.settled();
   await app.page.reload();
   await expect(face(app, 'Ada')).toBeVisible();
 
