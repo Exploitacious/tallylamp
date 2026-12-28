@@ -121,15 +121,17 @@
     ]
       .filter(Boolean)
       .join(', ');
+  /** The channel as it is now, beside the program of then. */
+  const live = (h: HistoryItem) => (h.replay ? 'Watch live' : 'Watch');
   const again = (h: HistoryItem) => {
     const p = h.card.progress;
-    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? 'Watch' : 'Play again';
+    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? live(h) : 'Play again';
   };
   /** Everything a pointer can do on a row: a remote, and a finger that holds it, have only this. */
   const items = (h: HistoryItem): MenuItems => [
     !!h.replay && { label: 'Watch again', icon: 'restart', run: () => play(h.replay!, h.card) },
     h.replay ? null : undefined,
-    ...cardMenu(h.card),
+    ...cardMenu(h.card, live(h)),
     null,
     { label: 'Remove from history', icon: 'close', run: () => forget(h) },
   ];
@@ -334,9 +336,11 @@
     align-items: center;
     gap: var(--s4);
   }
+  /* As wide as "12:24 AM" is in its own letters, which are larger on a TV. */
   .time {
     flex: none;
-    width: 4.25rem;
+    width: 5.25em;
+    white-space: nowrap;
   }
   .card {
     flex: 1;

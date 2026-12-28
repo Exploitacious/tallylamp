@@ -28,13 +28,14 @@ import type { MenuItems } from './ui/menu.svelte';
  * Apart from actions.ts because a menu opens only when somebody asks for one: the first screen reaches these through `laterMenu`
  * there, and nothing of them is in the first script.
  */
-export function cardMenu(c: Card): MenuItems {
+/** `watch`: what its first line is called where something else in the menu is watched too. */
+export function cardMenu(c: Card, watch = 'Watch'): MenuItems {
   const fav = marks.fav(c);
   const listed = marks.listed(c);
   const seen = marks.seen(c);
   if (c.kind === 'channel') {
     return [
-      { label: 'Watch', icon: 'play', run: () => playCard(c) },
+      { label: watch, icon: 'play', run: () => playCard(c) },
       { label: 'Channel schedule', icon: 'calendar', run: () => router.go(router.href('channel', { key: c.key })) },
       null,
       {
