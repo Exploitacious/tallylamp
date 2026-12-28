@@ -1,6 +1,7 @@
 import { openSeries } from '../series/open';
-import { api, data, invalidate, notices, session, type Card, type Recording } from './api';
+import { api, data, invalidate, marks, notices, session, type Card, type Recording } from './api';
 import { later } from './api/later';
+import { inTurn, takeBack } from './api/turns';
 import { clock } from './clock.svelte';
 
 /**
@@ -29,6 +30,10 @@ export function recordingWords(r: Recording | undefined, on: boolean): string {
   return on ? 'Recording' : 'Will be recorded';
 }
 
+/** What the writes that set or cancel one recording are about, so that they keep their turn: a program, or a game. */
+export const recordKey = (channel: string, start: number) => `rec/${channel}@${start}`;
+export const gameKey = (event: string) => `rec/${event}`;
+
 /** Every episode of it: the form opens with what is known. A program's card goes by its channel. */
 export const recordShow = (c: Card): void =>
   openSeries({ title: c.title, start: c.starts ?? c.on?.start, channel: { ...c, title: c.sub ?? '' } });
@@ -38,16 +43,18 @@ export async function recordProgram(c: Card): Promise<void> {
   const start = c.starts ?? c.on?.start ?? 0;
   try {
     const stop = c.on?.start === start ? c.on.stop : (await api.program(c.key, start)).program.e;
-    const rec = await later.record({ channel: c.key, start, stop, title: c.title, fromReel: start <= clock.now() });
+    const rec = await inTurn(recordKey(c.key, start), () =>
+      later.record({ channel: c.key, start, stop, title: c.title, fromReel: start <= clock.now() }),
+    );
     invalidate(...STALE);
     toldRecording(rec, () => void unrecord(rec));
   } catch (err) {
     notices.fail(err);
   }
 }
-async function unrecord(r: Recording): Promise<void> {
+async function unrecord(r: Recording, about = recordKey(r.channel, r.start)): Promise<void> {
   try {
-    await later.removeRecording(r.id);
+    await inTurn(about, () => later.removeRecording(r.id));
     invalidate(...STALE);
   } catch (err) {
     notices.fail(err);
@@ -58,18 +65,20 @@ async function unrecord(r: Recording): Promise<void> {
 export async function recordEvent(e: { key: string; title: string; begins: number; ends?: number }): Promise<void> {
   const start = e.begins || clock.now();
   try {
-    const rec = await later.record({
-      channel: e.key,
-      start,
-      stop: e.ends || start + 3 * 3600,
-      title: e.title,
-      padStart: 2,
-      padStop: 30,
-      fromReel: false,
-      event: e.key,
-    });
+    const rec = await inTurn(gameKey(e.key), () =>
+      later.record({
+        channel: e.key,
+        start,
+        stop: e.ends || start + 3 * 3600,
+        title: e.title,
+        padStart: 2,
+        padStop: 30,
+        fromReel: false,
+        event: e.key,
+      }),
+    );
     invalidate(...STALE);
-    toldRecording(rec, () => void unrecord(rec));
+    toldRecording(rec, () => void unrecord(rec, gameKey(e.key)));
   } catch (err) {
     notices.fail(err);
   }
@@ -80,44 +89,31 @@ export const programKey = (channel: string, start: number) => `${channel}@${star
 
 const LISTED = ['library', 'program', 'search', 'watchlist'];
 
-/** `undone` is told when Undo has put a removed one back: with the date it had, also one that could not be saved anew. */
+/**
+ * Saved or taken off like any other mark: shown at once everywhere, sent in its turn, and only the press that stands says so
+ * and offers Undo. False when the server did not take it; nothing when another press followed.
+ */
 export async function saveProgram(
   channel: string,
   start: number,
   title: string,
   save: boolean,
-  undone?: (saved: boolean) => void,
-): Promise<boolean> {
+): Promise<boolean | undefined> {
   const key = programKey(channel, start);
-  const changed = () => {
-    invalidate(...LISTED);
-    void data.library().refresh();
+  const changed = () => void data.library().refresh();
+  let press = '';
+  const send = async () => (save ? await later.saveProgram(key) : (await later.removeProgram(key)).undo);
+  const ok = await marks.set('listed', key, save, send, LISTED, (id) => (press = id as string));
+  if (ok !== false) changed();
+  if (!ok) return ok;
+  // Undo of a removal gives it back with the date it had, also one that could not be saved anew.
+  const back = async () => {
+    if (save) await saveProgram(channel, start, title, false);
+    else if (await takeBack(press, [{ mark: 'listed', key, back: true }], LISTED)) changed();
   };
-  try {
-    let press = '';
-    if (save) await later.saveProgram(key);
-    else press = (await later.removeProgram(key)).undo;
-    changed();
-    const back = async () => {
-      if (save) {
-        if (await saveProgram(channel, start, title, false)) undone?.(false);
-        return;
-      }
-      try {
-        await api.undo(press);
-        undone?.(true);
-        changed();
-      } catch (err) {
-        notices.fail(err);
-      }
-    };
-    notices.say(save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`, {
-      kind: save ? 'good' : 'info',
-      action: { label: 'Undo', run: () => void back() },
-    });
-    return true;
-  } catch (err) {
-    notices.fail(err);
-    return false;
-  }
+  notices.say(save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`, {
+    kind: save ? 'good' : 'info',
+    action: { label: 'Undo', run: () => void back() },
+  });
+  return true;
 }

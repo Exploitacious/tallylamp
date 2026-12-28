@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pressed } from './pressed';
   import Row from './Row.svelte';
 
   interface Props {
@@ -17,11 +18,13 @@
   }
   let { checked = $bindable(), label, note, disabled = false, onchange, save }: Props = $props();
 
+  const send = pressed<boolean>();
   async function flip() {
     const on = !checked;
     checked = on; // shown at once
     onchange?.(on);
-    if (save && !(await save(on)) && checked === on) checked = !on;
+    // Not over what it was bound to anew meanwhile.
+    if (save) await send(!on, on, save, (had) => checked === on && (checked = had));
   }
 </script>
 

@@ -134,6 +134,16 @@ describe('a preference that is chosen', () => {
     expect(session.prefs.picture, 'back to what the server has, not to the refused one').toBe(DEFAULT_PREFS.picture);
   });
 
+  it('is called taken although an older one that it replaced was refused', async () => {
+    const older = setPrefs({ skipAhead: 15 });
+    const first = await next();
+    const newer = setPrefs({ skipAhead: 60 });
+    first.refuse('No.');
+    (await next()).ok();
+    expect(await newer, 'its switch would turn back to what the server does not have').toBe(true);
+    expect(await older).toBe(false);
+  });
+
   it('is sent before another profile is put on the device', async () => {
     void setPrefs({ autoNext: false });
     const first = await next();

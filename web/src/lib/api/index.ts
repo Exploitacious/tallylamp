@@ -24,7 +24,6 @@ export {
   offerClosed,
   DEFAULT_PREFS,
   type NoticeItem,
-  type Removal,
 } from './stores.svelte';
 export type * from './types';
 export type * as model from './model';

@@ -1,4 +1,4 @@
-import { api, data, invalidate, marks, notices, type Scope } from '../api';
+import { data, invalidate, marks, notices, type Scope } from '../api';
 import { later } from '../api/later';
 
 /** The ways to slice the channels, sorted into the groups a person thinks in, and the lists they made themselves. */
@@ -28,15 +28,19 @@ const changed = () => invalidate('lists', 'scopes', 'library', 'guide');
 export async function setInList(list: Scope, key: string, on: boolean): Promise<boolean> {
   const before = list.keys ?? [];
   const keys = on ? [...before.filter((k) => k !== key), key] : before.filter((k) => k !== key);
-  const show = (k: string[]) =>
-    data.lists().patch((all) => all.map((l) => (l.id === list.id ? { ...l, keys: k, count: k.length } : l)));
+  const show = (k: string[], from?: string[]) =>
+    data
+      .lists()
+      .patch((all) =>
+        all.map((l) => (l.id === list.id && (!from || l.keys === from) ? { ...l, keys: k, count: k.length } : l)),
+      );
   show(keys);
   try {
     await later.saveList(list.id, list.name, keys);
     changed();
     return true;
   } catch (err) {
-    show(before);
+    show(before, keys); // not over a later press
     changed(); // with two presses under way, only the server knows what "before" was
     notices.fail(err);
     return false;
@@ -54,12 +58,14 @@ export async function addList(name: string, keys: string[]): Promise<Scope | und
   }
 }
 export async function renameList(id: string, name: string): Promise<boolean> {
+  // At once: a channel that is put on it meanwhile is saved under the new name.
+  data.lists().patch((all) => all.map((l) => (l.id === id ? { ...l, name } : l)));
   try {
-    const list = (await api.lists()).find((l) => l.id === id);
-    await later.saveList(id, name, list?.keys ?? []);
+    await later.renameList(id, name);
     changed();
     return true;
   } catch (err) {
+    changed();
     notices.fail(err);
     return false;
   }

@@ -146,7 +146,7 @@
         icon={isSaved(card) ? 'check' : 'plus'}
         label={saveLabel(card)}
         pressed={isSaved(card)}
-        onclick={() => void toggleSaved(card)}
+        onclick={() => toggleSaved(card)}
       />
     {/if}
     <IconButton
