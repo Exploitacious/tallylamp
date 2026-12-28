@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- With the browser's text set large (150% and 200%), Home, the guide, search and the player keep their words and buttons on the screen. The guide takes its narrower layout, the reader's buttons and the clip panel no longer leave the window, search's best answer keeps its name, Home says the whole time left, the player's controls stay in the window and the upright player scrolls, and menus, sheets and the mini player fit a narrow phone. At any text size, a very low window leaves the description out of the guide's narrower reader, and the upright player's channel list keeps room for a row.
 - Fixed in the web app: signing out, or choosing a child's profile, could leave the page where it was ("Couldn't load the devices", or what the one before had open), because a sheet that closed at the same moment called the new page off.
 - History keeps its chart in its card on a small phone and the time of a row on one line on a TV, and its menu says "Watch live" for the channel beside "Watch again" for the program.
 - A title page says "Plays without using your provider connection" only where the saved copy is the one that plays, and otherwise that another version is saved for when the connection is in use. A game is no longer marked as recorded by the recording of another game on its channel.
