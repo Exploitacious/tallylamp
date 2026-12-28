@@ -321,6 +321,9 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, who Who) error {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // nginx: don't hold events back
 	rc := http.NewResponseController(w)
+	// The end of the answer is written after this function, and what was written last can be longer ago than writeLimit:
+	// without a new deadline the stream would break off instead of ending. A connection that is gone needs none.
+	defer func() { _ = rc.SetWriteDeadline(time.Now().Add(writeLimit)) }()
 	write := func(b []byte) bool {
 		if err := rc.SetWriteDeadline(time.Now().Add(writeLimit)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 			return false
