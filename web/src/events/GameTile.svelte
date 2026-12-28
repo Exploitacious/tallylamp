@@ -149,6 +149,31 @@
     margin-top: auto;
     white-space: nowrap;
   }
+  /* Large text in a narrow column: beside the time a team's name is a few letters, so the time goes under the names. */
+  @container (max-width: 14rem) {
+    .game {
+      flex-direction: column;
+    }
+    .who {
+      flex: none;
+    }
+    .who > .cut-2 {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow-wrap: anywhere;
+    }
+    .side {
+      flex: none;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--s8);
+      max-width: none;
+    }
+    .marks {
+      margin-top: 0;
+    }
+  }
   @media (hover: hover) {
     .game:hover {
       background: var(--glass-3);

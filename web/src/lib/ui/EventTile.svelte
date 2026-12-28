@@ -242,6 +242,30 @@
     background: var(--glass-1);
     color: var(--ink-2);
   }
+  /* Large text on a phone: the time takes a line under the league, and the names have the tile from side to side. */
+  @media (max-width: 18rem) {
+    .tile {
+      padding-inline: 0.5rem;
+    }
+    .top {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .league {
+      flex-basis: 4rem;
+    }
+    /* A feed's button would be a letter or two, over the names: the game's sheet and its menu have the feeds. */
+    .choice {
+      display: none;
+    }
+    .wrap.feeds .tile {
+      padding-bottom: 0.8125rem;
+    }
+    .state {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+  }
   @media (hover: hover) {
     .tile:hover {
       background: var(--lit);

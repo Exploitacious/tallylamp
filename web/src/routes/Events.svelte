@@ -264,6 +264,7 @@
 <style>
   .head {
     position: relative;
+    container-type: inline-size;
   }
   .find {
     position: absolute;
@@ -275,6 +276,13 @@
     position: static;
     width: auto;
     margin-top: var(--s12);
+  }
+  /* Where large text makes the tabs run into the search field, the field has a line of its own. */
+  @container (max-width: 50rem) {
+    .find {
+      position: static;
+      margin-top: var(--s12);
+    }
   }
   .sports {
     display: flex;

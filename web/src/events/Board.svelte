@@ -67,14 +67,17 @@
     grid-template-columns: repeat(var(--n), minmax(0, 24rem));
     gap: var(--s16);
   }
+  /* The tiles ask how wide their column is (GameTile). */
   section {
     min-width: 0;
+    container-type: inline-size;
   }
   header {
     position: sticky;
     top: calc(var(--bar) + env(safe-area-inset-top, 0px));
     z-index: 1;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--s8);
     padding: var(--s8) 0;
