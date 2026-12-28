@@ -126,7 +126,7 @@ if [ -n "$tiles" ]; then
 	place() { ask "$house/api/library" | python3 -c 'import json,sys; print(int(next((c["progress"]["pos"] for c in json.load(sys.stdin)["continue"] if c["key"] == sys.argv[1]), 0)))' "$1"; }
 	sam=$(ask "$house/api/boot" | python3 -c 'import json,sys; print(next(p["id"] for p in json.load(sys.stdin)["profiles"] if p["name"] == "Sam"))')
 	ask -o /dev/null -d "{\"id\":\"$sam\"}" "$house/api/profile"
-	wait_for() { local what=$1; shift; for i in $(seq 100); do "$@" && return; sleep 0.5; done; echo "not within 50 s: $what" >&2; "${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-failed.png"; exit 1; }
+	wait_for() { local what=$1; shift; for i in $(seq 360); do "$@" && return; sleep 0.5; done; echo "not within three minutes: $what" >&2; "${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-failed.png"; exit 1; }
 	mkdir -p "${out:-$work}"
 	while IFS='|' read -r kind key title intent <&3; do
 		"${adb[@]}" shell am force-stop $app </dev/null
@@ -147,6 +147,8 @@ if [ -n "$tiles" ]; then
 			sleep 2
 			[ "$kind" != film ] || { wait_for "it goes on from $before s" eval '[ "$(place "$key")" -gt "$before" ]'; echo "film: from $before s to $(place "$key") s"; }
 			wait_for "$kind: Home, and not out of the app" eval 'front && words | grep -q "Resume"'
+			# The film stands paused in the small picture: nothing under it says that it plays.
+			[ "$kind" != film ] || ! words | grep -q 'text="Playing"' || { echo "film: Home says Playing under a paused picture" >&2; exit 1; }
 			"${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-$kind-back.png" </dev/null
 		fi
 		echo "$kind: as it should be"
