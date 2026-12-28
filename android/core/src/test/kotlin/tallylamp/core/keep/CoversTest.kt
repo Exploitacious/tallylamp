@@ -40,6 +40,7 @@ class CoversTest {
         assertEquals("made of the program", Cover.OWN, covers(rec(at(3, 30), at(5, 0), ofProgram = true), cellar))
         val locked = rec(at(3, 30), at(5, 0)).let { it.copy(card = it.card.copy(lock = LockShut)) }
         assertEquals("a locked one has no name to say", Cover.OWN, covers(locked, cellar))
+        assertEquals("its name in small letters", Cover.OWN, covers(rec(at(3, 30), at(5, 0), "a cellar"), cellar))
     }
 
     /** Somebody's own booking is named with its hours wherever it is said or taken away. */

@@ -20,6 +20,9 @@ val EventCard.span: Span get() = Span(begins, if (ends > 0) ends else begins + 3
 /** It is still to come, or runs: nothing else is booked. */
 val Recording.isOpen: Boolean get() = state == "scheduled" || state == "recording" || state == "waiting"
 
+/** The same name, however somebody typed it. */
+private fun Recording.isCalled(title: String): Boolean = card.title.equals(title, ignoreCase = true)
+
 /** Takes single values, so that a frame of the guide asks for no memory to draw its marks. */
 fun covers(r: Recording, start: Long, stop: Long, title: String, event: String = ""): Cover? {
     if (event.isNotEmpty() && r.event == event) return Cover.OWN
@@ -30,9 +33,9 @@ fun covers(r: Recording, start: Long, stop: Long, title: String, event: String =
     val missing = stop - start - both
     val extra = r.stop - r.start - both
     // Asked for as this very program, by its name and its end: also when it began late. Hours that somebody chose and called after it are not (the server says which).
-    if (r.ofProgram && r.card.title == title && r.start >= start - off && kotlin.math.abs(r.stop - stop) <= off) return Cover.OWN
+    if (r.ofProgram && r.isCalled(title) && r.start >= start - off && kotlin.math.abs(r.stop - stop) <= off) return Cover.OWN
     // Of the same hours it is still somebody's own booking where it goes by another name: what cancels it says which. A locked one has no name to say.
-    val same = r.ofProgram || r.card.title == title || r.card.lock == LockShut
+    val same = r.ofProgram || r.isCalled(title) || r.card.lock == LockShut
     if (missing <= off) return if (extra <= off && same) Cover.OWN else Cover.ALL
     // It sticks out over one end by what a guide is off by: that is its neighbor.
     return if (extra > 0 && both <= off) null else Cover.PART
@@ -51,7 +54,7 @@ fun List<Recording>.partsOf(channel: String, p: Span): List<Recording> = filter 
  * the game's name, counts by the hours it keeps. What was asked for another game is not this one's.
  */
 private fun List<Recording>.of(e: EventCard) =
-    filter { r -> r.isOpen && (r.event == e.key || r.event.isEmpty() && e.begins > 0 && (r.card.title == e.title || e.feeds.any { it.channel == r.channel })) }
+    filter { r -> r.isOpen && (r.event == e.key || r.event.isEmpty() && e.begins > 0 && (r.isCalled(e.title) || e.feeds.any { it.channel == r.channel })) }
 
 fun List<Recording>.keepingAll(e: EventCard): Recording? = whole(of(e), e.span)
 
