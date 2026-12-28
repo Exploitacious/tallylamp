@@ -180,7 +180,7 @@ fun NameSheet(title: String, before: String, sending: Sending, onDone: (String) 
     var name by remember { mutableStateOf(before) }
     fun done(it: String) = if (it.isBlank()) sending.no = "Type a name first." else onDone(it.trim())
     SideSheet(title) {
-        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true), hint = "Press OK to type", icon = Icon.EDIT)
+        Entry(name, { name = it; sending.typed() }, { name = it; done(it) }, Modifier.focusName("name", begins = true), hint = "Press OK to type", icon = Icon.EDIT)
         Sent(sending)
         Button("Done", { done(name) }, Modifier.focusName("done").padding(top = look.space.s12), Weight.PRIMARY)
     }

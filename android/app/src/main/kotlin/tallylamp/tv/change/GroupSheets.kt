@@ -72,7 +72,7 @@ internal fun NewGroupSheet(at: Where, keys: List<String>) {
         if (name.isBlank()) sending.no = "Enter a name first." else Changes(at).newGroup(name.trim(), keys, all, sending) { at.tv.sheets.clear() }
     }
     SideSheet("New group", if (keys.isEmpty()) "Long press OK on a channel to add it" else Say.many(keys.size, "channel")) {
-        Entry(name, { name = it }, { name = it }, Modifier.focusName("name", begins = true).padding(top = look.space.s4, bottom = look.space.s8), hint = "Group name", icon = Icon.EDIT, opens = true)
+        Entry(name, { name = it; sending.typed() }, { name = it }, Modifier.focusName("name", begins = true).padding(top = look.space.s4, bottom = look.space.s8), hint = "Group name", icon = Icon.EDIT, opens = true)
         ListRow("Only for me", { make(false) }, Modifier.focusName("mine"), "On all your devices", icon = Icon.PERSON)
         if (at.room.grownUp) ListRow("For the household", { make(true) }, Modifier.focusName("all"), "Children see only the channels meant for them", icon = Icon.PEOPLE, subLines = 2)
         if (name.isBlank() && sending.no.isEmpty()) Words("Enter a name first.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink3)
