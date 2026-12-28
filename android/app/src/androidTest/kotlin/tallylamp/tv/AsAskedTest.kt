@@ -306,6 +306,131 @@ class AsAskedTest {
         }
     }
 
+    // ---- hands that go by what the app says of its own screen, which costs next to nothing on a loaded machine ----
+
+    /** Arrows one way until the ring says [what]; false where the column has ended first. */
+    private fun a_to(what: String, code: Int = KEYCODE_DPAD_DOWN, most: Int = 40): Boolean {
+        var stuck = 0
+        for (i in 0..most) {
+            val was = Hands.ringOn
+            if (what in was) return true
+            press(code)
+            val end = SystemClock.elapsedRealtime() + 700
+            while (Hands.ringOn == was && SystemClock.elapsedRealtime() < end) SystemClock.sleep(40)
+            stuck = if (Hands.ringOn == was) stuck + 1 else 0
+            if (stuck == 3) break
+        }
+        return what in Hands.ringOn
+    }
+
+    /** [what], below or above in the column. */
+    private fun a_find(what: String) {
+        if (a_to(what) || a_to(what, KEYCODE_DPAD_UP, 60)) return
+        throw AssertionError("no way to \"$what\", only to \"${Hands.ringOn}\"")
+    }
+
+    /** Waits for the ring to say [what], and writes down where it stood instead. */
+    private fun a_ringOn(tag: String, what: String, ms: Long = 8000): Boolean = runCatching { Hands.until(what, ms) { what in Hands.ringOn } }.isSuccess.also { expect("$tag: the ring is on \"$what\"" + if (it) "" else ", not on \"${Hands.ringOn}\"", it) }
+
+    /** Whether the switch under the ring stands on; null where the ring is on no switch. */
+    private fun a_switch(): Boolean? {
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, under: Boolean): Boolean? {
+            if (n == null || !n.refresh()) return null
+            val ring = under || n.isFocused
+            if (ring && n.isCheckable) return n.isChecked
+            for (i in 0 until n.childCount) walk(n.getChild(i), ring)?.let { return it }
+            return null
+        }
+        SystemClock.sleep(300)
+        return walk(runner.uiAutomation.rootInActiveWindow, false)
+    }
+
+    /** A section of Settings with the ring in its rows. */
+    private fun a_settings(g: Group) {
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Settings(g.name)) }
+        Hands.until("the section ${g.label}", 40_000) { tv.pages.top is Page.Settings && g.label in Hands.ringOn }
+        SystemClock.sleep(500)
+        right()
+        Hands.until("the rows of ${g.label}, not \"${Hands.ringOn}\"", 20_000) { Hands.ringOn.isNotEmpty() && Hands.ringOn.trim() != g.label }
+    }
+
+    private val a_places = listOf("Search", "Home", "Guide", "Events", "Movies", "Shows", "Recordings", "Watchlist", "Settings")
+    /** An entry of the menu says its sign's name and its word: "Guide Guide". */
+    private fun a_isRail(ring: String) = a_places.any { ring.trim() == it || ring.trim() == "$it $it" }
+    private val a_onRail get() = a_isRail(Hands.ringOn)
+
+    /** By the menu at the side, as with a remote: Left until it is open, along it, OK. */
+    private fun a_rail(to: String, tag: String? = null) {
+        for (i in 0 until 14) {
+            if (a_onRail) break
+            left()
+            SystemClock.sleep(250)
+        }
+        if (!a_to(to, KEYCODE_DPAD_DOWN, 10) && !a_to(to, KEYCODE_DPAD_UP, 12)) throw AssertionError("no way to \"$to\" in the menu, only to \"${Hands.ringOn}\"")
+        if (tag != null) pic(tag)
+        ok()
+    }
+
+    /** Back until Home is in front. */
+    private fun a_backHome() {
+        for (i in 0 until 6) {
+            if (Hands.onMain { tv.pages.top == Page.Home && !tv.sheets.any }) return
+            back()
+            SystemClock.sleep(500)
+        }
+        expect("Back leads to Home, not only to ${Hands.onMain { tv.pages.top.id }}", false)
+    }
+
+    /** In the guide, to [c]'s row by the arrows. */
+    private fun a_row(c: Card) {
+        Hands.until("the guide", 40_000) { tv.pages.top == Page.Guide && e.desk?.grid?.channel != null }
+        for (i in 0 until 3) if (e.desk!!.on == On.GROUPS) right()
+        if (e.desk!!.grid.channel?.key == c.key) return
+        // By its number, as with a remote that has digits; a channel without one is looked for from the top.
+        if (c.number > 0) {
+            for (d in "${c.number}") press(KEYCODE_0 + (d - '0'))
+            if (runCatching { Hands.until("the row of ${c.title}", 20_000) { e.desk!!.grid.channel?.key == c.key } }.isSuccess) return SystemClock.sleep(1000)
+        }
+        Hands.onMain { e.desk!!.goToRow(0) }
+        for (i in 0 until 150) {
+            if (e.desk!!.grid.channel?.key == c.key) return
+            press(KEYCODE_DPAD_DOWN)
+            SystemClock.sleep(150)
+        }
+        throw AssertionError("${c.title} is not in the guide")
+    }
+
+    /** Every other device is signed out, as on a phone under Devices: then this TV is the only one there is. */
+    private fun alone() {
+        var cookie = ""
+        fun call(method: String, path: String, body: String? = null): String {
+            val c = java.net.URL("$address$path").openConnection() as java.net.HttpURLConnection
+            c.requestMethod = method
+            c.setRequestProperty("Origin", address)
+            if (cookie.isNotEmpty()) c.setRequestProperty("Cookie", cookie)
+            if (body != null) {
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(body.toByteArray()) }
+            }
+            check(c.responseCode < 300) { "$method $path: ${c.responseCode}" }
+            c.headerFields["Set-Cookie"]?.let { cookie = it.joinToString("; ") { one -> one.substringBefore(';') } }
+            return c.inputStream.use { it.readBytes().decodeToString() }
+        }
+        val boot = org.json.JSONObject(call("POST", "/api/signin", """{"password":"evening-lamp","screen":"Cleaner","kind":"phone"}"""))
+        val sam = boot.getJSONArray("profiles").let { p -> (0 until p.length()).map(p::getJSONObject).first { it.getString("name") == "Sam" }.getString("id") }
+        call("POST", "/api/profile", """{"id":"$sam"}""")
+        val me = Hands.onMain { hub.boot.value!!.screen!!.id }
+        val all = org.json.JSONArray(call("GET", "/api/screens"))
+        for (i in 0 until all.length()) all.getJSONObject(i).let { if (it.getString("id") != me && !it.optBoolean("this")) call("DELETE", "/api/screens/${it.getString("id")}") }
+        call("POST", "/api/signout")
+    }
+
+    private fun comeBack() = runBlocking {
+        e.ok(e.phone.signIn("evening-lamp", "Phone", "phone"))
+        e.ok(e.phone.choose(e.ok(e.phone.boot()).profiles.first { it.name == "Sam" }.id))
+    }
+
     // ---- 1 to 25 ----
 
     @Test
@@ -436,100 +561,190 @@ class AsAskedTest {
 
     @Test
     fun i03_pinLifetime() = walk("03") {
-        val two = list.filter { it.plain }.take(2)
-        val (a, b) = two
-        val free = list.filter { it.plain }[3]
+        val plain = list.filter { it.plain }
+        val a = plain[1]
+        val free = plain[3]
+        val b = plain[5]
         sam("2468")
-        for (c in two) phone { changeChannel(c.key, ChannelChange(locked = true)) }
+        for (c in listOf(a, b)) phone { changeChannel(c.key, ChannelChange(locked = true)) }
         Hands.onMain { hub.stale() }
-        Hands.until("locked here") { hub.lineup.value?.get(a.key)?.lock == "shut" }
+        Hands.until("locked here") { hub.lineup.value?.get(a.key)?.lock == "shut" && hub.lineup.value?.get(b.key)?.lock == "shut" }
 
-        fun openLocked(c: Card) {
-            guideOn(c.title)
-            ok()
-        }
         fun plays(c: Card) = holds("${c.title} plays", 60_000) { e.state.session?.key == c.key && e.state.shut == null }
-        fun choose(minutes: String) {
-            settings(Group.PEOPLE, "Profiles and locks")
-            goTo("Remember PIN for")
+        fun pad() = holds("the pad is up", 30_000) { tv.locks.asks != null }
+        fun noPad(tag: String) = expect("$tag: no PIN is asked", Hands.onMain { tv.locks.asks == null && e.state.shut == null })
+        fun choose(time: String) {
+            val kept = if (time == "10 minutes") 10 else 0
+            val same = Hands.onMain { hub.boot.value?.locks?.minutes } == kept
+            a_settings(Group.PEOPLE)
+            a_find("Remember PIN for")
+            pic("remember-row-before-$time".replace(' ', '-'))
             ok()
-            find(minutes)
-            pic("choose-$minutes".replace(' ', '-'))
+            a_find(time)
+            pic("choose-$time".replace(' ', '-'))
             ok()
-            SystemClock.sleep(1500)
-            if (tv.locks.asks != null) { pic("rules-want-the-pin"); types("2468"); SystemClock.sleep(1500) }
-            pic("chosen-$minutes".replace(' ', '-'))
-            back()
+            SystemClock.sleep(2500)
+            if (same) expect("choosing what is chosen already asks for no PIN", tv.locks.asks == null)
+            if (tv.locks.asks != null) { pic("rules-want-the-pin"); types("2468"); SystemClock.sleep(2500) }
+            a_ringOn("chosen $time", "Remember PIN for")
+            holds("$time is kept") { hub.boot.value?.locks?.minutes == kept }
+            pic("chosen-$time".replace(' ', '-'))
+        }
+        /** "Lock now" where it is offered. */
+        fun lockNow(tag: String) {
+            a_settings(Group.PEOPLE)
+            a_find("Lock now")
+            pic("$tag-lock-now-selected")
+            ok()
+            sees("Locked again")
+            holds("nothing is open") { hub.boot.value?.locks?.open == false }
+            pic("$tag-locked-again")
         }
         part("ask-every-time") {
             choose("Ask every time")
-            settings(Group.PEOPLE, "Profiles and locks")
-            SystemClock.sleep(800)
-            if ("Lock now" in Hands.words) {
-                find("Lock now")
-                pic("lock-now")
-                ok()
-            }
-            e.watch(free)
-            openLocked(a)
-            sees("is locked")
+            expect("nothing is open, so Lock now is not offered", "Lock now" !in Hands.words)
+            back()
+            back()
+            a_backHome()
+            a_rail("Guide", "rail-guide")
+            a_row(a)
+            pic("guide-on-locked")
+            ok()
+            pad()
             pic("pad")
             types("2468")
             plays(a)
-            e.watch(free)
-            openLocked(a)
-            sees("is locked")
+            pic("after-the-pin")
+            ok() // the second OK fills the screen
+            holds("full screen") { tv.pages.top == Page.Watching }
+            pic("full-screen")
+            press(KEYCODE_CHANNEL_UP)
+            holds("another channel", 60_000) { e.state.session != null && e.state.session?.key != a.key && e.state.shut == null }
+            SystemClock.sleep(1500)
+            pic("changed-channel")
+            press(KEYCODE_CHANNEL_DOWN)
+            holds("back at it, and it asks", 30_000) { e.state.shut?.key == a.key || tv.locks.asks != null || e.state.trouble?.resume?.key == a.key }
+            SystemClock.sleep(1500)
+            pic("returned-asks")
+            if (tv.locks.asks == null) {
+                a_ringOn("the locked channel come to by the arrows", "Enter the PIN")
+                ok()
+            }
+            pad()
             pic("asked-again")
             back()
+            SystemClock.sleep(800)
+            a_ringOn("Back from the pad", "Enter the PIN")
+            pic("back-from-the-pad")
+            expect("it does not play without the PIN", Hands.onMain { e.state.session?.key != a.key })
         }
         part("ten-minutes") {
-            choose("10 minutes")
             e.watch(free)
-            openLocked(a)
+            choose("10 minutes")
+            back()
+            back()
+            a_backHome()
+            a_rail("Guide")
+            a_row(a)
+            ok()
+            pad()
+            pic("ten-pad")
             types("2468")
             plays(a)
-            e.watch(free)
-            Hands.onMain { tv.watch(hub.lineup.value!![b.key]!!) }
-            plays(b)
-            pic("second-without-pin")
-            e.watch(free)
-            settings(Group.PEOPLE, "Profiles and locks")
-            find("Lock now")
-            pic("window-holds")
+            pic("ten-first-open")
+            a_row(b)
+            pic("second-selected")
             ok()
-            SystemClock.sleep(1500)
+            plays(b)
+            noPad("the second locked channel")
+            pic("second-without-pin")
+            a_row(a)
+            ok()
+            plays(a)
+            noPad("the first again")
+            pic("window-holds")
             e.watch(free)
-            openLocked(a)
-            sees("is locked")
+            a_settings(Group.PEOPLE)
+            a_find("Lock now")
+            a_ringOn("the row says until when", "Open until")
+            note("row: ${Hands.ringOn}")
+            lockNow("window")
+            back()
+            back()
+            a_backHome()
+            a_rail("Guide")
+            a_row(a)
+            ok()
+            pad()
             pic("asked-after-lock-now")
+            back()
+            SystemClock.sleep(800)
+            pic("back-from-pad-after-lock-now")
+        }
+        part("expiry") {
+            a_row(a)
+            ok()
+            pad()
+            types("2468")
+            plays(a)
+            val opened = now
+            a_row(free)
+            ok()
+            plays(free)
+            SystemClock.sleep(((opened + 615) - now).coerceAtLeast(0) * 1000) // the ten minutes, and a little
+            note("${(now - opened)} s after the PIN")
+            e.guide()
+            a_row(b)
+            pic("expired-selected")
+            ok()
+            pad()
+            pic("asked-after-expiry")
             back()
         }
         part("settings-pin") {
-            settings(Group.PEOPLE, "Profiles and locks")
-            find("Require a PIN for Settings")
-            if (!Hands.onMain { hub.boot.value?.locks?.settings == true }) ok()
+            e.watch(free)
+            a_settings(Group.PEOPLE)
+            a_find("Require a PIN for Settings")
+            pic("require-selected")
+            ok()
             holds("Settings ask") { hub.boot.value?.locks?.settings == true }
-            pic("require-for-settings")
-            find("Always ask for a PIN in Settings")
-            if (!Hands.onMain { tv.settings.now[All.Locks.channelsOnly].let { false } }) Unit
+            SystemClock.sleep(1000)
+            pic("require-on")
+            a_find("Always ask for a PIN in Settings")
+            pic("always-selected")
             val had = Hands.onMain { tv.settings.now[All.Locks.channelsOnly] }
             ok()
             holds("the setting changed") { tv.settings.now[All.Locks.channelsOnly] != had }
-            pic("always-ask")
+            pic("always-on")
             back()
+            pic("back-to-the-sections")
             back()
+            holds("out of Settings") { tv.pages.top !is Page.Settings }
             // A channel is open with a PIN, and Settings asks all the same.
-            e.watch(free)
-            openLocked(a)
-            if (e.state.shut != null) types("2468")
+            a_backHome()
+            a_rail("Guide")
+            a_row(a)
+            ok()
+            SystemClock.sleep(1500)
+            if (tv.locks.asks != null) types("2468")
             plays(a)
-            Hands.onMain { tv.only(Page.Home); tv.open(Page.Settings()) }
+            expect("channels are open", Hands.onMain { hub.boot.value?.locks?.open == true })
+            a_rail("Settings", "settings-selected-while-open")
             sees("Settings are locked", 20_000)
             pic("settings-pad")
             types("2468")
             sees("Profiles and locks")
+            holds("the pad is gone") { tv.locks.asks == null }
             pic("settings-open")
             back()
+            a_backHome()
+            a_rail("Settings")
+            sees("Settings are locked", 20_000)
+            pic("settings-pad-again")
+            back()
+            SystemClock.sleep(1000)
+            pic("back-from-settings-pad")
+            expect("Back leaves the pad and Settings", Hands.onMain { tv.locks.asks == null && tv.pages.top !is Page.Settings })
         }
         part("startup-pin") {
             val screen = Hands.onMain { hub.boot.value!!.screen!!.id }
@@ -539,17 +754,25 @@ class AsAskedTest {
             Hands.onMain { tv.only(Page.Home) }
             reopen()
             holds("the closed page") { tv.pages.top == Page.Closed }
+            SystemClock.sleep(1000)
             pic("closed")
             Hands.shell("cmd connectivity airplane-mode enable")
             SystemClock.sleep(4000)
             reopen()
             holds("the closed page without a server") { tv.pages.top == Page.Closed }
+            SystemClock.sleep(3000)
             pic("closed-offline")
+            types("2468")
+            SystemClock.sleep(8000)
+            pic("closed-offline-after-the-pin")
+            expect("still closed without a server", Hands.onMain { tv.pages.top == Page.Closed })
             online()
             SystemClock.sleep(3000)
             reopen()
+            holds("closed still") { tv.pages.top == Page.Closed }
             types("2468")
             holds("in again", 40_000) { tv.pages.top != Page.Closed }
+            SystemClock.sleep(1500)
             pic("in")
         }
     }
@@ -557,164 +780,285 @@ class AsAskedTest {
     @Test
     fun i04_guideGroupsAndPreview() = walk("04") {
         part("preview-off") {
-            settings(Group.GUIDE, "Show video preview")
-            goTo("Show video preview")
-            pic("preview-on")
+            a_settings(Group.GUIDE)
+            a_find("Show video preview")
+            pic("preview-row-selected")
             ok()
             holds("preview off") { !tv.settings.now[All.Guide.window] }
             pic("preview-off")
             back()
-            e.guide()
+            pic("back-to-sections")
+            back()
+            holds("out of Settings") { tv.pages.top !is Page.Settings }
+            a_backHome()
+            a_rail("Guide", "rail-guide")
+            Hands.until("the guide", 40_000) { tv.pages.top == Page.Guide && e.desk?.grid?.channel != null }
+            SystemClock.sleep(1000)
             pic("guide-without-preview")
+            expect("on the program that is on now", Hands.onMain { e.desk!!.grid.here.program?.let { p -> p.start <= now && p.stop > now } == true })
             ok()
-            holds("full screen", 40_000) { tv.pages.top == Page.Watching }
+            holds("full screen at the first OK", 40_000) { tv.pages.top == Page.Watching }
+            SystemClock.sleep(2500)
             pic("full-screen")
+            back()
+            SystemClock.sleep(1000)
+            pic("back-from-full-screen")
         }
         part("preview-first") {
-            settings(Group.GUIDE, "Show video preview")
-            find("Show video preview")
+            a_settings(Group.GUIDE)
+            a_find("Show video preview")
             ok()
             holds("preview on") { tv.settings.now[All.Guide.window] }
-            find("Press OK on a live program")
+            pic("preview-on-again")
+            a_find("Press OK on a live program")
+            pic("ok-row-selected")
             ok()
+            a_find("Preview first")
             pic("ok-choices")
-            find("Preview")
             ok()
+            holds("preview first") { tv.settings.now[All.Guide.ok] == tallylamp.core.settings.FirstOk.WINDOW }
+            a_ringOn("after the choice", "Press OK on a live program")
+            pic("ok-chosen")
+            back()
             back()
             Hands.onMain { hub.tuner.stop() }
-            e.guide()
+            a_backHome()
+            a_rail("Guide")
+            Hands.until("the guide", 40_000) { tv.pages.top == Page.Guide && e.desk?.grid?.channel != null }
             down()
             val row = e.desk!!.grid.channel!!
+            SystemClock.sleep(600)
             pic("before-ok")
             ok()
             holds("plays in the corner", 40_000) { tv.pages.top == Page.Guide && e.state.session?.key == row.key }
+            SystemClock.sleep(3000)
             pic("previewed")
             ok()
             holds("the second OK fills the screen") { tv.pages.top == Page.Watching }
+            SystemClock.sleep(2500)
             pic("filled")
             back()
+            holds("Back is the guide") { tv.pages.top == Page.Guide }
+            SystemClock.sleep(1000)
+            pic("back-to-guide")
+            expect("on the same channel", e.desk?.grid?.channel?.key == row.key)
         }
         part("time-travel") {
-            e.guide()
+            if (Hands.onMain { tv.pages.top != Page.Guide }) a_rail("Guide")
+            Hands.until("the guide", 40_000) { tv.pages.top == Page.Guide && e.desk?.grid?.channel != null }
             down(2)
-            val name = e.desk!!.grid.channel!!.name
-            val at = e.desk!!.grid.here.program?.title
-            right(2)
+            val key = e.desk!!.grid.channel!!.key
+            fun cell() = Hands.onMain { e.desk!!.grid.here.program }
+            fun onNow() = cell()?.let { it.start <= now && it.stop > now } == true
+            var n = 0
+            while (onNow() && n++ < 4) right()
+            SystemClock.sleep(600)
             pic("future-cell")
-            expect("moved ahead", e.desk!!.grid.here.program?.title != at)
+            expect("on a program to come", cell()?.let { it.start > now } == true)
             back()
+            SystemClock.sleep(600)
             pic("back-to-now")
-            expect("Back returns to now", e.desk!!.grid.here.program?.title == at && e.desk!!.grid.channel?.name == name)
-            val t0 = e.desk!!.grid.cursor.moment
+            expect("Back returns to now, on the same channel", onNow() && e.desk!!.grid.channel?.key == key && tv.pages.top == Page.Guide)
+            fun moment() = Hands.onMain { e.desk!!.grid.cursor.moment }
+            val t0 = moment()
             e.hold(KEYCODE_DPAD_LEFT, 1200)
+            SystemClock.sleep(1500)
             pic("held-left")
-            expect("a day back", t0 - e.desk!!.grid.cursor.moment >= 20 * 3600)
-            val back = e.desk!!.grid.cursor.moment
+            val t1 = moment()
+            note("held Left: ${(t0 - t1) / 3600.0} h")
+            expect("one day back", t0 - t1 in 22 * 3600..26 * 3600)
             e.hold(KEYCODE_DPAD_RIGHT, 1200)
+            SystemClock.sleep(1500)
             pic("held-right")
-            expect("a day on", e.desk!!.grid.cursor.moment - back >= 20 * 3600)
+            val t2 = moment()
+            note("held Right: ${(t2 - t1) / 3600.0} h")
+            expect("one day on", t2 - t1 in 22 * 3600..26 * 3600)
+            if (!Hands.onMain { e.desk!!.grid.cursor.onNow }) back()
+            val row = e.desk!!.grid.channel!!.name
+            val program = cell()?.title
             left()
+            SystemClock.sleep(1200)
             pic("groups")
             expect("on the groups", e.desk!!.on == On.GROUPS)
             left()
+            SystemClock.sleep(1200)
             pic("rail")
+            a_ringOn("Left of the groups is the menu", "Guide")
             back()
-            SystemClock.sleep(600)
+            SystemClock.sleep(1200)
             pic("back-from-rail")
-            if (e.desk?.on == On.GROUPS) right()
-            expect("the original row", e.desk?.grid?.channel?.name == name)
+            expect("Back from the menu is the groups", e.desk?.on == On.GROUPS)
+            right()
+            SystemClock.sleep(1000)
             pic("original-row")
+            expect("the original row and program", e.desk?.on == On.GRID && e.desk?.grid?.channel?.name == row && cell()?.title == program)
         }
         part("large-nine-rows") {
             Hands.onMain {
                 tv.settings.change { Settings().with(All.Look.text, Size.LARGE).with(All.Guide.rows, 9).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
             }
             e.guide()
-            pic("large-both-names-wrapped")
+            SystemClock.sleep(1500)
+            pic("large-two-lines-names-and-numbers")
+            // What the narrow cells at the left edge are of, to read the picture by.
+            note("first rows: " + Hands.onMain { list.take(4).map { it.key to it.title } }.joinToString("; ") { (key, name) -> name + ": " + phone { channel(key, 1) }.schedule.filter { p -> p.e > now - 3600 }.take(3).joinToString(", ") { p -> p.t } })
             down(6)
+            SystemClock.sleep(800)
             pic("large-further-down")
             Hands.onMain { tv.settings.choose(All.Guide.names, false) }
-            SystemClock.sleep(800)
-            pic("large-numbers-only")
+            SystemClock.sleep(1500)
+            pic("large-numbers-without-names")
+            Hands.onMain { tv.settings.choose(All.Guide.names, true); tv.settings.choose(All.Guide.numbers, false) }
+            SystemClock.sleep(1500)
+            pic("large-names-without-numbers")
+            Hands.onMain { tv.settings.choose(All.Guide.names, false) }
+            SystemClock.sleep(1500)
+            pic("large-neither-logos-stay")
         }
     }
 
     @Test
     fun i05_restoreAProviderGroup() = walk("05") {
-        fun menuOfGroups() {
-            e.guide()
-            left()
+        fun onGroups() {
+            if (Hands.onMain { tv.pages.top != Page.Guide }) { a_backHome(); a_rail("Guide") }
+            Hands.until("the guide", 40_000) { tv.pages.top == Page.Guide && e.desk?.grid?.channel != null }
+            if (e.desk!!.on != On.GROUPS) left()
             expect("on the groups", e.desk!!.on == On.GROUPS)
+        }
+        fun menuOfGroups(tag: String) {
             held()
-            goTo("Show or hide groups")
-            pic("group-menu")
+            a_find("Show or hide groups")
+            pic("$tag-menu")
             ok()
             sees("Visible groups on this TV")
+            SystemClock.sleep(800)
+        }
+        /** Off, on, and both seen again after Back. */
+        fun offAndOn(id: String, name: String, tag: String) {
+            fun off() = id in Hands.onMain { tv.settings.now[All.Channels.groupsOff] }
+            a_find(name)
+            expect("$tag: the switch is on", a_switch() == true)
+            pic("$tag-on")
+            ok()
+            holds("$tag: off on this TV") { off() }
+            expect("$tag: the switch is off", a_switch() == false)
+            pic("$tag-off")
+            ok()
+            holds("$tag: on again") { !off() }
+            expect("$tag: the switch is on again", a_switch() == true)
+            pic("$tag-on-again")
+            ok()
+            holds("$tag: off once more") { off() }
+            back()
+            SystemClock.sleep(800)
+            a_ringOn("Back from the switches", "Show or hide groups")
+            pic("$tag-back-while-off")
+            ok()
+            sees("Visible groups on this TV")
+            SystemClock.sleep(800)
+            a_find(name)
+            expect("$tag: the switch is still off", a_switch() == false)
+            pic("$tag-still-off")
+            ok()
+            holds("$tag: on at the end") { !off() }
+            back()
+            back()
+            SystemClock.sleep(800)
+            pic("$tag-closed")
+            expect("$tag: the menu is closed, the ring on the groups", !tv.sheets.any && e.desk?.on == On.GROUPS)
         }
         part("off-and-on") {
-            menuOfGroups()
+            onGroups()
+            pic("groups")
+            menuOfGroups("first")
+            pic("switches")
             val provider = Hands.onMain { e.room.every.first { it.id.startsWith(PROVIDER_GROUP) } }
-            goTo(provider.name)
-            pic("provider-on")
-            ok()
-            holds("off on this TV") { provider.id in tv.settings.now[All.Channels.groupsOff] }
-            pic("provider-off")
-            ok()
-            holds("on again") { provider.id !in tv.settings.now[All.Channels.groupsOff] }
-            pic("provider-on-again")
-            back()
-            pic("back")
+            note("provider group: ${provider.name} (${provider.id})")
+            offAndOn(provider.id, provider.name, "provider")
             expect("the profile's visibility is left alone", phone { hiddenThings() }.groups.isEmpty())
-            menuOfGroups()
+            menuOfGroups("built-in")
             val builtIn = Hands.onMain { e.room.every.first { it.id == "recent" || it.id == "fav" } }
-            find(builtIn.name)
-            ok()
-            holds("built-in off") { builtIn.id in tv.settings.now[All.Channels.groupsOff] }
-            pic("built-in-off")
-            ok()
-            holds("built-in on") { builtIn.id !in tv.settings.now[All.Channels.groupsOff] }
-            pic("built-in-on")
-            back()
+            note("built-in group: ${builtIn.name} (${builtIn.id})")
+            offAndOn(builtIn.id, builtIn.name, "built-in")
+            expect("the profile's visibility is left alone", phone { hiddenThings() }.groups.isEmpty())
         }
         part("hide-and-restore") {
-            e.guide()
-            left()
+            onGroups()
             val provider = Hands.onMain { e.room.groups.first { it.id.startsWith(PROVIDER_GROUP) } }
             toGroup(provider.id)
+            e.until("the ring on the group") { e.desk!!.on == On.GRID || e.desk!!.on == On.GROUPS }
+            if (e.desk!!.on != On.GROUPS) left()
+            SystemClock.sleep(800)
             pic("on-provider-group")
             held()
-            goTo("Hide this group")
+            a_find("Hide this group")
             pic("hide-selected")
             ok()
             house("hidden for the profile") { phone { hiddenThings() }.groups.isNotEmpty() }
+            SystemClock.sleep(1500)
             pic("hidden")
-            settings(Group.CHANNELS, "Hidden channels and groups")
-            find("Hidden channels and groups")
+            holds("it is not among the groups") { e.room.groups.none { it.id == provider.id } }
+            holds("the rows are of the group the ring is on") { e.desk!!.run { groups.getOrNull(roll.index)?.id == group.id && grid.channel != null } }
+            pic("the-next-group-under-the-ring")
+            a_settings(Group.CHANNELS)
+            a_find("Hidden channels and groups")
+            pic("settings-hidden-row")
             ok()
             sees(provider.name)
-            goTo(provider.name)
+            a_find(provider.name)
             pic("in-hidden-list")
             ok()
             house("shown again") { phone { hiddenThings() }.groups.isEmpty() }
+            a_ringOn("it says so on its row", "Shown")
             pic("restored")
             back()
+            SystemClock.sleep(800)
+            a_ringOn("Back from the hidden list", "Hidden channels and groups")
+            pic("back-from-hidden-list")
+            holds("it is among the groups again") { e.room.groups.any { it.id == provider.id } }
+            back()
+            back()
+            a_backHome()
+            onGroups()
+            toGroup(provider.id)
+            if (e.desk!!.on != On.GROUPS) left()
+            SystemClock.sleep(800)
+            pic("group-is-back-in-the-guide")
         }
         part("refused-read") {
             through { d ->
-                phone { hidden(Hands.onMain { e.room.every.first { it.id.startsWith(PROVIDER_GROUP) } }.id, true) }
+                val provider = Hands.onMain { e.room.every.first { it.id.startsWith(PROVIDER_GROUP) } }
+                phone { hidden(provider.id, true) }
                 d.refuse = Regex("GET /api/hidden.*")
-                e.guide()
-                left()
-                held()
-                goTo("Show or hide groups")
+                a_settings(Group.CHANNELS)
+                a_find("Hidden channels and groups")
                 ok()
                 sees("Try again")
-                pic("refused")
+                a_ringOn("the failed list", "Try again")
+                pic("settings-list-refused")
                 d.refuse = null
-                find("Try again")
+                ok()
+                sees(provider.name)
+                SystemClock.sleep(800)
+                pic("settings-real-list")
+                back()
+                back()
+                back()
+                a_backHome()
+                d.refuse = Regex("GET /api/hidden.*")
+                a_rail("Guide")
+                onGroups()
+                menuOfGroups("refused")
+                sees("Try again")
+                pic("switches-refused")
+                d.refuse = null
+                a_find("Try again")
+                pic("try-again-selected")
                 ok()
                 sees("Hidden for your profile")
-                pic("real-list")
+                SystemClock.sleep(800)
+                pic("switches-real-list")
+                back()
                 back()
             }
         }
@@ -724,88 +1068,149 @@ class AsAskedTest {
     fun i06_channelEditing() = walk("06") {
         through { d ->
             val a = list.first { it.plain }
-            fun edit(what: String) {
-                e.hold(KEYCODE_DPAD_CENTER)
-                goTo(Menus.EDIT_CHANNEL)
+            val name = a.title
+            fun changed() = phone { changedChannels() }.firstOrNull { it.card.key == a.key }?.edit
+            fun menu() {
+                held()
+                SystemClock.sleep(600)
+            }
+            fun edit(what: String, tag: String) {
+                menu()
+                a_find(Menus.EDIT_CHANNEL)
+                pic("$tag-menu")
                 ok()
-                goTo(what)
-                pic("menu-$what".replace(' ', '-'))
+                a_find(what)
+                pic("$tag-selected")
                 ok()
             }
+            fun type(words: String) {
+                SystemClock.sleep(800)
+                clearField()
+                runner.sendStringSync(words)
+                SystemClock.sleep(500)
+            }
             part("rename") {
+                e.guide()
+                a_row(a)
+                pic("guide-on-channel")
                 d.refuse = Regex("GET /api/channels/[^?]*(\\?.*)?")
-                guideOn(a.title)
-                edit("Rename")
+                edit("Rename", "rename")
                 sees("Try again")
+                a_ringOn("the refused read", "Try again")
                 pic("detail-refused")
                 d.refuse = null
-                find("Try again")
                 ok()
-                sees("Save")
-                pic("after-retry")
-                find("Save")
-                pic("unchanged-save")
+                sees("Current name: $name")
+                SystemClock.sleep(1500)
+                pic("form-with-keyboard")
+                back() // the keyboard goes
+                SystemClock.sleep(800)
+                pic("keyboard-closed")
+                a_find("Save")
+                pic("unchanged-save-selected")
                 ok()
                 sees("That is the current name")
                 pic("unchanged-says")
-                Hands.onMain { }
-                goTo("Press OK to type", KEYCODE_DPAD_UP, 8)
-                ok()
-                SystemClock.sleep(800)
-                clearField()
-                runner.sendStringSync("Morning")
+                a_to(name, KEYCODE_DPAD_UP, 6)
+                ok() // into the line again
+                type("Morning")
+                notSees("That is the current name")
                 pic("typed")
-                press(KEYCODE_ENTER)
+                back()
                 SystemClock.sleep(800)
-                find("Save")
+                sees("Morning, Press OK to type")
+                pic("typed-kept")
+                a_find("Save")
+                pic("save-selected")
                 d.refuse = Regex("PUT /api/channels/.*")
                 ok()
                 sees("The door says no")
                 sees("Morning")
+                a_ringOn("after the refusal", "Save")
                 pic("refused-kept")
+                expect("nothing was changed", changed()?.name.orEmpty().isEmpty())
                 d.refuse = null
-                find("Save")
                 ok()
-                house("renamed") { phone { changedChannels() }.any { it.card.key == a.key && it.edit.name == "Morning" } }
-                pic("renamed")
-                sees("Undo")
+                holds("an Undo is offered") { tv.notices.now?.action == "Undo" }
+                down()
+                pic("renamed-undo-selected")
+                a_ringOn("Down goes to Undo", "Undo")
+                house("renamed") { changed()?.name == "Morning" }
+                ok()
+                house("the name is back") { changed()?.name.orEmpty().isEmpty() }
+                holds("the guide says $name again") { e.desk?.grid?.channel?.let { it.key == a.key && it.name == name } == true }
+                SystemClock.sleep(1000)
+                pic("undone")
+                edit("Rename", "rename-again")
+                SystemClock.sleep(2000)
+                type("Morning")
+                press(KEYCODE_ENTER) // the keyboard's Done saves as well
+                house("renamed with Done") { changed()?.name == "Morning" }
+                holds("the guide says Morning") { e.desk?.grid?.channel?.let { it.key == a.key && it.name == "Morning" } == true }
+                SystemClock.sleep(1000)
+                pic("renamed-with-done")
+                expect("the sheets are closed", !tv.sheets.any)
             }
             part("number") {
                 SystemClock.sleep(1500)
-                e.guide()
-                Hands.until("the row") { e.desk!!.grid.channel != null }
-                guideOn("Morning")
-                edit("Channel number")
+                edit("Channel number", "number")
                 val taken = phone { channel(list.filter { it.plain }[1].key) }.card
                 expect("the other channel has a number", taken.number > 0)
+                sees("Type it with the remote")
+                pic("number-empty")
                 for (c in "${taken.number}") press(KEYCODE_0 + (c - '0'))
-                sees(taken.title)
+                sees("${taken.title} has this number now")
                 pic("taken-named")
                 back()
+                SystemClock.sleep(800)
+                a_ringOn("Back from the number", "Channel number")
+                pic("back-from-number")
+                expect("nothing was renumbered", (changed()?.number ?: 0) == 0)
             }
             part("logo") {
-                guideOn("Morning")
-                edit("Logo")
-                SystemClock.sleep(3000)
-                pic("logos")
-                right()
-                down()
-                pic("a-logo-chosen")
+                a_find("Logo")
+                pic("logo-row-selected")
                 ok()
-                SystemClock.sleep(1500)
+                sees("Search other channels")
+                SystemClock.sleep(4000)
+                pic("logos")
+                down(2)
+                SystemClock.sleep(800)
+                val chosen = Hands.ringOn
+                note("chosen logo: $chosen")
+                pic("logo-result-selected")
+                ok()
+                house("the logo is changed") { changed()?.logo.orEmpty().let { it.isNotEmpty() && it != "none" } }
+                SystemClock.sleep(2500)
                 pic("logo-taken")
+                expect("the sheets are closed, on the channel", !tv.sheets.any && e.desk?.grid?.channel?.key == a.key)
             }
             part("listing-times") {
-                guideOn("Morning")
-                edit(Menus.SHIFT_TIMES)
-                SystemClock.sleep(2000)
-                pic("times")
+                SystemClock.sleep(1000)
+                pic("before-shift")
+                edit(Menus.SHIFT_TIMES, "times")
+                sees("On now with this change")
+                SystemClock.sleep(1500)
+                pic("dial")
                 right()
+                SystemClock.sleep(1000)
                 pic("one-step")
+                val says = Hands.words
+                note("dial: ${says.substringAfter(Menus.SHIFT_TIMES).take(400)}")
                 ok()
-                SystemClock.sleep(2000)
+                house("moved by 30 minutes") { changed()?.shift == 30 }
+                SystemClock.sleep(3000)
                 pic("shown-in-guide")
-                expect("Back returns to the channel", e.desk?.grid?.channel?.key == a.key)
+                val on = e.desk!!.grid.here.program?.title.orEmpty()
+                note("on now in the guide: $on")
+                expect("the guide shows the program the dial promised", on.isNotEmpty() && on in says)
+                expect("on the channel", e.desk?.grid?.channel?.key == a.key)
+                menu()
+                pic("menu-again")
+                back()
+                SystemClock.sleep(800)
+                pic("back-to-channel")
+                expect("Back returns to the channel", !tv.sheets.any && e.desk?.grid?.channel?.key == a.key && tv.pages.top == Page.Guide)
             }
         }
     }
@@ -2288,93 +2693,197 @@ class AsAskedTest {
 
     @Test
     fun n05_householdPinWhenTheSettingsPinIsOver() = walk("L5") {
-        sam("2468")
         val screen = Hands.onMain { hub.boot.value!!.screen!!.id }
         phone { saveLocks(screen, LockRules(0, false, true)) }
-        holds("the TV knows") { hub.boot.value?.locks?.settings == true }
-        part("locked-rows") {
-            page(Page.Home, "Home")
-            Hands.onMain { tv.open(Page.Settings()) }
+        holds("the TV knows") { hub.boot.value?.locks?.settings == true && hub.boot.value?.locks?.minutes == 0 }
+        /** The PIN's time is over, as ten minutes later: what the server keeps of it is taken back. */
+        fun over() = runBlocking { hub.client.lockAgain(settings = true) }
+        fun pad(tag: String) {
             sees("Settings are locked", 20_000)
-            types("2468")
-            find("Household")
-            right()
-            SystemClock.sleep(2500)
-            pic("household")
-            runBlocking { hub.client.lockAgain(settings = true) }
-            Hands.onMain { tv.only(Page.Home); tv.open(Page.Settings(Group.HOUSE.name)) }
-            SystemClock.sleep(2500)
-            if ("Settings are locked" in Hands.words) types("2468")
-            runBlocking { hub.client.lockAgain(settings = true) }
-            SystemClock.sleep(500)
-            right()
-            find("Program guides")
-            pic("program-guides")
-            note("row: ${Hands.focused}")
+            pic("$tag-pad")
+            types("1357")
+            holds("$tag: the pad is gone", 30_000) { tv.locks.asks == null }
+        }
+        part("entry") {
+            a_backHome()
+            a_rail("Settings", "settings-in-the-menu")
+            pad("entry")
+            SystemClock.sleep(1000)
+            pic("in-settings")
+            a_backHome()
+            SystemClock.sleep(800)
+            pic("left-to-home")
+            a_rail("Settings")
+            pad("entry-again")
+        }
+        for ((what, tag) in listOf("Program guides" to "guides", "Household settings" to "household")) part(tag) {
+            if (Hands.onMain { tv.pages.top !is Page.Settings }) {
+                a_backHome()
+                a_rail("Settings")
+                pad(tag)
+            }
+            SystemClock.sleep(800)
+            if (!a_onSections()) left()
+            over() // before the section is drawn: what it had read already it would still show
+            if (!a_to("Household", KEYCODE_DPAD_DOWN, 14)) a_to("Household", KEYCODE_DPAD_UP, 14)
+            a_ringOn("$tag: among the sections", "Household")
             ok()
-            SystemClock.sleep(1500)
-            pic("after-ok")
-            if (tv.locks.asks != null) types("2468")
-            SystemClock.sleep(2500)
-            pic("loaded")
-            expect("no dead retry: ${Hands.words.take(500)}", "Enter an adult PIN on this device" !in Hands.words)
+            SystemClock.sleep(3000)
+            pic("$tag-household")
+            right()
+            a_find(what)
+            SystemClock.sleep(800)
+            note("row: ${Hands.ringOn}")
+            a_ringOn("$tag: the row says Locked", "Locked")
+            pic("$tag-row-locked")
+            expect("$tag: not a dead retry", "unavailable" !in Hands.ringOn && "Enter an adult PIN on this device" !in Hands.words)
+            ok()
+            holds("$tag: OK opens the pad", 20_000) { tv.locks.asks != null }
+            pic("$tag-pad-from-the-row")
+            types("1357")
+            holds("$tag: the pad is gone", 30_000) { tv.locks.asks == null }
+            SystemClock.sleep(3500)
+            pic("$tag-loaded")
+            note("after: ${Hands.ringOn}")
+            fun noLock(where: String) = expect("$tag: no lock is left $where: ${Hands.words.take(900)}", "Locked" !in Hands.words.split(" | "))
+            noLock("in sight")
+            expect("$tag: the ring stays on the page", Hands.ringOn.isNotEmpty())
+            a_find("Living room TV")
+            SystemClock.sleep(800)
+            pic("$tag-devices")
+            noLock("further down")
+            back()
+            back()
         }
     }
+
+    private fun a_onSections() = Group.entries.any { Hands.ringOn.trim() == it.label }
 
     @Test
     fun n06_emptyAndFailedSheets() = walk("L6") {
         val c = list.first { it.plain }
-        fun sheetHas(tag: String, opens: () -> Unit) {
-            opens()
-            SystemClock.sleep(3500)
-            pic(tag)
-            expect("$tag: a way on under the ring: '${Hands.ringOn}'", "Try again" in Hands.ringOn || "Close" in Hands.ringOn)
+        /** A sheet that is empty or could not: the ring on a way on, OK does that, and Back goes to what opened it. */
+        fun failed(tag: String, way: String = "Try again") {
+            SystemClock.sleep(5000)
+            pic("$tag-sheet")
+            a_ringOn("$tag: a way on under the ring", way, 20_000)
+            ok()
+            SystemClock.sleep(5000)
+            pic("$tag-after-ok")
+            if (way == "Try again") expect("$tag: still a way on: '${Hands.ringOn}'", "Try again" in Hands.ringOn || "Close" in Hands.ringOn)
+        }
+        fun backTo(tag: String, trigger: String) {
+            back()
+            SystemClock.sleep(1200)
+            pic("$tag-back")
+            a_ringOn("$tag: Back returns to what opened it", trigger)
         }
         part("devices-alone") {
+            alone()
             e.watch(c)
             Hands.onMain { tv.watch.gone() }
             held()
             bar("Devices")
+            SystemClock.sleep(800)
+            pic("devices-button")
             ok()
-            SystemClock.sleep(2500)
-            pic("devices")
-            expect("a ring: ${Hands.ringOn}", Hands.ringOn.isNotEmpty())
+            sees("No other devices", 30_000)
+            SystemClock.sleep(1000)
+            pic("devices-sheet")
+            a_ringOn("devices: a way on under the ring", "Close")
+            ok()
+            SystemClock.sleep(1200)
+            pic("devices-closed")
+            a_ringOn("devices: Close returns to the button", "Devices")
+            ok()
+            sees("No other devices", 30_000)
+            backTo("devices", "Devices")
             back()
-            back()
+            comeBack()
         }
         part("offline") {
             e.guide()
+            a_row(c)
+            SystemClock.sleep(1500)
             Hands.shell("cmd connectivity airplane-mode enable")
             SystemClock.sleep(4000)
-            sheetHas("feeds") { held(); goTo("Channel feeds"); ok() }
+            held()
+            a_find("Channel feeds")
+            pic("feeds-trigger")
+            ok()
+            failed("feeds")
+            backTo("feeds", "Channel feeds")
             back()
-            pic("back-from-feeds")
-            sheetHas("rename") { held(); goTo(Menus.EDIT_CHANNEL); ok(); goTo("Rename"); ok() }
+            held()
+            a_find(Menus.EDIT_CHANNEL)
+            ok()
+            a_find("Rename")
+            pic("rename-trigger")
+            ok()
+            failed("rename")
+            backTo("rename", "Rename")
             back()
             back()
-            sheetHas("shift-group") { left(); held(); goTo(Menus.SHIFT_TIMES); ok() }
-            back()
-            back()
-            settings(Group.HOUSE, "Household")
-            sheetHas("trakt") { find("Trakt"); ok() }
-            back()
-            sheetHas("opensubtitles") { find("OpenSubtitles"); ok() }
+            left()
+            SystemClock.sleep(800)
+            held()
+            a_find(Menus.SHIFT_TIMES)
+            pic("shift-group-trigger")
+            ok()
+            failed("shift-group")
+            backTo("shift-group", Menus.SHIFT_TIMES)
             back()
             online()
+            SystemClock.sleep(5000)
+            a_settings(Group.HOUSE)
+            sees("Storage", 30_000)
             SystemClock.sleep(3000)
+            Hands.shell("cmd connectivity airplane-mode enable")
+            SystemClock.sleep(4000)
+            a_find("Trakt")
+            pic("trakt-trigger")
+            ok()
+            failed("trakt")
+            backTo("trakt", "Trakt")
+            a_find("OpenSubtitles")
+            pic("opensubtitles-trigger")
+            ok()
+            failed("opensubtitles")
+            backTo("opensubtitles", "OpenSubtitles")
+            back()
+            back()
+            online()
+            SystemClock.sleep(5000)
+        }
+        /** The "..." of a title's page, and what it offers. */
+        fun more(card: Card, tag: String, what: () -> Unit) {
+            page(Page.Title(card.key), card.title)
+            SystemClock.sleep(3000)
+            pic("$tag-title")
+            expect("$tag: More is beside the other buttons", a_to("More", KEYCODE_DPAD_RIGHT, 8))
+            pic("$tag-more-selected")
+            ok()
+            SystemClock.sleep(1500)
+            pic("$tag-more-menu")
+            what()
+            backTo("$tag-more", "More")
         }
         part("title-without-versions") {
-            val one = phone { browse("films", limit = 60) }.cards.firstOrNull { phone { title(it.key) }.copies.size <= 1 }
-            if (one == null) note("every movie of the test household has versions") else {
-                page(Page.Title(one.key), one.title)
-                SystemClock.sleep(2000)
-                runCatching { goTo("More", KEYCODE_DPAD_RIGHT, 8) }.onSuccess {
-                    ok()
-                    SystemClock.sleep(1000)
-                    pic("more-menu")
-                    notSees("Versions")
-                    back()
-                }
+            var show: Card? = null
+            var one: Card? = null
+            var why = ""
+            Hands.eventually("the server is heard again", 90_000) {
+                runCatching {
+                    show = phone { browse("shows", limit = 30) }.cards.firstOrNull { phone { title(it.key) }.copies.isEmpty() }
+                    one = phone { browse("films", limit = 60) }.cards.firstOrNull { phone { title(it.key) }.copies.size == 1 }
+                }.onFailure { why = it.toString() }.isSuccess
+            }
+            note("show without versions: ${show?.title}, movie with one: ${one?.title} $why")
+            val none = show
+            if (none == null) note("the test household has no title without a version: every movie and show of it has at least one") else more(none, "no-copies") { expect("a title without versions offers none", "Version" !in Hands.words) }
+            val film = one
+            if (film == null) note("no movie of the test household has exactly one version") else more(film, "one-copy") {
+                expect("one version is not a choice", "Version details" in Hands.words && "Choose which one plays" !in Hands.words)
             }
         }
     }
@@ -2410,26 +2919,48 @@ class AsAskedTest {
     @Test
     fun n08_railAtLargeTextPrivatelyAndStreaming() = walk("L8", Settings().with(All.Look.text, Size.LARGE).with(All.Titles.shown, true)) {
         part("rail") {
-            runBlocking { e.phone.line() }
             val c = list.first { it.plain }
             e.watch(c)
-            settings(Group.PEOPLE, "Profiles and locks")
-            find("Watch privately")
+            a_settings(Group.PEOPLE)
+            a_find("Watch privately")
+            pic("watch-privately-selected")
             ok()
             holds("private") { hub.isPrivate }
-            page(Page.Home, "Home")
-            left()
-            SystemClock.sleep(1000)
-            pic("rail-open")
-            for (i in 0 until 12) {
-                down()
-                SystemClock.sleep(150)
+            SystemClock.sleep(800)
+            pic("watch-privately-on")
+            back()
+            back()
+            a_backHome()
+            SystemClock.sleep(1500)
+            pic("home-private-with-a-stream")
+            for (i in 0 until 14) {
+                if (a_onRail) break
+                left()
+                SystemClock.sleep(250)
             }
-            pic("rail-bottom")
-            note("bottom: ${Hands.ringOn}")
-            settings(Group.PEOPLE, "Profiles and locks")
-            find("Watch privately")
+            SystemClock.sleep(1200)
+            pic("rail-open")
+            for (i in 0 until 14) up()
+            SystemClock.sleep(600)
+            val seen = mutableListOf<String>()
+            for (i in 0 until 16) {
+                val on = Hands.ringOn.trim()
+                seen += on
+                pic("rail-row-${seen.size}")
+                down()
+                SystemClock.sleep(400)
+                if (Hands.ringOn.trim() == on) break
+            }
+            note("rows: ${seen.joinToString(" / ")}")
+            expect("twelve rows from the profile to the lamp: ${seen.size}", seen.size == 12)
+            expect("the last is the lamp", seen.lastOrNull().orEmpty().let { it.isNotEmpty() && !a_isRail(it) && "Private" !in it })
+            back()
+            SystemClock.sleep(800)
+            pic("back-from-rail")
+            a_settings(Group.PEOPLE)
+            a_find("Watch privately")
             ok()
+            holds("private again off") { !hub.isPrivate }
         }
     }
 

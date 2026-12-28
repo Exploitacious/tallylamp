@@ -504,10 +504,11 @@ class GuideOnTvTest {
         Hands.focusOn("Show or hide groups")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Visible groups on this TV")
-        Hands.walkTo(every.first().name)
+        val lineup = every.first { it.id == "mine" } // one with channels, unlike Favorites of somebody who has none
+        Hands.walkTo(lineup.name)
         press(KEYCODE_DPAD_CENTER)
         press(KEYCODE_BACK)
-        until("the rows are back, with the ring on one") { desk.on == On.GRID && desk.grid.channel != null && desk.group.id == every.first().id }
+        until("the rows are back, with the ring on one") { desk.on == On.GRID && desk.grid.channel != null && desk.group.id == lineup.id }
         Hands.onMain { tv.settings.choose(All.Channels.groupsOff, every.map { it.id }) }
         Hands.focusOn("Show or hide groups")
         press(KEYCODE_BACK)
