@@ -94,13 +94,19 @@ object Hands {
 
     /** Words that do not fit where they stand, as the app itself laid them out: each whole. */
     val cut: Set<String>
-        get() = onMain {
-            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
-                val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
-                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
-                laid.firstOrNull()?.takeIf { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length }?.layoutInput?.text?.text
-            }.toSet()
-        }
+        get() = laidOut { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length }
+
+    /** Words of which a line ends inside a word. */
+    val broken: Set<String>
+        get() = laidOut { t -> (0 until t.lineCount - 1).any { t.layoutInput.text[t.getLineEnd(it) - 1].let { c -> !c.isWhitespace() && c != '-' } } }
+
+    private fun laidOut(such: (androidx.compose.ui.text.TextLayoutResult) -> Boolean): Set<String> = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
+            val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+            laid.firstOrNull()?.takeIf(such)?.layoutInput?.text?.text
+        }.toSet()
+    }
 
     private fun roots(v: View): List<RootForTest> = listOfNotNull(v as? RootForTest) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } }.orEmpty())
     private fun says(n: SemanticsNode): String =

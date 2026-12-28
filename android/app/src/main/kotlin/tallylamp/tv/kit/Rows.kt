@@ -68,7 +68,7 @@ private val VALUE_MOST = 160.dp
 
 /**
  * A name, a quieter line under it, and what is chosen. The name has two lines, and the value stands at the right in two lines at most. A value that needs more, or that would leave the name no room
- * for its two lines, stands under the name instead: nothing of a name or a choice is cut off.
+ * for its two lines or its longest word, stands under the name instead: nothing of a name or a choice is cut off.
  */
 @Composable
 fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier: Modifier = Modifier, sub: String = "", subLines: Int = 2) {
@@ -91,7 +91,8 @@ fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier
         if (value.isNotEmpty()) {
             val choice = measurer.measure(value, type.value, constraints = Constraints(maxWidth = most))
             val left = wide - choice.size.width - gap.roundToPx()
-            if (choice.lineCount <= 2 && left > 0 && measurer.measure(name, type.label, constraints = Constraints(maxWidth = left)).lineCount <= 2) besides = choice.size.width
+            val words = name.split(' ').all { measurer.measure(it, type.label).size.width <= left } // two lines can also be one word in two halves
+            if (choice.lineCount <= 2 && left > 0 && words && measurer.measure(name, type.label, constraints = Constraints(maxWidth = left)).lineCount <= 2) besides = choice.size.width
         }
         val narrow = free.copy(maxWidth = if (besides > 0) wide - besides - gap.roundToPx() else wide)
         val title = names.first().measure(narrow)

@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - Fixed: a kind of movie or show that you turn off keeps its name in the list, "Action" and no longer "action".
+- Fixed in the TV app: with large text, a setting's name is no longer broken in the middle of a word ("Subscriptio n expires"). What is chosen goes under the name instead.
 - In the TV app a movie's page no longer says that it plays without a stream when the saved copy is another version than the one that would play.
 - Fixed in the TV app: what somebody takes away ("Not for me", Remove from Continue watching) is told to your server in their name also when the profile is switched before its Undo has passed. It went to the profile that came next.
 - Fixed in the TV app: digits typed into a PIN pad are no longer wiped when the message about your server goes away.
