@@ -1107,6 +1107,11 @@ data class EventCard(
     val follow: Boolean = false,
     val reminder: Boolean = false,
     val record: Boolean = false,
+    /**
+     * RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
+     * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
+     */
+    val recordState: String = "",
 )
 
 /**

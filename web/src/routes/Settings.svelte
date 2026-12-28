@@ -144,7 +144,9 @@
           {:else}<EmptyState
               small
               title="No matching settings"
-              say="Try a shorter word, such as theme, subtitles or PIN."
+              say={adult
+                ? 'Try a shorter word, such as theme, subtitles or PIN.'
+                : 'Try a shorter word, such as theme or subtitles.'}
             />{/if}
         </li>
       {/each}
@@ -351,6 +353,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
+  }
+  /* What a hit of the search brings to the top stands under the bar, not behind it. */
+  .page :global([data-found]) {
+    scroll-margin-top: calc(var(--bar) + var(--s16));
   }
   /* A button on its own keeps its own width. */
   .page :global(section > .button) {

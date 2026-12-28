@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { aborted, api, ApiError, type BrowseQuery, type CallOptions, type Shelf } from './client';
 import { data } from './resources';
-import { keepBuilt, type Resource } from './cache.svelte';
+import { keepBuilt, keepsItself, type Resource } from './cache.svelte';
 import type { Browse, Card } from './types';
 
 type Load<T> = (offset: number, limit: number, o: CallOptions) => Promise<{ total: number; items: T[] }>;
@@ -14,7 +14,7 @@ type Load<T> = (offset: number, limit: number, o: CallOptions) => Promise<{ tota
  *   <VirtualGrid total={pages.total} get={pages.get} onrange={pages.need} ... />
  *
  * Only pages that are asked for are fetched, pages scrolled past before they were sent are dropped, and a page that failed is
- * asked for again the next time it is in sight.
+ * asked for again the next time it is in sight. No resource holds them, so whoever shows them has it `hear` when they are old.
  */
 export class Pages<T> {
   total = $state(0);
@@ -22,6 +22,8 @@ export class Pages<T> {
   #pages = new SvelteMap<number, T[]>();
   #asked = new Map<number, AbortController>();
   #want = new Set<number>();
+  /** Here, but from before a change. */
+  #old = new Set<number>();
   #load: Load<T>;
   readonly size: number;
 
@@ -33,6 +35,7 @@ export class Pages<T> {
   put(offset: number, total: number, items: T[]): void {
     this.total = total;
     this.#pages.set(Math.floor(offset / this.size), items);
+    this.#old.delete(Math.floor(offset / this.size));
   }
 
   get = (i: number): T | undefined => this.#pages.get(Math.floor(i / this.size))?.[i % this.size];
@@ -42,15 +45,39 @@ export class Pages<T> {
     for (let p = Math.floor(first / this.size); p <= Math.floor(Math.max(first, last - 1) / this.size); p++)
       this.#want.add(p);
     for (const [p, stop] of this.#asked) if (!this.#want.has(p)) stop.abort();
-    for (const p of this.#want) if (!this.#pages.has(p) && !this.#asked.has(p)) void this.#fetch(p);
+    this.#ask();
   };
+
+  #ask(): void {
+    for (const p of this.#want)
+      if ((!this.#pages.has(p) || this.#old.has(p)) && !this.#asked.has(p)) void this.#fetch(p);
+  }
+
+  /** What is here is old: it stays in sight until the new answer is, so that nobody loses their place or the focus. */
+  renew(): void {
+    for (const s of this.#asked.values()) s.abort(); // asked before the change
+    this.#asked.clear();
+    for (const p of this.#pages.keys()) this.#old.add(p);
+    this.#ask();
+  }
+
+  /** Renews when `name` is invalidated, or everything is. Returns how to stop. */
+  hear(name: string): () => void {
+    return keepsItself(
+      name,
+      () => this.renew(),
+      () => this.stop(),
+    );
+  }
 
   async #fetch(p: number): Promise<void> {
     const stop = new AbortController();
     this.#asked.set(p, stop);
     try {
       const { total, items } = await this.#load(p * this.size, this.size, { signal: stop.signal });
+      if (stop.signal.aborted) return;
       this.#pages.set(p, items);
+      this.#old.delete(p);
       this.total = total;
       this.problem = undefined;
     } catch (err) {
@@ -58,13 +85,14 @@ export class Pages<T> {
       if (!(err instanceof ApiError)) throw err;
       this.problem = err;
     } finally {
-      this.#asked.delete(p);
+      // Not the one that was asked for in its place.
+      if (this.#asked.get(p) === stop) this.#asked.delete(p);
     }
   }
 
   retry(): void {
     this.problem = undefined;
-    for (const p of this.#want) if (!this.#pages.has(p) && !this.#asked.has(p)) void this.#fetch(p);
+    this.#ask();
   }
 
   stop(): void {
@@ -93,5 +121,6 @@ export function wall(shelf: Shelf, query: BrowseQuery): { pages: Pages<Card>; fi
     if (b) untrack(() => pages.put(0, b.total, b.cards));
   });
   $effect(() => () => pages.stop());
+  $effect(() => pages.hear(`browse/${shelf}/wall`));
   return { pages, first };
 }

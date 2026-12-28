@@ -19,7 +19,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { recordKey, saveProgram, toldRecording } from '../record';
+import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -84,13 +84,21 @@ class Programs {
   records(channel: string, s: number, e: number): boolean {
     return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
   }
+  /** What its mark shows and says. Just pressed, it is as asked until the server has said what it will do. */
+  recordState(channel: string, s: number, e: number): RecordState | undefined {
+    if (!this.records(channel, s, e)) return undefined;
+    const r = this.recordingOf(channel, s, e);
+    return r ? stateOfRecording(r) : 'scheduled';
+  }
   reminded(channel: string, s: number): boolean {
     const key = reminderKey(channel, s);
     return marks.reminded(key, this.#told().has(key));
   }
   /** Every mark there is, in a word: read it to be drawn again when that changes, and not when an answer brought the same ones. */
   get marks(): string {
-    const kept = [...this.#byChannel().values()].flat().map((r) => `${r.channel}@${r.start}-${r.stop}`);
+    const kept = [...this.#byChannel().values()]
+      .flat()
+      .map((r) => `${r.channel}@${r.start}-${r.stop} ${stateOfRecording(r)}`);
     return [...kept, '', ...this.#told(), '', ...this.#over.entries()].join();
   }
 

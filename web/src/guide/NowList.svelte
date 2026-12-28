@@ -22,6 +22,7 @@
     VirtualRows,
     type MenuItems,
   } from '../lib/ui';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { router } from '../router';
   import DaySheet from './DaySheet.svelte';
   import NoChannels from './NoChannels.svelte';
@@ -243,6 +244,7 @@
   {const s = $derived(shows(r, at))}
   {const p = $derived(s.p)}
   {const on = $derived(!!p && phaseOf(p, now) === 'on')}
+  {const planned = $derived(p && programs().recordState(c.key, p.s, p.e))}
   <div class="row" data-hue={p?.h ?? c.hue}>
     <button
       type="button"
@@ -268,7 +270,7 @@
           {#if p}<span class="left">{on ? left(p.e - now) : whenOf(p, now, h24)}</span>{/if}
         </span>
         <span class="t-label what">
-          {#if p && programs().records(c.key, p.s, p.e)}<span class="lamp"></span>{/if}
+          {#if planned}<RecordMark state={planned} />{/if}
           {#if p && programs().reminded(c.key, p.s)}<Icon name="bellOn" size={0.875} />{/if}
           <span class="cut">
             {p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No program information') : '\u00a0')}
@@ -391,13 +393,6 @@
   }
   .bar {
     margin: 0.0625rem 0 0.125rem;
-  }
-  .lamp {
-    flex: none;
-    width: 0.5625rem;
-    height: 0.5625rem;
-    border-radius: 50%;
-    background: var(--lamp);
   }
   .hit:active {
     background: var(--glass-2);

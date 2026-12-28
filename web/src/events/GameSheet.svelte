@@ -5,6 +5,7 @@
   import { isLive, isOver, leagueOf, type Game } from '../lib/guide/board';
   import { games, playGame } from '../lib/guide/games.svelte';
   import { recordingWords } from '../lib/record';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { Button, Icon, IconButton, Progress, Sheet } from '../lib/ui';
 
   interface Props {
@@ -21,6 +22,7 @@
   const over = $derived(!!e && isOver(e, now));
   const told = $derived(!!e && games.reminded(e));
   const records = $derived(!!e && games.records(e));
+  const planned = $derived(e && games.recordState(e));
   const sides = $derived(e ? [e.away, e.home].filter((s) => !!s) : []);
   $effect(() => {
     if (open) void data.library().warm(); // who is followed
@@ -52,10 +54,9 @@
           {[leagueOf(e), game?.parts ? `${game.parts.length} events at once` : e.note].filter(Boolean).join(', ')}
         </p>
         <!-- The buttons say what a press does; what is already set is said here. -->
-        {#if told || records}<p class="t-label" role="status">
-            {[told ? 'Reminder set' : '', records && e ? recordingWords(games.recordingOf(e), live) : '']
-              .filter(Boolean)
-              .join(', ')}
+        {#if told || planned}<p class="t-label" role="status">
+            {told ? `Reminder set${planned ? ', ' : ''}` : ''}{#if planned}<RecordMark state={planned} said />
+              {recordingWords(planned)}{/if}
           </p>{/if}
       </div>
       {#if live && e.ends}

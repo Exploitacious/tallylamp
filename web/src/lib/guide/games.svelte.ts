@@ -6,13 +6,15 @@ import { later, laterData } from '../api/later';
 import { queue } from '../api/turns';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { gameKey, toldRecording } from '../record';
+import { gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
   #over = new SvelteMap<string, boolean>();
+  /** The one a press here made, by game: of one with no time of its own, nothing else says it is its recording. */
+  #made = new SvelteMap<string, number>();
 
   follows = (e: EventCard): boolean => {
     const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
@@ -30,14 +32,23 @@ class Games {
   records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
   recordingOf(e: EventCard): Recording | undefined {
     const feeds = new Set(e.feeds.map((f) => f.channel));
-    return data
+    const made = this.#made.get(e.key);
+    const open = data
       .recordings()
-      .data?.find(
-        (r) =>
-          (r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting') &&
-          (r.card.title === e.title || feeds.has(r.channel)) &&
-          Math.abs(r.start - e.begins) < 3600,
-      );
+      .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
+    return (
+      open?.find((r) => r.id === made) ??
+      open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
+    );
+  }
+  /** What its mark shows and says: from the list of recordings, else as the games came with it. */
+  recordState(e: EventCard): RecordState | undefined {
+    const asked = this.#over.get(e.key);
+    if (asked === false) return undefined;
+    const r = this.recordingOf(e);
+    if (r) return stateOfRecording(r);
+    // Just pressed, it is as asked until the server has said what it will do.
+    return (e.recordState as RecordState | undefined) ?? (asked ? 'scheduled' : undefined);
   }
   async record(e: EventCard, on: boolean): Promise<void> {
     this.#over.set(e.key, on);
@@ -61,13 +72,18 @@ class Games {
         fromReel: start < clock.now(),
         event: e.key,
       });
+      this.#made.set(e.key, r.id);
       data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
       return r;
     });
     try {
       const r = await turn.done;
       invalidate('recordings', 'library', 'events');
-      if (r && turn.latest()) toldRecording(r, () => void this.record(e, false));
+      if (r && turn.latest()) {
+        // The list has it now: what is done with it elsewhere is to show here too.
+        if (data.recordings().peek()) this.#over.delete(e.key);
+        toldRecording(r, () => void this.record(e, false));
+      }
     } catch (err) {
       if (turn.latest()) this.#over.delete(e.key);
       notices.fail(err);

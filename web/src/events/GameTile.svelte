@@ -4,6 +4,7 @@
   import { clockTime, when } from '../lib/format/time';
   import { isLive, isOver, leagueOf, slotOf, type Game } from '../lib/guide/board';
   import { games } from '../lib/guide/games.svelte';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, type MenuItems } from '../lib/ui';
 
   /** One game on the board: who plays, and only what its place on the board does not say already. */
@@ -25,7 +26,7 @@
   const live = $derived(isLive(e, now));
   const over = $derived(isOver(e, now));
   const told = $derived(games.reminded(e));
-  const records = $derived(games.records(e));
+  const planned = $derived(games.recordState(e));
   const follow = $derived(games.follows(e));
   /** A time of day does not break before its AM or PM. */
   const together = (t: string) => t.replace(/ (?=[AP]M\b)/g, '\u00a0');
@@ -75,7 +76,7 @@
     <span class="marks">
       {#if follow}<Icon name="starOn" size={0.875} />{/if}
       {#if told}<Icon name="bellOn" size={0.875} />{/if}
-      {#if records}<span class="rec" title="Will be recorded"></span>{/if}
+      {#if planned}<RecordMark state={planned} />{/if}
       {#if !game.parts && e.feeds.length > 1}<span class="feeds">{e.feeds.length} feeds</span>{/if}
     </span>
   </span>
@@ -134,8 +135,7 @@
     gap: 0.375rem;
     text-align: right;
   }
-  .lamp,
-  .rec {
+  .lamp {
     flex: none;
     width: 0.5625rem;
     height: 0.5625rem;
@@ -148,14 +148,6 @@
     gap: 0.375rem;
     margin-top: auto;
     white-space: nowrap;
-  }
-  .rec {
-    /* A lamp in a ring: not on yet, but it will be. */
-    background: none;
-    box-shadow: inset 0 0 0 2px var(--lamp);
-  }
-  .live .rec {
-    background: var(--lamp);
   }
   @media (hover: hover) {
     .game:hover {
