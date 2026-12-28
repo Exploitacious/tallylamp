@@ -86,6 +86,7 @@ describe('what a recording keeps of a program', () => {
   const half = { s: 0, e: 5400, t: 'Porch Hour' };
   for (const [name, from, to, title, want, ofProgram] of [
     ['its own', 0, 90, 'Porch Hour', 'own'],
+    ['its own, booked by hand in small letters', 0, 90, 'porch hour', 'own'],
     ['the same hours under another name', 0, 90, 'x', 'all'],
     ['begun an hour late, asked for as the program', 60, 90, 'Porch Hour', 'own', true],
     ['the last fifteen minutes by hand, named after it', 75, 90, 'Porch Hour', 'part'],
@@ -240,6 +241,11 @@ describe('a stretch of a game', () => {
     await settle();
     expect(removed.mock.calls).toEqual([[part.id]]);
     expect(notices.items.map((n) => n.say)).toEqual(['Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.']);
+  });
+
+  it('is found by its name on a channel that is none of its feeds, however that is typed', () => {
+    has(booked(game.title.toUpperCase(), at(3), at(5), { channel: 'c:other' }));
+    expect(games.records(game)).toBe(true);
   });
 
   it('asked for the game is its own, whatever its hours', () => {

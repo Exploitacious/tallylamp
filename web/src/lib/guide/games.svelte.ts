@@ -9,7 +9,7 @@ import { player } from '../player';
 import { begun, gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
-import { cancelOf, canceledSaid, covers, partSaid, partState, type Cover } from './covers';
+import { cancelOf, canceledSaid, covers, partSaid, partState, sameName, type Cover } from './covers';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
@@ -40,7 +40,8 @@ class Games {
     return (data.recordings().data ?? []).flatMap((r) => {
       if (r.state !== 'scheduled' && r.state !== 'recording' && r.state !== 'waiting') return [];
       // Without a time only the game itself says which is its own.
-      const may = r.event === e.key || (!r.event && !!e.begins && (r.card.title === e.title || feeds.has(r.channel)));
+      const may =
+        r.event === e.key || (!r.event && !!e.begins && (sameName(r.card.title, e.title) || feeds.has(r.channel)));
       const cover = may ? covers(r, span) : undefined;
       return cover ? [{ r, cover }] : [];
     });

@@ -62,18 +62,21 @@
   /** One save after another: what is left while one is on its way goes after it, and is not dropped. */
   function save(): void {
     if (!of || !c) return;
-    const next = nameNow.trim();
-    if (!next || !numberNow) return void ((name = number = undefined), (refused = {}));
-    if (!/^\d{0,5}$/.test(numberNow)) return;
     const key = of;
     if (asked.key !== key) asked = { key };
+    // A field nobody has touched since says what was sent last. The card may still say what was there before it, and would
+    // be sent back over it.
+    const next = (name ?? asked.name ?? title).trim();
+    const digits = number ?? String(asked.number ?? c.card.number ?? '');
+    if (!next || !digits) return void ((name = number = undefined), (refused = {}));
+    if (!/^\d{0,5}$/.test(digits)) return;
     const set = {
       ...(next !== (asked.name ?? title) ? { name: next } : {}),
-      ...(Number(numberNow) !== (asked.number ?? c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
+      ...(Number(digits) !== (asked.number ?? c.card.number ?? 0) ? { number: Number(digits) } : {}),
     };
     if (set.name === undefined && set.number === undefined) {
       // Typed back to what it is: nothing is waiting to be saved anymore.
-      if (next === title && Number(numberNow) === (c.card.number ?? 0)) refused = {};
+      if (next === title && Number(digits) === (c.card.number ?? 0)) refused = {};
       return;
     }
     asked = { ...asked, ...set };

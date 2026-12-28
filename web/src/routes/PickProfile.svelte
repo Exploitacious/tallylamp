@@ -14,7 +14,7 @@
   const people = $derived(session.boot?.profiles ?? []);
   let main = $state<HTMLElement>();
   /** Large text on a phone: at display size the question's long word is broken in two. */
-  const small = innerWidth < 18 * rem();
+  const small = $derived(innerWidth < 18 * rem());
   onMount(() => {
     // One person and no PIN is no question.
     const [only] = people;

@@ -412,7 +412,16 @@ test('the small picture on a computer does not grow with the text over the page'
       await page.mouse.up();
       expect(Math.abs((await box()).width - was.width - 160), at).toBeLessThan(12);
       await page.evaluate(() => localStorage.removeItem('tl-corner'));
-      // What stands last on a page can be scrolled clear of it.
+      // What stands last on a page can be scrolled clear of it, also at a text size that was changed meanwhile.
+      if (shape.height < 900) {
+        const chrome = await page.context().newCDPSession(page);
+        await chrome.send('Page.enable');
+        const kept = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--corner'));
+        for (const text of [16, 32]) {
+          await chrome.send('Page.setFontSizes', { fontSizes: { standard: text, fixed: 13 } });
+          await expect.poll(kept, `${at}, text changed to ${text}`).toMatch(text > 16 ? /^[1-9]\d*px$/ : /^$/);
+        }
+      }
       if (shape.text) {
         await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Events' }).click();
         const tiles = page.getByRole('main').locator('button[data-item]');

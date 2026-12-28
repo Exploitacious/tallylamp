@@ -37,3 +37,28 @@ describe('a card in focus that is taken off its shelf', () => {
     void unmount(shelf);
   });
 });
+
+describe('one game that two teams somebody follows play', () => {
+  it('stands on their shelf once, and the shelf goes on taking what is new', async () => {
+    const main = document.querySelector('main')!;
+    const row: Row = {
+      id: 'teams',
+      title: 'Your teams play',
+      shape: 'event',
+      cards: ['one', 'two', 'three'].map(card),
+    };
+    const props = $state({ row, first: true });
+    const shelf = mount(CardShelf, { target: main, props });
+    flushSync();
+    const shown = () => [...main.querySelectorAll('[data-item]')].map((e) => /one|two|three/.exec(e.textContent)?.[0]);
+    props.row = { ...row, cards: [card('two'), card('one'), card('one')] };
+    flushSync();
+    await tick();
+    expect(shown()[0]).toBe('two'); // how many are drawn is a matter of layout, which there is none of here
+    props.row = { ...row, cards: [card('three'), card('one')] };
+    flushSync();
+    await tick();
+    expect(shown()[0]).toBe('three');
+    void unmount(shelf);
+  });
+});

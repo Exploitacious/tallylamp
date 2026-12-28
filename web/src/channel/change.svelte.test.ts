@@ -73,6 +73,22 @@ describe('Edit channel', () => {
     });
 });
 
+describe('Edit channel, closed before the card has been read again', () => {
+  for (const [label, value, want] of [
+    ['Name', 'Kitchen News', { name: 'Kitchen News' }],
+    ['Number', '12', { number: 12 }],
+  ] as const)
+    it(`does not send the old ${label.toLowerCase()} back over the new one`, async () => {
+      type(label, value);
+      (document.activeElement as HTMLElement).blur(); // saved, and here nobody ever answers what the card says now
+      await settle();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(KEY, want);
+      [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Done')!.click();
+      await settle();
+      expect(sent).toHaveBeenCalledOnce();
+    });
+});
+
 describe('Edit channel, when the server does not take the name', () => {
   const field = () => document.querySelector<HTMLInputElement>('input')!;
   const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === name);

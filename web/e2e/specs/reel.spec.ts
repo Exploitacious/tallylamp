@@ -92,7 +92,8 @@ test('a recording can be stopped before anything of it is here, and after', asyn
   await app.watch(news.name);
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
-  await expect(recording(app)).toBeVisible();
+  // Something of it is here: before that there is nothing to stop, and the menu, once open, stays as it was drawn.
+  await expect(app.button(/^Recording(?! options) /)).toBeVisible();
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();
   await expect(app.says(/^Saved .* of|^Nothing was recorded yet/)).toBeVisible();
