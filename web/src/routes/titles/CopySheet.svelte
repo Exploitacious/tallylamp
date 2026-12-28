@@ -230,6 +230,7 @@
   }
   section ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
     margin-inline: calc(-1 * var(--s12));
   }
@@ -316,6 +317,16 @@
   }
   .join ul {
     margin-inline: calc(-1 * var(--s12));
+  }
+  /* Large text on a phone: the button stops growing, so that the version keeps its width. */
+  @media (max-width: 18rem) {
+    li > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+    .grid > span,
+    .head > span {
+      overflow-wrap: anywhere;
+    }
   }
   @media (hover: hover) {
     .copy:hover,

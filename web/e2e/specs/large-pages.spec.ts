@@ -3,7 +3,7 @@
  * size. On every page, sheet and menu here nothing is past the edge of the window or cut by a box, no name is left a few
  * letters, no short word is broken in two, and nothing lies over something else. Each check is soft: a run names every place.
  */
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, listen, test } from '../lib/test.ts';
 import type { App } from '../lib/app.ts';
 import { bare } from '../lib/house.ts';
@@ -32,6 +32,8 @@ interface Screen {
   path: string;
   /** Presses until what is to be looked at is open. */
   open?: (page: Page) => Promise<unknown>;
+  /** What this screen alone is asked. */
+  more?: (page: Page, at: string) => Promise<unknown>;
   at?: Shape[];
 }
 
@@ -110,9 +112,12 @@ function measure(width: number): string[] {
 
   if (document.documentElement.scrollWidth > width + 1)
     out.add(`wide: ${document.documentElement.scrollWidth} px in ${width}`);
+  // A card of a row that is wider than the window is never seen whole, however far the row is turned.
+  for (const el of document.querySelectorAll('[data-nav="row"] [role=listitem]'))
+    if (el.getBoundingClientRect().width > width) out.add(`wide: a card of a row, ${called(el)}`);
   // A sheet that scrolls sideways has something wider than itself in it.
   for (const el of top?.querySelectorAll('.content') ?? [])
-    if (el.scrollWidth > el.clientWidth + 24) out.add(`wide: the sheet, ${el.scrollWidth} px in ${el.clientWidth}`);
+    if (el.scrollWidth > el.clientWidth + 2) out.add(`wide: the sheet, ${el.scrollWidth} px in ${el.clientWidth}`);
 
   const texts: (Box & { node: Node })[] = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -205,6 +210,24 @@ function measure(width: number): string[] {
   return [...out];
 }
 
+/** The words of these that stand on two lines: for the headings, which the page's own measure leaves to break. */
+const halved = (all: Locator) =>
+  all.evaluateAll((els) =>
+    els.flatMap((el) => {
+      const range = document.createRange();
+      const out: string[] = [];
+      for (const node of el.childNodes)
+        for (const m of (node.textContent ?? '').matchAll(/\S+/g)) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + m[0].length);
+          const at = [...range.getClientRects()].filter((r) => r.width);
+          if (at.length > 1 && at.at(-1)!.top - at[0]!.top > 6) out.push(m[0]);
+        }
+      return out;
+    }),
+  );
+
 /** Every screen at every one of its shapes, and every fault of each. */
 async function look(browser: Browser, app: App, mistakes: string[], screens: Screen[], shapes: Shape[]) {
   const all = [...new Set(screens.flatMap((s) => s.at ?? shapes))];
@@ -222,6 +245,7 @@ async function look(browser: Browser, app: App, mistakes: string[], screens: Scr
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);
       expect.soft(await page.evaluate(measure, shape.width), at).toEqual([]);
+      await screen.more?.(page, at);
     }
     await page.context().close();
   }
@@ -274,9 +298,9 @@ async function keep(app: App) {
       });
     await app.api('DELETE', `play/${s.id}`);
   };
-  // Minutes of it, so that the week has a long word to say.
+  // Minutes of two, so that the week has a long word to say and the history is not empty once one row is taken off it.
   await watched(film.key, 30, 40);
-  await watched(episode, 30, 4);
+  await watched(episode, 30, 40);
   await watched(channelKey(news.name), 0, 4);
   const week = await app.api<{ events: { away?: { key?: string; name: string } }[] }>('GET', 'events?when=week');
   const teams = week.events.flatMap((e) => (e.away?.key ? [e.away] : []));
@@ -291,6 +315,8 @@ async function keep(app: App) {
     fromReel: false,
   });
   await app.api('POST', 'series', { channel: long[1]!.key, title: 'Morning Table', at: '07:00', minutes: 60 });
+  // And one that runs now, which has its own card at the head of the recordings.
+  await app.api('POST', 'recordings', { channel: long[0]!.key, start: 0, stop: 0, title: 'Late Kitchen' });
   const series = await app.api<{ id: number }[]>('GET', 'series');
   return { film, show, series: series[0]!.id, long: long[0]! };
 }
@@ -325,6 +351,16 @@ test('the library keeps its names, days and buttons whole at large text', async 
           await main(page).locator('a[data-item]').first().click({ button: 'right' });
           await page.getByRole('menuitem', { name: /^Add to list/ }).click();
           await expect(sheet(page).getByRole('checkbox').first()).toBeVisible();
+        },
+        at: [PHONE],
+      },
+      {
+        name: "a channel's lists",
+        path: `channel/${channelKey(news.name)}`,
+        open: async (page) => {
+          await button(page, /^More/).click();
+          await page.getByRole('menuitem', { name: /^Add to list/ }).click();
+          await expect(sheet(page).getByRole('switch').first()).toBeVisible();
         },
         at: [PHONE],
       },
@@ -392,7 +428,12 @@ test('titles, their walls and the events keep their names whole at large text', 
         at: [PHONE],
       },
       { name: 'events', path: 'events', at: [...PHONES, DESK] },
-      { name: 'the week', path: 'events/week' },
+      {
+        name: 'the week',
+        path: 'events/week',
+        more: async (page, at) =>
+          expect.soft(await halved(main(page).locator('.board h2')), `the headings of ${at}`).toEqual([]),
+      },
       {
         name: 'a search for a team',
         path: `events/week?q=${encodeURIComponent(later.away!.name)}`,
@@ -416,11 +457,19 @@ test('every page and form of the settings keeps its words whole at large text', 
   test.setTimeout(400_000);
   // Somebody whose face asks for a PIN.
   await app.api('POST', 'profiles', { name: 'Robin', kind: 'adult', color: 'sport', pin: '2468' });
+  const films = (await app.api<{ cards: Card[] }>('GET', 'browse/films?limit=24')).cards;
+  await app.api('PUT', `taste/${longest(films).key}`, { verdict: 'more' });
+  const watching = await app.api<{ id: string }>('POST', 'play', {
+    target: { key: channelKey(news.name) },
+    caps: { mse: true, maxHeight: 1080 },
+    quality: 'auto',
+  });
+  await app.api('DELETE', `play/${watching.id}`);
   await app.api('POST', 'recordings', {
     channel: channelKey(news.name),
     start: Math.floor(Date.now() / 1000) + 3600,
     stop: Math.floor(Date.now() / 1000) + 7200,
-    title: 'Harbor Night',
+    title: 'The Extraordinarily Long Evening of the Harbor Night Society',
     fromReel: false,
   });
   const pages = [
@@ -522,6 +571,8 @@ test('the way in keeps its words whole at large text', async ({ app, browser, mi
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: "Who's watching?" })).toBeVisible();
     await whole('who is watching');
+    const question = page.getByRole('heading', { level: 1 });
+    expect.soft(await halved(question), `the question at ${shape.width}, text ${shape.text}`).toEqual([]);
     // The mark at the foot is under the names, not across them.
     const names = await page.getByRole('button', { name: 'Robin' }).boundingBox();
     const mark = await page.locator('footer').boundingBox();
@@ -548,6 +599,7 @@ bare('the first run keeps its words whole at large text', async ({ browser, serv
     await expect(tab.getByLabel('Setup token')).toBeVisible();
     await tab.evaluate(() => document.fonts.ready);
     expect.soft(await tab.evaluate(measure, shape.width), `setup at ${shape.width}`).toEqual([]);
+    expect.soft(await halved(tab.getByRole('heading', { level: 1 })), `the app's name at ${shape.width}`).toEqual([]);
     // The steps have the window's width, not a strip beside the app's name.
     const field = await tab.getByLabel('Setup token').boundingBox();
     expect.soft(field!.width, `the token's field at ${shape.width}`).toBeGreaterThan(shape.width > 1000 ? 400 : 200);
