@@ -319,6 +319,12 @@
   .facts > span {
     min-width: 0;
   }
+  /* Large text on a narrow phone: "1 hour 26 minutes left" is longer than the card is wide. */
+  @media (max-width: 19rem) {
+    .facts > .cut {
+      white-space: normal;
+    }
+  }
   .facts .rate {
     display: inline-flex;
     align-items: center;

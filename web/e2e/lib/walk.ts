@@ -616,6 +616,12 @@ async function arrows(): Promise<[string, string][]> {
   };
   const layers = () => document.querySelectorAll('dialog[open],[data-layer]').length;
   const open = layers();
+  /** What opened over the page goes, and is waited for: a second Escape while it slides away would leave the page. */
+  const shut = async () => {
+    if (layers() <= open) return;
+    await press('Escape');
+    for (let i = 0; i < 40 && layers() > open; i++) await new Promise((done) => setTimeout(done, 25));
+  };
   const start = here();
   if (!start) return [['lost', 'the first arrow finds nothing to stand on']];
   const seen = new Set<HTMLElement>([start]);
@@ -626,7 +632,7 @@ async function arrows(): Promise<[string, string][]> {
     await press('ArrowUp');
     up = here();
   }
-  if (layers() > open) await press('Escape');
+  await shut();
   if (up && !seen.has(up)) {
     seen.add(up);
     queue.unshift(up);
@@ -649,7 +655,7 @@ async function arrows(): Promise<[string, string][]> {
         continue;
       }
       // Something opened over the page: shut it and go on.
-      if (layers() > open) await press('Escape');
+      if (layers() > open) await shut();
       else if (!seen.has(now)) {
         seen.add(now);
         queue.push(now);
