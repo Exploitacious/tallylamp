@@ -322,7 +322,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         val ink = if (lit) tones.onFocus else if (faded(c)) tones.ink3 else tones.ink1
         var room = c.fullEnd - c.fullStart - 2 * pad
         // The marks stand at the end of what can be seen of it.
-        val marks = facts.marks.of(row.channel?.key ?: "", p.start, p.stop)
+        val marks = facts.marks.of(row.channel?.key ?: "", p.start, p.stop, p.title)
         if (marks != 0 && c.width > 34.dp.toPx()) {
             var end = x + c.width - gap - 7.dp.toPx()
             if (marks and Marks.REMIND != 0) {

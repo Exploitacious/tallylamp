@@ -1,5 +1,11 @@
 package tallylamp.core.browse
 
+import tallylamp.core.keep.Cancel
+import tallylamp.core.keep.Cover
+import tallylamp.core.keep.Span
+import tallylamp.core.keep.cancelOf
+import tallylamp.core.keep.covers
+import tallylamp.core.keep.span
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Recording
@@ -12,6 +18,9 @@ enum class Do {
 
     // Of a program.
     REMIND, RECORD, RECORD_ALL, TIMES, SAVE, IN_GUIDE, ABOUT,
+
+    /** Takes one booking away: the one whose id is [Entry.arg], and no other. */
+    UNRECORD,
 
     // Of a channel.
     STAR, PROGRAMS, LISTS, MOVE, VERSIONS, REMIND_AT, RECORD_AT, CHANGE, LOCK, START, HIDE,
@@ -35,13 +44,17 @@ data class May(
     val elsewhere: Boolean = false,
 )
 
-/** How things stand with a program on this TV. [kept]: it can be played from its start. [here]: it is on the glass, as it comes in. [title]: what the library has of it. */
+/**
+ * How things stand with a program on this TV. [kept]: it can be played from its start. [here]: it is on the glass, as it comes in. [title]: what the library has of it. [recording]: the one that keeps all of it;
+ * [parts]: those that keep only a stretch, where none keeps all. [says]: for the hours in their words.
+ */
 data class ProgramNow(
     val name: String, val start: Long, val stop: Long, val kept: Boolean = false, val here: Boolean = false, val told: Boolean = false, val recording: Recording? = null, val title: Card? = null,
     /** Minutes before its beginning at which somebody is told. */
     val before: Int = 5,
     /** It is on their list, or can be put there. */
     val saved: Boolean = false, val savable: Boolean = false,
+    val parts: List<Recording> = emptyList(), val says: Say = Say(),
 )
 
 /** How things stand with a channel. [starts]: the app opens on it. [hidden]: somebody looks at what is hidden. [locked]: by the house, open here or not. [moves]: it stands in a list that is sorted by hand. */
@@ -124,12 +137,15 @@ object Menus {
             if (p.kept && !past) add(Entry(Do.RESTART, "Start over"))
             if (p.kept && past) add(Entry(Do.RESTART, "Watch from beginning"))
             if (!past && !on) add(remind(p.told, p.before))
-            if (may.record) when {
+            if (may.record) {
+                val span = Span(p.start, p.stop, p.name)
+                val booked = p.recording
+                // "Record" books the whole program also while a stretch of it is booked: then both stand.
+                if (booked != null) add(unrecord(booked, span, p.says, whole = true))
                 // What is over is fetched from the archive of its channel, and stays when that lets it go.
-                past -> if (p.kept) add(Entry(Do.RECORD, "Save as a recording"))
-                p.recording != null -> add(Entry(Do.RECORD, if (p.recording.state == "recording") "Stop recording" else "Cancel recording", p.recording.clash, on = true))
-                else -> {
-                    add(Entry(Do.RECORD, "Record"))
+                else if (!past || p.kept) add(Entry(Do.RECORD, if (past) "Save as a recording" else "Record"))
+                if (booked == null) p.parts.forEach { add(unrecord(it, span, p.says, whole = false)) }
+                if (booked == null && !past) {
                     add(Entry(Do.RECORD_ALL, "Record series"))
                     add(Entry(Do.TIMES, "Record with custom times"))
                 }
@@ -146,6 +162,16 @@ object Menus {
             if (!inGuide) add(Entry(Do.IN_GUIDE, "Show in guide"))
             if (about) add(Entry(Do.ABOUT, "Program details"))
         }
+    }
+
+    /**
+     * The line that takes a booking away, bound to that very one. The program's own says what it has always said on a TV: stopped, what there is of it stays. Another one goes by its name and hours.
+     * [whole]: it keeps all of the program.
+     */
+    fun unrecord(r: Recording, p: Span, says: Say, whole: Boolean): Entry {
+        val own = covers(r, p) == Cover.OWN
+        val words = if (own) Cancel(if (r.state == "recording") "Stop recording" else "Cancel recording", r.clash) else cancelOf(r, p, says)
+        return Entry(Do.UNRECORD, words.label, words.note, on = whole, arg = "${r.id}")
     }
 
     /** The star of a channel, which is what a held OK is for more often than for anything else. [name]: of the channel, where the line stands among others that are about a program. */
@@ -199,15 +225,18 @@ object Menus {
         )
     }
 
-    /** A game on the board, which knows its feeds and its two sides. [followed]: by the key of a team. */
-    fun game(e: EventCard, m: Marked, now: Long, may: May, reminded: Boolean, records: Boolean, followed: (String) -> Boolean): List<Entry> {
+    /** A game on the board, which knows its feeds and its two sides. [followed]: by the key of a team. [booked] and [parts]: as with a program. */
+    fun game(
+        e: EventCard, m: Marked, now: Long, may: May, reminded: Boolean, booked: Recording? = null, parts: List<Recording> = emptyList(), says: Say = Say(), followed: (String) -> Boolean,
+    ): List<Entry> {
         val live = Board.isLive(e, now)
+        val records = if (!may.record) emptyList() else if (booked != null) listOf(unrecord(booked, e.span, says, whole = true))
+        else listOf(Entry(Do.RECORD, "Record")) + parts.map { unrecord(it, e.span, says, whole = false) }
         return listOfNotNull(
             if (live) Entry(Do.PLAY, "Watch") else null,
             if (!live && e.begins > now) remind(reminded) else null,
-            if (may.record) Entry(Do.RECORD, if (records) if (live) "Stop recording" else "Cancel recording" else "Record", on = records) else null,
-            if (!live) Entry(Do.ANYWAY, TRY, DARK) else null,
-        ) + (if (live) other(may) else emptyList()) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
+        ) + records + listOfNotNull(if (!live) Entry(Do.ANYWAY, TRY, DARK) else null) +
+            (if (live) other(may) else emptyList()) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
             listOfNotNull(e.away, e.home).filter { it.key.isNotEmpty() }.map { s ->
                 val on = m.has(Of.FOLLOWED, s.key, followed(s.key))
                 Entry(Do.FOLLOW, if (on) "Stop following ${s.name}" else "Follow ${s.name}", on = on, arg = s.key)
@@ -229,9 +258,9 @@ object Menus {
     }
 
     /** And one more thing beside that button, which is mostly the page about it. Null when there is none; all the rest is in the menu. */
-    fun second(c: Card, m: Marked, now: Long, may: May, first: Do?, reminded: Boolean = false): Entry? = when (c.kind) {
+    fun second(c: Card, m: Marked, now: Long, may: May, first: Do?, reminded: Boolean = false, /** [unrecord], where all of the program is booked already. */ booked: Entry? = null): Entry? = when (c.kind) {
         "channel" -> Entry(Do.PROGRAMS, SCHEDULE)
-        "program" -> if (may.record && !isPast(c, now)) Entry(Do.RECORD, "Record") else Entry(Do.PROGRAMS, SCHEDULE)
+        "program" -> if (may.record && !isPast(c, now)) booked ?: Entry(Do.RECORD, "Record") else Entry(Do.PROGRAMS, SCHEDULE)
         else -> of(c, m, now, may, reminded).firstOrNull { it.does in SECOND && it.does != first }
     }
 

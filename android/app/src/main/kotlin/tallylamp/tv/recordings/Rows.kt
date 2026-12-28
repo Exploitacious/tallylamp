@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.comesIn
+import tallylamp.core.keep.partWord
 import tallylamp.core.keep.ends
 import tallylamp.core.keep.episodeOf
 import tallylamp.core.keep.isAhead
@@ -175,11 +176,11 @@ internal fun howFar(s: Show, says: Say, now: Long): String {
 @Composable
 private fun Mark(icon: Icon, says: String, color: Color) = Drawing(icon, Modifier.semantics { contentDescription = says }, 16.dp, color)
 
-/** What is planned of something, wherever that is shown: a recording that has lost its hour has the sign of something to decide. [ink]: on something light. */
+/** What is planned of something, wherever that is shown: a recording that has lost its hour has the sign of something to decide. [ink]: on something light. [part]: it keeps only a stretch, and is never filled. */
 @Composable
-internal fun RecordMark(r: Recording, now: Long, size: Dp, ink: Color? = null) {
+internal fun RecordMark(r: Recording, now: Long, size: Dp, ink: Color? = null, part: Boolean = false) {
     val lost = r.clash.isNotEmpty() && !r.comesIn
-    Drawing(if (lost) Icon.WARN else Icon.RECORD, Modifier.semantics { contentDescription = r.word(now) }, size, ink ?: if (lost) look.tones.warn else look.tones.lamp)
+    Drawing(if (lost) Icon.WARN else if (part) Icon.RECORD_PART else Icon.RECORD, Modifier.semantics { contentDescription = if (part) r.partWord() else r.word(now) }, size, ink ?: if (lost) look.tones.warn else look.tones.lamp)
 }
 
 @Composable

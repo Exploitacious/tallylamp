@@ -1,0 +1,81 @@
+package tallylamp.core.keep
+
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.LockShut
+import tallylamp.core.wire.Recording
+import tallylamp.core.words.Say
+
+/** The same rule as internal/model/covers.go and web/src/lib/guide/covers.ts, by the same cases. */
+class CoversTest {
+    private val says = Say(zone = ZoneOffset.UTC)
+
+    /** Seconds after midnight of a day. */
+    private fun at(h: Int, m: Int) = 86_400L + h * 3600L + m * 60L
+    private val cellar = Span(at(3, 30), at(5, 0), "A Cellar")
+
+    private fun rec(from: Long, to: Long, title: String = "Last fifteen minutes", state: String = "scheduled", ofProgram: Boolean = false, since: Long = if (state == "recording") from else 0) =
+        Recording(1, Card("r:1", "recording", title), "c:a", "A", from, to, state, ofProgram = ofProgram, since = since)
+
+    @Test
+    fun `all of it is all of it but what a guide is off by`() {
+        assertEquals(Cover.OWN, covers(rec(at(3, 30), at(5, 0)), cellar))
+        assertEquals("five minutes late and five over", Cover.OWN, covers(rec(at(3, 35), at(5, 5)), cellar))
+        assertEquals("longer on both sides", Cover.ALL, covers(rec(at(1, 0), at(7, 0)), cellar))
+        assertEquals("six minutes are missing", Cover.PART, covers(rec(at(3, 36), at(5, 0)), cellar))
+        assertEquals("of a short program a tenth", Cover.PART, covers(rec(at(3, 34), at(4, 0)), Span(at(3, 30), at(4, 0), "x")))
+        assertEquals(Cover.PART, covers(rec(at(4, 45), at(5, 0)), cellar))
+        assertEquals("as much over one end as a guide is off by is its neighbor", null, covers(rec(at(4, 55), at(6, 0)), cellar))
+        assertNull(covers(rec(at(5, 0), at(6, 0)), cellar))
+    }
+
+    @Test
+    fun `what was made of the program or of the game is its own, also when it began late`() {
+        val late = rec(at(4, 30), at(5, 0), "A Cellar", ofProgram = true)
+        assertEquals(Cover.OWN, covers(late, cellar))
+        assertEquals("hours somebody chose and called after it are not", Cover.PART, covers(late.copy(ofProgram = false), cellar))
+        assertEquals(Cover.PART, covers(late, cellar.copy(title = "Another")))
+        val game = Span(at(3, 0), at(6, 0), "Comets at Vipers", "e:1")
+        assertEquals(Cover.OWN, covers(rec(at(5, 30), at(6, 30)).copy(event = "e:1"), game))
+        assertEquals("also without an hour", Cover.OWN, covers(rec(at(5, 30), at(6, 30)).copy(event = "e:1"), Span(0, 10_800, "x", "e:1")))
+    }
+
+    @Test
+    fun `a part is said with the booking and the hours of it`() {
+        val part = rec(at(4, 45), at(5, 0))
+        assertEquals("“Last fifteen minutes” will record 4:45 to 5:00 AM of this.", partSaid(part, cellar, says))
+        assertEquals("“Last fifteen minutes” is recording 4:45 to 5:00 AM of this.", partSaid(part.copy(state = "recording", since = at(4, 45)), cellar, says))
+        assertEquals("“Last fifteen minutes” is waiting to record 4:45 to 5:00 AM of this.", partSaid(part.copy(state = "recording"), cellar, says))
+        assertEquals("“Last fifteen minutes” has a recording conflict for 4:45 to 5:00 AM of this.", partSaid(part.copy(clash = "x"), cellar, says))
+        assertEquals("Another recording will record 4:45 to 5:00 AM of this.", partSaid(part.copy(card = part.card.copy(lock = LockShut)), cellar, says))
+        assertEquals("only what is of this program", "“All night” will record 4:00 to 5:00 AM of this.", partSaid(rec(at(4, 0), at(7, 0), "All night"), cellar, says))
+        assertEquals("“All night” will record 1:00 to 7:00 AM.", otherSaid(rec(at(1, 0), at(7, 0), "All night"), cellar, says))
+        assertNull(otherSaid(rec(at(3, 30), at(5, 0)), cellar, says))
+    }
+
+    @Test
+    fun `what a press takes away is named by what goes`() {
+        val part = rec(at(4, 45), at(5, 0))
+        assertEquals(Cancel("Cancel “Last fifteen minutes”", "4:45 to 5:00 AM"), cancelOf(part, cellar, says))
+        assertEquals("Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.", canceledSaid(part, cellar, says))
+        val running = part.copy(state = "recording", since = at(4, 45))
+        assertEquals("Stop and delete “Last fifteen minutes”", cancelOf(running, cellar, says).label)
+        assertEquals("Deleted “Last fifteen minutes”, 4:45 to 5:00 AM.", canceledSaid(running, cellar, says))
+        assertEquals("nothing of it has come yet", "Cancel “Last fifteen minutes”", cancelOf(part.copy(state = "recording"), cellar, says).label)
+        assertEquals("Cancel recording", cancelOf(part.copy(card = part.card.copy(lock = LockShut)), cellar, says).label)
+        val own = rec(at(3, 30), at(5, 0), "A Cellar")
+        assertEquals(Cancel("Cancel recording", ""), cancelOf(own, cellar, says))
+        assertNull(canceledSaid(own, cellar, says))
+    }
+
+    @Test
+    fun `the whole of a program is its own booking before another, and parts stand apart`() {
+        val all = listOf(rec(at(1, 0), at(7, 0), "All night").copy(id = 2), rec(at(4, 45), at(5, 0)).copy(id = 3), rec(at(3, 30), at(5, 0), "A Cellar").copy(id = 4), rec(at(3, 30), at(5, 0), state = "done").copy(id = 5))
+        assertEquals(4L, all.keepingAll("c:a", cellar)?.id)
+        assertEquals(listOf(3L), all.partsOf("c:a", cellar).map { it.id })
+        assertNull(all.keepingAll("c:b", cellar))
+    }
+}

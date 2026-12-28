@@ -430,7 +430,7 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
     val space = look.space
     val told = acts.tv.keeping.isTold(Menus.reminder(c))
     val first = Menus.first(c, marked, now, told)
-    val second = Menus.second(c, marked, now, acts.may, first.does, told)
+    val second = Menus.second(c, marked, now, acts.may, first.does, told, acts.tv.keeping.booked(c))
     Row(
         Modifier.padding(start = space.s12, end = space.gutterX).fillMaxWidth().background(look.tones.bar(c.hue).wash, RoundedCornerShape(space.tubeLarge)).padding(space.s12),
         Arrangement.spacedBy(space.s16), Alignment.CenterVertically,
@@ -446,7 +446,7 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
             }
             Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8)) {
                 Button(first.label, { if (first.does == Do.PLAY && c.kind in LIVE) press(c) else { used(); acts.does(first, c) } }, Modifier.focusName("top"), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
-                if (second != null) Button(second.label, { used(); acts.does(second, c) }, Modifier.focusName("top/2"), icon = iconOf(second), onHold = { acts.menu(c) })
+                if (second != null) Button(second.label, { used(); acts.does(second, c) }, Modifier.weight(1f, fill = false).focusName("top/2"), icon = iconOf(second), onHold = { acts.menu(c) })
             }
         }
     }

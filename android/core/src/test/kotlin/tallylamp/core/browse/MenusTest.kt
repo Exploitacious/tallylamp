@@ -100,14 +100,45 @@ class MenusTest {
         assertEquals(listOf("Remove from favorites", "Reset start screen to Home", "Show channel"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }
 
+    private fun booked(id: Long, title: String, from: Long, to: Long, state: String = "scheduled", more: (Recording) -> Recording = { it }) =
+        more(Recording(id, Card("r:$id", "recording", title), "c:a", "A", from, to, state, since = if (state == "recording") from else 0))
+
+    @Test
+    fun recordStaysWhereOnlyAStretchIsBookedAndTheStretchGoesByItsName() {
+        val says = Say(zone = java.time.ZoneOffset.UTC)
+        val program = ProgramNow("A Cellar", 3600, 9000, says = says)
+        val last = booked(7, "Last fifteen minutes", 8100, 9000)
+        val part = of(program.copy(parts = listOf(last)))
+        assertEquals("Record books the whole program", listOf("Remind me", "Record", "Cancel “Last fifteen minutes”", "Record series"), part.take(4).map { it.label })
+        assertFalse(part[1].on)
+        assertEquals(Entry(Do.UNRECORD, "Cancel “Last fifteen minutes”", says.range(8100, 9000), arg = "7"), part[2])
+        val whole = of(program.copy(recording = booked(8, "All night", 0, 20_000)))
+        assertEquals("another booking that keeps all of it", listOf("Remind me", "Cancel “All night”", "Program details"), whole.map { it.label })
+        assertEquals(Entry(Do.UNRECORD, "Cancel “All night”", says.range(0, 20_000), on = true, arg = "8"), whole[1])
+        assertEquals("and the program's own says what it always has", "Cancel recording", of(program.copy(recording = booked(9, "A Cellar", 3600, 9000)))[1].label)
+        val running = ProgramNow("A Cellar", 900, 9000, says = says, parts = listOf(booked(7, "Last fifteen minutes", 950, 1100, "recording")))
+        assertEquals(listOf("Watch", "Record", "Stop and delete “Last fifteen minutes”"), of(running).take(3).map { it.label })
+    }
+
+    @Test
+    fun aPartOfAGameIsNotTheGame() {
+        val says = Say(zone = java.time.ZoneOffset.UTC)
+        val e = EventCard("e:1", "Comets at Vipers", start = "", stop = "", hue = "sport", state = "later", begins = 5000, ends = 9000)
+        fun menu(booked: Recording? = null, parts: List<Recording> = emptyList(), may: May = May()) =
+            Menus.game(e, Marked(), now, may, reminded = false, booked = booked, parts = parts, says = says) { false }.filter { it.does == Do.RECORD || it.does == Do.UNRECORD }.map { it.label }
+        assertEquals(listOf("Record", "Cancel “The end”"), menu(parts = listOf(booked(3, "The end", 8000, 9000))))
+        assertEquals(listOf("Cancel recording"), menu(booked(4, "Comets at Vipers", 4000, 11_000) { it.copy(event = "e:1") }))
+        assertEquals("a child changes nothing", emptyList<String>(), menu(booked(4, "Comets at Vipers", 4000, 11_000), may = May(record = false)))
+    }
+
     @Test
     fun aGameHasItsFeedsAndBothSides() {
         val e = EventCard("e:1", "Gulls at Otters", Side("Otters", "t:otters"), Side("Gulls", "t:gulls"), start = "", stop = "", hue = "sport", state = "live", begins = 900, ends = 2000, feeds = listOf(Feed("c:1", "1", "Gulls broadcast"), Feed("c:2", "2", "Otters broadcast")))
-        val it = Menus.game(e, Marked(), now, May(), reminded = false, records = false) { key -> key == "t:gulls" }
+        val it = Menus.game(e, Marked(), now, May(), reminded = false) { key -> key == "t:gulls" }
         assertEquals(listOf(Do.PLAY, Do.RECORD, Do.FEED, Do.FEED, Do.FOLLOW, Do.FOLLOW), it.map { x -> x.does })
         assertEquals(listOf("Stop following Gulls", "Follow Otters"), it.takeLast(2).map { x -> x.label })
         val may = May(beside = true, elsewhere = true)
-        fun of(e: EventCard) = Menus.game(e, Marked(), now, may, reminded = false, records = false) { false }.map { x -> x.does }
+        fun of(e: EventCard) = Menus.game(e, Marked(), now, may, reminded = false) { false }.map { x -> x.does }
         assertTrue("a game that is on can stand beside another, and play in another app, as anything can", of(e).containsAll(listOf(Do.BESIDE, Do.ELSEWHERE)))
         assertTrue("one that has not begun cannot", of(e.copy(state = "soon", begins = 5000, ends = 9000)).none { x -> x == Do.BESIDE || x == Do.ELSEWHERE })
     }

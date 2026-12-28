@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a stretch booked by hand, such as the last fifteen minutes of a program, no longer passes for all of it. The guide marks it as a part and says which hours and by which booking, Record books the whole program, and what cancels a booking names what goes.
 - In the TV app a movie's page no longer says that it plays without a stream when the saved copy is another version than the one that would play.
 - Fixed in the TV app: what somebody takes away ("Not for me", Remove from Continue watching) is told to your server in their name also when the profile is switched before its Undo has passed. It went to the profile that came next.
 - Fixed in the TV app: digits typed into a PIN pad are no longer wiped when the message about your server goes away.

@@ -325,7 +325,8 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4)) {
                     if (follow) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
                     if (keeping.isTold(e.key)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
-                    keeping.of(e)?.let { RecordMark(it, now, 12.dp) }
+                    val booked = keeping.of(e)
+                    if (booked != null) RecordMark(booked, now, 12.dp) else keeping.partsOf(e).firstOrNull()?.let { RecordMark(it, now, 12.dp, part = true) }
                 }
             }
         }

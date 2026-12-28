@@ -44,6 +44,7 @@ import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.programOf
 import tallylamp.core.keep.OwnTime
+import tallylamp.core.keep.Span
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
@@ -109,8 +110,9 @@ private fun Where.isOn(c: ChannelRow) = room.glass?.let { it.channel == c.key &&
  */
 internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, about: Boolean = true): List<Entry> = Menus.program(
     ProgramNow(
-        p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop), d?.title, tv.settings.now[All.Recordings.before],
+        p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop, p.title), d?.title, tv.settings.now[All.Recordings.before],
         saved = Saved.key(c.key, p.start).let { key -> m.has(Of.LISTED, key, d?.saved == true || Saved.has(room.hub.catalogue.library.value.value, key)) }, savable = d?.savable == true || d?.saved == true,
+        parts = room.marks.parts(c.key, p.start, p.stop, p.title), says = tv.keeping.says,
     ),
     m, room.clock.now(), may.with(this, playOf(c, p)), inGuide, about,
 )
@@ -139,7 +141,8 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.PLAY -> closing { if (isOn(c)) tv.open(Page.Watching) else deeds.watch(c, group?.id, full = true, on = p) }
         Do.RESTART -> closing { deeds.replay(c, p!!, full = true) }
         Do.REMIND -> closing { Acts(tv, room.hub).remind(Marks.key(c.key, p!!.start), c.key, p.title, p.start, !e.on) }
-        Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else room.marks.recording(c.key, p.start, p.stop).let { r -> if (r != null) tv.keeping.unrecord(r) else tv.keeping.record(c.key, p.start, p.stop, p.title) } }
+        Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else tv.keeping.record(c.key, p.start, p.stop, p.title) }
+        Do.UNRECORD -> closing { tv.keeping.takes(e.arg.toLong(), Span(p!!.start, p.stop, p.title)) }
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
         Do.SAVE -> closing { Acts(tv, room.hub).save(Saved.key(c.key, p!!.start), p.title, !e.on) }
@@ -275,7 +278,16 @@ fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, Say.many(g.count, "channe
 fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
     val d = detailOf(at, c, p)
     val m = at.marked()
-    SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") { Entries(remember(d) { at.entriesOf(c, p, d, m) }, begins = true) { at.does(it, c, p, d) } }
+    SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") {
+        BookedSays(at, c, p)
+        Entries(remember(d) { at.entriesOf(c, p, d, m) }, begins = true) { at.does(it, c, p, d) }
+    }
+}
+
+/** What a program's sheet says of a booking that its buttons do not: which part of it, and by which booking. */
+@Composable
+internal fun BookedSays(at: Where, c: ChannelRow, p: Program) {
+    for (said in at.room.marks.said(c.key, p.start, p.stop, p.title, at.tv.keeping.says)) Words(Say.together(said), Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink1, lines = 5)
 }
 
 /** All programs of a channel, from any page: the days it keeps, what is on, and what is to come. It opens on what is on. */
@@ -303,7 +315,8 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
                             { at.sheet("menu") { GuideMenu(at, row, p) } },
                             after = { ink ->
                                 if (at.tv.keeping.isTold(Marks.key(c.key, p.start))) Drawing(Icon.BELL_ON, size = 14.dp, color = ink)
-                                at.room.marks.recording(c.key, p.start, p.stop)?.let { RecordMark(it, now, 14.dp, ink) }
+                                val whole = at.room.marks.recording(c.key, p.start, p.stop, p.title)
+                                if (whole != null) RecordMark(whole, now, 14.dp, ink) else at.room.marks.parts(c.key, p.start, p.stop, p.title).firstOrNull()?.let { RecordMark(it, now, 14.dp, ink, part = true) }
                             },
                         )
                     }

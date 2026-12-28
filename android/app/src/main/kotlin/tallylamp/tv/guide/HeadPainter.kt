@@ -24,6 +24,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     private val title = Texts.Kind(look.type.title, 2)
     private val times = Texts.Kind(look.type.label)
     private val facts = Texts.Kind(look.type.small)
+    private val whole = Texts.Kind(look.type.small, 3)
     private val plots = Array(3) { Texts.Kind(look.type.body, it + 1) }
     private val plotLine = look.type.body.lineHeight.toPx()
     private val star = Glyph(Icon.STAR_ON, 11.dp.toPx())
@@ -39,6 +40,19 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     private var known = ""
     private var from = ""
     private var minute = 0L
+    private var bookedOf: Any? = null
+    private var booked = ""
+    private var marked: Marks? = null
+
+    /** Which part of it is booked and by which booking, and nothing where the mark says all there is (Marks.said). Made when the program or the bookings change. */
+    private fun booked(desk: GuideDesk, c: ChannelRow, p: Program): String {
+        if (bookedOf !== p || marked !== desk.marks) {
+            bookedOf = p
+            marked = desk.marks
+            booked = Say.together(desk.marks.said(c.key, p.start, p.stop, p.title, words).joinToString(" "))
+        }
+        return booked
+    }
 
     private fun DrawScope.line(it: TextLayoutResult?, x: Float, y: Float, color: Color): Float {
         words(it, x, y, it?.size?.height?.toFloat() ?: 0f, color)
@@ -104,13 +118,13 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             }
             x += line(texts.get(p, whose, left, width), x, y + (high - lineHeight) / 2, tones.ink2)
         }
-        val marks = desk.marks.of(c.key, cell.start, cell.stop)
+        val marks = desk.marks.of(c.key, cell.start, cell.stop, p.title)
         if (marks != 0) {
             x += 14.dp.toPx()
             if (marks and Marks.RECORD != 0) {
                 with(kept) { at(marks, x, y + high / 2) }
                 x += kept.width(marks) + 6.dp.toPx()
-                val word = desk.marks.word(c.key, cell.start, cell.stop, now)
+                val word = desk.marks.word(c.key, cell.start, cell.stop, p.title, now)
                 x += line(texts.get(word, whose, word, width), x, y + (high - lineHeight) / 2, tones.ink1) + 12.dp.toPx()
             }
             if (marks and Marks.REMIND != 0) {
@@ -120,6 +134,12 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             }
         }
         y += high + 4.dp.toPx()
+        val which = booked(desk, c, p)
+        if (which.isNotEmpty()) {
+            val laid = texts.get(which, whole, which, width)
+            line(laid, 0f, y, tones.ink1)
+            y += (laid?.size?.height?.toFloat() ?: 0f) + 4.dp.toPx()
+        }
         if (known.isNotEmpty()) {
             line(texts.get(p, facts, known, width), 0f, y, tones.ink2)
             y += lineHeight + 6.dp.toPx()
@@ -149,10 +169,10 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         val cell = desk.grid.here
         val p = cell.program ?: return "${c.name}. ${if (c.shut) "Locked" else "No program information"}."
         val now = desk.now()
-        val marks = desk.marks.of(c.key, cell.start, cell.stop)
+        val marks = desk.marks.of(c.key, cell.start, cell.stop, p.title)
         return listOf(
             desk.group.name, c.name + if (c.favorite) ", favorite" else "", p.title, words.whenOf(cell.start, cell.stop, now), Say.left(cell.start, cell.stop, now), p.facts,
-            desk.marks.word(c.key, cell.start, cell.stop, now), if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
+            desk.marks.word(c.key, cell.start, cell.stop, p.title, now), booked(desk, c, p).removeSuffix("."), if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString(". ")
     }
 

@@ -148,7 +148,10 @@ class ProgramsDesk(private val desk: GuideDesk) {
         }
     }
 
-    fun says(): String = "Schedule for ${of?.name.orEmpty()}, " + (program?.let { "${it.title}, ${room.words.whenOf(it.start, it.stop, room.clock.now())}" } ?: if (days == null) "loading" else "none")
+    fun says(): String = "Schedule for ${of?.name.orEmpty()}, " + (program?.let { p ->
+        val now = room.clock.now()
+        listOf("${p.title}, ${room.words.whenOf(p.start, p.stop, now)}", of?.let { room.marks.word(it.key, p.start, p.stop, p.title, now) }.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")
+    } ?: if (days == null) "loading" else "none")
 }
 
 /** Draws them: the days above, and under them a line for each program with its time, its name and its marks. */
@@ -252,7 +255,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val s = said[p] ?: Said(words.clock(p.start), p.facts).also { said[p] = it }
         words(texts.get(p, time, s.time, 90.dp.toPx().toInt()), edge * 2, y, h, quiet)
         var end = edge + wide - 12.dp.toPx()
-        val marks = desk.marks.of(c.key, p.start, p.stop)
+        val marks = desk.marks.of(c.key, p.start, p.stop, p.title)
         if (marks and Marks.REMIND != 0) {
             end -= bell.size
             with(bell) { at(end, y + (h - size) / 2, ink) }

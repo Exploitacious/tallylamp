@@ -23,6 +23,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
+import tallylamp.core.keep.Cover
+import tallylamp.core.keep.covers
+import tallylamp.core.keep.partWord
 import tallylamp.core.keep.word
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
@@ -174,10 +177,12 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
         }
         if (ends.isNotEmpty()) Words(ends, style = type.small, color = tones.overInk2)
         if (s != null && settings[All.Banner.facts]) for (f in bannerFacts(tv, s, player)) Words(f, style = type.small, color = tones.overInk2)
-        val kept = s?.let { tv.keeping.runningOn(it.card?.key) }
+        val kept = s?.let { tv.keeping.runningOn(it.card?.key, it.program) }
         if (kept != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
-            Lamp(LampState.ON, size = 9.dp)
-            Words(kept.word(LocalNow.current), style = type.small, color = tones.overInk)
+            // A stretch of what is on is no recording of it: a ring, and words that say so.
+            val part = s.program?.let { p -> covers(kept, p.s, p.e, p.t) == Cover.PART } == true
+            Lamp(if (part) LampState.FREE else LampState.ON, size = 9.dp, ink = tones.lamp)
+            Words(if (part) kept.partWord() else kept.word(LocalNow.current), style = type.small, color = tones.overInk)
         }
     }
 }

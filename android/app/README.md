@@ -192,7 +192,10 @@ Whatever comes up by itself never takes a key that was meant for something else:
 ## Recordings and reminders
 
 What can be done about a recording, and in which words it is said, is `tv.keeping` (`recordings/Keeping.kt`), from any page: `press(channel, program)` for the record key, `record(key, start, stop, title)`, `unrecord(recording)`,
-`ownTime(OwnTime.of(card, program, says))` for the form of a time of one's own, `show(rule = …)` for a show by its rule, `remind(key, start, title)` and `remindAt(card)`. How recordings are sorted, what a child is not offered and what the
+`ownTime(OwnTime.of(card, program, says))` for the form of a time of one's own, `show(rule = …)` for a show by its rule, `remind(key, start, title)` and `remindAt(card)`.
+
+**How much of a program a recording keeps is one rule** (`core/keep/Covers.kt`, the same as the server's and the web app's): all of it, or only a part, which is never shown as all of it. No mark, menu, button or key decides that by
+itself. A line that takes a booking away is bound to that booking's id (`Menus.unrecord`, `Keeping.takes`), so a menu that was drawn earlier takes nothing that was booked since. How recordings are sorted, what a child is not offered and what the
 forms send is in `tallylamp.core.keep`, tested without a TV.
 
 **Every time of a recording is on this TV's clock**, also when the household is in another time zone. A server sentence that names a time comes with a twin that keeps the moment, which `Say.written` puts on this clock (docs/API.md, "Times in sentences").

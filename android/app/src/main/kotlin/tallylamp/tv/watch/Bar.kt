@@ -110,7 +110,7 @@ private fun TimeRows(s: TunerState) {
         val live = keys.firstOrNull()?.first == PlayKey.LIVE
         Column(Modifier.padding(top = look.space.s8)) {
             Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-                keys.forEachIndexed { i, (key, can) -> if (key == PlayKey.LIVE) LivePill(s, i == chosen, can) else Round(iconOf(key, s, desk), nameOf(key, s, desk), i == chosen, can, on = key == PlayKey.RECORD && desk.records(s.card?.key) != null) }
+                keys.forEachIndexed { i, (key, can) -> if (key == PlayKey.LIVE) LivePill(s, i == chosen, can) else Round(iconOf(key, s, desk), nameOf(key, s, desk), i == chosen, can, on = key == PlayKey.RECORD && desk.records(s) != null) }
             }
             Under(keys.getOrNull(chosen)?.first?.let { nameOf(it, s, desk) }.orEmpty(), if (chosen < 0) 0.dp else if (live && chosen == 0) PILL / 2 else (if (live) PILL - ROUND else 0.dp) + (ROUND + GAP) * chosen + ROUND / 2)
         }
@@ -163,7 +163,7 @@ private fun Under(name: String, center: Dp) = Layout(
 
 private fun iconOf(key: PlayKey, s: TunerState, desk: WatchDesk) = when (key) {
     PlayKey.PLAY -> if (s.paused || s.phase == tallylamp.core.tune.Phase.ENDED) Icon.PLAY else Icon.PAUSE
-    PlayKey.RECORD -> if (desk.records(s.card?.key) != null) Icon.STOP else Icon.RECORD
+    PlayKey.RECORD -> if (desk.records(s) != null) Icon.STOP else Icon.RECORD
     else -> key.icon
 }
 
@@ -178,7 +178,7 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
         PlayKey.BACK -> "Back ${prefs?.skipBack ?: 10} seconds"
         PlayKey.AHEAD -> "Forward ${prefs?.skipAhead ?: 30} seconds"
         PlayKey.RESTART -> "Start over"
-        PlayKey.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else "Record"
+        PlayKey.RECORD -> desk.recordSays(s)
         PlayKey.EPISODES -> "Episodes"
         PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
         PlayKey.NEXT -> "Next: ${s.session?.next?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
@@ -382,7 +382,7 @@ private fun iconOf(b: MenuButton, s: TunerState, desk: WatchDesk) = when (b) {
     MenuButton.SEARCH -> Icon.SEARCH
     MenuButton.CHANNELS -> Icon.CHANNELS
     MenuButton.FAVORITE -> if (s.card?.let(desk::isFavorite) == true) Icon.STAR_ON else Icon.STAR
-    MenuButton.RECORD -> if (desk.records(s.card?.key) != null) Icon.STOP else Icon.RECORD
+    MenuButton.RECORD -> if (desk.records(s) != null) Icon.STOP else Icon.RECORD
     MenuButton.SUBTITLES -> Icon.CAPTIONS
     MenuButton.SOUND -> Icon.AUDIO
     MenuButton.PICTURE -> Icon.SHAPE
@@ -411,7 +411,7 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
     val settings by tv.settings.state.collectAsState()
     return when (b) {
         MenuButton.FAVORITE -> if (s.card?.let(desk::isFavorite) == true) "Remove from favorites" else "Add to favorites"
-        MenuButton.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else b.label
+        MenuButton.RECORD -> desk.recordSays(s)
         MenuButton.SUBTITLES -> "${b.label}: ${subtitlesNow(player)}"
         MenuButton.SOUND -> "${b.label}: ${soundNow(tv)}"
         MenuButton.PICTURE -> "${b.label}: ${settings[All.Picture.shape, keyOf(s)].label}"

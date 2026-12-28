@@ -121,12 +121,10 @@ class ShelfTest {
     }
 
     @Test
-    fun `the button finds what is recorded of a channel and of a program`() {
+    fun `the button finds what runs on a channel`() {
         val all = listOf(rec(1, 10, state = "done"), rec(2, 20, state = "recording"), rec(3, 900, state = "scheduled"))
         assertEquals(2L, all.runningOn("c:a")!!.id)
         assertNull(all.runningOn("c:b"))
-        assertEquals(3L, all.of("c:a", 900)!!.id)
-        assertNull("over", all.of("c:a", 10))
     }
 }
 
@@ -332,11 +330,13 @@ class OwnTimeTest {
         fun game(key: String, begins: Long, ends: Long = begins + 3 * 3600) = EventCard(key = key, title = "Comets at Vipers", start = "", stop = "", feeds = listOf(Feed("c:a", "1", "")), hue = "sport", state = "later", begins = begins, ends = ends)
         val asked = rec(1, 10_000, "Comets at Vipers", "scheduled", channel = "c:z") { it.copy(event = "e:1") }
         val shown = rec(2, 10_600, "Hockey tonight", "scheduled")
-        assertEquals("its hour is not known, and the recording has one", 1L, listOf(asked).of(game("e:1", 0, 0))?.id)
-        assertEquals("of two, the one that was asked for", 1L, listOf(shown, asked).of(game("e:1", 10_000))?.id)
-        assertNull("the same sides a day later", listOf(asked).of(game("e:2", 10_000)))
-        assertEquals("a program of one of its feeds", 2L, listOf(shown).of(game("e:1", 10_000))?.id)
-        assertNull("that is over before it begins", listOf(shown).of(game("e:1", 20_000)))
-        assertNull(listOf(asked.copy(state = "done")).of(game("e:1", 10_000)))
+        assertEquals("its hour is not known, and the recording has one", 1L, listOf(asked).keepingAll(game("e:1", 0, 0))?.id)
+        assertEquals("of two, the one that was asked for", 1L, listOf(shown, asked).keepingAll(game("e:1", 10_000))?.id)
+        assertNull("the same sides a day later", listOf(asked).keepingAll(game("e:2", 10_000)))
+        assertNull("a program of one of its feeds that keeps one hour of three is not the game", listOf(shown).keepingAll(game("e:1", 10_000)))
+        assertEquals("it is a part of it", listOf(2L), listOf(shown).partsOf(game("e:1", 10_000)).map { it.id })
+        assertEquals("all of the hours is all of the game", 2L, listOf(shown).keepingAll(game("e:1", 10_600, 14_200))?.id)
+        assertNull("that is over before it begins", listOf(shown).keepingAll(game("e:1", 20_000)))
+        assertNull(listOf(asked.copy(state = "done")).keepingAll(game("e:1", 10_000)))
     }
 }

@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tallylamp.core.browse.Marked
+import tallylamp.core.keep.Cover
+import tallylamp.core.keep.Span
+import tallylamp.core.keep.cancelOf
+import tallylamp.core.keep.covers
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseEvent
@@ -777,8 +781,20 @@ class WatchDesk(private val tv: Tv) {
     private var said by mutableStateOf(Marked())
     fun isFavorite(card: Card): Boolean = said.star(hub?.lineup?.value?.get(card.key) ?: fresh[card.key] ?: card)
 
-    /** What is being recorded on this channel now. */
-    fun records(channel: String?): Recording? = tv.keeping.runningOn(channel)
+    /** What a press of the record button would stop or cancel: what keeps all of what is on here. */
+    fun records(s: TunerState): Recording? = s.card?.let { tv.keeping.target(it, s.program) }
+
+    /** What the record button says: what a press does, and of a stretch being recorded that it is one. */
+    fun recordSays(s: TunerState): String {
+        val r = records(s) ?: return if (s.card?.let { tv.keeping.partRuns(it, s.program) } == true) "Record. Part is being recorded" else "Record"
+        val p = s.program ?: return "Stop recording"
+        val span = Span(p.s, p.e, p.t)
+        return when {
+            r.state != "recording" -> if (covers(r, span) == Cover.OWN) "Cancel recording" else cancelOf(r, span, tv.keeping.says).label
+            covers(r, span) == Cover.OWN -> "Stop recording"
+            else -> "Stop recording \u201c${r.card.title}\u201d"
+        }
+    }
 
     /** The box's own picture in a corner, over whatever app is opened next. */
     private fun overApps() {

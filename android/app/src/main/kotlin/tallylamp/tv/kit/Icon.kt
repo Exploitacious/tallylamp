@@ -52,6 +52,7 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     QUALITY("M3.8 8h8.6M17 8h3.2M3.8 16H7M11.6 16h8.6M14.7 5.4v5.2M9.3 13.4v5.2"),
     CHANNELS("M3.8 6h3M10 6h10.2M3.8 12h3M10 12h10.2M3.8 18h3M10 18h10.2"),
     RECORD("M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4z", fill = "M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"),
+    RECORD_PART("M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4z"),
     CAST("M3.6 8.4V5h16.8v14h-6.2M3.6 12a7 7 0 0 1 7 7M3.6 15.8A3.2 3.2 0 0 1 6.8 19"),
     AIRPLAY("M6.4 16H3.6V5h16.8v11h-2.8M12 13.8l4.6 5.6H7.4z"),
     REEL("M7 5H3.8v14H7M17 5h3.2v14H17", fill = "M9.4 8.6h5.2v6.8H9.4z"),

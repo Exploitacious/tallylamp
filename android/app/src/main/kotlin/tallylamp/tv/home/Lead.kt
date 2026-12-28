@@ -144,11 +144,12 @@ private fun Doing(lead: Lead, live: Boolean) {
         c.kind == "event" && !live -> Menus.first(c, marked, now, told)
         else -> Entry(Do.PLAY, if (lead.action == "Resume" && rest.isNotEmpty()) "Resume, $rest" else lead.action)
     }
-    val second = Menus.second(c, marked, now, acts.may, first?.does, told)
+    val second = Menus.second(c, marked, now, acts.may, first?.does, told, tv.keeping.booked(c))
     Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
         if (first == null) LocalHub.current.onAir().value.paused.let { paused -> Button(if (paused) "Resume" else "Full screen", tv::goOn, Modifier.focusName("lead", begins = true), Weight.PRIMARY, if (paused) Icon.PLAY else Icon.FULL, onHold = { acts.menu(c) }) }
         else Button(first.label, { acts.does(first, c) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
-        if (second != null) Button(second.label, { acts.does(second, c) }, Modifier.focusName("lead/2"), icon = iconOf(second), onHold = { acts.menu(c) })
+        // The name of a booking may be long: this one takes what the others leave.
+        if (second != null) Button(second.label, { acts.does(second, c) }, Modifier.weight(1f, fill = false).focusName("lead/2"), icon = iconOf(second), onHold = { acts.menu(c) })
         IconButton(Icon.MORE, "More", { acts.menu(c) }, Modifier.focusName("lead/more"), named = false)
     }
 }

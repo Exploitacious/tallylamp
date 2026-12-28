@@ -50,7 +50,7 @@ import tallylamp.tv.look.look
 
 /** The page at the right: what is told about something fills it, with what can be done under it. */
 @Composable
-internal fun AboutPane(art: String, over: String, title: String, sub: String, facts: String, text: String, below: @Composable () -> Unit) {
+internal fun AboutPane(art: String, over: String, title: String, sub: String, facts: String, text: String, booked: @Composable () -> Unit = {}, below: @Composable () -> Unit) {
     val space = look.space
     val tones = look.tones
     var whole by remember { mutableStateOf(false) }
@@ -72,6 +72,7 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
                     text, Modifier.padding(top = space.s4), look.type.body.copy(color = tones.ink1), { if (it.hasVisualOverflow) cut = true }, TextOverflow.Ellipsis, maxLines = if (whole) 40 else if (art.isEmpty()) 10 else 5,
                 )
             }
+            booked()
             Column(Modifier.padding(top = space.s12), Arrangement.spacedBy(2.dp)) {
                 below()
                 if (cut && !whole) ListRow("Read more", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
@@ -100,6 +101,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     ).joinToString(", ")
     AboutPane(
         d?.art.orEmpty(), "${c.name}, ${words.whenOf(p.start, p.stop, now)}", p.title, p.copy(flags = 0).facts, facts, if (d == null) "" else d.desc.ifEmpty { "No description available." },
+        booked = { BookedSays(at, c, p) },
     ) {
         val on = at.room.glass?.let { it.channel == c.key && it.start == 0L } == true
         // What is on already needs no button to put it on, where the picture is all there is under this.

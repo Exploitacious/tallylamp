@@ -7,7 +7,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.keep.Cancel
+import tallylamp.core.keep.Cover
 import tallylamp.core.keep.Does
+import tallylamp.core.keep.Span
+import tallylamp.core.keep.cancelOf
+import tallylamp.core.keep.covers
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
@@ -124,10 +129,23 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
         what()
     }
     val on = p == null || p.s <= now
+    val span = p?.let { Span(it.s, it.e, it.t) }
+    // What keeps all of it is stopped or canceled here, and so is what keeps a stretch of it, each by its name: "Record" beside those books the whole program.
+    val whole = keeping.target(channel, p)
+    val booked = listOfNotNull(whole) + p?.let { keeping.marks.parts(channel.key, it.s, it.e, it.t) }.orEmpty()
     SideSheet("Record", channel.title) {
-        if (p != null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "Already ended. Saves what is still available." else if (on) "Until ${keeping.says.on(p.e, now)}, including what is in the live TV buffer" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
-        if (p != null && keeping.grown) ListRow("Record series", act { keeping.record(channel.key, p.s, p.e, p.t, everyEpisode = true) }, Modifier.focusName("record/all"), "New episodes at about this time", icon = Icon.LOOP)
-        if (on) ListRow("Next 2 hours", act { keeping.twoHours(channel, p?.t ?: channel.title) }, Modifier.focusName("record/two", begins = p == null), "Or until you stop it", icon = Icon.CLOCK)
+        if (p != null && whole == null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "Already ended. Saves what is still available." else if (on) "Until ${keeping.says.on(p.e, now)}, including what is in the live TV buffer" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
+        if (keeping.grown) booked.forEachIndexed { i, r ->
+            val words = when {
+                span == null || covers(r, span) == Cover.OWN -> Cancel(if (r.state == "recording") "Stop recording" else "Cancel recording", "")
+                // One that runs keeps what there is of it from here, as from the player of the web app.
+                r.state == "recording" -> Cancel("Stop recording \u201c${r.card.title}\u201d", keeping.says.range(r.start, r.stop))
+                else -> cancelOf(r, span, keeping.says)
+            }
+            ListRow(words.label, act { if (r.state == "recording") keeping.stops(r) else keeping.remove(listOf(r), of = span) }, Modifier.focusName("record/booked/${r.id}", begins = whole != null && i == 0), words.note, icon = if (r.state == "recording") Icon.STOP else Icon.CLOSE, subLines = 2)
+        }
+        if (p != null && keeping.grown && whole == null) ListRow("Record series", act { keeping.record(channel.key, p.s, p.e, p.t, everyEpisode = true) }, Modifier.focusName("record/all"), "New episodes at about this time", icon = Icon.LOOP)
+        if (on) ListRow("Next 2 hours", act { keeping.twoHours(channel, p?.t ?: channel.title) }, Modifier.focusName("record/two", begins = booked.isEmpty() && p == null), "Or until you stop it", icon = Icon.CLOCK)
         ListRow("Custom schedule", act { keeping.ownTime(if (p != null) tallylamp.core.keep.OwnTime.of(channel, p, keeping.says) else tallylamp.core.keep.OwnTime.empty(now, keeping.says, channel)) }, Modifier.focusName("record/own"), "Choose the day, time, and duration", icon = Icon.EDIT)
     }
 }

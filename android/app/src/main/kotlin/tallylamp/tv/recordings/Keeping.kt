@@ -13,19 +13,26 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import tallylamp.core.browse.Entry
+import tallylamp.core.browse.Menus
 import tallylamp.core.guide.Marks
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.keep.Cover
 import tallylamp.core.keep.Does
 import tallylamp.core.keep.Kept
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RecordWrite
 import tallylamp.core.keep.RuleClock
+import tallylamp.core.keep.Span
+import tallylamp.core.keep.canceledSaid
+import tallylamp.core.keep.covers
+import tallylamp.core.keep.isOpen
+import tallylamp.core.keep.keepingAll
+import tallylamp.core.keep.partsOf
 import tallylamp.core.keep.isAhead
-import tallylamp.core.keep.of
 import tallylamp.core.keep.recordHere
-import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
 import tallylamp.core.keep.ends
 import tallylamp.core.pages.Page
@@ -86,11 +93,35 @@ class Keeping(private val tv: Tv) {
     /** By program, for whoever draws a guide: what is taken away is not marked any more, though the house does not know yet. */
     val marks: Marks by derivedStateOf { Marks(all.orEmpty().filter { it.id !in gone }, told) }
 
-    /** What is being recorded on a channel now. */
-    fun runningOn(channel: String?): Recording? = channel?.let { all?.runningOn(it) }?.takeIf { it.id !in gone }
+    private val here get() = all.orEmpty().filter { it.id !in gone }
 
-    /** What is made or will be of a game, on whichever of its feeds. */
-    fun of(e: EventCard): Recording? = all?.filter { it.id !in gone }?.of(e)
+    /** What is being recorded on a channel now: the one that keeps what is on [p] before one that keeps a stretch of it. */
+    fun runningOn(channel: String?, p: Program? = null): Recording? {
+        val runs = here.filter { it.channel == channel && it.state == "recording" }
+        return runs.firstOrNull { p == null || covers(it, p.s, p.e, p.t).let { c -> c == Cover.OWN || c == Cover.ALL } } ?: runs.firstOrNull()
+    }
+
+    /**
+     * What the record key and the player's button stop or cancel: what keeps all of the program that is on, or is meant. A stretch of it is none of that, so the key records the program then. Where nobody
+     * says what is on, it is whatever runs.
+     */
+    fun target(card: Card, p: Program?): Recording? =
+        if (p == null) runningOn(card.key) else marks.recording(card.key, p.s, p.e, p.t) ?: here.firstOrNull { card.kind == "event" && it.isOpen && it.event == card.key }
+
+    /** Only a stretch of what is on is being recorded. */
+    fun partRuns(card: Card, p: Program?): Boolean = p != null && target(card, p) == null && runningOn(card.key)?.let { covers(it, p.s, p.e, p.t) == Cover.PART } == true
+
+    /** What is made or will be of a game, on whichever of its feeds: all of it, or only parts. */
+    fun of(e: EventCard): Recording? = here.keepingAll(e)
+
+    fun partsOf(e: EventCard): List<Recording> = if (of(e) != null) emptyList() else here.partsOf(e)
+
+    /** Where a program's card would have "Record" and all of it is booked already: the line that takes that away. */
+    fun booked(c: Card): Entry? {
+        if (c.kind != "program") return null
+        val r = marks.recording(c.key, c.starts, c.ends, c.title) ?: return null
+        return Menus.unrecord(r, Span(c.starts, c.ends, c.title), says, whole = true)
+    }
 
     /** By the key of the reminder: "<channel>@<start>" of a program (Menus.reminder), or that of a game. */
     fun isTold(id: String): Boolean = told.any { it.key == id }
@@ -200,10 +231,10 @@ class Keeping(private val tv: Tv) {
 
     /** The same for any program of any channel, such as the one somebody is on in the guide. */
     fun press(channel: Card, p: Program?, watched: Boolean = false) {
-        val r = if (p == null) runningOn(channel.key) else marks.recording(channel.key, p.s, p.e) ?: runningOn(channel.key)?.takeIf { p.s <= now && p.e > now }
+        val r = target(channel, p)
         when {
             !grown -> tv.notices.say("Only adults can record.")
-            r != null -> unrecord(r)
+            r != null -> unrecord(r, p?.let { Span(it.s, it.e, it.t) })
             // The picture is some seconds behind the clock, or a day: what somebody watches can be kept, also when it is over by now.
             p != null && p.e <= now && !watched -> tv.notices.say("${p.t} has ended.")
             p == null || tv.settings.now[All.Recordings.ask] -> asksWhat(channel, p)
@@ -374,8 +405,17 @@ class Keeping(private val tv: Tv) {
         }
     }
 
-    /** One that runs is asked about, and what there is of it stays; one that is still to come leaves the list, and Undo brings it back. */
-    fun unrecord(r: Recording) = if (r.state == "recording") stops(r) else remove(listOf(r))
+    /** One that runs is asked about, and what there is of it stays; one that is still to come leaves the list, and Undo brings it back. [of]: the program it was pressed on. */
+    fun unrecord(r: Recording, of: Span? = null) = if (r.state == "recording") stops(r) else remove(listOf(r), of = of)
+
+    /**
+     * A line of a menu takes away the booking it was drawn for, and no other: one that is gone by now takes nothing with it. The program's own that runs is stopped, and what there is of it stays; another
+     * booking goes by its name, "Stop and delete".
+     */
+    fun takes(id: Long, of: Span) {
+        val r = here.firstOrNull { it.id == id } ?: return
+        if (r.state == "recording" && covers(r, of) == Cover.OWN) stops(r) else remove(listOf(r), of = of)
+    }
 
     /** It asks first, because what comes after a stop is not recorded any more. */
     fun stops(r: Recording) = tv.sheets.show("stops") { StopQuestion(r, { stop(r) }) { tv.sheets.close("stops") } }
@@ -392,8 +432,8 @@ class Keeping(private val tv: Tv) {
         tv.scope.launch { if (shut.all { tv.locks.opens(LockDesk.CHANNELS, it, "This recording") }) then() }
     }
 
-    /** Leaves the screen at once, and the house six seconds later unless somebody takes it back. */
-    fun remove(which: List<Recording>, words: String? = null) = opened(which) { removes(which, words) }
+    /** Leaves the screen at once, and the house six seconds later unless somebody takes it back. [of]: the program it was pressed on, where another booking than its own is named. */
+    fun remove(which: List<Recording>, words: String? = null, of: Span? = null) = opened(which) { removes(which, words ?: of?.let { which.singleOrNull()?.let { r -> canceledSaid(r, it, says) } }) }
 
     private fun removes(which: List<Recording>, words: String?) {
         val ids = which.map { it.id }

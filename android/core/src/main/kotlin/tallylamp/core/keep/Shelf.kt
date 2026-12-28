@@ -1,7 +1,6 @@
 package tallylamp.core.keep
 
 import tallylamp.core.settings.RecordingOrder
-import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Series
@@ -170,18 +169,6 @@ fun episodeOf(r: Recording): String = r.card.sub.takeIf { it != r.channelName }.
 
 /** The recording that runs on a channel now, if there is one. */
 fun List<Recording>.runningOn(channel: String): Recording? = firstOrNull { it.channel == channel && it.state == "recording" }
-
-/** The one that is made or will be of a program. */
-fun List<Recording>.of(channel: String, start: Long): Recording? = firstOrNull { it.channel == channel && it.start == start && (it.isAhead || it.state == "recording") }
-
-/**
- * The one that is made or will be of a game. The house says which game a recording was asked for, and that is all there is to go by for a game without an hour. One that somebody made of a program, on one of the
- * feeds and at that hour, is the game's too.
- */
-fun List<Recording>.of(e: EventCard): Recording? = filter { it.isAhead || it.state == "recording" }.let { open ->
-    open.firstOrNull { it.event == e.key }
-        ?: open.firstOrNull { it.event.isEmpty() && e.begins > 0 && it.start < e.ends && it.stop > e.begins && (it.card.title == e.title || e.feeds.any { f -> f.channel == it.channel }) }
-}
 
 /** What is said beside a mark, the same wherever one stands. One that has lost its hour to another recording is promised nowhere. [stop]: when what it is of ends. */
 fun Recording.word(now: Long, stop: Long = this.stop): String = when {

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -25,6 +26,9 @@ import tallylamp.core.browse.titleKey
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.keep.otherSaid
+import tallylamp.core.keep.partSaid
+import tallylamp.core.keep.span
 import tallylamp.core.keep.word
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
@@ -47,6 +51,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.recordings.RecordingMenu
 import tallylamp.tv.look.look
@@ -172,6 +177,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.RESTART -> tv.watch(c.copy(play = (c.play ?: Target(c.key)).copy(at = 0.0)))
             Do.OPEN, Do.EPISODES -> open(c)
             Do.RECORD -> if (c.kind == "event") recordGame(c.key, c.title, c.starts, c.ends) else OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
+            Do.UNRECORD -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
             Do.REMIND -> remind(Menus.reminder(c), c.key, c.title, c.starts, !e.on)
             Do.ANYWAY -> tv.watch(c.copy(play = c.play ?: Target(c.key)))
             Do.LIST -> list(c)
@@ -197,15 +203,21 @@ class Acts(val tv: Tv, val hub: Hub) {
             val at = LocalNow.current
             val teams = catalogue.library.now()?.teams.orEmpty()
             val rec = tv.keeping.of(e)
-            val entries = remember(e, teams.size) { Menus.game(e, m, at, mayOf(Board.card(e, now)), tv.keeping.isTold(e.key), rec != null) { key -> teams.any { it.key == key } } }
+            val parts = tv.keeping.partsOf(e)
+            val entries = remember(e, teams.size) { Menus.game(e, m, at, mayOf(Board.card(e, now)), tv.keeping.isTold(e.key), rec, parts, tv.keeping.says) { key -> teams.any { it.key == key } } }
             val when_ = if (Board.isLive(e, at)) "${Say.span(at - e.begins)} in" else if (e.begins > 0) say.around(e.begins, at) else ""
             SideSheet(e.title, listOf(Board.league(e), when_, e.note, rec?.word(at).orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")) {
+                val span = e.span
+                for (said in rec?.let { listOfNotNull(otherSaid(it, span, tv.keeping.says)) } ?: parts.map { partSaid(it, span, tv.keeping.says) }) {
+                    Words(Say.together(said), Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink1, lines = 5)
+                }
                 Parts(entries) {
                     when (it.does) {
                         Do.PLAY, Do.ANYWAY -> playGame(e, among)
                         Do.FEED -> playGame(e, among, it.arg)
                         Do.REMIND -> remind(e.key, e.key, e.title, e.begins, !it.on)
-                        Do.RECORD -> if (it.on) rec?.let(tv.keeping::unrecord) else recordGame(e.key, e.title, e.begins, e.ends, e.feeds.firstOrNull()?.channel)
+                        Do.RECORD -> recordGame(e.key, e.title, e.begins, e.ends, e.feeds.firstOrNull()?.channel)
+                        Do.UNRECORD -> tv.keeping.takes(it.arg.toLong(), e.span)
                         Do.BESIDE, Do.ELSEWHERE -> does(it, Board.card(e, now))
                         Do.FOLLOW -> follow(it.arg, listOfNotNull(e.away, e.home).first { s -> s.key == it.arg }.name, !it.on)
                         else -> Unit
@@ -354,7 +366,8 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.MOVE -> Icon.GRIP
     Do.HIDE -> if (e.on) Icon.CHECK else Icon.CLOSE
     Do.FORGET, Do.FORGET_ENTRY -> Icon.CLOSE
-    Do.RECORD -> if (e.on) Icon.STOP else Icon.RECORD
+    Do.RECORD -> Icon.RECORD
+    Do.UNRECORD -> if (e.on) Icon.STOP else Icon.CLOSE
     Do.RECORD_ALL -> Icon.LOOP
     Do.TIMES -> Icon.EDIT
     Do.REMIND_AT, Do.RECORD_AT -> Icon.CLOCK
