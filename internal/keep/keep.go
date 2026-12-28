@@ -866,7 +866,7 @@ func keyOf(id int64) string { return "r:" + strconv.FormatInt(id, 10) }
 
 // sayMust is what "Record even if someone is watching" does: the same words as beside the switch in both apps (web
 // mustSays, TV MUST_ABOUT), which TestTheThreePlacesSayWhatPriorityDoes holds them to.
-const sayMust = "Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording."
+const sayMust = "Stops what viewers in Tallylamp are watching; they may be asked first and can then skip the recording. Another TV app is stopped only if an adult chooses Start recording."
 
 // ifBusy is what happens when somebody has the line at that hour, told in advance.
 func (k *Keeper) ifBusy(r Rec) string {

@@ -36,7 +36,7 @@ export const keepSaid = (now: number) => keepFor(now, true).find((o) => o.value 
  * a grown-up is, and without a yes it is left alone.
  */
 export const mustSays =
-  'Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording.';
+  'Stops what viewers in Tallylamp are watching; they may be asked first and can then skip the recording. Another TV app is stopped only if an adult chooses Start recording.';
 
 /**
  * The size of subtitles, in percent of the normal one: one stepper in Settings and in the player, with the steps of the TV app

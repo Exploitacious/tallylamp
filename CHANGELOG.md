@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The note under "Record even if someone is watching" says in plain words what happens, in both apps: someone watching may be asked first and can then skip the recording.
 - Fixed: a booking of a program's very hours under another name, such as "Movie night" booked by hand, is no longer taken for the program's own recording. What cancels it names it, with its hours.
 - Fixed in the TV app: what the guide says about a part booking stays above the hours of the grid, also under a long program name, at large text and with the preview off.
 - Fixed in the TV app: a game's menu on Home and in search now knows what is booked of it. A game that is booked already offers to cancel it instead of "Record" again, and a stretch booked by hand is named there with its hours.

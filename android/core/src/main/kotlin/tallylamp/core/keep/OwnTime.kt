@@ -88,7 +88,7 @@ data class OwnTime(
         const val LONGEST = 12 * 60
 
         /** "Record even if someone is watching", beside every switch and line that says it: the web app and the server have the same words (internal/keep, sayMust). */
-        const val MUST_ABOUT = "Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording."
+        const val MUST_ABOUT = "Stops what viewers in Tallylamp are watching; they may be asked first and can then skip the recording. Another TV app is stopped only if an adult chooses Start recording."
 
         /** Steps of five minutes, from the next one on. */
         fun empty(now: Long, says: Say, channel: Card? = null): OwnTime {
