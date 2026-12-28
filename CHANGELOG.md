@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: with every channel group switched off, the guide says so and offers "Show or hide groups", instead of standing there with nothing selected.
+- Fixed in the TV app: the menu at the side no longer leaves the channel groups' numbers sticking out beside it.
 - Fixed in the TV app: a look at the channel groups no longer leaves the guide half an hour earlier than it was.
 - Fixed in the TV app: choosing the time under "Remember PIN for" that is already set no longer asks for a PIN.
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.

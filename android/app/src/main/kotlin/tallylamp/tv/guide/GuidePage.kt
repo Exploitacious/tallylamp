@@ -3,8 +3,10 @@ package tallylamp.tv.guide
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,9 +52,12 @@ import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.frame.onAir
+import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.goSoon
 import tallylamp.tv.watch.Digits
 import tallylamp.tv.watch.LineQuestion
 
@@ -122,7 +127,7 @@ private fun Guide(desk: GuideDesk) {
         Box(
             Modifier.offset(left, top).fillMaxWidth().padding(end = left + space.gutterX + if (window) space.pictureWidth + space.s24 else 0.dp).height(head)
                 // Under the menu there would be ends of words.
-                .graphicsLayer { alpha = if (desk.on == On.MENU) 0f else 1f }.drawn(desk.head, { heads.says(desk) }) {
+                .graphicsLayer { alpha = if (desk.on == On.MENU || desk.bare) 0f else 1f }.drawn(desk.head, { heads.says(desk) }) {
                     with(heads) { paint(desk) }
                     texts.owes
                 },
@@ -133,11 +138,12 @@ private fun Guide(desk: GuideDesk) {
         val rows = settings[All.Guide.rows]
         val painter = remember(texts, words, settings) { GridPainter(drawn, settings, density, words, texts, desk.room.logos()) }
         // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
-        val aside = desk.on == On.GROUPS || desk.on == On.MENU
+        val aside = (desk.on == On.GROUPS || desk.on == On.MENU) && !desk.bare
         SideEffect { desk.narrows(aside) }
         val groupsAt = left - 4.dp
         val gridAt = if (aside) groupsAt + GROUPS_WIDE + 6.dp else left
-        Box(
+        // With every group switched off the rows of the last one would stand there under no name.
+        if (!desk.bare) Box(
             Modifier.fillMaxSize().padding(start = gridAt, end = space.gutterX, top = gridTop, bottom = space.gutterY).graphicsLayer().drawn(desk.cells, { gridSays(desk) }) { millis ->
                 painter.size(desk.grid, size, rows)
                 val fast = desk.fast
@@ -148,7 +154,7 @@ private fun Guide(desk: GuideDesk) {
             },
         )
         Nothing(desk, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
-        if (aside) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(groupsAt, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
+        if (aside) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(groupsAt, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp).underTheMenu(desk))
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
         // Over the picture the page that shows it has these already.
@@ -165,9 +171,30 @@ private fun Guide(desk: GuideDesk) {
 /** A group with nothing in it, or a guide that does not come: one sentence, which says what to do where something can be done. */
 @Composable
 internal fun Nothing(desk: GuideDesk, modifier: Modifier = Modifier) {
+    if (desk.bare) return AllHidden(desk, modifier)
     val say = desk.empty ?: return
     Words(say, modifier.width(420.dp), color = look.tones.ink2, lines = 3, align = TextAlign.Center)
 }
+
+/** The groups are wider than the menu that comes over them, and would stick out beside it as a column of loose numbers. */
+internal fun Modifier.underTheMenu(desk: GuideDesk) = graphicsLayer { alpha = if (desk.on == On.MENU) 0f else 1f }
+
+/** Every group is switched off: the one thing to do about it, under the ring. Left opens the menu, as it does beside the groups. */
+@Composable
+private fun AllHidden(desk: GuideDesk, modifier: Modifier) {
+    val memory = LocalFocusMemory.current
+    if (desk.on == On.BARE && !desk.tv.sheets.any) LaunchedEffect(Unit) { memory?.goSoon(BARE) }
+    Column(modifier.width(420.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
+        Words("All channel groups are hidden.", color = look.tones.ink2, lines = 2, align = TextAlign.Center)
+        Button(SHOW_GROUPS, { desk.sheet("groups") { GroupsSheet(desk) } }, Modifier.focusName(BARE, begins = true).onPreviewKeyEvent { e ->
+            if (e.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyDown) desk.menuAside()
+            true
+        })
+    }
+}
+
+private const val BARE = "bare"
 
 /** Laid out again only this often in one frame while a key is held, so that no frame waits for words nobody can read yet. */
 internal const val FEW = 24
@@ -183,7 +210,7 @@ private fun Window(desk: GuideDesk, modifier: Modifier) {
     val s by LocalHub.current.onAir()
     if (s.card != null && s.phase != Phase.IDLE) return SmallPicture(modifier)
     val shape = RoundedCornerShape(look.space.tubeLarge)
-    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null) Words("Press OK to watch", color = look.tones.ink3) }
+    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null && !desk.bare) Words("Press OK to watch", color = look.tones.ink3) }
 }
 
 @Composable

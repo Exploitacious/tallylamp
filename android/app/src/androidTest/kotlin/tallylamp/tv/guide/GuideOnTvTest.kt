@@ -484,6 +484,32 @@ class GuideOnTvTest {
     }
 
     @Test
+    fun whoeverSwitchesEveryGroupOffIsOfferedThemBack() {
+        e.begin()
+        e.guide()
+        until("the groups") { desk.groups.isNotEmpty() }
+        val every = Hands.onMain { e.room.every }
+        Hands.onMain { tv.settings.choose(All.Channels.groupsOff, every.map { it.id }) }
+        Hands.sees("All channel groups are hidden")
+        Hands.focusOn("Show or hide groups")
+        Hands.picture("guide-24-every-group-off")
+        press(KEYCODE_DPAD_LEFT)
+        until("Left opens the menu") { desk.on == On.MENU }
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("Show or hide groups")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Visible groups on this TV")
+        Hands.walkTo(every.first().name)
+        press(KEYCODE_DPAD_CENTER)
+        press(KEYCODE_BACK)
+        until("the rows are back, with the ring on one") { desk.on == On.GRID && desk.grid.channel != null && desk.group.id == every.first().id }
+        Hands.onMain { tv.settings.choose(All.Channels.groupsOff, every.map { it.id }) }
+        Hands.focusOn("Show or hide groups")
+        press(KEYCODE_BACK)
+        until("Back leaves the guide") { tv.pages.top != Page.Guide }
+    }
+
+    @Test
     fun keysThatWereGivenSomethingElse() {
         e.begin(Settings().let { it.with(it.keys.with(Place.GUIDE, Key.BLUE, Press.SHORT, Action.GROUP_NEXT)!!.with(Place.GUIDE, Key.YELLOW, Press.SHORT, Action.GROUP_BEFORE)!!) })
         e.guide()

@@ -53,7 +53,8 @@ import tallylamp.tv.change.ManySheet
 import tallylamp.tv.kit.Notices
 
 /** What the keys work on in the guide. */
-enum class On { GRID, GROUPS, PROGRAMS, MENU, NOTICE }
+/** [BARE]: every group is switched off, so there is no row and no group for the ring, and it is on the button that brings them back. */
+enum class On { GRID, GROUPS, PROGRAMS, MENU, NOTICE, BARE }
 
 /** How the guide is there: as a page with the picture in its window, over the whole picture, or as a list of channels with what is on, over the picture. */
 enum class Form { PAGE, OVER, LIST }
@@ -281,8 +282,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         On.GRID, On.NOTICE -> if (form == Form.LIST) Place.CHANNELS else Place.GUIDE
         On.PROGRAMS -> Place.CHANNELS
         On.GROUPS -> Place.GROUPS
-        On.MENU -> null
+        On.MENU, On.BARE -> null
     }
+
+    /** There are groups, and none of them is shown: said by the page, which offers them back. */
+    internal val bare get() = groups.isEmpty() && room.every.isNotEmpty()
 
     fun take(run: KeyOutcome.Run): Boolean {
         touched(run.repeat)
@@ -466,6 +470,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     /** One thing at a time: a tick mode, the groups, another time, and then the picture. */
     fun back() {
         when {
+            on == On.BARE -> if (over) leave() else tv.back()
             carries != null -> carries = null.also { column.again() }
             on == On.PROGRAMS -> fromPrograms()
             // With nothing in the group there is no grid to go back to from the groups, and Back leads on from the guide.
@@ -485,7 +490,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     /** The groups as they are now. One that somebody is on keeps its place under them when others come or go. */
     fun groups(now: List<Scope>) {
-        if (now == groups) return
+        if (now == groups) return standsBare()
         val at = groups.getOrNull(roll.index)?.id
         groups = now
         roll.size(now.size, roll.full)
@@ -494,6 +499,23 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         now.firstOrNull { it.id == group.id }?.let { if (it != group) group = it }
         column.again()
         head.again()
+        standsBare()
+    }
+
+    /** Into the bare state when the last group goes, and out of it, onto the first of them, when one comes back. */
+    private fun standsBare() {
+        if (bare) {
+            if (on == On.BARE || on == On.MENU || editing != null) return
+            preview?.cancel()
+            carries = null
+            on = On.BARE
+        } else if (on == On.BARE) {
+            val to = groups.firstOrNull() ?: return
+            on = On.GRID
+            if (groups.none { it.id == group.id }) choose(to)
+            ringLeaves()
+        } else return
+        again()
     }
 
     /** The ring is on another group than the one that is shown, which follows in a moment. */
@@ -528,12 +550,12 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         if (empty != null) ahead?.let(::choose) // what is shown has no row to go to
         preview?.cancel()
         carries = null
-        on = On.GRID
+        on = if (bare) On.BARE else On.GRID
         ringLeaves()
         again()
     }
 
-    private fun menuAside() {
+    internal fun menuAside() {
         on = On.MENU
         again()
     }
@@ -551,7 +573,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun fromMenu() {
         if (on != On.MENU) return
         touched()
-        on = On.GROUPS
+        on = if (bare) On.BARE else On.GROUPS
         column.again()
     }
 
