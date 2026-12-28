@@ -104,7 +104,12 @@ private fun TheList() {
     // A protected recording is not taken off a list: it stays or goes on the page of recordings, so it is not among what can be chosen.
     val takes = rows.filter { it.id != PROTECTED }
     val picks = ticked?.let { had -> had intersect takes.flatMap { it.cards }.map { it.id }.toSet() }
-    BackHandler(ticked != null && !tv.sheets.any) { ticked = null }
+    /** Choosing is over. The buttons over the list change with that, and a ring that was on one of them goes back to the one that began it, not to whatever now stands in its place. */
+    fun chosen() {
+        ticked = null
+        if (memory?.last?.startsWith("door/") == true) memory.instead("door/2")
+    }
+    BackHandler(ticked != null && !tv.sheets.any) { chosen() }
     val doors = StackRow("doors", "door/0") {
         LazyRow(
             Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() },
@@ -116,9 +121,9 @@ private fun TheList() {
                 if (takes.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${takes[0].id}/${takes[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
                 if (rows.any { it.id in KINDS }) item { Button("Clear", { emptiesWhat(acts, rows) }, Modifier.focusName("door/3"), icon = Icon.TRASH) }
             } else {
-                item { Button(if (picks.isEmpty()) "Nothing selected" else "Remove ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); ticked = null }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
+                item { Button(if (picks.isEmpty()) "Nothing selected" else "Remove ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); chosen() }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
                 item { Button("Select all", { ticked = takes.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
-                item { Button("Done", { ticked = null }, Modifier.focusName("door/2")) }
+                item { Button("Done", { chosen() }, Modifier.focusName("door/2")) }
             }
         }
     }

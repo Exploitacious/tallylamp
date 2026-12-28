@@ -28,6 +28,9 @@ class SayTest {
         assertEquals("8:00 to 9:30 PM", say.range(at(20), at(21, 30)))
         assertEquals("11:00 AM to 1:00 PM", say.range(at(11), at(13)))
         assertEquals("20:00 to 21:30", Say(h24 = true, zone = ROOM).range(at(20), at(21, 30)))
+        // Something that was over within its minute has one time, and not the same one twice.
+        assertEquals("4:18 AM", say.range(at(4, 18), at(4, 18) + 40))
+        assertEquals("4:18 to 4:19 AM", say.range(at(4, 18) + 40, at(4, 19) + 5))
         assertEquals("8:00:07 PM", say.exact(at(20) + 7))
         assertEquals("20:00:07", Say(h24 = true, zone = ROOM).exact(at(20) + 7))
         assertEquals("7:30 AM", say.ofDay(7 * 60 + 30))

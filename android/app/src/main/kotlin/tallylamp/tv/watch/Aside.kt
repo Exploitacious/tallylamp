@@ -62,7 +62,8 @@ internal fun BoxScope.Digits(s: TunerState) {
             ) {
                 Plate(c.title, c.logo, c.plate, c.hue, 48.dp)
                 Column(Modifier.weight(1f)) {
-                    Words(c.title, style = look.type.label, color = if (i == 0) tones.onFocus else tones.overInk)
+                    // Two lines: channels of one family differ at the end of their names.
+                    Words(c.title, style = look.type.label, color = if (i == 0) tones.onFocus else tones.overInk, lines = 2)
                     c.on?.let { Words(it.title, style = look.type.small, color = if (i == 0) tones.onFocus else tones.overInk2) }
                 }
                 Words("${c.number}", style = look.type.label, color = if (i == 0) tones.onFocus else tones.overInk2)

@@ -142,7 +142,7 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
         }
         run {
             ListRow("Lock", { tallylamp.tv.settings.needsPin(desk.tv) { sure("Lock #?", "A PIN is needed on every device except an adult's own.", "Lock") { set(ChannelChange(locked = true)) { "${count(it)} locked." } } } }, Modifier.focusName("lock", begins = true), icon = Icon.LOCK)
-            ListRow("Remove locks for everyone", { sure("Unlock # for everyone?", "Anyone can watch them, on every device.", "Remove locks") { set(ChannelChange(locked = false)) { "${count(it)} unlocked for everyone." } } }, Modifier.focusName("unlock"), icon = Icon.LOCK)
+            ListRow("Remove locks for everyone", { sure("Unlock # for everyone?", "Anyone can watch them, on every device.", "Remove locks") { set(ChannelChange(locked = false)) { "${count(it)} unlocked for everyone." } } }, Modifier.focusName("unlock"), icon = Icon.UNLOCK)
         }
         ListRow("Hide", { sure("Hide #?", "They are removed from your lists on all devices. Search still finds them.", "Hide") { set(ChannelChange(hidden = true)) { "${count(it)} hidden." } } }, Modifier.focusName("hide"), icon = Icon.CLOSE)
         ListRow("Unhide", { sure("Unhide #?", "The hidden channels among them come back.", "Unhide") { set(ChannelChange(hidden = false)) { "${count(it)} unhidden." } } }, Modifier.focusName("show"), icon = Icon.CHECK)

@@ -71,6 +71,7 @@ import tallylamp.tv.kit.Tabs
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.widest
 import tallylamp.tv.look.look
 
 internal const val IDENTIFY = "Identify button"
@@ -166,7 +167,8 @@ private fun KeyRow(key: Key, place: Place, map: KeyMap, onLook: () -> Unit, onPr
             Words(key.label, Modifier.width(96.dp), look.type.label, ink, lines = 2)
             Does(map.action(place, key, Press.SHORT), key, Modifier.weight(1f), ink)
             Does(map.action(place, key, Press.HOLD), key, Modifier.weight(1f), quiet, held = true)
-            Words(if (map.isChanged(place, key)) "Changed" else "", Modifier.width(60.dp), look.type.small, quiet)
+            // One width for every row, so that the columns stand in line, and wide enough for the word with large text.
+            Words(if (map.isChanged(place, key)) "Changed" else "", Modifier.width(maxOf(60.dp, widest(look.type.small, listOf("Changed")))), look.type.small, quiet)
         }
     }
 }

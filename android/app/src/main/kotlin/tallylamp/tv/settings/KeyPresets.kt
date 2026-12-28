@@ -13,6 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keys.KeyChange
 import tallylamp.core.settings.Holds
@@ -25,6 +28,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.widest
 import tallylamp.tv.look.look
 
 /** All keys at once, one press for each way to have them. What would change is shown first, and nothing has changed before somebody says yes to it. */
@@ -45,14 +49,12 @@ private const val SHOWN = 12
 private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
     val space = look.space
     val changes = to.changes(from)
-    Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
-        Column(Modifier.width(780.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24), Arrangement.spacedBy(space.s12)) {
+    Box(Modifier.fillMaxSize().background(look.tones.veil).padding(vertical = space.s8), Alignment.Center) {
+        Column(Modifier.width(860.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24), Arrangement.spacedBy(space.s12)) {
             Words(to.label, style = look.type.title)
             if (to.makesArrowsWait(from)) Words("Up and Down get a long press. A short press then happens as you let go, a moment later than now, and a long press on them no longer runs through the channels.", color = look.tones.ink2, lines = 4)
-            Column {
-                changes.take(SHOWN).forEachIndexed { i, c -> Change(c, c.place != changes.getOrNull(i - 1)?.place) }
-                if (changes.size > SHOWN) Words("And ${changes.size - SHOWN} more", Modifier.padding(top = space.s4), look.type.small, look.tones.ink3)
-            }
+            // What is left when the title and the buttons have their room: with large text or margins that is fewer lines, and the buttons stay on the screen.
+            Changes(changes, maxOf(72.dp, widest(look.type.small, changes.map { it.place.label }.distinct())), Modifier.weight(1f, fill = false))
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                 Button("Change buttons", {
                     tv.sheets.close("preset")
@@ -67,11 +69,34 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
     }
 }
 
-/** [first] of its place, which is named once. */
+/** As many of [all] as there is room for, at most [SHOWN], and under them how many more there are. */
 @Composable
-private fun Change(c: KeyChange, first: Boolean) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.spacedBy(look.space.s12)) {
-    Words(if (first) c.place.label else "", Modifier.width(72.dp), look.type.small, look.tones.ink3)
-    Words(c.key.label + if (c.press == Press.HOLD) ", ${LONG.lowercase()}" else "", Modifier.width(150.dp), look.type.small, lines = 2)
+private fun Changes(all: List<KeyChange>, places: Dp, modifier: Modifier) = SubcomposeLayout(modifier) { within ->
+    val free = Constraints(maxWidth = within.maxWidth)
+    val rows = all.take(SHOWN).mapIndexed { i, c -> subcompose(i) { Change(c, c.place != all.getOrNull(i - 1)?.place, places) }.first().measure(free) }
+    fun more(n: Int) = if (n == 0) null else subcompose("more/$n") { Words("And $n more", Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3) }.first().measure(free)
+    var n = rows.size
+    var tail = more(all.size - n)
+    fun height() = rows.take(n).sumOf { it.height } + (tail?.height ?: 0)
+    while (n > 0 && height() > within.maxHeight) {
+        n--
+        tail = more(all.size - n)
+    }
+    layout(within.maxWidth, height()) {
+        var y = 0
+        for (row in rows.take(n)) {
+            row.place(0, y)
+            y += row.height
+        }
+        tail?.place(0, y)
+    }
+}
+
+/** [first] of its place, which is named once. [places]: how wide the names of the places are. */
+@Composable
+private fun Change(c: KeyChange, first: Boolean, places: Dp) = Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), Arrangement.spacedBy(look.space.s12)) {
+    Words(if (first) c.place.label else "", Modifier.width(places), look.type.small, look.tones.ink3)
+    Words(c.key.label + if (c.press == Press.HOLD) ", ${LONG.lowercase()}" else "", Modifier.width(190.dp), look.type.small, lines = 2)
     Words(c.becomes?.label ?: if (c.press == Press.HOLD) SAME else "Nothing", Modifier.weight(1f), look.type.label, lines = 2)
-    Words("Before: ${(c.was?.label ?: "nothing").replaceFirstChar { it.lowercase() }}", Modifier.width(190.dp), look.type.small, look.tones.ink2, lines = 2)
+    Words("Before: ${(c.was?.label ?: "nothing").replaceFirstChar { it.lowercase() }}", Modifier.width(230.dp), look.type.small, look.tones.ink2, lines = 2)
 }

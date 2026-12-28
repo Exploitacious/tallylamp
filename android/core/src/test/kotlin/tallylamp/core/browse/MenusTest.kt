@@ -150,6 +150,8 @@ class MenusTest {
         fun left(v: HistoryView) = all.filter { v.has(it, at(20, 1), say) }.map { it.id }
         assertEquals("what is on now is no past", listOf(2L, 3L, 4L), left(HistoryView(withoutNow = true)))
         assertEquals(listOf(2L, 4L), left(HistoryView(kind = "film")))
+        assertEquals(listOf(3L), left(HistoryView(kind = "show")))
+        assertEquals("the channels alone", listOf(1L), left(HistoryView(kind = "channel")))
         assertEquals(listOf(1L, 2L, 3L), left(HistoryView(days = 7)))
         assertTrue("older ones are not asked for", HistoryView(days = 7).ends(all, at(20, 1), say))
     }

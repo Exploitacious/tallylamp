@@ -209,7 +209,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     if (grown && !personal) {
         add(Doing("shift", Menus.SHIFT_TIMES, Icon.CLOCK, Menus.SHIFT_WHY) { at.sheet("shift") { ShiftGroupSheet(at, g) } })
         val locked = g.lock.isNotEmpty()
-        if (!own) add(Doing("lock", if (locked) "Remove group lock for everyone" else "Lock this group", Icon.LOCK, if (locked) "" else Menus.LOCK_HOLDS) { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
+        if (!own) add(Doing("lock", if (locked) "Remove group lock for everyone" else "Lock this group", if (locked) Icon.UNLOCK else Icon.LOCK, if (locked) "" else Menus.LOCK_HOLDS) { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
     }
     if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
     else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g) } })

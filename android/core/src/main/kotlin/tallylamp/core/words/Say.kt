@@ -51,10 +51,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** "8 PM", "8:30 PM": over a column, where the full hour needs no zeros. */
     fun hour(t: Long): String = clock(t).let { if (h24) it else it.replace(":00", "") }
 
-    /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. */
+    /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. What began and ended within one minute has one time. */
     fun range(from: Long, to: Long): String {
         val a = clock(from)
         val b = clock(to)
+        if (a == b && to - from < 60) return a
         return if (!h24 && a.takeLast(2) == b.takeLast(2)) "${a.dropLast(3)} to $b" else "$a to $b"
     }
 
@@ -101,8 +102,7 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /**
      * The hours of a recording: "8:00 to 9:30 PM", and over midnight with the day it ends on, "11:15 PM to 12:15 AM Wed". One that ends as the day does says nothing more.
      */
-    // One that was stopped within the minute it began has one time, not "7:47 to 7:47".
-    fun times(start: Long, stop: Long): String = if (stop - start < 60 && clock(start) == clock(stop)) clock(start) else range(start, stop).let { if (date(start) == date(stop - 1)) it else "$it ${named(date(stop).dayOfWeek).take(3)}" }
+    fun times(start: Long, stop: Long): String = range(start, stop).let { if (date(start) == date(stop - 1)) it else "$it ${named(date(stop).dayOfWeek).take(3)}" }
 
     /** "8:00 to 9:00 PM", with the day in front when it is not today. */
     fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") times(start, stop) else "$it, ${times(start, stop)}" }

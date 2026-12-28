@@ -68,6 +68,8 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     IN_HOUSE("M3.6 11.4 12 4l8.4 7.4M6 9.4v10.4h12V9.4M8.8 13.8l2.4 2.4 4.2-4.6"),
     FETCH("M12 3.8v10.6M7.4 10.2l4.6 4.6 4.6-4.6M4.6 19.4h14.8"),
     LOCK("M5.8 11h12.4v9H5.8zM8.4 11V8a3.6 3.6 0 0 1 7.2 0v3"),
+    /** The same with its shackle open. */
+    UNLOCK("M5.8 11h12.4v9H5.8zM8.4 11V7a3.6 3.6 0 0 1 7.1-.9"),
 
     /** A closed eye: what is watched goes into no history. The web app says it in words alone, so this one is drawn here. */
     PRIVATE("M3.6 10.4C6 13.4 8.8 14.9 12 14.9s6-1.5 8.4-4.5M5.6 12.7l-1.8 2.5M9.4 14.6l-.8 2.9M14.6 14.6l.8 2.9M18.4 12.7l1.8 2.5"),

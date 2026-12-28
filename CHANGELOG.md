@@ -45,6 +45,25 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: a channel that takes long to come no longer covers open player controls with its loading card, where the next OK pressed a button nobody could see.
 - Fixed in the TV app: subtitles keep their chosen size above the banner and the player controls, instead of shrinking with the room that is left.
 - Fixed in the TV app: a child is no longer offered to change the player controls, which only an adult can.
+- Fixed in the TV app: after leaving Android's permission question, or after a failed update, "TV app version" no longer says "Updating".
+- Fixed in the TV app: the button that removes OpenSubtitles no longer shows the sign-out arrow.
+- Fixed in the TV app: the small picture no longer cuts the name of a show short when something is said over it.
+- Fixed in the TV app: while typing a channel number, long channel names take a second line instead of being cut.
+- Fixed in the TV app: with large text, "Change buttons" and "Cancel" of a button preset lay below the screen.
+- Fixed in the TV app: Back from a list of choices in Settings returns to the line that opened it, however far down, and Back from the remote's buttons returns to Remote, not to another section.
+- Fixed in the TV app: with large text, the word "Changed" among the remote's buttons is no longer cut to "Chan...", and the sheet of a button preset keeps the names of its pages whole.
+- Fixed in the TV app: a tile of an upcoming program no longer cuts the channel's name short to fit "Tomorrow 1:30 AM"; the time moves to the foot.
+- Fixed in the TV app: the focused letter of Search has a ring like every other key, so it no longer looks like a second selection beside a light button.
+- Fixed in the TV app: the way back under the clock no longer cuts the name of a game short.
+- Fixed in the TV app: an empty History says that episodes appear after 30 seconds, as movies do.
+- Fixed in the TV app: in History, showing only channels left every movie and episode in the list.
+- Fixed in the TV app: the menu lines that remove a lock show an open lock, and no longer the same closed one as "Lock".
+- Fixed in the TV app: while editing multiple channels, the head of the guide says how many are selected, and not only a number of channels.
+- Fixed in the TV app: the buttons above History stand in one line; the round one no longer hangs below the others.
+- Fixed in the TV app: the activity log no longer says "4:18 to 4:18 AM" for something that was over within a minute.
+- Fixed in the TV app: in Locked channels and groups, something that was just unlocked shows an open lock and no longer a closed one.
+- Fixed in the TV app: after choosing several in the watchlist, the ring goes back to "Select multiple" and not to whichever button now stands where it was.
+- Fixed in the TV app: removing one thing from the watchlist with a long press offers Undo, which puts it back where it was, as removing several already did.
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
 - In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
 - Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.

@@ -224,8 +224,17 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     fun list(c: Card) = save(c.titleKey, nameOf(c), !marked.listed(c))
 
-    /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). */
-    fun save(key: String, name: String, on: Boolean) = marks.set<Unit>(Of.LISTED, key, Marked.of(on), { tv.notices.say(listed(name, on), Notices.Kind.GOOD) }) { client.watchlist(key, on) }
+    /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). What is taken off can be put back where it stood: the server says how (POST /api/undo). */
+    fun save(key: String, name: String, on: Boolean) =
+        if (on) marks.set<Unit>(Of.LISTED, key, Marked.YES, { tv.notices.say(listed(name, true), Notices.Kind.GOOD) }) { client.watchlist(key, true) }
+        else marks.set<Undoable>(Of.LISTED, key, Marked.NO, { press ->
+            tv.notices.show(listed(name, false), Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
+                ask({ client.undo(press.undo) }) {
+                    marks.show(Of.LISTED, key, null)
+                    hub.did(Of.LISTED.what)
+                }
+            })
+        }) { client.unwatchUndoable(key) }
 
     /** Of a film, an episode, a season ("<show>/<n>") or a show. */
     fun seen(key: String, name: String, on: Boolean, was: Boolean) =
@@ -341,7 +350,7 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.NUMBER -> Icon.KEYBOARD
     Do.LOGO -> Icon.SHAPE
     Do.SHIFT -> Icon.CLOCK
-    Do.LOCK -> Icon.LOCK
+    Do.LOCK -> if (e.on) Icon.UNLOCK else Icon.LOCK
     Do.MOVE -> Icon.GRIP
     Do.HIDE -> if (e.on) Icon.CHECK else Icon.CLOSE
     Do.FORGET, Do.FORGET_ENTRY -> Icon.CLOSE
