@@ -199,7 +199,11 @@ class KeptOnTvTest {
         Hands.sees("Record even if someone is watching")
         h.goTo("Record even if someone is watching")
         h.shot("k-13-large-times")
-        Hands.onMain { tv.sheets.clear(); tv.keeping.remindAt(a) }
+        // A sheet of the same kind put up in the very frame the last one goes takes over where its ring was, which no hand on a remote can do.
+        Hands.onMain { tv.sheets.clear() }
+        Thread.sleep(600)
+        Hands.onMain { tv.keeping.remindAt(a) }
+        Hands.sees("Set a custom reminder")
         h.goTo("Time")
         h.ok()
         Hands.press(KEYCODE_DPAD_DOWN)
