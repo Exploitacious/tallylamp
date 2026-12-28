@@ -94,6 +94,14 @@ func (n *names) of(v string) uint64 {
 	return 1 << b
 }
 
+// GenreName is what the wall's filters call a genre, "" when no title here is of it.
+func (w *Wall) GenreName(slug string) string {
+	if b, ok := w.genres.bit[slug]; ok {
+		return w.genres.list[b]
+	}
+	return ""
+}
+
 // Sort is an order of a wall.
 type Sort uint8
 

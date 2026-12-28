@@ -311,7 +311,13 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 			continue
 		}
 		if kind, slug, _ := strings.Cut(it.Key, ":"); kind == "films" || kind == "shows" {
-			out.Groups = append(out.Groups, api.HiddenGroup{Key: it.Key, Name: cmp.Or(it.Snap.Title, first(genreNames[slug], slug))})
+			of := model.Film
+			if kind == "shows" {
+				of = model.Show
+			}
+			w, _ := v.wall(of)
+			// As the list of genres has it: a switch keeps its name when it is turned off.
+			out.Groups = append(out.Groups, api.HiddenGroup{Key: it.Key, Name: cmp.Or(it.Snap.Title, w.GenreName(slug), first(genreNames[slug], slug))})
 			continue
 		}
 		if !strings.HasPrefix(it.Key, "c:") {
