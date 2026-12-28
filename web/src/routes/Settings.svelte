@@ -9,7 +9,7 @@
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
   import { router } from '../router';
   import { find, SECTIONS, unsettled, type Section } from './settings';
-  import { facts } from './settings/facts.svelte';
+  import { facts, locked } from './settings/facts.svelte';
 
   /**
    * Settings: places on the left and one of them open, or the places alone on a phone. One field searches every setting and
@@ -33,9 +33,8 @@
    * Where this device asks for an adult PIN for the household's settings and none is open, a page of them is neither shown nor
    * read: whoever turned that on means the whole of it, also the pages that only list who and what is here.
    */
-  const locks = $derived(session.boot?.locks);
-  const until = $derived(locks?.doorUntil);
-  const shut = $derived(!!locks?.settings && (!locks.door || (!!until && until <= clock.now())));
+  const until = $derived(session.boot?.locks?.doorUntil);
+  const shut = $derived(locked());
   const gated = $derived(open?.group === 'house' && shut);
   // The time of a PIN that was typed runs out while a page is open.
   $effect(() => {

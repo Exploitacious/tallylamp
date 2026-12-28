@@ -2,9 +2,10 @@
 /** Settings pages: hours by the person's clock, a choice beside its name, and a Save that has something to save. */
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { data, DEFAULT_PREFS, session, type House, type Services } from '../../lib/api';
+import { data, DEFAULT_PREFS, session, type Boot, type House, type Services } from '../../lib/api';
 import { later } from '../../lib/api/later';
 import Bring from './channels/Bring.svelte';
+import { locked } from './facts.svelte';
 import Online from './Online.svelte';
 import Storage from './Storage.svelte';
 
@@ -35,6 +36,23 @@ afterEach(() => {
   session.prefs = DEFAULT_PREFS;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('the lock before the household settings', () => {
+  it('is shut again the moment the time of the PIN is up, for the pages and for the search', () => {
+    close = () => (session.boot = undefined);
+    const now = Math.floor(Date.now() / 1000);
+    const locks = (l: object) => (session.boot = { locks: { settings: true, ...l } } as unknown as Boot);
+    locks({});
+    expect(locked()).toBe(true);
+    locks({ door: true });
+    expect(locked()).toBe(false);
+    locks({ door: true, doorUntil: now + 60 });
+    expect(locked()).toBe(false);
+    // The server is asked again a second later; until then it still says that the door is open.
+    locks({ door: true, doorUntil: now - 1 });
+    expect(locked()).toBe(true);
+  });
 });
 
 describe('Storage and recording', () => {
