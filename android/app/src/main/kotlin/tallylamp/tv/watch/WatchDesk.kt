@@ -352,9 +352,13 @@ class WatchDesk(private val tv: Tv) {
             if (!bar) tuner.state.first { it.tuning == null && it.passing == null }
             val s = seconds ?: settings[if (bar) All.Banner.panel else All.Banner.seconds]
             if (s == 0) return@launch
-            delay(s * 1000L)
-            // A sheet that was opened from the bar leads back to it.
-            while (tv.sheets.any || tv.corner.entered || over.carries != null) delay(500)
+            // A sheet that was opened from the bar leads back to it, and what it gave way to gets its time anew when that is closed: it does not leave under the finger that closed it.
+            fun held() = tv.sheets.any || tv.corner.entered || over.carries != null
+            while (true) {
+                delay(s * 1000L)
+                if (!held()) break
+                while (held()) delay(500)
+            }
             gone()
         }
     }
