@@ -350,7 +350,7 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.NUMBER -> Icon.KEYBOARD
     Do.LOGO -> Icon.SHAPE
     Do.SHIFT -> Icon.CLOCK
-    Do.LOCK -> Icon.LOCK
+    Do.LOCK -> if (e.on) Icon.UNLOCK else Icon.LOCK
     Do.MOVE -> Icon.GRIP
     Do.HIDE -> if (e.on) Icon.CHECK else Icon.CLOSE
     Do.FORGET, Do.FORGET_ENTRY -> Icon.CLOSE
