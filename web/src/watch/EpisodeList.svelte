@@ -42,7 +42,9 @@
         const box = scrollParent(el);
         if (!box) return;
         const [it, room] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
-        box.scrollTop += it.top + it.height / 2 - (room.top + room.height / 2);
+        // In the middle of what is on the screen of it: its foot may be further down than the window.
+        const shown = Math.min(room.bottom, innerHeight) - room.top;
+        box.scrollTop += it.top - room.top - Math.max(0, (shown - it.height) / 2);
       });
   };
 </script>
