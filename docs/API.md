@@ -380,7 +380,8 @@ Locks and the PIN, in detail:
   a rule of its own and the stronger one: a PIN does not widen it.
 - **What a locked channel says.** `lock: "shut"` on cards, `GuideChannel` and `Scope`: name, number and logo are there, `on`, its row and its schedule are empty, it is in no answer that is about programs, and a game that is on
   locked channels alone is in none at all. Recordings and series of it are there as "Locked". The line, other screens and the house log say that something is on, and not what. `POST /api/play`, `/program`, recording and the like answer
-  403 `locked`. With `lock: "open"` it is locked and open here now.
+  403 `locked`. With `lock: "open"` it is locked and open here now: cards, `EventCard` and `GuideChannel` carry it for whatever is of a
+  locked channel, so that a screen knows what to take away when the PIN's time is over.
 - **A lock outlives the lists.** A channel that is in no list for a day is as locked as before, and so are its recordings, its series and what of it was watched, yesterday's games among them. Two channels that the provider makes one keep what either
   had, and of one that becomes several each part is locked.
 - **What else wants the hour of a recording** has no name for somebody who may not hear of it: `clash` is "Overlaps another recording". A question about a recording on a locked channel says "A recording starts at 8:00 PM" on every screen where that is

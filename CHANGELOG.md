@@ -10,7 +10,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Why a recording is incomplete or was missed is written under it on every screen. A phone showed only a warning sign.
 - On a TV, Home shows the whole name of a team you follow.
 - The guide's bar under the grid has a space after "Recording,", and Events offers another day only while This week holds something.
-- In the web app, when the time of an adult PIN runs out, household settings, locked channels and the search shut at that second. They stayed on screen until the server had answered.
+- In the web app, when the time of an adult PIN runs out, household settings, locked channels and the search shut at that second. They stayed on screen until the server had answered. Only what the PIN had opened is taken away: a page that shows none of it keeps its place, its open sheets and what is being typed.
 - With a remote, one entry of the web app's history can be removed: it is in the row's menu, with Undo. A recent search can be removed from its menu as well, and one removed on a freshly opened page now leaves the list at once.
 - On narrow phones the web app's rows say what they are: long names take two lines in history, lists, search results, schedules and teams, where some were cut to a few letters or nothing, and the Teams page is no longer wider than the screen.
 - A screen reader hears what the web app's search shows: with one kind of result chosen it said that nothing was found. Lists that are still loading are no longer read as empty or up to date.

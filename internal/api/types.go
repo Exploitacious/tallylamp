@@ -307,7 +307,7 @@ type ScreenEdit struct {
 
 // ---- cards: the one shape every shelf, grid and result uses ----
 
-// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+// What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
 const (
 	LockShut = "shut" // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
 	LockOpen = "open" // the house locked it, and it is open here now
@@ -342,7 +342,7 @@ type Card struct {
 	Speech   string    `json:"speech,omitempty"` // films and shows: "Korean" when that is what is spoken and not theirs
 	Taste    string    `json:"taste,omitempty"`  // what they said about it: "more", "less"
 	Why      string    `json:"why,omitempty"`    // on a shelf of picks: "Like The Godfather"
-	Lock     string    `json:"lock,omitempty"`   // channels and recordings: LockShut or LockOpen
+	Lock     string    `json:"lock,omitempty"`   // LockShut or LockOpen, on whatever is of a locked channel
 }
 
 // OnAir is what a channel shows now and next.
@@ -794,6 +794,7 @@ type EventCard struct {
 	// RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
 	// its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
 	RecordState string `json:"recordState,omitempty"`
+	Lock        string `json:"lock,omitempty"` // LockOpen: it is on locked channels alone, and open here now
 }
 
 // ---- library ----

@@ -284,10 +284,12 @@ export function keepBuilt<V>(key: string, make: () => V, minutes = 10): V {
 interface Keeper {
   name: string;
   old: () => void;
-  gone: () => void;
+  gone: (only?: Which) => void;
 }
+/** Which answers go: those it says yes to. `watched`: somebody has it on screen. */
+export type Which = (answer: { key: string; watched: boolean; peek(): unknown }) => boolean;
 const keepers = new Set<Keeper>();
-export function keepsItself(name: string, old: () => void, gone: () => void): () => void {
+export function keepsItself(name: string, old: () => void, gone: Keeper['gone']): () => void {
   const k = { name, old, gone };
   keepers.add(k);
   return () => keepers.delete(k);
@@ -310,11 +312,15 @@ export function resync(): void {
   for (const k of keepers) k.old();
 }
 
-/** Another person, or nobody: nothing carries over. What is on screen asks again, as whoever is here now. */
-export function clearCache(): void {
+/**
+ * Another person, or nobody: nothing carries over. What is on screen asks again, as whoever is here now. `only`: less than
+ * everything goes, when a lock shuts.
+ */
+export function clearCache(only?: Which): void {
   built.clear();
-  for (const k of keepers) k.gone();
+  for (const k of keepers) k.gone(only);
   for (const [k, r] of all) {
+    if (only && !only(r)) continue;
     r.drop();
     if (r.watched) void r.warm();
     else all.delete(k);

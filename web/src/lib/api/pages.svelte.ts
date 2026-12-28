@@ -70,7 +70,7 @@ export class Pages<T> {
     return keepsItself(
       name,
       () => this.renew(),
-      () => this.stop(),
+      (only) => only || this.stop(), // no channel is in a wall of titles
     );
   }
 

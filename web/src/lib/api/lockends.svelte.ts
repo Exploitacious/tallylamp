@@ -60,16 +60,34 @@ function shut(l: Locks): void {
   }, LATE);
 }
 
-/** Everything that was answered while it was open goes, and what is on screen is drawn anew from nothing. */
+/** It tells of a locked channel: the server marks all that is of one and was told here all the same. */
+const told = (v: unknown): boolean =>
+  !!v && typeof v === 'object' && ((v as { lock?: unknown }).lock === 'open' || Object.values(v).some(told));
+
+/**
+ * What was told while it was open goes, at once. The rest stays as it is, and is asked again in place with the others: a
+ * page that shows none of it keeps its place, its open sheets and what somebody is typing.
+ */
 function drop(): void {
   void forgetOthers();
-  clearCache();
-  finder.found = finder.answers = undefined;
-  finder.numbers = [];
-  if (finder.words) finder.retry();
-  // The page holds on to what it was told. Not the player's: what plays goes on.
+  let shown = false;
+  clearCache((answer) => {
+    // The lock on a group names nothing that is on.
+    if (answer.key.startsWith('scopes')) return false;
+    // These say what is on in plain words with no mark to go by, and nothing is typed into them.
+    if (answer.key === 'reminders' || answer.key === 'line/log') return true;
+    const it = told(answer.peek());
+    shown ||= it && answer.watched;
+    return it;
+  });
+  if (told(finder.found) || told(finder.numbers)) {
+    finder.found = finder.answers = undefined;
+    finder.numbers = [];
+    if (finder.words) finder.retry();
+  }
+  // The page holds on to what it was told, so one that shows some of it is drawn anew. Not the player's: what plays goes on.
+  if (!shown || router.match?.name === 'watch') return;
   const page = router.page;
-  if (router.match?.name === 'watch') return;
   router.page = null;
   void tick().then(async () => {
     router.page ??= page;

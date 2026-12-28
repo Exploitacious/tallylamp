@@ -403,7 +403,7 @@ data class ScreenEdit(
     val first: Boolean? = null,
 )
 
-// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+// What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
 /** it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on */
 const val LockShut: String = "shut"
 /** the house locked it, and it is open here now */
@@ -453,7 +453,7 @@ data class Card(
     val taste: String = "",
     /** on a shelf of picks: "Like The Godfather" */
     val why: String = "",
-    /** channels and recordings: LockShut or LockOpen */
+    /** LockShut or LockOpen, on whatever is of a locked channel */
     val lock: String = "",
 )
 
@@ -1114,6 +1114,8 @@ data class EventCard(
      * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
      */
     val recordState: String = "",
+    /** LockOpen: it is on locked channels alone, and open here now */
+    val lock: String = "",
 )
 
 /**

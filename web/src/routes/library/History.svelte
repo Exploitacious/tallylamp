@@ -97,7 +97,7 @@
     keepsItself(
       'history',
       () => void reread(),
-      () => (older = []),
+      (only) => (!only || only({ key: 'history', watched: true, peek: () => older })) && (older = []),
     ),
   );
   // The week is only told when all of it is here.

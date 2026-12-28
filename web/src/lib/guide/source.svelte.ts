@@ -85,6 +85,10 @@ export class GuideSource {
   }
 
   row = (i: number): Row | undefined => this.#rows.get(i);
+  /** The channels that have arrived. */
+  get channels(): GuideChannel[] {
+    return [...this.#rows.values()].map((r) => r.channel);
+  }
 
   /** The boxes of a row, as far as it is known. */
   cells(row: Row): Cell[] {
@@ -343,9 +347,12 @@ const sources = new Map<string, GuideSource>();
 keepsItself(
   'guide',
   () => sources.forEach((s) => s.expire()),
-  () => {
-    sources.forEach((s) => s.rest());
-    sources.clear();
+  (only) => {
+    for (const [k, s] of sources) {
+      if (only && !only({ key: 'guide', watched: s.watched, peek: () => s.channels })) continue;
+      s.rest();
+      sources.delete(k);
+    }
   },
 );
 

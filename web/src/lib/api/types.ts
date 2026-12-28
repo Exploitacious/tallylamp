@@ -355,11 +355,11 @@ export interface ScreenEdit {
   first?: boolean; // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockShut = "shut"; // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockOpen = "open"; // the house locked it, and it is open here now
 /**
@@ -393,7 +393,7 @@ export interface Card {
   speech?: string; // films and shows: "Korean" when that is what is spoken and not theirs
   taste?: string; // what they said about it: "more", "less"
   why?: string; // on a shelf of picks: "Like The Godfather"
-  lock?: string; // channels and recordings: LockShut or LockOpen
+  lock?: string; // LockShut or LockOpen, on whatever is of a locked channel
 }
 /**
  * OnAir is what a channel shows now and next.
@@ -885,6 +885,7 @@ export interface EventCard extends model.Event {
    * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
    */
   recordState?: string;
+  lock?: string; // LockOpen: it is on locked channels alone, and open here now
 }
 /**
  * Browse is GET /api/browse/{films|shows}?sort&genre&decade&rating&lang&uhd&hdr&surround&subs&unseen&house&collection&q&offset&limit.

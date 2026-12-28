@@ -26,7 +26,7 @@ func TestRecordingsOfALockedChannel(t *testing.T) {
 		if len(l) != 1 || l[0].Card.Title != "Locked" || l[0].Card.Lock != api.LockShut || l[0].Card.Sub != l[0].Name || l[0].About != "" || l[0].Plan != "" {
 			t.Fatalf("shut: %+v", l)
 		}
-		if open.Card.Title == "Locked" || open.Card.Lock != "" {
+		if open.Card.Title == "Locked" || open.Card.Lock != api.LockOpen {
 			t.Errorf("on a grown-up's own screen: %+v", open.Card)
 		}
 		with := shut

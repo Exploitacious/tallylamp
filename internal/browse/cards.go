@@ -171,7 +171,7 @@ func (v *view) tone(ids ...string) string {
 func (v *view) program(i int, p model.Program) api.Card {
 	c := &v.s.Live.Channels[i]
 	card := api.Card{Key: c.Key, Kind: "program", Title: p.Title, Sub: c.Name, Starts: p.Start, Ends: p.Stop, Hue: hueOf(p, c), Number: c.Number, Fav: v.p.fav[c.Key],
-		Listed: v.p.saved[savedKey(c.Key, p.Start)]}
+		Listed: v.p.saved[savedKey(c.Key, p.Start)], Lock: v.lock(i)}
 	v.logo(&card, c)
 	if p.Start <= v.now && p.Stop > v.now {
 		card.On = &api.OnAir{Title: card.Title, Start: p.Start, Stop: p.Stop}
@@ -221,7 +221,7 @@ func (v *view) veilAll(rows ...[]model.Program) {
 
 func (v *view) event(i int) api.Card {
 	e := &v.s.Live.Events[i]
-	card := api.Card{Key: e.Key, Kind: "event", Title: e.Title, Sub: leagueOf(e), Hue: e.Hue, Fav: v.follows(e), Play: &api.Target{Key: e.Key}}
+	card := api.Card{Key: e.Key, Kind: "event", Title: e.Title, Sub: leagueOf(e), Hue: e.Hue, Fav: v.follows(e), Play: &api.Target{Key: e.Key}, Lock: v.openGame(e.Key)}
 	if !e.Start.IsZero() {
 		card.Starts, card.Ends = e.Start.Unix(), e.Stop.Unix()
 		if stateOf(e, v.now) == live {
@@ -229,6 +229,14 @@ func (v *view) event(i int) api.Card {
 		}
 	}
 	return card
+}
+
+// openGame marks a game that is on locked channels alone and told here all the same.
+func (v *view) openGame(key string) string {
+	if v.s.Shut(key, "") && !v.shutKey(key) {
+		return api.LockOpen
+	}
+	return ""
 }
 
 func (v *view) follows(e *model.Event) bool {
