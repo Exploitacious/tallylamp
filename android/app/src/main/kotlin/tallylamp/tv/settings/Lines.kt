@@ -65,6 +65,8 @@ internal sealed interface Line {
         val opens: Boolean = true,
         /** Whom it holds for, where it changes something. */
         val holds: Holds? = null,
+        /** It stands where something could not be had ([lacking]), and gives way to it. */
+        val lacks: Boolean = false,
         val onPress: () -> Unit,
     ) : Line
 

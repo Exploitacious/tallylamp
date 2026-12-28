@@ -225,6 +225,20 @@ class OwnTimeTest {
     }
 
     @Test
+    fun `a saved name that was made from the channel and the hour is not taken for typed when the form is opened again`() {
+        val at = t("2026-12-28T18:15:00-05:00")
+        fun saved(title: String) = Recording(7, Card("r:7", "recording", title), "c:a", "Lumen", at, at + 3600, "scheduled")
+        for (made in listOf("Lumen 6:15 PM", "Lumen 18:15", "Lumen 6:15\u00a0PM")) { // by either clock
+            val form = OwnTime.of(saved(made), says)
+            assertEquals("Lumen. Today, 6:15 to 7:15 PM.", form.copy(day = LocalDate.of(2026, 12, 26)).comes(says, now))
+            assertEquals("and a moved one is named after its new hour", "Lumen 6:30 PM", form.copy(from = 18 * 60 + 30).title(says))
+        }
+        for (typed in listOf("Porch Light", "Lumen at night", "Lumen 2", "Harbor 6:15 PM")) assertEquals(typed, OwnTime.of(saved(typed), says).copy(from = 60).title(says))
+        val rule = Series(3, "Lumen 6:15 PM", "c:a", "Lumen", Card("c:a", "channel", "Lumen"), kept = 0, rule = SeriesRule("c:a", "Lumen 6:15 PM", at = "18:15", minutes = 60, nights = listOf(1, 2, 3, 4, 5)), say = "")
+        assertEquals("Lumen. Weekdays, 6:15 to 7:15 PM. Next: Monday.", OwnTime.of(rule, now, says, ny).comes(says, now))
+    }
+
+    @Test
     fun `without a channel the name is the hour alone, with nothing in front of it`() {
         assertEquals("6:15 AM", OwnTime(day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15).title(says))
         // A reminder is called after its channel alone: its time stands beside it.

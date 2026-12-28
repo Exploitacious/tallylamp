@@ -170,6 +170,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
     }
     val lines = Panel(at, s, desk, onKeys).let { all -> if (own) all.filter { it is Line.Mine || at == Group.PEOPLE || it is Line.Does && it.id.startsWith("about/") } + asksForGrownUp(at, tv) else all }
     val presses by rememberUpdatedState(lines.filter { it is Line.Screen || it is Line.Mine || it is Line.Does })
+    TakesItsPlace(lines)
     fun toGroups() = memory?.go("group/$at")
     var inChoices by remember { mutableStateOf(false) }
     BackHandler((inChoices || inside != null) && !tv.sheets.any) { if (inside != null) desk.close() else toGroups() }
@@ -229,6 +230,38 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
         }
         MainRail(Page.Settings())
     }
+}
+
+/**
+ * A line that could not be had gives way to what was asked for, as after a PIN: the ring goes to that. The nearest line that stays can be one that does something at once.
+ */
+@Composable
+private fun TakesItsPlace(lines: List<Line>) {
+    val memory = LocalFocusMemory.current ?: return
+    val had = remember { mutableListOf<Line>() }
+    val ids = lines.map { it.id }
+    // Seen while the list is drawn anew, before Compose gives the focus to whatever comes first.
+    val next = remember(ids) { cameFor(had, lines, memory.last) }
+    LaunchedEffect(ids) {
+        had.clear()
+        had += lines
+        if (next == null) return@LaunchedEffect
+        // Twice: what had the focus may only now be taken off, and then Android gives it to whatever stands first.
+        for (n in 0 until 24) {
+            if (n % 8 == 0 && n > 0 && memory.last == next) break
+            memory.go(next)
+            withFrameNanos { }
+        }
+    }
+}
+
+/** The line that now stands where the [ring]'s was, when that one stood for what could not be had: the first new one after the last that stayed. Else null. */
+internal fun cameFor(had: List<Line>, now: List<Line>, ring: String?): String? {
+    val at = had.indexOfFirst { it.id == ring }
+    if (at < 0 || (had[at] as? Line.Does)?.lacks != true || now.any { it.id == ring }) return null
+    val stayed = had.take(at).lastOrNull { was -> was !is Line.Head && now.any { it.id == was.id } }
+    val from = now.indexOfFirst { it.id == stayed?.id } + 1
+    return now.drop(from).firstOrNull { n -> n !is Line.Head && had.none { it.id == n.id } }?.id
 }
 
 /** The rest is for grown-ups, and they get to it as themselves. */
@@ -485,7 +518,7 @@ private fun <T : Any> SettingMenu(of: Setting<T>) {
     SideSheet(of.label) {
         ListRow(
             "Reset this setting", resets("${of.label} reset to its default.") { it.without(of) }, Modifier.focusName("back/one", begins = true),
-            "Default: ${of.kind.say(of.default).ifEmpty { "none" }}." + if (apart > 0) " Also clears the ${Say.many(apart, "change", "changes")} for single channels and titles." else "",
+            "Default: ${of.kind.say(of.default).ifEmpty { "none" }}." + if (apart > 0) " Also clears ${Say.many(apart, "change", "changes")} made for single channels and titles." else "",
             icon = Icon.RESTART, subLines = 4,
         )
         ListRow(

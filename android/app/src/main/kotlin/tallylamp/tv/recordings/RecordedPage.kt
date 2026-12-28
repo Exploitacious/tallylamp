@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import tallylamp.tv.kit.each
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
@@ -71,7 +72,7 @@ fun RecordedPage(id: String) {
                 }
                 Head(show.title, listOfNotNull(if (show.episodes.isEmpty()) null else Say.many(show.episodes.size, "episode"), if (show.bytes > 0) Say.size(show.bytes) else null).joinToString(", ")) {}
                 Words(ruleOf(show), Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
-                Row(Modifier.padding(start = look.space.s8, top = look.space.s12, bottom = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
+                Row(Modifier.onFocusChanged { if (it.hasFocus) looked = null }.padding(start = look.space.s8, top = look.space.s12, bottom = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
                     val next = show.next
                     if (next != null) Button(playing(show, next, says, now), { keeping.play(next) }, Modifier.focusName("do/play", begins = true), Weight.PRIMARY, Icon.PLAY)
                     val s = show.series
@@ -93,7 +94,7 @@ fun RecordedPage(id: String) {
                             item("h/out") { Heading("Skipped episodes") }
                             each(s.leftOut, { "o/${it.start}" }) { _, x ->
                                 ListRow(
-                                    x.why.ifEmpty { "Skipped" }, { if (keeping.grown) keeping.anyway(s.id, x.start) }, Modifier.focusName("o/${x.start}"),
+                                    x.why.ifEmpty { "Skipped" }, { if (keeping.grown) keeping.anyway(s.id, x.start) }, Modifier.onFocusChanged { if (it.hasFocus) looked = null }.focusName("o/${x.start}"),
                                     listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK to record" else "",
                                 )
                             }

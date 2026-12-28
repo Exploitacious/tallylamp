@@ -4,6 +4,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: after you take something off the Watchlist, the top of the page no longer keeps naming it over an empty list, and it counts again after Undo.
+- Fixed in the TV app: a saved recording that is named after its channel and time says the time once when you open its form, and takes its new time when you move it.
+- Fixed in the TV app: the sheet for "Buttons as in TiviMate" or "Default buttons" says that a long press with nothing of its own was the same as a short press, not "nothing".
+- In the TV app that sheet shows every change also with large text: press Down on its buttons to see the rest.
+- The TV app says of a saved movie what the web app says, and names your provider connection.
+- Fixed in the TV app: after the PIN for a locked line under Settings, the ring goes to what took that line's place, not to a line above it that acts at once.
+- Fixed in the TV app: on Recordings, the panel at the right no longer says "OK to change or cancel." while the ring is on a button or a tab.
+- Fixed in the TV app: Home no longer says "Playing" under a small picture that says "Paused".
+- Fixed in the TV app: with large text, a long value under a setting's name starts where the name does, also on its second line.
+- Fixed in the TV app: while a reminder or a question stands in the corner, a sentence in passing shows at the top, not on the line you have selected.
+- In the TV app, "Record even if someone is watching" and "Allow auto-delete" no longer show a closed lock.
+- Fixed in the TV app: with large captions, two captions that stand side by side are no longer put under one another.
+- In the TV app one title removed with "Select multiple" is named, and "Reset this setting" says what it clears in plain words.
 - Fixed in the TV app: Home no longer goes back to how it was when the app started, for example when you turn on private watching.
 - Fixed: a kind of movie or show that you turn off keeps its name in the list, "Action" and no longer "action".
 - Fixed in the TV app: with large text, a setting's name is no longer broken in the middle of a word ("Subscriptio n expires"). What is chosen goes under the name instead.

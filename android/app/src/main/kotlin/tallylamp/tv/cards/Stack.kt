@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -311,8 +312,13 @@ fun CardRow(
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
         Words(if (row.id == "watchlist") "From your watchlist" else row.title, Modifier.padding(start = look.space.gutterX), look.type.head, look.tones.ink1)
         Shelf(row.id, "", cards, {}, begins = begins) { card, m ->
+            var ringed by remember { mutableStateOf(false) }
+            val place = "${row.cards.indexOf(card) + 1} of ${row.cards.size}"
+            // The row can change under the ring, as when one comes back with Undo: the head counts what is there now.
+            if (ringed && card.key != ALL) SideEffect { head.has(card, place) }
             val here = m.onFocusChanged {
-                if (it.hasFocus) if (card.key == ALL) head.rests() else head.has(card, "${row.cards.indexOf(card) + 1} of ${row.cards.size}")
+                ringed = it.hasFocus
+                if (it.hasFocus) if (card.key == ALL) head.rests() else head.has(card, place)
             }
             if (card.key == ALL) MoreTile(form, { wall?.let { (k, f) -> acts.tv.open(Page.Wall(k.id, f)) } }, here)
             else Box {

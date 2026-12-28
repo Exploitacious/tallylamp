@@ -96,7 +96,7 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
         }
         if (r.clash.isNotEmpty()) Mark(Icon.WARN, "Conflicts with another recording", if (ink == look.tones.onFocus) ink else look.tones.warn)
         if (r.state == "partial") Mark(Icon.WARN, "Part is missing", quiet)
-        if (r.must && r.isAhead) Mark(Icon.LOCK, "Records even if someone is watching", quiet)
+        if (r.must && r.isAhead) Mark(Icon.TO_TOP, "Records even if someone is watching", quiet)
         if (r.series > 0 && r.isAhead && !rows.own) Mark(Icon.LOOP, "Part of a series", quiet)
         if (r.keep) Mark(Icon.LOCK, "Protected from auto-delete", quiet)
         if (r.card.seen) Mark(Icon.CHECK, "Watched", quiet)

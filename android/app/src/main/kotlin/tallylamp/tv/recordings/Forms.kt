@@ -128,7 +128,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.LAST, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
         )
     }
-    SideSheet(title, if (fixed) form.name else "", foot = { save() }, width = FORM) {
+    SideSheet(title, if (fixed) form.title(says, reminds) else "", foot = { save() }, width = FORM) {
         if (!fixed) ChoiceRow("Channel", form.channel?.title ?: "Choose", {
             open { ChannelPicker(form.channel?.key.orEmpty()) { tv.sheets.close(PICK); form = form.copy(channel = it) } }
         }, Modifier.focusName("own/channel", begins = form.channel == null))

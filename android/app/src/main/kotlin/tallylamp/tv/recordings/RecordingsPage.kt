@@ -36,6 +36,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.kit.each
 import tallylamp.core.keep.Kept
@@ -111,7 +112,10 @@ fun RecordingsPage() {
         onTick = { r -> ticked = ticked.orEmpty().let { if (r.id in it) it - r.id else it + r.id } },
         onSeveral = { r -> ticked = setOf(r.id) },
         begins = begins,
+        onAway = { looked = null },
     )
+    // What is said at the right ends with "OK to ...", which is not so of a button, a tab or the menu.
+    val away = Modifier.onFocusChanged { if (it.hasFocus) rows.onAway() }
     // The button under the first few goes away with the press: the ring goes to the first of all that is to come.
     var goesTo by remember { mutableStateOf<String?>(null) }
     val memory = LocalFocusMemory.current
@@ -127,10 +131,10 @@ fun RecordingsPage() {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Head("Recordings", room(kept, keeping)) {
-                    if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
+                    if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, away.focusName("do/order"), named = false)
                 }
                 // A line of their own: beside the name of the page the second one was cut at its edge. With large words and margins it takes a second one.
-                FlowRow(Modifier.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Arrangement.spacedBy(look.space.s8)) {
+                FlowRow(away.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Arrangement.spacedBy(look.space.s8)) {
                     if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
@@ -142,7 +146,7 @@ fun RecordingsPage() {
                     )
                     else -> {
                         // With one part beside "All" they say the same, unless that part was opened from the button under the first few: then these lead back.
-                        if (parts.size > 2 || at != Part.ALL || kept.coming.size > FEW) Tabs(parts.map { it.label }, parts.indexOf(at), { part = parts[it] }, Modifier.padding(bottom = look.space.s4))
+                        if (parts.size > 2 || at != Part.ALL || kept.coming.size > FEW) Tabs(parts.map { it.label }, parts.indexOf(at), { part = parts[it] }, away.padding(bottom = look.space.s4))
                         Listed(at, kept, rows, Modifier.weight(1f)) {
                             goesTo = "r/${kept.coming.first().id}"
                             part = Part.COMING
@@ -156,7 +160,7 @@ fun RecordingsPage() {
                 if (several != null) Several(several, kept) { ticked = null } else looked?.asIn(kept)?.let { Told(it) }
             }
         }
-        MainRail(Page.Recordings)
+        Box(away) { MainRail(Page.Recordings) }
     }
 }
 
@@ -201,7 +205,7 @@ internal fun Head(title: String, sub: String, buttons: @Composable () -> Unit) =
 }
 
 /** What the rows of a list tell the page. */
-internal class RowsOf(val onLook: (Looked) -> Unit, val ticked: Set<Long>? = null, val onTick: (Recording) -> Unit = {}, val onSeveral: ((Recording) -> Unit)? = null, /** On the page of a show its name says nothing new. */ val own: Boolean = false, /** The page begins there. */ val begins: String? = null)
+internal class RowsOf(val onLook: (Looked) -> Unit, val ticked: Set<Long>? = null, val onTick: (Recording) -> Unit = {}, val onSeveral: ((Recording) -> Unit)? = null, /** On the page of a show its name says nothing new. */ val own: Boolean = false, /** The page begins there. */ val begins: String? = null, /** The ring is on a line that is no recording. */ val onAway: () -> Unit = {})
 
 @Composable
 private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll: () -> Unit) {
@@ -216,7 +220,7 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
                 if (k.coming.isNotEmpty()) {
                     head("Upcoming")
                     recordings(k.coming.take(FEW), rows)
-                    if (k.coming.size > FEW) item("more") { Button("Show all ${k.coming.size} upcoming", onAll, Modifier.padding(start = look.space.s12, top = look.space.s4).focusName("more"), Weight.QUIET, Icon.RIGHT) }
+                    if (k.coming.size > FEW) item("more") { Button("Show all ${k.coming.size} upcoming", onAll, Modifier.onFocusChanged { if (it.hasFocus) rows.onAway() }.padding(start = look.space.s12, top = look.space.s4).focusName("more"), Weight.QUIET, Icon.RIGHT) }
                 }
                 if (k.shows.isNotEmpty()) {
                     head("By series")

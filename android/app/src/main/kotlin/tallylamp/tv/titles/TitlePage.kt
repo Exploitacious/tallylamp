@@ -128,6 +128,10 @@ private fun NotHere(key: String, no: Failed, again: () -> Unit) {
 }
 
 private const val SAVED = "Saved on server"
+
+/** The two states of a saved movie, in the web app's words (routes/titles/HouseLine.svelte). */
+internal const val SAVED_PLAYS = "$SAVED. Plays without using your provider connection"
+internal const val OTHER_SAVED = "Another version is saved on server. It plays when your provider connection is in use"
 private val TALL = 326.dp
 private val ART = 620.dp
 
@@ -179,8 +183,8 @@ private fun fetched(page: Told?): String? {
     return when {
         page == null || page.isShow -> null
         // The best version is played where the connection is free, also when another one is on the server.
-        (page.card.inHouse || f?.complete == true) && page.copies.firstOrNull()?.inHouse == false -> "Another version is saved on your server, and plays when the connection is in use"
-        page.card.inHouse || f?.complete == true -> "$SAVED, so it plays without using a stream"
+        (page.card.inHouse || f?.complete == true) && page.copies.firstOrNull()?.inHouse == false -> OTHER_SAVED
+        page.card.inHouse || f?.complete == true -> SAVED_PLAYS
         f == null -> null
         f.waiting == "disk" -> "Not enough server storage to save it"
         f.fetching && f.total > 0 -> Say.coming(f.have, f.total, f.eta, System.currentTimeMillis() / 1000)
