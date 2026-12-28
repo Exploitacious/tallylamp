@@ -22,7 +22,7 @@ import { player } from '../player';
 import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
-import { cancelOf, canceledSaid, covers, partSaid, partState, type Stretch } from './covers';
+import { cancelOf, canceledSaid, covers, otherSaid, partSaid, partState, type Stretch } from './covers';
 
 /**
  * What can be done with a program: watch it, start it over, record it, be reminded of it. The same for a box in the grid, a line in a
@@ -114,6 +114,11 @@ class Programs {
   partsSaid(channel: string, p: Stretch): string[] {
     if (this.records(channel, p)) return [];
     return this.partsOf(channel, p).map((r) => partSaid(r, p, session.prefs.clock24));
+  }
+  /** Which booking records it, where that is another one than its own: by which hours. */
+  otherSaid(channel: string, p: Stretch): string | undefined {
+    const r = this.recordingOf(channel, p);
+    return r && otherSaid(r, p, session.prefs.clock24);
   }
   reminded(channel: string, s: number): boolean {
     const key = reminderKey(channel, s);

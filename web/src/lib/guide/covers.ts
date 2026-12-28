@@ -41,14 +41,20 @@ export function partState(r: Recording): RecordState {
 /** A locked one keeps its name to itself. */
 const named = (r: Recording) => (r.card.lock === 'shut' ? 'Another recording' : `“${r.card.title}”`);
 
-/** "“Last fifteen minutes” will record 4:45 to 5:00 AM of this." */
-export function partSaid(r: Recording, p: Stretch, h24: boolean): string {
-  const when = clockRange(Math.max(p.s, r.start), Math.min(p.e, r.stop), h24);
+/** What a booking does at some hours: "“All night” will record 1:00 to 7:00 AM". */
+function says(r: Recording, from: number, to: number, h24: boolean): string {
+  const when = clockRange(from, to, h24);
   const state = stateOfRecording(r);
-  if (state === 'conflict') return `${named(r)} has a recording conflict for ${when} of this.`;
+  if (state === 'conflict') return `${named(r)} has a recording conflict for ${when}`;
   const does = state === 'recording' ? 'is recording' : state === 'waiting' ? 'is waiting to record' : 'will record';
-  return `${named(r)} ${does} ${when} of this.`;
+  return `${named(r)} ${does} ${when}`;
 }
+/** "“Last fifteen minutes” will record 4:45 to 5:00 AM of this." */
+export const partSaid = (r: Recording, p: Stretch, h24: boolean): string =>
+  `${says(r, Math.max(p.s, r.start), Math.min(p.e, r.stop), h24)} of this.`;
+/** Of one that keeps all of it and is not the program's own, where only a button that names it says so: by what hours. */
+export const otherSaid = (r: Recording, p: Stretch, h24: boolean): string | undefined =>
+  covers(r, p) === 'own' ? undefined : `${says(r, r.start, r.stop, h24)}.`;
 
 /** The press that takes a booking away is named by what goes: another one than the program's own, with its times. */
 export function cancelOf(r: Recording, p: Stretch, h24: boolean): { label: string; note: string | undefined } {

@@ -172,6 +172,26 @@ describe('a stretch of a program booked by hand', () => {
     expect(programs().recordState(on.key, p)).toBe('scheduled');
     expect(labels()).toEqual(['Cancel “All night”, 1:00 to 7:00 AM']);
   });
+
+  it('says the hours of another booking where only a button names it: in the reader and on the schedule', async () => {
+    has(booked('All night', at(1), at(7)));
+    const reader = show(Reader, {
+      p: { index: 0, channel: on as T.GuideChannel, head: false, cell: { s: p.s, e: p.e, p } },
+      items: () => [],
+      onopen: () => {},
+    });
+    const schedule = show(Schedule, { on, list: [p], onabout: () => {} });
+    await settle();
+    expect(read(reader)).toContain('“All night” will record 1:00 to 7:00 AM.');
+    const cancel = [...reader.querySelectorAll('button')].find((b) => read(b).includes('All night'))!;
+    expect(cancel.title).toBe('Cancel “All night”, 1:00 to 7:00 AM');
+    expect(schedule.querySelector('[aria-label="Cancel “All night”, 1:00 to 7:00 AM"]')).toBeTruthy();
+    // Its own recording is said by the program's hours, which stand there already.
+    has(booked(p.t, p.s, p.e, { ofProgram: true }));
+    await settle();
+    expect(read(reader)).not.toContain('will record');
+    expect(schedule.querySelector('[aria-label="Cancel recording"]')).toBeTruthy();
+  });
 });
 
 describe('a button drawn before somebody else booked it again', () => {

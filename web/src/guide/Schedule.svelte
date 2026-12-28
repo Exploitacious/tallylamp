@@ -81,10 +81,11 @@
     if (mine.records(on.key, p)) void mine.unrecord(on, p, mine.recordingOf(on.key, p));
     else void mine.record(on, p);
   }
-  /** What the button of a program that is set would take away. */
+  /** What the button of a program that is set would take away: its name, and its hours where those are not the program's. */
   const cancels = (p: Program) => {
     const made = programs().recordingOf(on.key, p);
-    return made ? cancelOf(made, p, h24).label : 'Cancel recording';
+    const c = made && cancelOf(made, p, h24);
+    return c ? [c.label, c.note].filter(Boolean).join(', ') : 'Cancel recording';
   };
 </script>
 

@@ -146,6 +146,37 @@ test('"Cancel recording" on a menu that was open meanwhile leaves the booking an
   expect(await ids(app)).toEqual([theirs.id]);
 });
 
+test('a long booking name pushes no button of the guide off the screen, and a longer booking says its hours', async ({
+  app,
+}) => {
+  const name = 'Kestrel Point Comets at Pinehollow Vipers';
+  const { p } = await programAhead(app);
+  const stretch = await app.api<Rec>('POST', 'recordings', { channel, start: p.e - 900, stop: p.e, title: name });
+  const reader = app.page.getByRole('region', { name: words.stretch.reader });
+  const point = async () => {
+    await app.page.goto(`${app.url}/guide?q=${other.name}&at=${p.s}`);
+    await app.page.getByRole('gridcell').filter({ hasText: p.t }).first().hover();
+  };
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+  ]) {
+    await app.page.setViewportSize(size);
+    await point();
+    await expect(reader).toContainText(words.stretch.will(name));
+    await expect(reader.getByRole('button', { name: words.stretch.cancel(name) })).toBeVisible();
+    for (const button of await reader.getByRole('button').all())
+      await expect(button).toBeInViewport({ ratio: 1 });
+  }
+
+  // A booking of more than the program: its button names it, and its hours are said beside.
+  await app.api('DELETE', `recordings/${stretch.id}`);
+  await app.api('POST', 'recordings', { channel, start: p.s - 3600, stop: p.e + 3600, title: 'All night' });
+  await point();
+  await expect(reader).toContainText(words.stretch.whole('All night'));
+  await expect(reader.getByRole('button', { name: words.stretch.cancel('All night') })).toBeVisible();
+});
+
 test('a stretch named after its program is a stretch all the same', async ({ app }) => {
   const { p, row } = await programAhead(app);
   await app.api('POST', 'recordings', { channel, start: p.e - 900, stop: p.e, title: p.t });

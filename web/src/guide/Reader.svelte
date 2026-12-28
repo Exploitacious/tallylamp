@@ -42,6 +42,10 @@
   const shown = $derived(acts.filter((a) => a.id !== 'record-series').slice(0, 3));
   const planned = $derived(p && program ? programs().recordState(p.channel.key, program) : undefined);
   const parts = $derived(p && program ? programs().partsSaid(p.channel.key, program) : []);
+  /** A button here has no room for the hours of what it cancels: they are said beside it. */
+  const booked = $derived(
+    parts.length ? parts.join(' ') : p && program ? programs().otherSaid(p.channel.key, program) : undefined,
+  );
   const facts = $derived.by(() => {
     if (!p) return '';
     if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
@@ -67,8 +71,7 @@
       </p>
     </div>
     <p class="desc t-small ink-2">
-      {#if program}{#if parts.length}<span class="part">{parts.join(' ')}</span>{/if}{about?.desc ??
-          ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No program
+      {#if program}{#if booked}<span class="part">{booked}</span>{/if}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No program
         information for this time.{/if}
     </p>
     <div class="do">
@@ -79,6 +82,7 @@
             kind={a.first && a.id !== 'record' ? 'primary' : 'plain'}
             icon={a.icon}
             pressed={a.on}
+            title={a.note ? `${a.label}, ${a.note}` : undefined}
             onclick={a.run}
           >
             {a.label}
@@ -136,13 +140,25 @@
     max-width: 34rem;
     overflow: hidden;
   }
-  /* As wide as it gets, so that the words beside it stay where they are. Three long names take a second line: none is cut. */
+  /* As wide as it gets, so that the words beside it stay where they are. */
   .do {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 0.25rem 0.375rem;
+  }
+  /*
+   * There is room for two rows. A booking goes by whatever somebody called it: a long name ends in dots here, and is
+   * whole in the sentence beside it, so that no button is pushed off the screen.
+   */
+  .do :global(.button) {
+    max-width: 16rem;
+  }
+  .do :global(.says) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .picture {
     grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 14.6667rem;
@@ -158,6 +174,9 @@
     align-content: center;
     gap: var(--s4) var(--s16);
     height: 6.75rem;
+  }
+  .tight .do {
+    max-width: 24rem;
   }
   .tight .desc {
     grid-area: 2 / 1 / 3 / 3;
