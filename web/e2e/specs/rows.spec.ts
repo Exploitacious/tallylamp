@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
 import { film } from '../lib/catalog.ts';
+import { frame } from '../lib/words.ts';
 import type { App } from '../lib/app.ts';
 
 // One answer is changed by the browser's routing, which a service worker would go round.
@@ -67,6 +68,20 @@ test('a recent search is removed from its menu, with a way back', async ({ app }
   await expect(asked('lumen')).toBeFocused();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(asked('harbor')).toBeVisible();
+});
+
+test('a search that led somewhere is offered again, and one that did not is not', async ({ app, panel }) => {
+  const title = await film(panel);
+  const { page } = app;
+  await app.search('harb');
+  await expect(app.searchPanel.getByRole('region', { name: frame.bestAnswer })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await app.open(title);
+  await page.reload();
+  await page.keyboard.press('/');
+  await app.searchPanel.getByRole('searchbox').fill('');
+  await expect(app.searchPanel.getByRole('button', { name: title, exact: true })).toBeVisible();
+  await expect(app.searchPanel.getByRole('button', { name: 'harb', exact: true })).toHaveCount(0);
 });
 
 /** Those of which not every word is on the screen: ended by an ellipsis, or squeezed to nothing. */

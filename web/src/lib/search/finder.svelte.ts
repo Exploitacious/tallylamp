@@ -1,5 +1,4 @@
 import { api, data, type ApiError, type Card, type Results } from '../api';
-import { recent } from './recent.svelte';
 
 /**
  * What is being looked for, shared by the search over a page and the search page itself.
@@ -101,10 +100,6 @@ export class Finder {
     if (words !== this.words) return;
     if (this.#act) this.#act(open);
     else this.#owed = open;
-  }
-  /** These words led somewhere: worth offering again. */
-  used(): void {
-    if (this.words && !this.command) recent.add(this.words);
   }
 
   async #ask(anew = false): Promise<void> {
