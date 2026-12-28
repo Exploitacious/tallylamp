@@ -408,6 +408,36 @@ class NeatOnTvTest {
         assertTrue("the feeds are here: ${Hands.ringOn}", Hands.ringOn.isNotEmpty() && "Try again" !in Hands.ringOn && "Close" !in Hands.ringOn)
     }
 
+    @Test
+    fun d2_aPageThatCouldNotReadOffersAnotherTry() {
+        val c = Evening.channels[0]
+        val row = tallylamp.core.guide.ChannelRow(c.key, c.title, c.number, c.logo, c.plate, c.hue)
+        val at = Hands.onMain { tallylamp.tv.guide.OnPage(tv, hub) }
+        // A program nobody has asked about yet, so that nothing of it is here when the network is gone.
+        val start = System.currentTimeMillis() / 1000 + 40 * 3600
+        val program = tallylamp.core.guide.Program(start, start + 1800, "Nobody Knows Yet")
+        Hands.onMain { tv.sheets.clear() }
+        net(on = false)
+        Thread.sleep(3000)
+        try {
+            sheetHasAWayOn("program", { at.sheet("about") { tallylamp.tv.guide.ProgramSheet(at, row, program) } }, want = "")
+            Hands.sees("Try again", 30_000)
+            Hands.shot("neat-sheet-program")
+            Hands.onMain { tv.sheets.clear(); tv.sheets.show("rule") { tallylamp.tv.recordings.RuleSheet(0, tallylamp.core.wire.SeriesRule(c.key, "Quiz"), c) } }
+            Hands.sees("Try again", 30_000)
+            Hands.shot("neat-sheet-rule")
+            Hands.onMain { tv.sheets.clear(); tv.only(tallylamp.core.pages.Page.Settings(tallylamp.core.settings.Group.ABOUT.name)) }
+            Hands.sees("Server version unavailable", 30_000)
+            Hands.shot("neat-page-about")
+            Hands.onMain { tv.only(tallylamp.core.pages.Page.Settings(tallylamp.core.settings.Group.HOUSE.name)) }
+            Hands.sees("Online services unavailable", 40_000)
+            Hands.shot("neat-page-household")
+        } finally {
+            Hands.onMain { tv.sheets.clear(); tv.only(tallylamp.core.pages.Page.Home) }
+            net(on = true)
+        }
+    }
+
     // ---- the PIN ----
 
     private fun types(pin: String) {

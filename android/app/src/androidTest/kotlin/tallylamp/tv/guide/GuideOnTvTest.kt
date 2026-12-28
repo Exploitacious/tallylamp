@@ -218,7 +218,7 @@ class GuideOnTvTest {
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Record")
         press(KEYCODE_DPAD_CENTER)
-        until("it will be recorded", 30_000) { desk.marks.recording(c.key, p.start, p.stop) != null }
+        until("it will be recorded", 30_000) { desk.marks.recording(c.key, p.start, p.stop, p.title) != null }
         Hands.sees("Will be recorded")
         Hands.picture("guide-10-both-marks")
         press(KEYCODE_DPAD_CENTER)
@@ -245,7 +245,7 @@ class GuideOnTvTest {
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Cancel recording")
         press(KEYCODE_DPAD_CENTER)
-        until("off the list") { desk.marks.recording(c.key, p.start, p.stop) == null }
+        until("off the list") { desk.marks.recording(c.key, p.start, p.stop, p.title) == null }
         Hands.sees("Canceling the recording of")
         // The first press down leads to Undo, and OK takes it.
         press(KEYCODE_DPAD_DOWN)
@@ -253,11 +253,11 @@ class GuideOnTvTest {
         Hands.focusOn("Undo")
         Hands.picture("guide-12-undo")
         press(KEYCODE_DPAD_CENTER)
-        until("it is recorded after all") { desk.marks.recording(c.key, p.start, p.stop) != null }
+        until("it is recorded after all") { desk.marks.recording(c.key, p.start, p.stop, p.title) != null }
         assertEquals("nothing else happened", c.key to p.start, channel().key to program()!!.start)
         // And once more, for good.
         press(KEYCODE_MEDIA_RECORD)
-        until("off again") { desk.marks.recording(c.key, p.start, p.stop) == null }
+        until("off again") { desk.marks.recording(c.key, p.start, p.stop, p.title) == null }
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         assertEquals("a second press goes on in the list", 1, cursor.channel)
         until("the house has taken it off", 30_000) { runBlocking { e.ok(e.phone.recordings()) }.none { it.channel == c.key && it.state == "scheduled" } }

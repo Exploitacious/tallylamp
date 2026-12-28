@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.guide.Marks
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
@@ -22,6 +23,7 @@ import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Press
+import tallylamp.tv.guide.GuideDesk
 import tallylamp.tv.recordings.LATE_ABOUT
 
 /** Recordings with the keys of a remote, against the real house, which records what the pretend provider sends (app/evening.sh tallylamp.tv.RecordingsOnTvTest). */
@@ -74,6 +76,103 @@ class RecordingsOnTvTest {
         } finally {
             Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings() } }
         }
+    }
+
+    /** A later program of a channel, long enough that a quarter of an hour at its end is only a part of it. */
+    private fun later(channel: String) = house { h.phone.channel(channel) }.schedule.first { it.s > now + 3600 && it.e - it.s >= 30 * 60 }
+
+    private fun guideAt(channel: String, start: Long) {
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Guide) }
+        Hands.until("the guide") { GuideDesk.now != null }
+        Hands.onMain { GuideDesk.now!!.goTo(channel, start) }
+        Hands.until("on the program") { GuideDesk.now?.grid?.let { it.channel?.key == channel && it.here.program?.start == start } == true }
+    }
+
+    /** The guide, the program's menu and its sheet, each with a picture. [says]: what the menu takes a booking away by. */
+    private fun looksAt(channel: String, start: Long, tag: String, says: String) {
+        guideAt(channel, start)
+        Thread.sleep(1200) // its words and marks
+        h.shot("$tag-1-guide")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees(says)
+        h.goTo(says)
+        h.shot("$tag-2-menu")
+        h.goTo("Program details", KEYCODE_DPAD_DOWN)
+        h.ok()
+        Hands.sees(says)
+        Thread.sleep(600)
+        h.shot("$tag-3-sheet")
+        h.back()
+        Hands.onMain { tv.sheets.clear() }
+    }
+
+    @Test
+    fun aStretchBookedByHandIsShownAsAPartAndRecordBooksTheWholeProgram() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        val name = "The last quarter of an hour, kept for somebody who was late"
+        val part = house { h.phone.record(RecordRequest(c.key, p.e - 900, p.e, name, fromReel = false)) }
+        fun marks() = tv.keeping.marks.of(c.key, p.s, p.e, p.t)
+        try {
+            for ((size, tag) in listOf(Size.NORMAL to "r-30-part", Size.LARGE to "r-31-part-large")) {
+                Hands.onMain { tv.settings.change { Settings().with(All.Look.text, size) } }
+                Hands.until("the outlined mark") { marks() == Marks.RECORD or Marks.PART }
+                guideAt(c.key, p.s)
+                Hands.sees("Part will be recorded")
+                Hands.sees("will record")
+                looksAt(c.key, p.s, tag, "Cancel “")
+            }
+            // "Record" books the whole program, and both bookings stand.
+            guideAt(c.key, p.s)
+            Hands.hold(KEYCODE_DPAD_CENTER)
+            h.goTo("Record", KEYCODE_DPAD_DOWN)
+            h.ok()
+            Hands.eventually("two bookings") { all.size == 2 }
+            Hands.until("the full mark") { marks() == Marks.RECORD }
+            val whole = all.first { it.id != part.id }
+            for ((size, tag) in listOf(Size.NORMAL to "r-32-whole", Size.LARGE to "r-33-whole-large")) {
+                Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings().with(All.Look.text, size) } }
+                looksAt(c.key, p.s, tag, "Cancel recording")
+            }
+            // Canceling the program takes its own booking and leaves the stretch.
+            house { h.phone.removeRecording(whole.id) }
+            Hands.until("a part again") { marks() == Marks.RECORD or Marks.PART }
+            // And the line that names the stretch takes that one.
+            guideAt(c.key, p.s)
+            Hands.hold(KEYCODE_DPAD_CENTER)
+            h.goTo("Cancel “")
+            h.ok()
+            Hands.sees("Canceled “")
+            Hands.eventually("gone after its Undo", 20_000) { all.isEmpty() }
+        } finally {
+            Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings() } }
+        }
+    }
+
+    @Test
+    fun whatSomebodyElseChangedMeanwhileIsLeftAndAMenuDrawnEarlierTakesNothingBookedSince() {
+        val c = h.channels[1]
+        val soon = now / 3600 * 3600 + 3 * 3600
+        val r = house { h.phone.record(RecordRequest(c.key, soon, soon + 3600, "The Harbor Game", fromReel = false)) }
+        open()
+        Hands.until("it is here") { tv.keeping.all?.size == 1 }
+        Hands.onMain { tv.keeping.remove(tv.keeping.all!!) }
+        Hands.sees("Canceling the recording of The Harbor Game")
+        house { h.phone.saveRecording(r.id, tallylamp.core.keep.RecordWrite(c.key, soon, soon + 5400, "The Harbor Game")) }
+        Hands.sees("The Harbor Game was changed meanwhile, so it was not deleted.")
+        h.shot("r-40-changed-meanwhile")
+        Thread.sleep(8000)
+        assertEquals("it stands", listOf(r.id), all.map { it.id })
+
+        // A menu that was drawn for one booking takes that one, and not the one that stands in its place now.
+        h.goTo("The Harbor Game")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Cancel recording")
+        house { h.phone.removeRecording(r.id) }
+        val since = house { h.phone.record(RecordRequest(c.key, soon, soon + 3600, "The Harbor Game", fromReel = false)) }
+        h.ok()
+        Thread.sleep(9000)
+        assertEquals("the new booking stands", listOf(since.id), all.map { it.id })
     }
 
     @Test

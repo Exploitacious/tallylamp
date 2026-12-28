@@ -242,7 +242,7 @@ class WatchBarTest {
         opens("record", "Next 2 hours")
         Hands.sees("including what is in the live TV buffer")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.until("it is recorded", 40_000) { desk.records(a.key)?.state == "recording" }
+        Hands.until("it is recorded", 40_000) { desk.records(state)?.state == "recording" }
         Hands.until("the sheet has gone") { !tv.sheets.any }
         Evening.alone()
         Hands.press(KEYCODE_INFO)
@@ -253,7 +253,7 @@ class WatchBarTest {
         opens("record", "Stop recording")
         Hands.focusOn("Keep recording")
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        Hands.until("and ended", 40_000) { desk.records(a.key) == null }
+        Hands.until("and ended", 40_000) { desk.records(state) == null }
         assertEquals("the channel plays on", a.key to Phase.PLAYING, state.card?.key to state.phase)
     }
 

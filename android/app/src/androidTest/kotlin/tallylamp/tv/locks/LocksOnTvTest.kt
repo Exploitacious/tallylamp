@@ -204,6 +204,31 @@ class LocksOnTvTest {
         press(KEYCODE_BACK)
     }
 
+    /** "Ask every time": once something else is on, nothing that this TV remembers says what was on the channel a PIN opened. */
+    @Test
+    fun c2_whatWasOpenedNamesNothingOnceItIsLeft() {
+        val c = three[1]
+        lock(c.key)
+        until("the arrows know it") { e.hub.lineup.value?.get(c.key)?.lock == "shut" }
+        e.watch(three[0])
+        e.at(Page.Watching)
+        Hands.onMain { e.hub.tuner.play(e.hub.lineup.value!![c.key]!!) }
+        Hands.sees("${c.title} is locked")
+        types("2468")
+        e.plays("its picture", c.key)
+        until("it says what is on") { e.state.card?.on != null }
+        Thread.sleep(2000)
+        Hands.onMain { tv.watch.gone() }
+        press(KEYCODE_DPAD_UP)
+        e.plays("one on", three[2].key)
+        fun remembered() = (listOfNotNull(e.state.previous, e.state.last) + e.state.recents + listOfNotNull(e.hub.lineup.value?.get(c.key))).filter { it.key == c.key }
+        until("nothing remembers what was on it", 3000) { remembered().isNotEmpty() && remembered().all { it.on == null } }
+        press(KEYCODE_DPAD_DOWN)
+        until("asked again") { e.state.trouble?.code == "locked" }
+        assertEquals("the pad's page names no program", null, Hands.onMain { e.state.card?.on?.title })
+        Hands.picture("lock-09-left-and-back")
+    }
+
     @Test
     fun d_aWholeGroupAndForAWhile() {
         rules(minutes = 30)

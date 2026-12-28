@@ -138,7 +138,7 @@ class LongEveningTest {
         Hands.shot("long-04-what-to-record")
         ok()
         Hands.sees("${p.title} will be recorded")
-        Hands.until("both marks") { guide.marks.recording(b.key, p.start, p.stop) != null }
+        Hands.until("both marks") { guide.marks.recording(b.key, p.start, p.stop, p.title) != null }
         Hands.shot("long-05-both-marks")
 
         // The same program in the list of its channel, from Home, has the same menu as in the guide.
@@ -164,11 +164,11 @@ class LongEveningTest {
         Hands.walkTo("Cancel recording")
         ok()
         Hands.sees("Canceling the recording of")
-        assertTrue(Hands.onMain { guide.marks.recording(b.key, p.start, p.stop) == null })
+        assertTrue(Hands.onMain { guide.marks.recording(b.key, p.start, p.stop, p.title) == null })
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Undo")
         ok()
-        Hands.until("recorded after all") { guide.marks.recording(b.key, p.start, p.stop) != null }
+        Hands.until("recorded after all") { guide.marks.recording(b.key, p.start, p.stop, p.title) != null }
         Hands.onMain { tv.open(Page.Recordings) }
         Hands.sees(p.title)
         Hands.shot("long-08-recordings")
