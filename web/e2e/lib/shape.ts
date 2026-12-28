@@ -1,4 +1,7 @@
-/** A window of a given size and text size, and which words in it are not whole. */
+/**
+ * A window of its own shape on the same sign-in, and what is cut in it. Words are measured on the page itself: one that is
+ * ended by an ellipsis or squeezed to a sliver is not there.
+ */
 import type { Browser, Locator, Page } from '@playwright/test';
 import type { App } from './app.ts';
 import { listen } from './test.ts';

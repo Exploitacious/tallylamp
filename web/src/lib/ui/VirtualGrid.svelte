@@ -54,7 +54,11 @@
   let wide = $state(0);
   let px = $state(rem());
 
-  const cols = $derived(Math.max(2, Math.floor((wide + gap * px) / ((min + gap) * px))));
+  // Two at least. A phone has one only where large text leaves no two narrowest columns: half its width cuts the names.
+  // With text near twice its size a column is also wider, or a name's first dozen letters do not fit in its line.
+  const fewest = $derived(look.frame === 'phone' ? 1 : 2);
+  const least = $derived(look.frame === 'phone' && px > 24 ? min * 1.2 : min);
+  const cols = $derived(Math.max(fewest, Math.floor((wide + gap * px) / ((least + gap) * px))));
   const colW = $derived((wide - (cols - 1) * gap * px) / cols);
   const rowH = $derived(Math.round(colW / ratio + (foot + rowGap) * px));
   const rows = $derived(Math.ceil(total / cols));

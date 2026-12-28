@@ -138,6 +138,19 @@
     margin-right: 0.5em;
     background: var(--warn);
   }
+  /* Large text on a phone: the drawing and the padding would leave room for a few letters of what is typed. */
+  @media (max-width: 18rem) {
+    .lead {
+      display: none;
+    }
+    input,
+    .lead + input {
+      padding: 0 var(--s8);
+    }
+    .box > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
   /* A phone or a tablet zooms the page into anything set smaller than this. */
   @media (hover: none) {
     input {

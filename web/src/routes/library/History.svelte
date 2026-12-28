@@ -185,7 +185,8 @@
           <span class="bar">
             <span class={{ today: i === 6 }} style:height="{d.secs ? Math.max(4, (d.secs / most) * 100) : 0}%"></span>
           </span>
-          <span class="t-small ink-2" aria-hidden="true">{d.name.slice(0, 2)}</span>
+          <!-- Two letters, or one where two would run into the next day's. -->
+          <span class="day t-small ink-2" aria-hidden="true">{d.name[0]}<span>{d.name[1]}</span></span>
           <span class="vh">{d.name}, {d.secs ? span(d.secs) : 'nothing'}</span>
         </li>
       {/each}
@@ -300,9 +301,26 @@
   ol li {
     display: grid;
     flex: 0 1 1.75rem;
+    /* Said as well as the basis: a container's width does not come from what is in it. */
+    width: 1.75rem;
     justify-items: center;
     gap: var(--s4);
     min-width: 0;
+    container-type: inline-size;
+  }
+  @container (max-width: 1.3em) {
+    .day > span {
+      display: none;
+    }
+  }
+  /* Large text on a phone: the week has the card from side to side. */
+  @media (max-width: 18rem) {
+    .week {
+      padding-inline: var(--s8);
+    }
+    ol {
+      gap: 0.125rem;
+    }
   }
   .bar {
     display: flex;
@@ -324,9 +342,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
     max-width: 60rem;
+    container-type: inline-size;
   }
   h2 {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--s12);
     margin-bottom: var(--s4);
@@ -408,6 +428,32 @@
     .card :global(.nr) {
       display: none;
     }
+    .tools > :global(.button) {
+      display: none;
+    }
+    .again {
+      display: contents;
+    }
+  }
+  /* The same where large text has made the column narrow, at whatever width of window. */
+  @container (max-width: 30rem) {
+    .line {
+      position: relative;
+      display: block;
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      width: auto;
+      min-height: var(--control);
+      padding: 0 var(--s8);
+    }
+    .tools {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    .card :global(.nr),
     .tools > :global(.button) {
       display: none;
     }

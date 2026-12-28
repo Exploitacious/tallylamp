@@ -302,6 +302,7 @@
   }
   .found {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
   .hit {
@@ -309,6 +310,17 @@
     gap: 0.125rem;
     padding: var(--s8) var(--s12);
     border-radius: var(--round);
+    overflow-wrap: break-word;
+  }
+  /* Large text on a phone: the drawing and the arrow would leave the list of places a few letters of each name. */
+  @media (max-width: 18rem) {
+    .alone .place > :global(svg),
+    .alone .place > .ink-3 {
+      display: none;
+    }
+    .alone .words {
+      overflow-wrap: anywhere;
+    }
   }
   /* Every column may be narrower than what is in it, so that large text wraps and nothing leaves the page. */
   .page {
@@ -317,6 +329,8 @@
     align-content: start;
     gap: var(--s32);
     min-width: 0;
+    /* An address, a file's name or a variable is one long word, and wider than a phone with large text. */
+    overflow-wrap: break-word;
   }
   header {
     display: grid;

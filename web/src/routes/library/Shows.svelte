@@ -63,8 +63,10 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
     gap: var(--s24);
   }
+  /* Where large text leaves no room beside the poster, the words go under it. */
   li {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--s16);
     min-width: 0;
   }
@@ -74,9 +76,10 @@
   }
   .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 0.375rem;
-    flex: 1;
+    flex: 1 1 9rem;
     min-width: 0;
   }
   h2 a:hover {
@@ -97,5 +100,13 @@
     display: flex;
     gap: var(--s4);
     margin-top: var(--s8);
+  }
+  @media (max-width: 18rem) {
+    .words > .cut {
+      white-space: normal;
+    }
+    .do {
+      flex-wrap: wrap;
+    }
   }
 </style>

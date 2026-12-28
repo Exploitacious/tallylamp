@@ -415,4 +415,10 @@
       margin-left: calc(-1 * var(--s12));
     }
   }
+  /* Large text on a phone: each keeps the height of its words. Squeezed, the version's lines lie over the next button. */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .how > :global(*) {
+      flex-shrink: 0;
+    }
+  }
 </style>

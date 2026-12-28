@@ -256,12 +256,19 @@
 <style>
   .all {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s16);
   }
+  /* The name goes under the logo where large text leaves it no room beside. */
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s12);
+  }
+  .head > div {
+    flex: 1 1 6rem;
+    min-width: 0;
   }
   form,
   .fields {

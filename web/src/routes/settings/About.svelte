@@ -175,6 +175,16 @@
   .tidy .t-head {
     text-align: right;
   }
+  /* Large text on a phone: the number stands over what it counts. */
+  @media (max-width: 18rem) {
+    .tidy li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .tidy .t-head {
+      text-align: left;
+    }
+  }
   .learned {
     max-width: 24rem;
     margin-block: var(--s8);

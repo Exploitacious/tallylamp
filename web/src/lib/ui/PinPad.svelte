@@ -90,7 +90,8 @@
     display: grid;
     justify-items: center;
     gap: var(--s8);
-    width: 15rem;
+    /* With large text its own width is more than a phone's sheet has. */
+    width: min(15rem, 100%);
     margin-inline: auto;
   }
   .label {

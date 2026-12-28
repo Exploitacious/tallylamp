@@ -151,4 +151,14 @@
   ul {
     margin-inline: calc(-1 * var(--s8));
   }
+  /* Large text on a phone: "Remove" goes under the title it is about. */
+  @media (max-width: 18rem) {
+    li > :global(.row) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    li > :global(.row > .hit) {
+      flex-basis: 8rem;
+    }
+  }
 </style>

@@ -5,7 +5,7 @@
   import { session } from '../lib/api';
   import { focusFirst, keys } from '../lib/focus';
   import { look } from '../lib/look.svelte';
-  import { Button, PinPad, Wordmark } from '../lib/ui';
+  import { Button, PinPad, rem, Wordmark } from '../lib/ui';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
 
   import Closed from './Closed.svelte';
@@ -13,6 +13,8 @@
   const who = new Choosing();
   const people = $derived(session.boot?.profiles ?? []);
   let main = $state<HTMLElement>();
+  /** Large text on a phone: at display size the question's long word is broken in two. */
+  const small = innerWidth < 18 * rem();
   onMount(() => {
     // One person and no PIN is no question.
     const [only] = people;
@@ -47,7 +49,7 @@
       <Button kind="quiet" onclick={who.stop}>Choose another profile</Button>
     </div>
   {:else}
-    <h1 class="t-display">Who's watching?</h1>
+    <h1 class="t-{small ? 'title' : 'display'}">Who's watching?</h1>
     <div class={['people', { many: people.length > 5 }]} data-nav="grid">
       {#each people as p, i (p.id)}
         <button
@@ -69,6 +71,8 @@
 
 <style>
   main {
+    /* The mark at the foot is the foot of the page, also where the page is longer than the window. */
+    position: relative;
     display: grid;
     align-content: center;
     justify-items: center;
@@ -128,6 +132,12 @@
       display: grid;
       grid-template-columns: repeat(2, 8.5rem);
       gap: var(--s16);
+    }
+  }
+  /* Large text: two faces side by side are wider than the phone. */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .people {
+      grid-template-columns: minmax(0, 8.5rem);
     }
   }
 </style>

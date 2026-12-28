@@ -101,17 +101,26 @@
 <style>
   .pair {
     display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: var(--s32);
   }
   .qr {
     flex: none;
     width: 12rem;
+    max-width: 100%;
     aspect-ratio: 1;
     border-radius: var(--tube-s);
     background: var(--glass-1);
   }
+  .qr > :global(svg) {
+    max-width: 100%;
+    height: auto;
+  }
+  /* Beside the code to scan while there is room for the words, under it when large text leaves none. */
   .how {
+    flex: 1 1 14rem;
     display: grid;
     justify-items: start;
     gap: var(--s16);
@@ -120,15 +129,23 @@
   b {
     overflow-wrap: anywhere;
   }
+  /* Three letters are read as one: they wrap together. */
   .code {
     display: flex;
-    gap: 0.9rem;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+  }
+  .code span {
+    white-space: nowrap;
   }
   @media (max-width: 639px) {
     :global(:root:not([data-tv])) .pair {
       flex-direction: column;
       align-items: flex-start;
       gap: var(--s24);
+    }
+    :global(:root:not([data-tv])) .how {
+      flex: none;
     }
   }
 </style>

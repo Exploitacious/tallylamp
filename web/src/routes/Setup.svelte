@@ -6,7 +6,7 @@
   import CityPicker from '../lib/house/CityPicker.svelte';
   import { houseSettings as house } from '../lib/house/settings.svelte';
   import { look } from '../lib/look.svelte';
-  import { Button, Wordmark } from '../lib/ui';
+  import { Button, rem, Wordmark } from '../lib/ui';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
   import Connect from './setup/Connect.svelte';
   import Favorites from './setup/Favorites.svelte';
@@ -21,6 +21,8 @@
   let sums = $state<Record<number, string>>({});
   let city = $state<string>();
   let main = $state<HTMLElement>();
+  /** Large text on a phone: at display size the app's name is broken in two. */
+  const small = innerWidth < 18 * rem();
   $effect.pre(() => {
     if (session.state === 'ready' && city === undefined && house.now) city = house.now.market;
   });
@@ -55,7 +57,7 @@
 <main bind:this={main}>
   <aside>
     <Wordmark size={1.5} lamp={session.state === 'ready' && source?.state === 'ready' ? 'free' : 'unknown'} />
-    <h1 class="t-display">Set up Tallylamp</h1>
+    <h1 class="t-{small ? 'title' : 'display'}">Set up Tallylamp</h1>
     <p class="t-body ink-2">Four steps, about two minutes. Everything can be changed later in Settings.</p>
     {#if session.state === 'ready'}<div class="lists"><CatalogLine /></div>{/if}
   </aside>
@@ -140,7 +142,8 @@
   .skip {
     margin-left: calc(-1 * var(--s16));
   }
-  @media (max-width: 999px) {
+  /* One column also where large text would leave the steps a narrow strip beside the name. */
+  @media (max-width: 999px), (max-width: 50rem) {
     :global(:root:not([data-tv])) main {
       grid-template-columns: minmax(0, 40rem);
       gap: var(--s32);

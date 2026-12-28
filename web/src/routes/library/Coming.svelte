@@ -128,4 +128,24 @@
       gap: var(--s12);
     }
   }
+  /* Large text on a phone: the day and the hours take the line, what is recorded goes under them, the button stops growing. */
+  @media (max-width: 18rem) {
+    .line {
+      flex-wrap: wrap;
+    }
+    .time {
+      width: auto;
+    }
+    .what {
+      flex-basis: 6rem;
+    }
+    .what > .cut-2 {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow-wrap: anywhere;
+    }
+    li > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
 </style>

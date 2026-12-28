@@ -487,6 +487,19 @@
     flex: 1;
     min-width: 0;
   }
+  /* Large text on a phone: the button goes under the channel, whose name is read whole. */
+  @media (max-width: 18rem) {
+    .on {
+      flex-wrap: wrap;
+    }
+    .on > .what {
+      flex-basis: 5rem;
+    }
+    .what > .cut {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
   .two {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

@@ -173,6 +173,7 @@
 <style>
   .all {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s16);
   }
   .facts {
@@ -220,6 +221,12 @@
   }
   .line > .cut {
     flex: 1;
+  }
+  /* Large text on a phone: a team's name is read whole. */
+  @media (max-width: 18rem) {
+    .line > .cut {
+      white-space: normal;
+    }
   }
   @media (hover: hover) {
     button.line:hover {

@@ -101,7 +101,7 @@
     <ul data-nav="list">
       {#each list as s (s.id)}
         <li>
-          <span class={['ink-2', { off: !s.online && !s.this }]}>
+          <span class={['kind ink-2', { off: !s.online && !s.this }]}>
             <Icon name={KIND[s.kind] ?? 'desktop'} size={1.5} />
           </span>
           {#if renaming === s.id}
@@ -235,5 +235,17 @@
   .apps {
     display: grid;
     gap: var(--s16);
+  }
+  /* Large text on a phone: the drawing of a device would leave its name a few letters. */
+  @media (max-width: 18rem) {
+    .kind {
+      display: none;
+    }
+    li {
+      gap: var(--s8);
+    }
+    li > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
   }
 </style>
