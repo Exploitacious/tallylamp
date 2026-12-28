@@ -1,5 +1,7 @@
 package tallylamp.tv.people
 
+import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Trouble
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +79,7 @@ fun PeoplePage() {
         val who = asks
         when {
             who != null -> PinPad("Enter ${who.name}'s PIN", { choose(who, it) }, wrong, busy)
-            people.isEmpty() -> Waiting(away?.say ?: "Loading profiles")
+            people.isEmpty() -> away?.let { Trouble(it.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.greet() })) } ?: Waiting("Loading profiles")
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s32)) {
                 Words("Who's watching?", style = look.type.display)
                 Row(horizontalArrangement = Arrangement.spacedBy(look.space.s32)) {

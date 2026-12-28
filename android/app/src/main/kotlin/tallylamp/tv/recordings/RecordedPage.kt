@@ -1,5 +1,6 @@
 package tallylamp.tv.recordings
 
+import tallylamp.tv.kit.Trouble
 import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.cards.Holder
@@ -60,7 +61,12 @@ fun RecordedPage(id: String) {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (show == null) {
-                    if (keeping.all == null) {
+                    // What could not be read is not said to be gone, and is asked for again.
+                    val no = keeping.trouble.takeIf { keeping.all == null } ?: keeping.noSeries
+                    if (no != null) {
+                        Holder()
+                        Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }, Answer("Recordings", icon = Icon.RECORD) { tv.open(Page.Recordings) }), Modifier.padding(look.space.s24), "This series didn't load")
+                    } else if (keeping.all == null) {
                         Holder()
                         Waiting()
                     } else {

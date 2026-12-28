@@ -1,5 +1,6 @@
 package tallylamp.tv.box
 
+import kotlinx.coroutines.withTimeoutOrNull
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -333,8 +334,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         while (true) {
             silent.value = says.withLock { asks() } ?: return
             if (!awake) return // it is asked again when the app is back
-            delay(wait)
-            wait = minOf(wait * 2, 15.seconds)
+            // Whoever presses "Try again" does not sit out the pause.
+            wait = if (withTimeoutOrNull(wait) { asks.receive() } != null) 1.seconds else minOf(wait * 2, 15.seconds)
         }
     }
 

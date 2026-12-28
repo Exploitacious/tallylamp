@@ -503,14 +503,25 @@ private fun about(s: Settings): List<Line> {
     val hub = LocalHub.current
     val updates by tv.updates.state.collectAsState()
     val boot by hub.boot.collectAsState()
-    val health by produceState<String?>(null) { value = (hub.client.health() as? Good)?.value?.version ?: "Unavailable" }
+    var healthNo by remember { mutableStateOf("") }
+    var healthAsked by remember { mutableIntStateOf(0) }
+    val health by produceState<String?>(null, healthAsked) {
+        when (val a = hub.client.health()) {
+            is Good -> {
+                value = a.value.version
+                healthNo = ""
+            }
+            is Failed -> healthNo = a.say
+        }
+    }
     val c = boot?.catalog
     return listOf(
         Line.Does("about/app", "TV app version", appVersion(updates), about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}. Press OK to check for updates.") {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
         },
-        Line.Does("about/house", "Server version", health.orEmpty(), about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
+        if (health == null && healthNo.isNotEmpty()) lacking("about/house", "Server version", healthNo, locked = false) { healthAsked++ }
+        else Line.Does("about/house", "Server version", health.orEmpty(), about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
             tv.sheets.show("phone") { OnPhone("Your server on a phone", "settings/about") }
         },
     ) + linesOf(Group.ABOUT, s) + listOf(

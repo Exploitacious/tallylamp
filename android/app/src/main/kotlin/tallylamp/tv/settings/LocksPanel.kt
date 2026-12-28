@@ -49,7 +49,7 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
     val tv = desk.tv
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
-    val l = boot?.locks ?: return listOf(Line.Says("lock/wait", "Your server hasn't said yet what is locked here."))
+    val l = boot?.locks ?: return listOf(lacking("lock/wait", "Locks", "Your server hasn't said yet what is locked here.", locked = false) { hub.greet() })
     val rules = LockRules(l.minutes, l.start, l.settings)
     // Choosing what is chosen already changes nothing, and so asks for no PIN.
     fun save(next: LockRules, done: () -> Unit = {}) {

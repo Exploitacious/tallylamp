@@ -121,12 +121,16 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
     val n = Say.many(keys.size, "channel")
     val g = desk.group
     fun sure(title: String, body: String, yes: String, does: () -> Unit) = desk.sheet("sure") {
-        val said by produceState<Any?>(null) { value = changes.counts(keys) }
+        var again by remember { mutableIntStateOf(0) }
+        val said by produceState<Any?>(null, again) {
+            value = null
+            value = changes.counts(keys)
+        }
         when (val it = said) {
             null -> QuestionSheet("Checking", "Your server is counting them.", listOf(Answer("Cancel", primary = true) { desk.tv.sheets.close("sure") }))
             // Whoever left the PIN pad asked for nothing after all.
             is Failed -> if (it.code == Failed.LEFT) LaunchedEffect(Unit) { desk.tv.sheets.close("sure") }
-            else QuestionSheet("That didn't work", it.say, listOf(Answer("OK", primary = true) { desk.tv.sheets.close("sure") }))
+            else QuestionSheet("That didn't work", it.say, listOf(Answer("Try again", primary = true, icon = Icon.REFRESH) { again++ }, Answer("Cancel") { desk.tv.sheets.close("sure") }))
             is Good<*> -> (it.value as tallylamp.core.wire.ChannelsChanged).count.let { count ->
                 QuestionSheet(title.replace("#", Say.many(count, "channel")), body, listOf(Answer(yes, primary = true) { desk.closing(does) }, Answer("Cancel") { desk.tv.sheets.close("sure") }))
             }

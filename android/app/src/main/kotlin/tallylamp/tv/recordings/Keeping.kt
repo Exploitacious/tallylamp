@@ -87,6 +87,10 @@ class Keeping(private val tv: Tv) {
     var trouble by mutableStateOf<Failed?>(null)
         private set
 
+    /** Why the series and their rules could not be read, for a page that would otherwise say that there are none. */
+    var noSeries by mutableStateOf<Failed?>(null)
+        private set
+
     /** Taken away, and the house is told in a moment. */
     private val gone = mutableStateListOf<Long>()
     private val ended = mutableStateListOf<Long>()
@@ -164,6 +168,7 @@ class Keeping(private val tv: Tv) {
         all = null
         told = emptyList()
         series = emptyList()
+        noSeries = null
         gone.clear()
         ended.clear()
     }
@@ -213,7 +218,15 @@ class Keeping(private val tv: Tv) {
     }
 
     private suspend fun asks(hub: Hub) = coroutineScope {
-        launch { (hub.client.series() as? Good)?.let { series = it.value.map { s -> s.here() } } }
+        launch {
+            when (val a = hub.client.series()) {
+                is Good -> {
+                    series = a.value.map { s -> s.here() }
+                    noSeries = null
+                }
+                is Failed -> noSeries = a
+            }
+        }
         if (grown) launch { (hub.client.houseSettings() as? Good)?.let { free = it.value.disk.freeBytes } }
     }
 

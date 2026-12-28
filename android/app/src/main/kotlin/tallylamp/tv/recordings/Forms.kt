@@ -375,7 +375,9 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val home = keeping.home
     val shown = RuleClock.shown(rule, home, says.zone, now)
     val nights = shown?.nights ?: rule.nights.toSet()
-    LaunchedEffect(rule) {
+    var asked by remember { mutableIntStateOf(0) }
+    LaunchedEffect(rule, asked) {
+        wrong = ""
         delay(200)
         when (val a = hub.client.trySeries(rule)) {
             is Good -> { tried = a.value; wrong = "" }
@@ -392,7 +394,10 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val foot: @Composable ColumnScope.() -> Unit = {
         val t = tried
         when {
-            wrong.isNotEmpty() -> Words(wrong, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 3)
+            wrong.isNotEmpty() -> {
+                Words(wrong, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 3)
+                ListRow("Try again", { asked++ }, Modifier.focusName("rule/again"), icon = Icon.REFRESH)
+            }
             t == null -> Waiting()
             else -> Words(if (exists != null) "This series is already recorded from this channel." else RuleClock.says(t.rule, t.say, channel?.title.orEmpty(), says, home, now), Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
         }

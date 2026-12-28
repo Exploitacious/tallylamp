@@ -1,5 +1,6 @@
 package tallylamp.tv.recordings
 
+import tallylamp.tv.kit.ListRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,6 +135,8 @@ fun RecordingsPage() {
                     if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
+                // Without them a series would stand there without its rule, or not at all.
+                if (kept != null) keeping.noSeries?.let { no -> ListRow("Series didn't load", { hub.did("recordings") }, Modifier.focusName("series/again"), no.say, end = "Try again") }
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
                     kept.isEmpty -> Empty(

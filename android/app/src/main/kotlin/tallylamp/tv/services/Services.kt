@@ -1,5 +1,6 @@
 package tallylamp.tv.services
 
+import tallylamp.tv.settings.lacking
 import tallylamp.tv.settings.Unavailable
 import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.layout.Arrangement
@@ -66,21 +67,34 @@ internal fun serviceLines(desk: Desk): List<Line> {
     var trakt by remember { mutableStateOf<Trakt?>(null) }
     var all by remember { mutableStateOf<Services?>(null) }
     var locked by remember { mutableStateOf(false) }
-    LaunchedEffect(hub, desk.tv.sheets.any, hub.settingsOpened) {
+    // What the server said of what could not be read: without a word of it the lines were simply not there.
+    var no by remember { mutableStateOf("") }
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(hub, desk.tv.sheets.any, hub.settingsOpened, again) {
         while (true) { // a sheet over the page may have changed any of it, and so may somebody who sets it up on a phone and looks here whether it holds
-            (hub.client.trakt() as? Good)?.let { trakt = it.value }
+            var why = ""
+            when (val a = hub.client.trakt()) {
+                is Good -> trakt = a.value
+                is Failed -> why = a.say
+            }
             when (val a = hub.client.services()) {
                 is Good -> all = a.value
-                is Failed -> locked = (a as? Failed.Refused)?.code == Failed.SETTINGS_LOCKED
+                is Failed -> {
+                    locked = (a as? Failed.Refused)?.code == Failed.SETTINGS_LOCKED
+                    if (!locked) why = a.say
+                }
             }
+            no = why
             delay(8.seconds)
         }
     }
     return buildList {
         val t = trakt
         val o = all?.subtitles
-        if (t == null && o == null && !locked) return@buildList
+        val missing = no.isNotEmpty() && (t == null || o == null && !locked)
+        if (t == null && o == null && !locked && !missing) return@buildList
         add(Line.Head(ONLINE_SERVICES))
+        if (missing) add(lacking("service/missing", ONLINE_SERVICES, no, locked = false) { again++ })
         if (t != null) add(
             Line.Does(
                 "service/trakt", "Trakt", if (t.connected) t.name.ifEmpty { "Connected" } else if (!t.available) "Not set up" else "Not connected", t.problem,

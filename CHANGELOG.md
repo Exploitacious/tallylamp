@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a page or sheet that could not read from your server offers "Try again" everywhere, among them a series page, the profile page, Settings (online services, server version, locks), a program's details, the player's Details and the dates of a new series.
 - Fixed in the TV app: a locked channel opened by PIN under "Ask every time" names nothing once you have gone on from it. Recent channels, the last channel, the channel list, the guide, search and Home no longer show what was on there, and the PIN pad stands over no program title when you go back.
 - Fixed in the TV app: Undo, and a deletion that waits for its Undo, act on what is there now. A recording, series or list that another device changed in those seconds is left as it is and you are told so, a sentence with Undo goes once what it speaks of was changed elsewhere, and a "Cancel recording" drawn earlier no longer takes a booking made since.
 - Fixed in the TV app: a stretch booked by hand, such as the last fifteen minutes of a program, no longer passes for all of it. The guide marks it as a part and says which hours and by which booking, Record books the whole program, and what cancels a booking names what goes.

@@ -272,6 +272,9 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
 
     fun known(channel: String, start: Long): ProgramDetail? = details[Marks.key(channel, start)]
 
+    /** The same, with why where it could not be had. */
+    suspend fun askDetail(channel: String, start: Long): Answer<ProgramDetail> = known(channel, start)?.let { Good(it) } ?: hub.client.program(channel, start).also { a -> a.orNull()?.let { details[Marks.key(channel, start)] = it } }
+
     /** What it is about and what can be done with it; kept, because somebody walks back over it. */
     suspend fun detail(channel: String, start: Long): ProgramDetail? = known(channel, start) ?: hub.client.program(channel, start).orNull()?.also { details[Marks.key(channel, start)] = it }
 

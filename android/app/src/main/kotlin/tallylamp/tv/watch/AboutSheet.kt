@@ -1,5 +1,7 @@
 package tallylamp.tv.watch
 
+import androidx.compose.runtime.mutableIntStateOf
+import tallylamp.core.house.Failed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,14 +51,22 @@ private fun TitleAbout(s: TunerState, card: Card) {
     val show = key.substringBefore('/')
     val recording = s.session?.kind == "recording"
     var page by remember(show) { mutableStateOf<TitlePage?>(null) }
-    LaunchedEffect(show) { if (!recording) (hub.client.title(show) as? Good)?.let { page = it.value } }
+    var no by remember(show) { mutableStateOf("") }
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(show, again) {
+        no = ""
+        if (!recording) when (val a = hub.client.title(show)) {
+            is Good -> page = a.value
+            is Failed -> no = a.say
+        }
+    }
     val e = page?.seasons?.flatMap { it.episodes }?.firstOrNull { it.key == key }
     val rec = tv.keeping.all?.firstOrNull { it.card.key == key }
     val t = page?.title
     AboutPane(
         page?.card?.wide.orEmpty().ifEmpty { card.wide }, if (recording) rec?.channelName.orEmpty() else "", card.title, e?.let { "S${it.season} E${it.number}  ${it.name}" } ?: card.sub,
         listOfNotNull(Say.year(t?.year ?: 0).ifEmpty { null }, t?.runtimeMin?.takeIf { it > 0 }?.let { Say.span(it * 60.0) }, t?.genres?.take(3)?.joinToString(", ")?.ifEmpty { null }).joinToString(", "),
-        e?.plot.orEmpty().ifEmpty { t?.plot.orEmpty() }.ifEmpty { rec?.about.orEmpty() },
+        e?.plot.orEmpty().ifEmpty { t?.plot.orEmpty() }.ifEmpty { rec?.about.orEmpty() }.ifEmpty { no },
     ) {
         val cast = t?.cast.orEmpty()
         if (cast.isNotEmpty()) Words("Cast: ${cast.take(6).joinToString(", ")}", Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
@@ -64,6 +74,7 @@ private fun TitleAbout(s: TunerState, card: Card) {
         if (line.isNotEmpty()) Words(listOf(line, s.session?.here.orEmpty()).filter { it.isNotEmpty() }.joinToString(". "), Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         if (recording) ListRow("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("page", begins = true), icon = Icon.RECORD)
         else ListRow("View details", { tv.open(Page.Title(show)) }, Modifier.focusName("page", begins = true), icon = Icon.INFO)
+        if (no.isNotEmpty()) ListRow("Try again", { again++ }, Modifier.focusName("read/again"), icon = Icon.REFRESH)
         ListRow("Watch from beginning", {
             tv.sheets.close()
             hub.tuner.startOver()

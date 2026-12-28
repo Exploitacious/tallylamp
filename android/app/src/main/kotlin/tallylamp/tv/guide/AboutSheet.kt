@@ -1,5 +1,9 @@
 package tallylamp.tv.guide
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import tallylamp.core.house.Good
+import tallylamp.core.house.Failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -89,7 +93,18 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
  */
 @Composable
 fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
-    val d = detailOf(at, c, p)
+    var no by remember(p?.start) { mutableStateOf<Failed?>(null) }
+    var again by remember { mutableIntStateOf(0) }
+    val d = produceState(p?.let { at.room.known(c.key, it.start) }, c.key, p?.start, at.room.marks, again) {
+        if (p == null) return@produceState
+        when (val a = at.room.askDetail(c.key, p.start)) {
+            is Good -> {
+                value = a.value
+                no = null
+            }
+            is Failed -> no = a
+        }
+    }.value
     val m = at.marked()
     val words = at.room.words
     val now = LocalNow.current // the minutes left are counted down while somebody reads
@@ -100,13 +115,14 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
         Say.left(p.start, p.stop, now).ifEmpty { null },
     ).joinToString(", ")
     AboutPane(
-        d?.art.orEmpty(), "${c.name}, ${words.whenOf(p.start, p.stop, now)}", p.title, p.copy(flags = 0).facts, facts, if (d == null) "" else d.desc.ifEmpty { "No description available." },
+        d?.art.orEmpty(), "${c.name}, ${words.whenOf(p.start, p.stop, now)}", p.title, p.copy(flags = 0).facts, facts, if (d == null) no?.say.orEmpty() else d.desc.ifEmpty { "No description available." },
         booked = { BookedSays(at, c, p) },
     ) {
         val on = at.room.glass?.let { it.channel == c.key && it.start == 0L } == true
         // What is on already needs no button to put it on, where the picture is all there is under this.
         val entries = remember(d, at.room.marks) { at.entriesOf(c, p, d, m, about = false).filterNot { it.does == Do.PLAY && on && !at.inGuide } }
         Entries(entries, begins = true) { at.does(it, c, p, d) }
+        if (d == null && no != null) ListRow("Try again", { again++ }, Modifier.focusName("again", begins = entries.isEmpty()), icon = Icon.REFRESH)
         val also = d?.also.orEmpty()
         if (also.isNotEmpty()) MenuPart("Other airings")
         also.take(12).forEachIndexed { i, a -> On(at, c, a, i, now, begins = i == 0 && entries.isEmpty()) }
