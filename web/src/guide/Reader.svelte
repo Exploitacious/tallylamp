@@ -175,8 +175,12 @@
     gap: var(--s4) var(--s16);
     height: 6.75rem;
   }
+  /* One row there, beside the title: narrower names, so that the title keeps some room. */
   .tight .do {
-    max-width: 24rem;
+    flex-wrap: nowrap;
+  }
+  .tight .do :global(.button) {
+    max-width: 12rem;
   }
   .tight .desc {
     grid-area: 2 / 1 / 3 / 3;
