@@ -190,7 +190,7 @@
             </p>
           {/if}
           {#if on && current}
-            {#each programs().partsSaid(on.key, current) as part (part)}<p class="t-label" role="status">
+            {#each programs().partsSaid(on.key, current) as part (part)}<p class="t-label">
                 {part}
               </p>{/each}
           {/if}
