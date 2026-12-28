@@ -224,7 +224,15 @@ func noteTaken(at time.Time, who string) string {
 func noteRest(why string) string {
 	return strings.TrimSpace(why + " The rest is saved from catch-up later.")
 }
-func noteClash(title, at string) string { return "Overlaps " + title + " at " + at }
+
+// noteClash names what a recording overlaps. One that nobody named is called after its channel and its hour, which is then
+// not said again.
+func noteClash(title, at string) string {
+	if strings.HasSuffix(title, " "+at) {
+		return "Overlaps " + title
+	}
+	return "Overlaps " + title + " at " + at
+}
 
 // capital begins a sentence: "something else" may.
 func capital(s string) string {

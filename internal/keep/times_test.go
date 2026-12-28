@@ -73,3 +73,17 @@ func TestTheThreePlacesSayWhatPriorityDoes(t *testing.T) {
 		}
 	}
 }
+
+// A recording without a name is called after its channel and its hour: an overlap with it says that hour once.
+func TestAnOverlapSaysAnHourOnce(t *testing.T) {
+	for title, want := range map[string]string{
+		"Lumen 1:15 PM":  "Overlaps Lumen 1:15 PM",             // as the TV app names one
+		"Lumen, 1:15 PM": "Overlaps Lumen, 1:15 PM",            // and the web app
+		"Lumen 11:15 PM": "Overlaps Lumen 11:15 PM at 1:15 PM", // another hour, which only ends alike
+		"Jeopardy":       "Overlaps Jeopardy at 1:15 PM",
+	} {
+		if got := noteClash(title, "1:15 PM"); got != want {
+			t.Errorf("%q: %q, want %q", title, got, want)
+		}
+	}
+}
