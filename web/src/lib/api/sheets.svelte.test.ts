@@ -9,6 +9,7 @@ import { clearCache } from './cache.svelte';
 import { api } from './client';
 import { later } from './later';
 import { marks } from './stores.svelte';
+import { forget } from './turns';
 import type * as T from './types';
 
 /**
@@ -87,7 +88,7 @@ describe('a program taken off the watchlist', () => {
       card: { key: 'c:a', kind: 'program', title: 'Mirror', sub: 'Lumen' },
     } as unknown as T.SavedProgram;
     vi.spyOn(later, 'removeProgram').mockResolvedValue({ undo: 'off' });
-    vi.spyOn(api, 'library').mockResolvedValue({ programs: [program] } as unknown as T.Library);
+    vi.spyOn(api, 'library').mockResolvedValue({ programs: [program], watchlist: [] } as unknown as T.Library);
     const made = mount(Watchlist, { target: document.body, props: { cards: [], programs: [program] } });
     close = () => void unmount(made);
     flushSync();
@@ -96,7 +97,7 @@ describe('a program taken off the watchlist', () => {
     expect(button('Remove Mirror'), 'gone at once').toBeFalsy();
     await settle();
     // The phone saves it again: the list is the same as before the press, and this device is told of the change.
-    marks.forget('watchlist', 'c:a@100');
+    forget('watchlist', 'c:a@100');
     await settle();
     expect(button('Remove Mirror')).toBeTruthy();
   });

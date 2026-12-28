@@ -1,7 +1,9 @@
 import { invalidate } from './cache.svelte';
 import { api, ApiError, page } from './client';
+import { events } from './events.svelte';
 import { marks, notices, session, STALE, type Mark, type Said, type Under } from './stores.svelte';
 import './tabs'; // what is written through here, the other tabs hear
+import type * as T from './types';
 
 /**
  * Writes about the same thing go out one after another, never side by side: sent together, the older of two can arrive last and
@@ -54,7 +56,18 @@ export interface Turn<R> {
 export function queue<R>(
   about: string | string[],
   send: () => Promise<R>,
-  { value, wide = false, speaks }: { value?: unknown; wide?: boolean; speaks?: string[] | undefined } = {},
+  {
+    value,
+    wide = false,
+    speaks,
+    reads = false,
+  }: {
+    value?: unknown;
+    wide?: boolean;
+    speaks?: string[] | undefined;
+    /** It only asks: what was pressed before it still speaks, and so does what was said of that. */
+    reads?: boolean;
+  } = {},
 ): Turn<R> {
   // It waits its turn as this person's: the server would give it to whoever is here by then.
   const who = session.profile?.id;
@@ -100,10 +113,11 @@ export function queue<R>(
       new Promise<R>((resolve) => resolve(send())).then(answered, refused);
     },
   };
-  // A new press on a thing: what was said of the one before goes. A write about a whole list is no press on any of it.
-  notices.withdraw(speaks ?? w.about.filter((a) => a.includes('/')));
+  // A new press on a thing: what was said of the one before goes. A write about a whole kind, such as `history`, is no
+  // press on any one of it; one about a channel list says which of its channels were pressed (later.ts).
+  if (!reads) notices.withdraw(speaks ?? w.about.filter((a) => a.includes('/')));
   for (const x of [...line]) {
-    if (!covers(w, x)) continue;
+    if (reads || !covers(w, x)) continue;
     x.overtaken = true;
     if (!x.going && value !== undefined && x.value !== undefined) x.skip();
   }
@@ -178,6 +192,83 @@ export async function press(
   return (here && turn.latest()) || undefined;
 }
 
+/** Changes what the server is known to have of what was said here. What is still on its way stays over it. */
+function correct(change: Under['on'][number]): void {
+  if (marks.under) {
+    change(marks.under.had);
+    redraw(marks.over, marks.under);
+  } else change(marks.over);
+}
+
+// ---- what the server says since ----
+
+const MARKS: Record<string, Mark> = {
+  favorites: 'fav',
+  watchlist: 'listed',
+  progress: 'seen',
+  seen: 'seen',
+  follows: 'followed',
+  reminders: 'reminded',
+  hidden: 'hidden',
+  taste: 'taste',
+};
+
+/**
+ * Of a star, the watchlist and a followed team a card may be held that is not read again: the player's, a row of the list
+ * over the picture, an answer to a search. Left to such a card, it would show as before the press. So these do not give way
+ * to the card but to what the server says now, asked for in their turn: after the presses before this.
+ */
+const HELD = /^(fav|listed|followed)\//;
+
+async function readAnew(keys: string[]): Promise<void> {
+  const who = session.profile?.id;
+  let now: T.Library;
+  try {
+    now = await queue(keys, () => api.library(), { reads: true }).done;
+  } catch (err) {
+    console.warn('what the server has could not be read', err); // it stays as pressed until the server's next word
+    return;
+  }
+  if (session.profile?.id !== who) return;
+  const has: Record<string, { key: string }[]> = {
+    fav: now.favorites,
+    listed: [...now.watchlist, ...now.programs],
+    followed: now.teams,
+  };
+  correct((m) => {
+    for (const k of keys) {
+      const at = k.indexOf('/');
+      const thing = k.slice(at + 1);
+      const there = has[k.slice(0, at)]!.some((c) => c.key === thing);
+      m.set(k, there);
+    }
+  });
+}
+
+/**
+ * Someone changed this on another screen: believe the server again. `all`: nobody can say what changed meanwhile. A press
+ * that is still on its way stays on screen until it is answered. Here and not with the marks: nothing is marked or taken
+ * away before this has loaded, and the first screen does not carry it.
+ */
+export function forget(what: string, key?: string): void {
+  const mark = MARKS[what];
+  const gone = `${what}/${key}`;
+  if ((what === 'progress' || what === 'taste') && key && !marks.unsent.has(gone)) marks.taken.delete(gone);
+  const all = what === 'all';
+  if (all) for (const k of marks.taken.keys()) if (!marks.unsent.has(k)) marks.taken.delete(k);
+  if (!mark && !all) return;
+  // The thing, what is in it and what it is in: what was said of a show speaks of its episodes too.
+  const of = all ? '' : key ? `${mark}/${key}/` : `${mark}/`;
+  const touched = [...new Set([...marks.over.keys(), ...(marks.under?.had.keys() ?? [])])].filter(
+    (k) => `${k}/`.startsWith(of) || of.startsWith(`${k}/`),
+  );
+  const held = touched.filter((k) => HELD.test(k));
+  correct((m) => touched.forEach((k) => HELD.test(k) || m.delete(k)));
+  if (held.length) void readAnew(held);
+}
+events.on('back', () => forget('all'));
+events.on('changed', (c) => forget(c.what, c.key));
+
 /**
  * Gives back what one press wrote over, in its turn, in one step and as the server had it. `back`: what is known to stand again
  * (a star, a team followed); of anything else what was said here is forgotten and the next answer is believed. False when the
@@ -195,18 +286,14 @@ export async function takeBack(
     notices.fail(err);
     return false;
   }
-  const change: Under['on'][number] = (m) => {
+  correct((m) => {
     for (const { mark, key, back } of keys) {
       const k = `${mark}/${key}`;
       for (const u of [...m.keys()]) if (under(u, k)) m.delete(u);
       if (back === undefined) m.delete(k);
       else m.set(k, back);
     }
-  };
-  if (marks.under) {
-    change(marks.under.had);
-    redraw(marks.over, marks.under);
-  } else change(marks.over);
+  });
   invalidate(...stale);
   return true;
 }

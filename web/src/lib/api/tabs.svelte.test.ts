@@ -85,7 +85,14 @@ describe('two tabs of one device', () => {
   it('take the other one’s write over an older press of their own', async () => {
     let fav = false;
     vi.spyOn(api, 'library').mockImplementation(
-      async () => ({ favorites: [{ key: 'c:a', fav }], lists: [], programs: [], teams: [] }) as unknown as T.Library,
+      async () =>
+        ({
+          favorites: fav ? [{ key: 'c:a', fav }] : [],
+          watchlist: [],
+          lists: [],
+          programs: [],
+          teams: [],
+        }) as unknown as T.Library,
     );
     stop.push(
       $effect.root(() => {
@@ -98,13 +105,31 @@ describe('two tabs of one device', () => {
     marks.setFavorite('c:a', true);
     await arrive();
     const card = () => data.library().data!.favorites[0]!;
-    expect(marks.fav(card())).toBe(true);
+    const held = card(); // as the player keeps it: not read again
+    expect(marks.fav(held)).toBe(true);
 
     fav = false; // taken off again in the other tab
     other.postMessage('favorites');
     await crossed();
     await arrive();
-    expect(marks.fav(card())).toBe(false);
+    expect(marks.fav(held)).toBe(false);
+  });
+
+  it('keep a star on a card held since before it, when the other tab writes of another channel', async () => {
+    vi.spyOn(api, 'library').mockResolvedValue({
+      favorites: [{ key: 'c:a' }, { key: 'c:b' }],
+      watchlist: [],
+      lists: [],
+      programs: [],
+      teams: [],
+    } as unknown as T.Library);
+    const held = { key: 'c:a', fav: false }; // as the player keeps it
+    marks.setFavorite('c:a', true);
+    await arrive();
+    other.postMessage('favorites');
+    await crossed();
+    await arrive();
+    expect(marks.fav(held), 'after another tab wrote').toBe(true);
   });
 
   it('are on the same person, and nothing of the one before acts on the next', async () => {

@@ -2,6 +2,7 @@
   import { cardMenu } from '../../lib/menus';
   import { data, invalidate, marks, notices, type Card } from '../../lib/api';
   import { later, type ListKind } from '../../lib/api/later';
+  import { forget } from '../../lib/api/turns';
   import type { SavedProgram } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
   import { dayName } from '../../lib/format/time';
@@ -52,7 +53,7 @@
   ];
 
   const again = () => {
-    marks.forget('watchlist'); // what was pressed before is older than this
+    forget('watchlist'); // what was pressed before is older than this
     invalidate('library', 'home', 'watchlist');
     void data.library().refresh();
   };

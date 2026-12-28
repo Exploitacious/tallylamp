@@ -432,35 +432,6 @@ export class Marks {
     await Promise.all([...this.unsent.values()].map((u) => u.send(true)));
   }
 
-  /**
-   * Someone changed this on another screen: believe the server again. `all`: nobody can say what changed meanwhile. A
-   * press that is still on its way stays on screen until it is answered.
-   */
-  forget(what: string, key?: string): void {
-    const mark = (
-      {
-        favorites: 'fav',
-        watchlist: 'listed',
-        progress: 'seen',
-        seen: 'seen',
-        follows: 'followed',
-        reminders: 'reminded',
-        hidden: 'hidden',
-        taste: 'taste',
-      } as const
-    )[what as 'seen'] as Mark | undefined;
-    const gone = `${what}/${key}`;
-    if ((what === 'progress' || what === 'taste') && key && !this.unsent.has(gone)) this.taken.delete(gone);
-    const all = what === 'all';
-    if (all) for (const k of this.taken.keys()) if (!this.unsent.has(k)) this.taken.delete(k);
-    if (!mark && !all) return;
-    // The thing, what is in it and what it is in: what was said of a show speaks of its episodes too.
-    const of = all ? '' : key ? `${mark}/${key}/` : `${mark}/`;
-    for (const m of [this.over, this.under?.had])
-      for (const k of [...(m?.keys() ?? [])]) if (`${k}/`.startsWith(of) || of.startsWith(`${k}/`)) m!.delete(k);
-    for (const change of this.under?.on ?? []) change(this.over);
-  }
-
   clear(): void {
     this.under = undefined;
     this.over.clear();
@@ -499,7 +470,6 @@ export function wire(): () => void {
       clock.set(h.now);
     }),
     events.on('back', () => {
-      marks.forget('all');
       void session.refresh();
       resync();
     }),
@@ -522,7 +492,6 @@ export function wire(): () => void {
     }),
     events.on('title', (t) => invalidate(`title/${t.key}`)),
     events.on('changed', (c) => {
-      marks.forget(c.what, c.key);
       const old = STALE[c.what];
       if (!old?.length) void session.refresh();
       if (old) invalidate(...old);

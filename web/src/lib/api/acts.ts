@@ -84,7 +84,7 @@ export function saveList(list: T.Scope, keys: string[]): Promise<boolean> {
   return sendList(
     list,
     () => ({ keys }),
-    () => later.saveList(list.id, list.name, keys),
+    () => later.saveList(list.id, list.name, keys, list.keys ?? []),
   );
 }
 /** The same for a change of what the list is by now (`later.editList`): a name, or channels taken off or put back. */

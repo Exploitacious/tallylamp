@@ -36,7 +36,7 @@ export async function setInList(list: Scope, key: string, on: boolean): Promise<
       );
   show(keys);
   try {
-    await later.saveList(list.id, list.name, keys);
+    await later.saveList(list.id, list.name, keys, before);
     changed();
     return true;
   } catch (err) {

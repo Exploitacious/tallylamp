@@ -188,13 +188,18 @@ export const later = {
   hide: (k: string) => put<T.Undoable>(`hidden/${key(k)}?undo=1`, undefined, { twice: false }),
   removeList: (list: string, o?: CallOptions) => inTurn(`list/${list}`, () => del<void>(`lists/${id(list)}`, o)),
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
-  saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
-    inTurn(`list/${list}`, () => put<T.Scope>(`lists/${id(list)}`, { name, keys }, o)),
+  /** `was`: the channels it had. Those this adds or takes off were pressed again; the rest of the list was not. */
+  saveList: (list: string, name: string, keys: string[], was: string[] = keys) =>
+    queue(`list/${list}`, () => put<T.Scope>(`lists/${id(list)}`, { name, keys }), {
+      speaks: [...was.filter((k) => !keys.includes(k)), ...keys.filter((k) => !was.includes(k))].map(
+        (k) => `list/${list}/${k}`,
+      ),
+    }).done,
   /**
    * Changes what the list is by now, not what a screen last saw of it: read and saved in one turn, so that another press's or
-   * another device's channels and name stay. `speaks`: whose notices a press takes away, where that is not the whole list's.
+   * another device's channels and name stay. `speaks`: whose notices a press takes away; a new name or order takes none.
    */
-  editList: (list: string, edit: ListEdit, speaks?: string[]) =>
+  editList: (list: string, edit: ListEdit, speaks: string[] = []) =>
     queue(
       `list/${list}`,
       async () => {

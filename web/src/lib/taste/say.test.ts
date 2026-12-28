@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { marks, notices, type Card, type Taste } from '../api';
 import { ApiError } from '../api/client';
+import { forget } from '../api/turns';
 import { setTaste, startOver } from './say';
 
 /** What was sent, and what the server answers. */
@@ -98,18 +99,18 @@ describe('another screen', () => {
   it('is believed about a title once it has spoken of it', async () => {
     setTaste(card('m:a'), 'less');
     await vi.advanceTimersByTimeAsync(7000);
-    marks.forget('taste', 'm:a');
+    forget('taste', 'm:a');
     expect(marks.taste(card('m:a', { taste: 'more' }))).toBe('more');
   });
   it('does not take back what still waits for Undo here', () => {
     setTaste(card('m:a'), 'less');
-    marks.forget('taste', 'm:a');
+    forget('taste', 'm:a');
     expect(marks.taste(card('m:a'))).toBe('less');
   });
   it('starting over there clears what was said here', async () => {
     setTaste(card('m:a'), 'more', true);
     await flush();
-    marks.forget('taste');
+    forget('taste');
     expect(marks.taste(card('m:a'))).toBe('');
   });
 });

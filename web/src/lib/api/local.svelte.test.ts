@@ -2,11 +2,11 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { games } from '../guide/games.svelte';
 import { actsOf, programs } from '../guide/programs.svelte';
-import { setInList } from '../guide/scopes.svelte';
+import { renameList, setInList } from '../guide/scopes.svelte';
 import { houseSettings } from '../house/settings.svelte';
 import { toldRecording } from '../record';
 import { setTaste } from '../taste/say';
-import { removeProgress, setFollow, setHidden, setPrefs, setSeen } from './acts';
+import { removeProgress, saveList, setFollow, setHidden, setPrefs, setSeen } from './acts';
 import { clearCache, invalidate, resource } from './cache.svelte';
 import { api, ApiError } from './client';
 import { later } from './later';
@@ -123,7 +123,13 @@ beforeEach(() => {
   });
   vi.spyOn(api, 'recordings').mockImplementation(async () => structuredClone(booked));
   vi.spyOn(api, 'events').mockImplementation(async () => ({ events: [asked()], sports: [] }) as unknown as T.Events);
-  vi.spyOn(api, 'library').mockResolvedValue({ programs: [], lists: [], teams: [] } as unknown as T.Library);
+  vi.spyOn(api, 'library').mockResolvedValue({
+    programs: [],
+    lists: [],
+    teams: [],
+    favorites: [],
+    watchlist: [],
+  } as unknown as T.Library);
   vi.spyOn(api, 'boot').mockImplementation(
     async () =>
       ({
@@ -340,6 +346,75 @@ describe('what was pressed here gives way to what another device did since', () 
   });
 });
 
+/**
+ * The player's card and a row of the list over the picture are not read again: what was pressed here may not fall back to
+ * what they said before the press.
+ */
+describe('a card held since before the press', () => {
+  /** What the server has: favorites, the watchlist and the teams followed. */
+  let has: Set<string>;
+  beforeEach(() => {
+    has = new Set();
+    const list = (start: string) => [...has].filter((k) => k.startsWith(start)).map((key) => ({ key }));
+    vi.mocked(api.library).mockImplementation(
+      async () =>
+        ({
+          favorites: list('c:'),
+          watchlist: list('m:'),
+          programs: [],
+          teams: list('t:'),
+          lists: [],
+        }) as unknown as T.Library,
+    );
+    const add = async (key: string) => (has.add(key), { undo: 'press' });
+    vi.mocked(api.setFavorite).mockImplementation(add);
+    vi.mocked(api.setWatchlist).mockImplementation(add);
+    vi.mocked(later.setFollow).mockImplementation(async (key) => void has.add(key));
+  });
+
+  const held: [string, () => unknown, () => boolean, string, string][] = (() => {
+    // As they were read, before anything was pressed.
+    const channel = { key: 'c:a', fav: false };
+    const film = { key: 'm:a', listed: false };
+    return [
+      ['a favorite', () => marks.setFavorite('c:a', true), () => marks.fav(channel), 'favorites', 'c:a'],
+      ['the watchlist', () => marks.setListed('m:a', true), () => marks.listed(film), 'watchlist', 'm:a'],
+      ['a followed team', () => setFollow('t:a', true), () => marks.followed('t:a', false), 'follows', 't:a'],
+    ];
+  })();
+  for (const [what, press, shown, event, key] of held) {
+    it(`keeps ${what} until the server says it is gone`, async () => {
+      await listen();
+      void press();
+      await arrive();
+      await reconnect();
+      expect(shown(), 'after a lost connection').toBe(true);
+      await changed('all');
+      expect(shown(), 'after a gap in what the server told').toBe(true);
+      await changed(event); // as another tab of this browser says it: of no thing in particular
+      expect(shown(), 'after another tab wrote').toBe(true);
+      has.delete(key); // another device
+      await changed(event, key);
+      expect(shown()).toBe(false);
+    });
+  }
+
+  it('does not silence a press that is still on its way', async () => {
+    await listen();
+    let answer!: (a: T.Undoable) => void;
+    vi.mocked(api.setFavorite).mockImplementation((key) => {
+      has.add(key);
+      return new Promise((done) => (answer = done));
+    });
+    marks.setFavorite('c:a', true, 'Lumen');
+    await arrive();
+    await changed('favorites');
+    answer({ undo: 'press' });
+    await arrive();
+    expect(offered()).toEqual(['Added Lumen to Favorites.']);
+  });
+});
+
 describe('a newer press on a thing', () => {
   it('takes away what was said of the earlier one, and leaves what was said of others', async () => {
     marks.setListed('m:b', true, 'Orchard');
@@ -375,6 +450,28 @@ describe('a newer press on a thing', () => {
     toldRecording(made, () => undefined);
     remove({ id: `recording/${made.id}`, say: 'Deleting Mirror.', send: async () => undefined, stale: [] });
     expect(said()).toEqual(['Deleting Mirror.']);
+  });
+
+  it('leaves what was said of a channel taken off a list, when the list is written for something else', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'));
+    const list: T.Scope = { id: 'list:1', name: 'Kitchen', kind: 'personal', count: 1, keys: ['c:b'] };
+    vi.spyOn(api, 'lists').mockResolvedValue([list]);
+    const removed = 'Removed Alpha from Kitchen.';
+    notices.say(removed, { about: ['list/list:1/c:a'], action: { label: 'Undo', run: () => undefined } });
+
+    void saveList(list, ['c:b', 'c:c']); // another channel is added
+    await arrive();
+    expect(said(), 'another channel added').toContain(removed);
+    void saveList({ ...list, keys: ['c:b', 'c:c'] }, ['c:c', 'c:b']);
+    await arrive();
+    expect(said(), 'a new order').toContain(removed);
+    void renameList(list.id, 'Den');
+    await arrive();
+    expect(said(), 'a new name').toContain(removed);
+
+    void setInList(list, 'c:a', true); // the channel itself again
+    await arrive();
+    expect(said()).not.toContain(removed);
   });
 
   it('takes away that something is being removed, once it is played again', () => {
