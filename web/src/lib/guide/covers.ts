@@ -1,0 +1,66 @@
+import type { Recording } from '../api';
+import { clockRange } from '../format/time';
+import { begun, stateOfRecording, type RecordState } from '../record';
+
+/**
+ * What a recording keeps of a program or a game, and the words for one that is not simply that program's own. The server goes
+ * by the same rule (internal/model/covers.go).
+ */
+export interface Stretch {
+  s: number;
+  e: number;
+  t: string;
+  /** Of a game, its key: what was asked for it is its own, whatever the hours. */
+  event?: string;
+}
+/** `own`: that very program. `all`: all of it, booked for something else or for more. `part`: never shown as all of it. */
+export type Cover = 'own' | 'all' | 'part';
+
+export function covers(r: Recording, p: Stretch): Cover | undefined {
+  if (p.event && r.event === p.event) return 'own';
+  const both = Math.min(p.e, r.stop) - Math.max(p.s, r.start);
+  if (both <= 0) return undefined;
+  // What a guide is off by at most: this much may be missing from a recording that still keeps all of it.
+  const off = Math.min(300, (p.e - p.s) / 10);
+  const missing = p.e - p.s - both;
+  const extra = r.stop - r.start - both;
+  // Made of this very program, by its name and its end: also when it began late.
+  if (r.card.title === p.t && r.start >= p.s - off && Math.abs(r.stop - p.e) <= off) return 'own';
+  if (missing <= off) return extra <= off ? 'own' : 'all';
+  // It sticks out over one end by what a guide is off by: that is its neighbor.
+  return extra > 0 && both <= off ? undefined : 'part';
+}
+
+/** What the mark of a program says of a booking that keeps a part of it. */
+export function partState(r: Recording): RecordState {
+  const state = stateOfRecording(r);
+  return state === 'recording' ? 'parting' : state === 'conflict' ? state : 'part';
+}
+
+/** A locked one keeps its name to itself. */
+const named = (r: Recording) => (r.card.lock === 'shut' ? 'Another recording' : `“${r.card.title}”`);
+
+/** "“Last fifteen minutes” will record 4:45 to 5:00 AM of this." */
+export function partSaid(r: Recording, p: Stretch, h24: boolean): string {
+  const when = clockRange(Math.max(p.s, r.start), Math.min(p.e, r.stop), h24);
+  const state = stateOfRecording(r);
+  if (state === 'conflict') return `${named(r)} has a recording conflict for ${when} of this.`;
+  const does = state === 'recording' ? 'is recording' : state === 'waiting' ? 'is waiting to record' : 'will record';
+  return `${named(r)} ${does} ${when} of this.`;
+}
+
+/** The press that takes a booking away is named by what goes: another one than the program's own, with its times. */
+export function cancelOf(r: Recording, p: Stretch, h24: boolean): { label: string; note: string | undefined } {
+  const does = begun(r) ? 'Stop and delete' : 'Cancel';
+  const own = covers(r, p) === 'own';
+  return {
+    label: own || r.card.lock === 'shut' ? `${does} recording` : `${does} ${named(r)}`,
+    note: own ? undefined : clockRange(r.start, r.stop, h24),
+  };
+}
+
+/** What is said once it has gone, where it was not the program's own. */
+export function canceledSaid(r: Recording, p: Stretch, h24: boolean): string | undefined {
+  if (covers(r, p) === 'own') return undefined;
+  return `${begun(r) ? 'Deleted' : 'Canceled'} ${named(r)}, ${clockRange(r.start, r.stop, h24)}.`;
+}

@@ -84,7 +84,8 @@ const booking = (title: string, start: number, channel = 'c:a'): T.Recording =>
     id: ++nextId,
     channel,
     start,
-    stop: start + 3600,
+    // A game is booked to its end.
+    stop: title === game.title ? game.ends : start + 3600,
     state: 'scheduled',
     card: { key: `r:${nextId}`, title },
   }) as unknown as T.Recording;
@@ -209,10 +210,10 @@ describe('what was pressed here gives way to what another device did since', () 
     const p = { s: 2_000_000_000, e: 2_000_003_600, t: 'Mirror' };
     void programs().record(on, p);
     await arrive();
-    expect(programs().records(on.key, p.s, p.e)).toBe(true);
+    expect(programs().records(on.key, p)).toBe(true);
     booked = [];
     await changed('recordings');
-    expect(programs().records(on.key, p.s, p.e)).toBe(false);
+    expect(programs().records(on.key, p)).toBe(false);
   });
 
   it('for a program taken off the watchlist on its own sheet, which still says it is on it', async () => {

@@ -113,7 +113,7 @@
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
     if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
-    const planned = recordingWords(programs().recordState(p.channel.key, c.p.s, c.p.e));
+    const planned = recordingWords(programs().recordState(p.channel.key, c.p));
     return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when, planned]
       .filter(Boolean)
       .join(', ');
@@ -519,7 +519,7 @@
       { scroller: scroller!, canvas: canvas!, ruler: ruler!, heads: heads!, rows: rows!, line: line!, tag: tag! },
       {
         star: (c) => marks.fav(c),
-        record: (c, s, e) => programs().recordState(c, s, e),
+        record: (c, p) => programs().recordState(c, p),
         bell: (c, s) => programs().reminded(c, s),
         say: () => {
           const c = here();

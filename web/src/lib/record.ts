@@ -25,8 +25,11 @@ export function toldRecording(r: Recording, undo?: () => void, about = recordKey
   });
 }
 
-/** What became of one that is planned: what every mark of it shows and says. The server says the same of a game. */
-export type RecordState = 'scheduled' | 'recording' | 'waiting' | 'conflict';
+/**
+ * What became of one that is planned: what every mark of it shows and says. The server says the same of a game. `part` and
+ * `parting`: only a stretch of the program is booked (guide/covers.ts), which is coming or being recorded.
+ */
+export type RecordState = 'scheduled' | 'recording' | 'waiting' | 'conflict' | 'part' | 'parting';
 export function stateOfRecording(r: Recording): RecordState {
   // Nothing of it is coming in yet: it is not being recorded, whatever it is called.
   if (r.state === 'waiting' || (r.state === 'recording' && !r.since)) return 'waiting';
@@ -43,6 +46,8 @@ const WORDS: Record<RecordState, string> = {
   recording: 'Recording',
   waiting: 'Waiting to record',
   conflict: 'Recording conflict',
+  part: 'Part will be recorded',
+  parting: 'Part is being recorded',
 };
 /** What is said beside one that is set, where a button says what a press would do. Nothing where nothing is planned. */
 export const recordingWords = (s: RecordState | undefined): string => (s ? WORDS[s] : '');

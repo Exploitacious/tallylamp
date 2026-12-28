@@ -40,7 +40,8 @@
   );
   const acts = $derived(p && program ? actsOf(p.channel, program, now, about?.actions) : []);
   const shown = $derived(acts.filter((a) => a.id !== 'record-series').slice(0, 3));
-  const planned = $derived(p && program ? programs().recordState(p.channel.key, program.s, program.e) : undefined);
+  const planned = $derived(p && program ? programs().recordState(p.channel.key, program) : undefined);
+  const parts = $derived(p && program ? programs().partsSaid(p.channel.key, program) : []);
   const facts = $derived.by(() => {
     if (!p) return '';
     if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
@@ -66,8 +67,9 @@
       </p>
     </div>
     <p class="desc t-small ink-2">
-      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No
-        program information for this time.{/if}
+      {#if program}{#if parts.length}<span class="part">{parts.join(' ')}</span>{/if}{about?.desc ??
+          ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No program
+        information for this time.{/if}
     </p>
     <div class="do">
       {#if program}
@@ -119,8 +121,12 @@
   .sub {
     margin-left: 0.625rem;
   }
-  .flag {
+  .flag,
+  .part {
     color: var(--ink-1);
+  }
+  .part {
+    margin-right: 0.3em;
   }
   .desc {
     display: -webkit-box;

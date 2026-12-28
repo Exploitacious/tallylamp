@@ -4,7 +4,7 @@
   import { player } from '../lib/player';
   import { Button, Icon, IconButton, menu } from '../lib/ui';
   import { help, moreMenu } from './more';
-  import { canRecord, recordMenu, running } from './record.svelte';
+  import { canRecord, partOnly, recordMenu, running } from './record.svelte';
   import { stage } from './stage.svelte';
   import { playPause, skip } from './surface';
   import Volume from './Volume.svelte';
@@ -35,6 +35,8 @@
   );
   const recordings = data.recordings();
   const rec = $derived(live ? running(recordings.data) : undefined);
+  /** A stretch of the program is no recording of it: the button is not lit for that. */
+  const stretch = $derived(!!rec && partOnly(rec));
   const fav = $derived(card ? (channel ? marks.fav(card) : marks.listed(card)) : false);
   const listKey = $derived(episode ? card!.key.split('/')[0]! : card?.key);
   function star() {
@@ -197,11 +199,17 @@
     {#if canRecord()}
       {@render tool(
         'record',
-        rec ? (rec.since ? `Recording ${rec.card.title}` : `Waiting to record ${rec.card.title}`) : 'Recording options',
-        rec ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
+        stretch
+          ? 'Part is being recorded'
+          : rec
+            ? rec.since
+              ? `Recording ${rec.card.title}`
+              : `Waiting to record ${rec.card.title}`
+            : 'Recording options',
+        rec && !stretch ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
         'r',
         (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Recording options' }),
-        { lit: !!rec },
+        { lit: !!rec && !stretch },
       )}
     {/if}
     {#if channel || card?.kind === 'film' || episode}

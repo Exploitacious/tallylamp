@@ -1,0 +1,219 @@
+// @vitest-environment happy-dom
+/**
+ * A recording that keeps only a part of a program or a game is never shown as if it kept the whole: it is said by its own
+ * name and hours, "Record" stays, and a press that cancels takes what its button named and nothing booked since.
+ */
+import { flushSync, mount, tick, unmount, type Component } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import GameSheet from '../../events/GameSheet.svelte';
+import ProgramSheet from '../../guide/ProgramSheet.svelte';
+import Reader from '../../guide/Reader.svelte';
+import Schedule from '../../guide/Schedule.svelte';
+import { clearCache } from '../api/cache.svelte';
+import { later } from '../api/later';
+import { data } from '../api/resources';
+import { notices } from '../api/stores.svelte';
+import type * as T from '../api/types';
+import { covers } from './covers';
+import { gameMenu, games } from './games.svelte';
+import { actsOf, menuOf, programs } from './programs.svelte';
+
+/** Tomorrow by this machine's clock, so that the hours read the same wherever this runs. */
+const at = (h: number, m = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(h, m, 0, 0);
+  return d.getTime() / 1000;
+};
+const on = { key: 'c:a', name: 'Lumen' };
+const p = { s: at(3, 30), e: at(5), t: 'A Cellar in Dunmore Heights' };
+let next = 0;
+const booked = (title: string, start: number, stop: number, more: Partial<T.Recording> = {}) =>
+  ({
+    id: ++next,
+    channel: on.key,
+    start,
+    stop,
+    state: 'scheduled',
+    card: { key: `r:${next}`, kind: 'recording', title },
+    ...more,
+  }) as T.Recording;
+const last = (more: Partial<T.Recording> = {}) => booked('Last fifteen minutes', at(4, 45), at(5), more);
+
+let shown: ReturnType<typeof mount>[] = [];
+function show<P extends Record<string, unknown>>(what: Component<P, object, string>, props: P): HTMLElement {
+  const target = document.body.appendChild(document.createElement('div'));
+  shown.push(mount(what, { target, props }));
+  return target;
+}
+async function settle() {
+  for (let i = 0; i < 4; i++) {
+    flushSync();
+    await tick();
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  flushSync();
+}
+const read = (box: Element) => box.textContent!.replace(/\s+/g, ' ');
+const has = (...all: T.Recording[]) => data.recordings().put(all);
+const labels = () =>
+  actsOf(on, p, at(3))
+    .filter((a) => a.id.startsWith('record') && a.id !== 'record-series')
+    .map((a) => [a.label, a.note].filter(Boolean).join(', '));
+const press = (label: string) =>
+  actsOf(on, p, at(3))
+    .find((a) => a.label === label)!
+    .run();
+
+let removed: ReturnType<typeof vi.fn<(id: number) => Promise<void>>>;
+beforeEach(() => {
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  removed = vi.fn(async () => undefined);
+  vi.spyOn(later, 'removeRecording').mockImplementation(removed);
+});
+afterEach(async () => {
+  shown.forEach((x) => void unmount(x));
+  shown = [];
+  await settle();
+  document.body.innerHTML = '';
+  notices.items = [];
+  clearCache();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('what a recording keeps of a program', () => {
+  const half = { s: 0, e: 5400, t: 'Porch Hour' };
+  for (const [name, from, to, title, want] of [
+    ['its own', 0, 90, 'Porch Hour', 'own'],
+    ['the same hours under another name', 0, 90, 'x', 'own'],
+    ['begun an hour late, of this program', 60, 90, 'Porch Hour', 'own'],
+    ['the last fifteen minutes', 75, 90, 'x', 'part'],
+    ['three minutes in the middle', 40, 43, 'x', 'part'],
+    ['all but six minutes', 6, 90, 'x', 'part'],
+    ['all but five minutes', 5, 90, 'x', 'own'],
+    ['a whole evening around it', -30, 150, 'x', 'all'],
+    ['the one before, shifted a little', -60, 3, 'x', undefined],
+    ['the one after', 90, 120, 'x', undefined],
+  ] as const)
+    it(`${name}: ${want ?? 'nothing'}`, () => {
+      expect(covers(booked(title, from * 60, to * 60), half)).toBe(want);
+    });
+});
+
+describe('a stretch of a program booked by hand', () => {
+  it('is marked as a part wherever the program shows, and said by name and hours', async () => {
+    has(last());
+    const places = {
+      sheet: show(ProgramSheet, { open: true, of: { on, p } }),
+      schedule: show(Schedule, { on, list: [p], onabout: () => {} }),
+      reader: show(Reader, {
+        p: { index: 0, channel: on as T.GuideChannel, head: false, cell: { s: p.s, e: p.e, p } },
+        items: () => [],
+        onopen: () => {},
+      }),
+    };
+    await settle();
+    const says = '“Last fifteen minutes” will record 4:45 to 5:00 AM of this.';
+    for (const [where, box] of Object.entries(places)) {
+      expect(read(box), where).not.toContain('Will be recorded');
+      expect(box.querySelector('.record.part'), where).toBeTruthy();
+      expect(box.querySelector('.record.scheduled'), where).toBeFalsy();
+    }
+    expect(read(places.sheet)).toContain(says);
+    expect(read(places.reader)).toContain(says);
+    expect(labels()).toEqual(['Record', 'Cancel “Last fifteen minutes”, 4:45 to 5:00 AM']);
+    expect(programs().records(on.key, p)).toBe(false);
+  });
+
+  it('is said while it runs', () => {
+    has(last({ state: 'recording', since: at(4, 45) }));
+    expect(programs().recordState(on.key, p)).toBe('parting');
+    expect(programs().partsSaid(on.key, p)).toEqual(['“Last fifteen minutes” is recording 4:45 to 5:00 AM of this.']);
+    expect(labels()).toEqual(['Record', 'Stop and delete “Last fifteen minutes”, 4:45 to 5:00 AM']);
+  });
+
+  it('is canceled by its name, and the notice says what went', async () => {
+    const part = last();
+    has(part);
+    press('Cancel “Last fifteen minutes”');
+    await settle();
+    expect(removed.mock.calls).toEqual([[part.id]]);
+    expect(notices.items.map((n) => n.say)).toEqual(['Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.']);
+  });
+
+  it('stays when the whole program is recorded and canceled again', async () => {
+    const part = last();
+    has(part);
+    const whole = booked(p.t, p.s, p.e);
+    vi.spyOn(later, 'record').mockResolvedValue(whole);
+    press('Record');
+    await settle();
+    expect(programs().recordState(on.key, p)).toBe('scheduled');
+    expect(programs().partsSaid(on.key, p)).toEqual([]);
+    expect(labels()).toEqual(['Cancel recording']);
+    press('Cancel recording');
+    await settle();
+    expect(removed.mock.calls).toEqual([[whole.id]]);
+  });
+
+  it('in a booking of more than the program, names that one', async () => {
+    has(booked('All night', at(1), at(7)));
+    expect(programs().recordState(on.key, p)).toBe('scheduled');
+    expect(labels()).toEqual(['Cancel “All night”, 1:00 to 7:00 AM']);
+  });
+});
+
+describe('a button drawn before somebody else booked it again', () => {
+  for (const [where, drawn] of [
+    ['the menu', () => menuOf(on, p, at(3)).find((i) => i && i.label === 'Cancel recording')],
+    ['the sheet', () => actsOf(on, p, at(3)).find((a) => a.label === 'Cancel recording')],
+  ] as const)
+    it(`of ${where} takes what it spoke of and not the new booking`, async () => {
+      const mine = booked(p.t, p.s, p.e);
+      has(mine);
+      const button = drawn() as { run: () => void };
+      has(booked(p.t, p.s, p.e)); // canceled and booked again elsewhere
+      button.run();
+      await settle();
+      expect(removed.mock.calls).toEqual([[mine.id]]);
+    });
+});
+
+describe('a stretch of a game', () => {
+  const game = {
+    key: 'e:ramblers-foxes',
+    title: 'Ramblers vs Foxes',
+    feeds: [{ channel: on.key, source: 'live:1', label: 'Lumen' }],
+    hue: 'sport',
+    begins: at(3),
+    ends: at(5),
+    state: 'soon',
+  } as T.EventCard;
+
+  it('is a part on its sheet and in its menu, and is canceled by name', async () => {
+    const part = last();
+    has(part);
+    const sheet = show(GameSheet, { open: true, game: { e: game }, among: [game] });
+    await settle();
+    expect(games.records(game)).toBe(false);
+    expect(games.recordState(game)).toBe('part');
+    expect(read(sheet)).toContain('“Last fifteen minutes” will record 4:45 to 5:00 AM of this.');
+    expect(read(sheet)).not.toContain('Will be recorded');
+    const menu = gameMenu(game, [game], () => {}).flatMap((i) => (i ? [i] : []));
+    expect(menu.map((i) => i.label).filter((l) => /record|Last/i.test(l))).toEqual([
+      'Record',
+      'Cancel “Last fifteen minutes”',
+    ]);
+    menu.find((i) => i.label === 'Cancel “Last fifteen minutes”')!.run!();
+    await settle();
+    expect(removed.mock.calls).toEqual([[part.id]]);
+    expect(notices.items.map((n) => n.say)).toEqual(['Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.']);
+  });
+
+  it('asked for the game is its own, whatever its hours', () => {
+    has(booked('x', at(4), at(5), { event: game.key }));
+    expect(games.records(game)).toBe(true);
+    expect(games.partsOf(game)).toEqual([]);
+  });
+});

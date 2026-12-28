@@ -1,5 +1,7 @@
 import { data, invalidate, notices, session, type Recording, type RecordRequest } from '../lib/api';
 import { later } from '../lib/api/later';
+import { cancelOf, covers } from '../lib/guide/covers';
+import { programs } from '../lib/guide/programs.svelte';
 import { gameKey, toldRecording } from '../lib/record';
 import { clockTime, span as length } from '../lib/format/time';
 import { player } from '../lib/player';
@@ -9,8 +11,14 @@ import { stage } from './stage.svelte';
 /** Recording from the player: what is on, every episode of it, or a part of what was. */
 export function running(list: Recording[] | undefined): Recording | undefined {
   const c = player.card;
-  return c && list?.find((r) => r.state === 'recording' && (r.channel === c.key || r.channel === c.title));
+  const now = c && list?.filter((r) => r.state === 'recording' && (r.channel === c.key || r.channel === c.title));
+  // The one that keeps what is on screen, before one that keeps a stretch of it or of something else.
+  return now?.find(keepsIt) ?? now?.[0];
 }
+/** It keeps all of the program that is on screen, or nobody can say which that is. */
+const keepsIt = (r: Recording) => !player.program || ['own', 'all'].includes(covers(r, player.program) ?? '');
+/** It is recording, and only a stretch of that program. */
+export const partOnly = (r: Recording) => !!player.program && covers(r, player.program) === 'part';
 /** Not between two channels: what is on by then is the one before. */
 export const canRecord = () =>
   !!session.features?.recording &&
@@ -68,23 +76,38 @@ export function recordMenu(now: Recording | undefined): MenuItems {
   if (!live) return [];
   const from = p && Math.max(p.s, live.windowStart);
   const late = p && p.s < live.windowStart - 60;
+  const whole = !!now && keepsIt(now);
+  const on = { key: player.session!.key, name: player.card?.title ?? '' };
+  // Another booking than the program's own goes by its name, in quotes.
+  const named = now && (p && covers(now, p) !== 'own' ? `“${now.card.title}”` : now.card.title);
   return [
-    now
-      ? !session.kid && {
-          label: `${now.since ? 'Stop' : 'Cancel'} recording ${now.card.title}`,
-          icon: 'stop',
-          note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
-          run: () => stopRecording(now),
-        }
-      : {
-          label: p ? `Record ${p.t}` : 'Record from now',
-          icon: 'record',
-          note:
-            p && from
-              ? `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
-              : 'For 2 hours, or until you stop it',
-          run: () => program(false),
-        },
+    !whole && {
+      label: p ? `Record ${p.t}` : 'Record from now',
+      icon: 'record',
+      note:
+        p && from
+          ? `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
+          : 'For 2 hours, or until you stop it',
+      run: () => program(false),
+    },
+    now &&
+      !session.kid && {
+        label: `${now.since ? 'Stop' : 'Cancel'} recording ${named}`,
+        icon: 'stop',
+        note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
+        run: () => stopRecording(now),
+      },
+    // Stretches of this program that are booked for later.
+    ...(!whole && p && !session.kid
+      ? programs()
+          .partsOf(on.key, p)
+          .filter((r) => r.id !== now?.id)
+          .map((r) => {
+            const c = cancelOf(r, p, h24());
+            const run = () => void programs().unrecord(on, p, r);
+            return { label: c.label, icon: 'close' as const, ...(c.note ? { note: c.note } : {}), run };
+          })
+      : []),
     p && !player.session?.key.startsWith('e:')
       ? { label: 'Record series', icon: 'loop', run: () => program(true) }
       : undefined,
