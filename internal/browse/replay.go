@@ -34,8 +34,8 @@ func (v *view) kept() []api.Recording {
 // which it was: then what holds most of the stretch will do.
 func (v *view) recordingOf(channel, title string, start, stop int64) (api.Recording, bool) {
 	for _, r := range v.kept() {
-		same := title == "" || strings.EqualFold(r.Card.Title, title)
-		if v.s.Resolve(v.b.st.Resolve(r.Channel)) == channel && model.Keeps(r.Start, r.Stop, start, stop, same) {
+		named := title == "" || strings.EqualFold(r.Card.Title, title)
+		if v.s.Resolve(v.b.st.Resolve(r.Channel)) == channel && model.Keeps(r.Start, r.Stop, start, stop, madeOf(r, title), named) {
 			return r, true
 		}
 	}

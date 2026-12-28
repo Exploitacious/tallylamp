@@ -7,31 +7,36 @@ func TestCovers(t *testing.T) {
 	const m = 60
 	for name, c := range map[string]struct {
 		from, to int64 // minutes after the program begins
-		same     bool
+		made     bool  // asked for as this program
+		named    bool  // goes by its name, however it was asked for
 		want     Cover
 		keeps    bool // of one that is over
 	}{
-		"its own":                             {0, 90, true, CoversOwn, true},
-		"the same hour under another name":    {0, 90, false, CoversOwn, true},
-		"off by what a guide is off by":       {2, 93, false, CoversOwn, true},
-		"begun an hour late, of this program": {60, 90, true, CoversOwn, true},
-		"the last fifteen minutes by hand":    {75, 90, false, CoversPart, false},
-		"three minutes in the middle":         {40, 43, false, CoversPart, false},
-		"all but six minutes":                 {6, 90, false, CoversPart, false},
-		"all but five minutes":                {5, 90, false, CoversOwn, true},
-		"a whole evening around it":           {-30, 150, false, CoversAll, true},
-		"the one before, shifted a little":    {-60, 3, false, CoversNothing, false},
-		"the one before":                      {-60, 0, false, CoversNothing, false},
-		"the one after":                       {90, 120, false, CoversNothing, false},
-		"into it from before":                 {-60, 30, false, CoversPart, false},
-		"of this program, stopped early":      {0, 60, true, CoversPart, true},
-		"of another, its first hour":          {0, 60, false, CoversPart, false},
-		"of this program, stopped at once":    {0, 20, true, CoversPart, false},
+		"its own":                             {0, 90, true, true, CoversOwn, true},
+		"the same hour under another name":    {0, 90, false, false, CoversOwn, true},
+		"off by what a guide is off by":       {2, 93, false, false, CoversOwn, true},
+		"begun an hour late, of this program": {60, 90, true, true, CoversOwn, true},
+		"the last fifteen minutes by hand":    {75, 90, false, false, CoversPart, false},
+		"three minutes in the middle":         {40, 43, false, false, CoversPart, false},
+		"all but six minutes":                 {6, 90, false, false, CoversPart, false},
+		"all but five minutes":                {5, 90, false, false, CoversOwn, true},
+		"a whole evening around it":           {-30, 150, false, false, CoversAll, true},
+		"the one before, shifted a little":    {-60, 3, false, false, CoversNothing, false},
+		"the one before":                      {-60, 0, false, false, CoversNothing, false},
+		"the one after":                       {90, 120, false, false, CoversNothing, false},
+		"into it from before":                 {-60, 30, false, false, CoversPart, false},
+		"of this program, stopped early":      {0, 60, true, true, CoversPart, true},
+		"of another, its first hour":          {0, 60, false, false, CoversPart, false},
+		"of this program, stopped at once":    {0, 20, true, true, CoversPart, false},
+		// Hours somebody chose and called by the program's name.
+		"fifteen minutes by hand, named after it": {75, 90, false, true, CoversPart, false},
+		"all but the first hour, named after it":  {60, 90, false, true, CoversPart, false},
+		"most of it, named after it":              {0, 60, false, true, CoversPart, true},
 	} {
-		if got := Covers(c.from*m, c.to*m, 0, 90*m, c.same); got != c.want {
+		if got := Covers(c.from*m, c.to*m, 0, 90*m, c.made); got != c.want {
 			t.Errorf("%s: covers %d, want %d", name, got, c.want)
 		}
-		if got := Keeps(c.from*m, c.to*m, 0, 90*m, c.same); got != c.keeps {
+		if got := Keeps(c.from*m, c.to*m, 0, 90*m, c.made, c.named); got != c.keeps {
 			t.Errorf("%s: keeps %v, want %v", name, got, c.keeps)
 		}
 	}

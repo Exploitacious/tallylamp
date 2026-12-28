@@ -851,7 +851,7 @@ func (v *view) booked(channel string, p model.Program) (kept *api.Recording, par
 		if r.Channel != channel || !open(r) {
 			continue
 		}
-		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, strings.EqualFold(r.Card.Title, p.Title)); {
+		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)); {
 		case cover == model.CoversPart:
 			parts = append(parts, r)
 		case cover > best:
@@ -861,6 +861,11 @@ func (v *view) booked(channel string, p model.Program) (kept *api.Recording, par
 	return kept, parts
 }
 
+// madeOf: the recording was asked for as a program of this name, not for hours somebody chose and called so.
+func madeOf(r api.Recording, title string) bool {
+	return r.OfProgram && strings.EqualFold(r.Card.Title, title)
+}
+
 // cancels is the button that takes a booking away. It names what goes, where that is not this program's own recording.
 func (v *view) cancels(r api.Recording, p model.Program) api.Action {
 	a := api.Action{ID: "cancel-record", Label: "Cancel recording", Target: &api.Target{Key: r.Card.Key}}
@@ -868,7 +873,7 @@ func (v *view) cancels(r api.Recording, p model.Program) api.Action {
 	if running {
 		a.Label = "Stop recording"
 	}
-	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, strings.EqualFold(r.Card.Title, p.Title)) == model.CoversOwn {
+	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)) == model.CoversOwn {
 		return a
 	}
 	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, r.Stop)

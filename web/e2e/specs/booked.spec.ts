@@ -145,3 +145,14 @@ test('"Cancel recording" on a menu that was open meanwhile leaves the booking an
   await expect(app.says('This recording no longer exists.')).toBeVisible();
   expect(await ids(app)).toEqual([theirs.id]);
 });
+
+test('a stretch named after its program is a stretch all the same', async ({ app }) => {
+  const { p, row } = await programAhead(app);
+  await app.api('POST', 'recordings', { channel, start: p.e - 900, stop: p.e, title: p.t });
+  await row.getByRole('button', { name: words.stretch.mark }).click();
+  const sheet = app.page.getByRole('dialog', { name: p.t });
+  await expect(sheet.getByText(words.stretch.will(p.t))).toBeVisible();
+  await expect(sheet.getByRole('button', { name: words.stretch.cancel(p.t) })).toBeVisible();
+  await sheet.getByRole('button', { name: words.record.record, exact: true }).click();
+  await expect.poll(async () => (await list(app)).length).toBe(2);
+});

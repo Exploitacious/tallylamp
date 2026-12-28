@@ -29,6 +29,8 @@ type Snap struct {
 	Tone   string    `json:"tone,omitempty"`
 	Hue    model.Hue `json:"hue,omitempty"`
 	Age    int       `json:"age,omitempty"` // from what age it is, when the guide rated it
+	// Of: a recording that was asked for as the program the guide had then, not for hours somebody chose.
+	Of bool `json:"of,omitempty"`
 	// Sources are the engine rows behind the key; for an episode, include the
 	// show's "series:" rows.
 	Sources []model.SourceID `json:"src,omitempty"`

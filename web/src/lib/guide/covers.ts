@@ -24,8 +24,9 @@ export function covers(r: Recording, p: Stretch): Cover | undefined {
   const off = Math.min(300, (p.e - p.s) / 10);
   const missing = p.e - p.s - both;
   const extra = r.stop - r.start - both;
-  // Made of this very program, by its name and its end: also when it began late.
-  if (r.card.title === p.t && r.start >= p.s - off && Math.abs(r.stop - p.e) <= off) return 'own';
+  // Asked for as this very program, by its name and its end: also when it began late. Hours that somebody chose and
+  // called after it are not (the server says which).
+  if (r.ofProgram && r.card.title === p.t && r.start >= p.s - off && Math.abs(r.stop - p.e) <= off) return 'own';
   if (missing <= off) return extra <= off ? 'own' : 'all';
   // It sticks out over one end by what a guide is off by: that is its neighbor.
   return extra > 0 && both <= off ? undefined : 'part';

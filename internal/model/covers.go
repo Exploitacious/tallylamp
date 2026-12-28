@@ -14,9 +14,10 @@ const (
 // slack is what a guide is off by at most: this much of a program may be missing from a recording that still keeps all of it.
 func slack(start, stop int64) int64 { return min(5*60, (stop-start)/10) }
 
-// Covers says what a recording from `from` to `to` keeps of the program from start to stop. same: they go by one name, so a
-// recording that ends with the program was made of it, also when it began late.
-func Covers(from, to, start, stop int64, same bool) Cover {
+// Covers says what a recording from `from` to `to` keeps of the program from start to stop. made: it was asked for as a
+// program of this name (not for hours of somebody's own), so one that ends with this program was made of it, also when it
+// began late.
+func Covers(from, to, start, stop int64, made bool) Cover {
 	both := min(stop, to) - max(start, from)
 	if both <= 0 {
 		return CoversNothing
@@ -24,7 +25,7 @@ func Covers(from, to, start, stop int64, same bool) Cover {
 	off := slack(start, stop)
 	missing, extra := stop-start-both, to-from-both
 	switch {
-	case same && from >= start-off && max(to-stop, stop-to) <= off:
+	case made && from >= start-off && max(to-stop, stop-to) <= off:
 		return CoversOwn
 	case missing <= off && extra <= off:
 		return CoversOwn
@@ -37,7 +38,7 @@ func Covers(from, to, start, stop int64, same bool) Cover {
 }
 
 // Keeps reports whether what was recorded of a program that is over can stand for it: all of it is there, or it was made of
-// that program and has most of it, however it came to end early.
-func Keeps(from, to, start, stop int64, same bool) bool {
-	return Covers(from, to, start, stop, same) >= CoversAll || same && 2*(min(stop, to)-max(start, from)) > stop-start
+// that program, or it goes by its name and has most of it, however it came to end early.
+func Keeps(from, to, start, stop int64, made, named bool) bool {
+	return Covers(from, to, start, stop, made) >= CoversAll || named && 2*(min(stop, to)-max(start, from)) > stop-start
 }

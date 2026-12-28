@@ -84,10 +84,11 @@ afterEach(async () => {
 
 describe('what a recording keeps of a program', () => {
   const half = { s: 0, e: 5400, t: 'Porch Hour' };
-  for (const [name, from, to, title, want] of [
+  for (const [name, from, to, title, want, ofProgram] of [
     ['its own', 0, 90, 'Porch Hour', 'own'],
     ['the same hours under another name', 0, 90, 'x', 'own'],
-    ['begun an hour late, of this program', 60, 90, 'Porch Hour', 'own'],
+    ['begun an hour late, asked for as the program', 60, 90, 'Porch Hour', 'own', true],
+    ['the last fifteen minutes by hand, named after it', 75, 90, 'Porch Hour', 'part'],
     ['the last fifteen minutes', 75, 90, 'x', 'part'],
     ['three minutes in the middle', 40, 43, 'x', 'part'],
     ['all but six minutes', 6, 90, 'x', 'part'],
@@ -97,8 +98,17 @@ describe('what a recording keeps of a program', () => {
     ['the one after', 90, 120, 'x', undefined],
   ] as const)
     it(`${name}: ${want ?? 'nothing'}`, () => {
-      expect(covers(booked(title, from * 60, to * 60), half)).toBe(want);
+      expect(covers(booked(title, from * 60, to * 60, { ofProgram: !!ofProgram }), half)).toBe(want);
     });
+});
+
+describe('a stretch named after its program', () => {
+  it('is a part all the same: "Record" stays, and the cancel says its times', async () => {
+    has(booked(p.t, at(4, 45), at(5)));
+    expect(programs().records(on.key, p)).toBe(false);
+    expect(programs().recordState(on.key, p)).toBe('part');
+    expect(labels()).toEqual(['Record', `Cancel “${p.t}”, 4:45 to 5:00 AM`]);
+  });
 });
 
 describe('a stretch of a program booked by hand', () => {

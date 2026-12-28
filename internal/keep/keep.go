@@ -439,6 +439,10 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	if r.Title == "" {
 		r.Title = name
 	}
+	// Asked for as a program: what a screen shows now, up to that program's end, or its own hours.
+	r.OfProgram = slices.ContainsFunc(k.d.Guide.Listings(r.Channel, r.Start, r.Stop), func(p model.Program) bool {
+		return sameTitle(r.Title, p.Title) && p.Stop == r.Stop.Unix() && (q.Start == 0 || p.Start == r.Start.Unix())
+	})
 	if t := []rune(r.Title); len(t) > mostTitle {
 		r.Title = string(t[:mostTitle])
 	}
@@ -464,8 +468,10 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		all := q.Stop == 0 && o.Stop.After(now) || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false) >= model.CoversAll
 		if o.Channel == r.Channel && same && all && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
-			if r.Series != 0 && o.Series != r.Series {
-				k.mark(ctx, o.ID, func(o *Rec) { o.Series = r.Series })
+			// The one that serves is the program's from now on, where the program is what was asked for.
+			of := r.OfProgram && sameTitle(o.Title, r.Title)
+			if of && !o.OfProgram || r.Series != 0 && o.Series != r.Series {
+				k.mark(ctx, o.ID, func(o *Rec) { o.OfProgram, o.Series = o.OfProgram || of, cmp.Or(r.Series, o.Series) })
 			}
 			if q.Series {
 				k.guideChanged(ctx)
@@ -552,8 +558,8 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 	var refused error
 	r, err = k.change(ctx, id, func(r *Rec) {
 		n := *r
-		if n.State == Scheduled && q.Start > 0 {
-			n.Start = time.Unix(q.Start, 0)
+		if n.State == Scheduled && q.Start > 0 && q.Start != n.Start.Unix() {
+			n.Start, n.OfProgram = time.Unix(q.Start, 0), false // hours of somebody's own now
 		}
 		if q.Stop > 0 {
 			n.Stop = time.Unix(q.Stop, 0)
@@ -859,7 +865,8 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		note = written(note, h24, k.o.Zone())
 	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
+		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, OfProgram: r.OfProgram, Start: r.Start.Unix(), Stop: r.Stop.Unix(),
+		State: string(r.State), Note: note,
 		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}

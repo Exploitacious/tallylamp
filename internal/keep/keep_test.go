@@ -1279,3 +1279,63 @@ func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
 		}
 	})
 }
+
+// Whether a booking was asked for as a program goes by what was asked, not by what it is called: hours somebody chose and
+// named after the show are a stretch of it, and the player's late "Record" is the show's own.
+func TestWhatIsAskedForAsAProgram(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		start, stop := now.Add(-10*time.Minute).Unix(), now.Add(50*time.Minute).Unix()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: start, Stop: stop})
+		add := func(from, to int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: from, Stop: to, FromReel: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		byHand := add(stop-15*60, stop)
+		if byHand.OfProgram {
+			t.Errorf("hours of somebody's own: %+v", byHand)
+		}
+		player := add(0, stop) // what is on now, from where the screen is
+		if !player.OfProgram || player.ID == byHand.ID || player.Start <= start {
+			t.Errorf("the player's late press: %+v", player)
+		}
+		// New hours are somebody's own.
+		later, err := d.k.Update(d.t.Context(), sam, byHand.ID, api.RecordRequest{Start: stop - 10*60, Stop: stop})
+		if err != nil || later.OfProgram {
+			t.Errorf("%+v %v", later, err)
+		}
+		d.guide.set("c:espn", model.Program{Title: "Jeopardy", Start: stop, Stop: stop + 3600})
+		whole, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:espn", Title: "Jeopardy", Start: stop, Stop: stop + 3600})
+		if err != nil || !whole.OfProgram {
+			t.Fatalf("a program's own hours: %+v %v", whole, err)
+		}
+		moved, err := d.k.Update(d.t.Context(), sam, whole.ID, api.RecordRequest{Start: stop + 45*60, Stop: stop + 3600})
+		if err != nil || moved.OfProgram {
+			t.Errorf("after it was moved by hand: %+v %v", moved, err)
+		}
+	})
+}
+
+// A stretch named after the show that keeps everything the player's press asks for serves it, and is the show's from then
+// on: the screen would go on offering "Record" otherwise, with nothing left to book.
+func TestAStretchThatServesAPressIsThePrograms(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		start, stop := now.Add(-30*time.Minute).Unix(), now.Add(30*time.Minute).Unix()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: start, Stop: stop})
+		defer d.watch(sam, "c:abc")() // what the reel has of the program begins here
+		time.Sleep(time.Minute)
+		stretch, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: now.Add(-5 * time.Minute).Unix(), Stop: stop, FromReel: true})
+		if err != nil || stretch.OfProgram {
+			t.Fatalf("%+v %v", stretch, err)
+		}
+		got, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: stop, FromReel: true})
+		if err != nil || got.ID != stretch.ID || !got.Had || !got.OfProgram {
+			t.Errorf("%+v %v", got, err)
+		}
+	})
+}

@@ -685,8 +685,8 @@ func TestAStretchIsNotTheProgram(t *testing.T) {
 	p, err := w.b.Program(ctx, w.sam, "c:us:cnn", next.Unix())
 	w.ok(err)
 	start, stop := p.Program.Start, p.Program.Stop
-	book := func(title string, from, to int64, state string) []api.Action {
-		w.h.recs = []api.Recording{{ID: 4, Card: api.Card{Key: "r:4", Title: title}, Channel: "c:us:cnn", Start: from, Stop: to, State: state}}
+	book := func(title string, from, to int64, state string, of ...bool) []api.Action {
+		w.h.recs = []api.Recording{{ID: 4, Card: api.Card{Key: "r:4", Title: title}, Channel: "c:us:cnn", Start: from, Stop: to, State: state, OfProgram: len(of) > 0}}
 		p, err := w.b.Program(ctx, w.sam, "c:us:cnn", next.Unix())
 		w.ok(err)
 		return slices.DeleteFunc(p.Actions, func(a api.Action) bool { return !strings.HasSuffix(a.ID, "record") })
@@ -715,6 +715,9 @@ func TestAStretchIsNotTheProgram(t *testing.T) {
 		"its end, running":      {book("Last bit", stop-300, stop, "recording"), "Record, Stop and delete “Last bit” " + at(stop-300, stop)},
 		"more than it, by hand": {book("All night", start-3600, stop+3600, "scheduled"), "Cancel “All night” " + at(start-3600, stop+3600)},
 		"the program before it": {book("Before", start-3600, start, "scheduled"), "Record"},
+		// Hours somebody chose are a stretch of it, whatever they are called; "Record" pressed late is its own.
+		"its end by hand, named after it": {book(p.Program.Title, stop-300, stop, "scheduled"), "Record, Cancel “" + p.Program.Title + "” " + at(stop-300, stop)},
+		"asked for as it, begun late":     {book(p.Program.Title, stop-300, stop, "scheduled", true), "Cancel recording"},
 	} {
 		if got := words(c.got); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
@@ -737,6 +740,16 @@ func TestAGameIsNotMarkedByAStretchOfIt(t *testing.T) {
 	w.h.recs = []api.Recording{{Channel: g.Feeds[0].Channel, Card: api.Card{Title: "Last fifteen minutes"}, Start: g.Ends - 900, Stop: g.Ends, State: "scheduled"}}
 	if x := game(); x.Record || x.RecordState != "" {
 		t.Errorf("a stretch of it: %v %q", x.Record, x.RecordState)
+	}
+	late := api.Recording{Channel: g.Feeds[0].Channel, Card: api.Card{Title: g.Title}, Start: g.Ends - 900, Stop: g.Ends, State: "scheduled"}
+	w.h.recs = []api.Recording{late}
+	if x := game(); x.Record {
+		t.Error("hours somebody chose and named after the game keep only those")
+	}
+	late.OfProgram = true
+	w.h.recs = []api.Recording{late}
+	if x := game(); !x.Record {
+		t.Error("asked for as the program of that name, it is the game's also where it began late")
 	}
 	w.h.recs = []api.Recording{{Channel: g.Feeds[0].Channel, Card: api.Card{Title: "All evening"}, Start: g.Begins - 900, Stop: g.Ends + 900, State: "scheduled"}}
 	if x := game(); !x.Record {
@@ -765,5 +778,8 @@ func TestAStretchDoesNotReplayAsTheProgram(t *testing.T) {
 	}
 	if r := replay(p.Program.Title, start, stop-(stop-start)/3); !r.Playable {
 		t.Error("its own recording, stopped early, is what there is of it")
+	}
+	if r := replay(p.Program.Title, stop-(stop-start)/3, stop); r.Playable {
+		t.Errorf("its last third by hand, named after it: %+v", r)
 	}
 }
