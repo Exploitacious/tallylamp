@@ -315,7 +315,7 @@ internal fun Told(at: Looked) {
                 Words(listOf(r.channelName, "${Say.midway(says.day(r.start, now))} ${says.times(r.start, r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
                 val episode = listOf(tallylamp.core.keep.episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", ")
                 if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
-                for (say in listOf(r.clash.ifEmpty { "" }.let { if (it.isEmpty()) "" else "$it." }, r.note, r.plan, r.goes).filter { it.isNotBlank() }.distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
+                for (say in listOf(r.clash, r.note, r.plan, r.goes).filter { it.isNotBlank() }.map(Say::sentence).distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
                 if (r.about.isNotEmpty()) Words(r.about, style = look.type.small, lines = 6)
                 Words(hintOf(r), Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
             }

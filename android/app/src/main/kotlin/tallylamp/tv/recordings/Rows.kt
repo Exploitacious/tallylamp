@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.comesIn
+import tallylamp.core.keep.ends
 import tallylamp.core.keep.episodeOf
 import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.isHere
@@ -88,7 +89,8 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
     ) { ink, quiet ->
         Column(Modifier.weight(1f)) {
             Words(if (rows.own) episodeOf(r).ifEmpty { if (r.isAhead) r.card.title else says.day(r.start, now) } else r.card.title, style = look.type.label, color = ink)
-            Words(aboutOf(r, says, now, rows.own), style = look.type.small, color = quiet)
+            // Why it will not be made, or only later, is read whole.
+            Words(aboutOf(r, says, now, rows.own), style = look.type.small, color = quiet, lines = if (r.clash.isNotEmpty() || r.note.isNotEmpty()) 2 else 1)
             val p = r.card.progress
             if (r.isHere && p != null && !r.card.seen && p.dur > 0) Passed((p.pos / p.dur).toFloat(), ink, Modifier.padding(top = look.space.s4).width(120.dp), track = restOn(ink))
         }
@@ -107,7 +109,10 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
 }
 
 private fun aboutOf(r: Recording, says: Say, now: Long, own: Boolean): String = when {
-    r.isAhead && !r.isHere -> listOf(if (own) "" else r.channelName, if (own) "" else episodeOf(r), r.code, r.clash.ifEmpty { r.note.trimEnd('.') })
+    // What stands in its way is a sentence of its own, with a capital of its own.
+    r.isAhead && !r.isHere -> listOf(
+        listOf(listOf(if (own) "" else r.channelName, if (own) "" else episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", "), r.clash.ifEmpty { r.note.trimEnd('.') }).filter { it.isNotEmpty() }.joinToString(". "),
+    )
     r.state == "missed" -> listOf(if (own) "" else r.channelName, says.time(r.start, now), r.note.ifEmpty { "Couldn't be recorded." })
     else -> listOf(if (own) "" else r.channelName, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Say.midway(says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Say.size(r.bytes) else "")
 }.filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
@@ -126,11 +131,11 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
                 Words(r.card.title, style = look.type.label, color = ink)
             }
             Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + r.channelName, style = look.type.small, color = quiet)
-            Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
+            Passed(((now - r.start).toFloat() / (r.ends - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.widthIn(min = 112.dp, max = WHEN), horizontalAlignment = Alignment.End) {
-            Words("Until ${says.on(r.stop, now)}", style = look.type.label, color = ink, lines = 2, align = TextAlign.End)
-            Words(Say.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
+            Words("Until ${says.on(r.ends, now)}", style = look.type.label, color = ink, lines = 2, align = TextAlign.End)
+            Words(Say.left((r.ends - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
         }
     }
 }

@@ -203,6 +203,9 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         /** The same words in the middle of a sentence: "Beacon, started 5 minutes ago". */
         fun midway(words: String): String = words.replace(Regex("^(?:Started|Starting|Just|Tomorrow|Yesterday|Today|In)\\b")) { it.value.lowercase() }
 
+        /** [words] as a sentence with its end: the server writes some without, for its own to go on. */
+        fun sentence(words: String): String = if (words.isEmpty() || words.last() in ".!?\u2026") words else "$words."
+
         private val HALF = Regex("(\\d) ([AP]M)\\b")
 
         /** For a sentence that wraps: "6:44" at the end of one line and "AM" at the start of the next reads as two things. */

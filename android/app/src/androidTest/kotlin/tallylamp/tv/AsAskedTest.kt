@@ -1292,10 +1292,8 @@ class AsAskedTest {
             b_find("Record")
             pic("$tag-menu")
             ok()
-            b_opens(p.title)
-            pic("$tag-what")
-            ok()
-            val said = b_told(tag)
+            b_wait("the server has it") { tv.keeping.all?.any { it.start == p.start && it.card.title == p.title } == true }
+            val said = b_told(tag) + " | " + Hands.onMain { tv.notices.now?.say.orEmpty() }
             b_putAway()
             SystemClock.sleep(600)
             pic("$tag-back-in-guide")
@@ -1327,7 +1325,13 @@ class AsAskedTest {
             b_page(Page.Recordings)
             b_wait("it is on the page", 40_000) { tv.keeping.kept()?.coming?.any { it.id == rec.id } == true }
             SystemClock.sleep(600)
-            b_find(title)
+            // Its own row, and not the one that says it overlaps it.
+            fun own() = title in b_ring && "Overlaps $title" !in b_ring
+            for (way in listOf(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)) {
+                var n = 0
+                while (!own() && n++ < 12 && b_moves(way)) Unit
+            }
+            expect("the ring is on $title: $b_ring", own())
             SystemClock.sleep(600)
             pic("$tag-details")
             return Hands.words.also { note("$tag details: ${it.takeLast(600)}; clash ${rec.clash}; plan ${rec.plan}") }
@@ -1338,6 +1342,7 @@ class AsAskedTest {
             val winner = "${first.title} has priority"
             expect("the second notice names the winner, \"$winner\": $said", winner in said)
             expect("and promises nothing for the second", "will be recorded" !in said)
+            expect("the sheet says \"Recording conflict\" once", said.split("Recording conflict for").size == 2)
             expect("the details of the second name the same winner", winner in details(second.title, second.start, "no-second"))
             ok()
             b_find("Record even if someone is watching")
@@ -1367,7 +1372,7 @@ class AsAskedTest {
             val events = phone { games("week") }.events
             note("games to come this week: ${events.count { it.begins > now + 600 }}")
             // Along the board until the ring is on a game that has not begun.
-            fun coming() = events.firstOrNull { it.title.isNotEmpty() && it.title in b_ring && it.begins > now + 600 }
+            fun coming() = events.firstOrNull { it.title.isNotEmpty() && it.title in b_ring && it.begins > now + 600 }.takeIf { " in " !in "$b_ring " && !b_ring.trimEnd().endsWith(" in") }
             fun search(): Boolean {
                 for (column in 0 until 8) {
                     var n = 0
@@ -1396,11 +1401,8 @@ class AsAskedTest {
             b_find("Record")
             pic("event-record-selected")
             ok()
-            SystemClock.sleep(1500)
-            if (tv.sheets.any && "Record" in Hands.words && phone { recordings() }.isEmpty()) {
-                pic("event-what")
-                ok()
-            }
+            b_wait("the server has it") { tv.keeping.all?.isNotEmpty() == true }
+            note("said: ${Hands.onMain { tv.notices.now?.say }}")
             b_told("event")
             b_putAway()
             pic("event-after")
@@ -1498,14 +1500,15 @@ class AsAskedTest {
                 pic("lead-card")
                 expect("the alert is possible: it comes now", tv.reminders.card != null)
                 if (tv.reminders.card != null) {
-                    b_find("Dismiss")
+                    b_to("Dismiss", KEYCODE_DPAD_RIGHT, 3)
+                    pic("lead-on-dismiss")
                     ok()
                 }
             }
             for (r in phone { reminders() }) phone { forgetReminder(r.key) }
             part("refused-and-accepted") {
                 b_wait("no reminder is left on the TV", 40_000) { tv.keeping.told.isEmpty() }
-                d.wait = 25_000
+                d.wait = 11_000
                 d.refuse = Regex("PUT /api/reminders/.*(${Regex.escape(a.key)}|${Regex.escape(android.net.Uri.encode(a.key))}).*")
                 e.guide()
                 for (i in 0 until 80) {
@@ -1528,7 +1531,9 @@ class AsAskedTest {
                 reminds("accepted")
                 house("the second is taken while the first waits") { phone { reminders() }.map { it.channel } == listOf(b.key) }
                 pic("accepted-while-pending")
-                sees("The door says no", 40_000)
+                runCatching { Hands.until("the refusal is said", 60_000) { tv.notices.now?.say == "The door says no" } }
+                    .onFailure { throw AssertionError("the refusal is not said, but: ${Hands.onMain { tv.notices.now?.say }}") }
+                SystemClock.sleep(600)
                 pic("one-refused")
                 d.refuse = null
                 d.wait = 1500
@@ -1540,6 +1545,8 @@ class AsAskedTest {
                 pic("after-reopening")
                 notSees(refused)
             }
+            d.refuse = null
+            d.wait = 1500
             for (r in phone { reminders() }) phone { forgetReminder(r.key) }
             part("guide-and-cancel") {
                 b_wait("no reminder is left on the TV", 40_000) { tv.keeping.told.isEmpty() }

@@ -27,6 +27,7 @@ import tallylamp.core.keep.of
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
+import tallylamp.core.keep.ends
 import tallylamp.core.pages.Page
 import tallylamp.core.remind.alertSays
 import tallylamp.core.settings.All
@@ -231,7 +232,10 @@ class Keeping(private val tv: Tv) {
         all = all.orEmpty().filter { it.id != r.id } + r
         val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
         // An overlap that costs nothing is read there too: it names two programs and what happens to one of them.
+        // The server begins that one with what the sheet is called: it is said once, over the sheet.
+        val named = "Recording conflict for ${r.card.title}"
         when {
+            r.clash.isNotEmpty() && words.startsWith("$named. ") -> explains(named, words.removePrefix("$named. "))
             r.clash.isNotEmpty() -> explains("Recording conflict", words)
             r.later -> explains("Recording overlap", words)
             r.warn -> explains("Check this recording", words)
@@ -244,7 +248,7 @@ class Keeping(private val tv: Tv) {
         val what = when {
             r.state == "done" || r.state == "partial" -> "${r.card.title} is saved."
             r.stop <= now -> "${r.card.title} will be saved."
-            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.on(r.stop, now)}."
+            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.on(r.ends, now)}."
             else -> "${r.card.title} is scheduled ${says.at(r.start, now)}."
         }
         return listOf(what, if (r.clash.isEmpty()) "" else "${r.clash}. ${r.plan}", if (everyEpisode) "A rule for new episodes is saved." else "").filter { it.isNotEmpty() }.joinToString(" ")

@@ -13,6 +13,7 @@ import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
+import tallylamp.core.keep.ends
 import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
@@ -107,7 +108,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
             tv.sheets.close("recording")
             several(r)
         }, Modifier.focusName("does/several"), icon = Icon.CHECK)
-        val more = listOf(r.clash.let { if (it.isEmpty()) "" else "$it." }, r.note, r.plan).filter { it.isNotBlank() }.distinct()
+        val more = listOf(r.clash, r.note, r.plan).filter { it.isNotBlank() }.map(Say::sentence).distinct()
         if (more.isNotEmpty()) Words(more.joinToString(" "), Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, look.tones.ink2, lines = 6)
     }
 }
@@ -136,7 +137,7 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
 internal fun StopQuestion(r: Recording, stop: () -> Unit, close: () -> Unit) {
     val tv = LocalTv.current
     QuestionSheet(
-        "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.stop, System.currentTimeMillis() / 1000)}.",
+        "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
         listOf(Answer("Keep recording", primary = true, onPress = close), Answer("Stop and keep", icon = Icon.STOP) {
             close()
             stop()

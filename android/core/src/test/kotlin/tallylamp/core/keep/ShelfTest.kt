@@ -43,6 +43,12 @@ class ShelfTest {
     }
 
     @Test
+    fun `one that runs late ends when the recorder stops, not when the program does`() {
+        assertEquals(3610L, rec(1, 10).ends)
+        assertEquals(3610L + 30 * 60, rec(1, 10, state = "recording") { it.copy(padStop = 30) }.ends)
+    }
+
+    @Test
     fun `an ended series stays together, a new one is there before it has anything, and two parts of an evening are no show`() {
         val k = shelve(listOf(rec(1, 10), rec(2, 10 + DAY, "Late Lamp!"), rec(3, 30, "Quiz", channel = "c:b"), rec(4, 40, "Quiz", channel = "c:b")), listOf(series(7, "Morning")))
         assertEquals(listOf("The Late Lamp" to 2, "Morning" to 0), k.shows.map { it.title to it.episodes.size })
@@ -225,6 +231,7 @@ class OwnTimeTest {
     fun `the half of the day stays with its hour where a sentence wraps`() {
         assertEquals("It runs until 6:44\u00a0AM, or 11:00\u00a0PM.", Say.together("It runs until 6:44 AM, or 11:00 PM."))
         assertEquals("Watch 2 AMC films", Say.together("Watch 2 AMC films"))
+        assertEquals(listOf("Waiting for Lumen to finish.", "Skipped.", ""), listOf("Waiting for Lumen to finish", "Skipped.", "").map(Say::sentence))
     }
 
     @Test

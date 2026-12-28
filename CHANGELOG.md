@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: what is being recorded says until when on this TV's clock also when the household is in another time zone, and the row and the question to stop it name the same hour, with the time it runs late.
+- In the TV app a recording conflict names itself once, what overlaps a recording is read whole in its row, and the notes about a recording end as sentences do.
 - Fixed in the TV app: turning the minutes of a time or a duration no longer moves the hour with them, so an hour that was set stays as it was set.
 - In the TV app the form for a recording or a reminder says the channel and the hours once, labels the name, and its button lights up only when it has the ring, so one thing looks chosen at a time.
 - Fixed in the TV app: a recording that runs over midnight gives its end on one line, "today" is written the same everywhere, and a time in a question no longer breaks before "AM" or "PM".
