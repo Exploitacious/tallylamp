@@ -350,6 +350,8 @@ class KeptOnTvTest {
 /** A door in front of the house: every request goes through as it is, but those that match [refuse], which get a no after a moment. */
 internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
     @Volatile var refuse: Regex? = null
+    /** How long a refusal takes, for a walk that does something else while it is on its way. */
+    @Volatile var slow = 1500L
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port get() = server.localPort
     private val open = java.util.Collections.synchronizedList(mutableListOf<Socket>())
@@ -384,7 +386,7 @@ internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
         while (got < length) got += input.read(body, got, length - got).also { check(it >= 0) }
         val out = s.getOutputStream()
         if (refuse?.matches("$method $path") == true) {
-            Thread.sleep(1500)
+            Thread.sleep(slow)
             val no = """{"error":{"code":"demo","message":"The door says no"}}""".toByteArray()
             out.write("HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\nContent-Length: ${no.size}\r\nConnection: close\r\n\r\n".toByteArray() + no)
             return
