@@ -319,8 +319,12 @@
   .facts > span {
     min-width: 0;
   }
-  /* Large text on a narrow phone: "1 hour 26 minutes left" is longer than the card is wide. */
+  /* Large text on a narrow phone: "1 hour 26 minutes left" is longer than the card is wide, and a long word of the title too. */
   @media (max-width: 19rem) {
+    h2 {
+      font-size: min(var(--t-display), 15.5vw);
+      line-height: 1.17;
+    }
     .facts > .cut {
       white-space: normal;
     }
