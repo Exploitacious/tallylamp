@@ -864,84 +864,304 @@ class AsAskedTest {
         }
     }
 
+    // ---- hands for 8 to 12, L2, L12 and L15 ----
+
+    // The ring is read from the app's own account of its screen here. What Android keeps of it for its services can be seconds old on a busy machine, and a walk that reads old words presses too far.
+    private val b_ring get() = Hands.ringOn
+
+    private fun b_wait(what: String, ms: Long = 30_000, ok: () -> Boolean) = runCatching { Hands.until(what, ms, ok) }.getOrElse { throw AssertionError("$what: not within ${ms / 1000} s, the ring is on \"$b_ring\"") }
+
+    /** One press, and then the look somebody has at what it did: false where the ring did not move. */
+    private fun b_moves(code: Int): Boolean {
+        val was = b_ring
+        press(code)
+        val end = SystemClock.elapsedRealtime() + 2000
+        while (b_ring == was && SystemClock.elapsedRealtime() < end) SystemClock.sleep(40)
+        return b_ring != was
+    }
+
+    /** Arrows one way until the ring is on what says [what]. */
+    private fun b_to(what: String, code: Int = KEYCODE_DPAD_DOWN, most: Int = 30) {
+        var stuck = 0
+        for (i in 0..most) {
+            if (what in b_ring) return
+            if (i == most || stuck > 1) break
+            stuck = if (b_moves(code)) 0 else stuck + 1
+        }
+        throw AssertionError("no way to \"$what\", only to \"$b_ring\"")
+    }
+
+    /** [what] wherever in a column it stands. */
+    private fun b_find(what: String) {
+        runCatching { b_to(what) }.recoverCatching { b_to(what, KEYCODE_DPAD_UP, 60) }.getOrThrow()
+    }
+
+    /** To a tab of Recordings and into it: up to the tabs from wherever the ring is, and along them. */
+    private fun b_tab(name: String) {
+        val tabs = listOf("All", "Upcoming", "Series", "One-time", "Missed")
+        var up = 0
+        while (b_ring.trim() !in tabs && up++ < 40 && b_moves(KEYCODE_DPAD_UP)) Unit
+        for (way in listOf(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_LEFT)) {
+            var n = 0
+            while (b_ring.trim() != name && n++ < 5 && b_ring.trim() in tabs && b_moves(way)) Unit
+        }
+        if (b_ring.trim() != name) throw AssertionError("no tab $name, the ring is on \"$b_ring\"")
+        ok()
+        SystemClock.sleep(600)
+    }
+
+    /** Whether the button that says [label] is filled light, as what has the ring in a list of lines is. */
+    private fun b_light(label: String): Boolean {
+        val at = checkNotNull(Hands.where(label)) { "no \"$label\" on the screen" }
+        val p = Hands.now().getPixel(at.left, at.centerY())
+        return (p shr 8 and 0xff) > 180
+    }
+
+    /** Whether the words [what] stand on one line: no higher than the words [beside] them, which are larger. */
+    private fun b_oneLine(what: String, beside: String) {
+        val (a, b) = Hands.where(what) to Hands.where(beside)
+        expect("\"$what\" stands on one line: ${a?.height()} beside ${b?.height()} pixels", a != null && b != null && a.height() <= b.height())
+    }
+
+    /** Waits for a sheet or a form to give the ring to what says [what]. */
+    private fun b_opens(what: String) = b_wait("\"$what\" has the ring") { what in b_ring }
+
+    private fun b_page(p: Page) {
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); if (p != Page.Home) tv.open(p) }
+        b_wait("$p is there with a ring") { tv.pages.top == p && b_ring.isNotEmpty() }
+        SystemClock.sleep(800)
+    }
+
+    /** A section of Settings, with the ring in its rows. */
+    private fun b_settings(g: Group) {
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Settings(g.name)) }
+        b_wait("Settings with a ring") { tv.pages.top is Page.Settings && b_ring.isNotEmpty() }
+        SystemClock.sleep(800)
+        for (i in 0 until 4) {
+            if (Group.entries.any { b_ring.trim().startsWith(it.label) }) break
+            left()
+        }
+        b_find(g.label)
+        right()
+        SystemClock.sleep(400)
+    }
+
+    private fun b_turn(code: Int, there: () -> Boolean) {
+        var n = 0
+        while (!there() && n++ < 80 && b_moves(code)) Unit
+        if (!there()) throw AssertionError("the wheel does not come there: \"$b_ring\"")
+    }
+
+    /**
+     * The wheels, as somebody sets a time: the hour, one to the right the minutes, one more the half of the day. [hour] as the wheel writes it, "6" or "18". The hour has to stay where it was put
+     * while the minutes turn.
+     */
+    private fun b_clock(hour: String, minute: Int, half: String, round: Boolean = false) {
+        b_wait("the hours have the ring") { b_ring.startsWith("Hour") }
+        b_turn(KEYCODE_DPAD_UP) { b_ring.startsWith("Hour $hour:") }
+        right()
+        // Once round, where asked: past the full hour, which must not take the hour along.
+        if (round) b_turn(KEYCODE_DPAD_UP) { b_ring.startsWith("Minute 0 ") }
+        b_turn(KEYCODE_DPAD_UP) { b_ring.startsWith("Minute $minute ") }
+        if (half.isNotEmpty()) {
+            right()
+            if (!b_ring.startsWith(half)) up()
+        }
+        left(if (half.isEmpty()) 1 else 2)
+        expect("the hour stayed at $hour while the minutes turned: $b_ring", b_ring.startsWith("Hour $hour:"))
+        if (half.isNotEmpty()) right(2) else right()
+    }
+
+    /** The form for a recording from the button over the list, filled in as somebody does it: channel, start time, and the days where it repeats. It is left on the button that saves it. */
+    private fun b_form(channel: String, hour: Int, minute: Int, pm: Boolean, repeat: String?, tag: String, pictures: Boolean = false, round: Boolean = false) {
+        b_page(Page.Recordings)
+        var up = 0
+        while ("Record a series" !in b_ring && "Schedule a recording" !in b_ring && up++ < 40 && b_moves(KEYCODE_DPAD_UP)) Unit
+        if ("Schedule a recording" !in b_ring) b_to("Schedule a recording", KEYCODE_DPAD_RIGHT, 3)
+        if (pictures) pic("$tag-on-schedule")
+        ok()
+        b_opens("Channel")
+        if (pictures) pic("$tag-form-empty")
+        ok()
+        b_wait("the channels") { b_ring.isNotEmpty() && "Channel" != b_ring.trim() }
+        b_find(channel)
+        if (pictures) pic("$tag-channel")
+        ok()
+        SystemClock.sleep(600)
+        b_find("Start time")
+        ok()
+        b_clock("$hour", minute, if (pm) "PM" else "AM", round)
+        if (pictures) pic("$tag-time")
+        ok()
+        SystemClock.sleep(600)
+        val chosen = "%d:%02d %s".format(hour, minute, if (pm) "PM" else "AM")
+        expect("the form has $chosen: ${b_ring}", chosen in b_ring)
+        if (pictures) pic("$tag-time-taken")
+        if (repeat != null) {
+            b_find("Repeat")
+            ok()
+            b_wait("the days") { "Repeat" !in b_ring || "Never" in b_ring }
+            b_find(repeat)
+            if (pictures) pic("$tag-on-$repeat")
+            ok()
+            SystemClock.sleep(800)
+        }
+        if (pictures) {
+            pic("$tag-preview")
+            expect("the button under the lines is not filled while a line has the ring", !b_light("Schedule recording"))
+        }
+        b_find("Schedule recording")
+        pic("$tag-on-save")
+    }
+
+    /** The question or the news that follows a press on the server, read and put away. */
+    private fun b_told(tag: String): String {
+        SystemClock.sleep(2500)
+        pic("$tag-notice")
+        val said = Hands.words.replace('\u00a0', ' ') // the half of the day is held to its hour where a sentence wraps
+        note("$tag says: ${said.take(900)}")
+        return said
+    }
+
+    private fun b_putAway() {
+        if (!tv.sheets.any) return
+        b_find("OK")
+        ok()
+        b_wait("the sheet is gone") { !tv.sheets.any }
+    }
+
+    // ---- 8 to 12 ----
+
     @Test
     fun i08_clockAgreement() = walk("08") {
         val marigold = "Marigold"
-        fun schedule(hour: Int, minute: Int, pm: Boolean, repeat: String?, tag: String) {
-            page(Page.Recordings, "Recordings")
-            toSchedule()
-            ok()
-            goTo("Channel")
-            ok()
-            find(marigold)
-            ok()
-            goTo("Start time")
-            ok()
-            Hands.focusOn("Hour")
-            val to = { code: Int, what: () -> Boolean -> var n = 0; while (!what() && n++ < 70) press(code) }
-            to(KEYCODE_DPAD_UP) { Regex("\\b$hour:").containsMatchIn(Hands.focused) }
-            right()
-            to(KEYCODE_DPAD_UP) { ":%02d".format(minute) in Hands.focused }
-            right()
-            if (("PM" in Hands.focused) != pm) up()
-            pic("$tag-time")
-            ok()
-            sees("%d:%02d".format(hour, minute))
-            goTo("Repeat")
-            ok()
-            if (repeat != null) { find(repeat); ok() } else { find("Never"); ok() }
-            pic("$tag-preview")
-            find("Schedule recording")
-            ok()
-        }
+        val name = "Marigold 6:15 PM"
+        note("the TV's zone is ${ZoneId.systemDefault()}, the household's ${phone { houseSettings() }.zone}")
         part("weekdays-6-15") {
-            schedule(6, 15, true, "Weekdays", "six")
-            holds("a rule by the clock") { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
-            pic("six-notice")
-            SystemClock.sleep(1500)
-            page(Page.Recordings, "Upcoming")
-            sees("6:15")
-            sees("7:15 PM")
+            b_form(marigold, 6, 15, true, "Weekdays", "six", pictures = true, round = true)
+            sees("Ends at 7:15 PM")
+            sees("Marigold. Weekdays, 6:15 to 7:15 PM. Next: ")
+            sees("Repeats follow your household's clock")
+            expect("the button is light now that it has the ring", b_light("Schedule recording"))
+            ok()
+            holds("a rule by the clock", 40_000) { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
+            b_told("six")
+            b_putAway()
+            sees("6:15 to 7:15 PM", 30_000)
             pic("six-upcoming")
-            find("By the clock")
         }
         part("details-and-reopened") {
-            val rule = phone { series() }.single()
-            expect("the house keeps it on its own clock: ${rule.rule.at}", rule.rule.at.isNotEmpty())
-            page(Page.Recordings, "Upcoming")
-            find("Marigold")
+            val rule = phone { series() }.single().rule
+            expect("the house keeps it on its own clock, 13:15 on weekdays: ${rule.at} ${rule.nights}", rule.at == "13:15" && rule.nights.sorted() == listOf(1, 2, 3, 4, 5))
+            b_page(Page.Recordings)
+            b_find(name)
             pic("selected-details")
+            sees("Marigold, today 6:15 to 7:15 PM")
             held()
-            find("Change times")
+            b_find("Change times")
+            pic("on-change-times")
             ok()
-            SystemClock.sleep(800)
-            pic("reopened-form")
+            b_opens("Day")
+            pic("reopened-one")
+            sees("Ends at 7:15 PM")
             sees("6:15 PM")
             back()
-        }
-        part("near-midnight") {
-            for (s in phone { series() }) phone { endSeries(s.id) }
-            for (r in phone { recordings() }) phone { removeRecording(r.id) }
-            schedule(11, 45, true, "Weekdays", "midnight")
-            holds("a rule by the clock") { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
-            val first = tv.keeping.series.single().coming.first().start
-            expect("at 11:45 PM on this TV", says.clock(first) == "11:45 PM")
-            pic("midnight-notice")
-            page(Page.Recordings, "Upcoming")
-            sees("11:45 PM")
-            sees("12:45 AM")
-            pic("midnight-upcoming")
-        }
-        part("24-hour") {
-            settings(Group.LOOK, "Appearance")
-            find("24-hour clock")
+            SystemClock.sleep(800)
+            pic("after-back-from-one")
+            // The rule itself, which is what was made: from its row under "By series".
+            b_tab("Series")
+            down()
+            pic("series-row")
+            held()
+            b_find("Edit recording rule")
+            pic("on-edit-rule")
             ok()
+            b_wait("the form of the rule") { b_ring.isNotEmpty() && "Edit recording rule" != b_ring.trim() }
+            pic("reopened-rule")
+            sees("Weekdays")
+            sees("6:15 PM")
+            sees("Name: Marigold 6:15 PM")
+            back()
+            SystemClock.sleep(800)
+            pic("after-back-from-rule")
+        }
+        val at = runCatching { phone { recordings() }.minOf { it.start } }.getOrDefault(0L)
+        part("24-hour") {
+            b_settings(Group.LOOK)
+            b_find("24-hour clock")
+            pic("24-selected")
+            ok()
+            b_wait("24 hours") { hub.boot.value?.prefs?.clock24 == true }
+            SystemClock.sleep(800)
             pic("24-on")
             back()
-            page(Page.Recordings, "Upcoming")
-            sees("23:45")
-            sees("00:45")
+            b_page(Page.Recordings)
+            sees("18:15 to 19:15", 30_000)
             pic("24-upcoming")
+            b_find("18:15 to 19:15")
+            pic("24-details")
+            held()
+            b_find("Change times")
+            ok()
+            b_opens("Day")
+            pic("24-reopened")
+            sees("Ends at 19:15")
+            b_find("Start time")
+            ok()
+            b_wait("the hours") { b_ring.startsWith("Hour 18:") }
+            pic("24-wheels")
+            back()
+            back()
+            expect("the instant is the same as before", phone { recordings() }.minOf { it.start } == at)
+            Hands.onMain { hub.prefer { it.copy(clock24 = false) } }
+        }
+        fun clear() {
+            for (s in phone { series() }) phone { endSeries(s.id) }
+            for (r in phone { recordings() }) phone { removeRecording(r.id) }
+            b_wait("the TV knows that nothing is planned", 40_000) { tv.keeping.kept()?.isEmpty != false && tv.keeping.series.isEmpty() }
+        }
+        part("near-midnight") {
+            clear()
+            b_form(marigold, 11, 45, true, "Weekdays", "late")
+            sees("Ends at 12:45 AM Tue")
+            ok()
+            holds("a rule by the clock", 40_000) { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
+            val first = tv.keeping.series.single().coming.first().start
+            expect("today at 11:45 PM on this TV: ${says.clock(first)}", says.clock(first) == "11:45 PM")
+            b_told("late")
+            b_putAway()
+            sees("11:45 PM to 12:45 AM Tue", 30_000)
+            b_find("11:45 PM to 12:45 AM")
+            pic("late-upcoming")
+            b_oneLine("11:45 PM to 12:45 AM Tue", "Tomorrow")
+            Hands.onMain { hub.prefer { it.copy(clock24 = true) } }
+            sees("23:45 to 00:45 Tue")
+            pic("late-24-upcoming")
+            Hands.onMain { hub.prefer { it.copy(clock24 = false) } }
+        }
+        part("after-midnight") {
+            // A quarter past midnight here is the evening before for the household: the TV's weekdays are its Sunday to Thursday.
+            clear()
+            b_form(marigold, 12, 15, false, "Weekdays", "early")
+            ok()
+            holds("a rule by the clock", 40_000) { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
+            val rule = phone { series() }.single().rule
+            expect("the house keeps it in its evening, Sunday to Thursday: ${rule.at} ${rule.nights}", rule.at == "19:15" && rule.nights.sorted() == listOf(0, 1, 2, 3, 4))
+            val days = tv.keeping.series.single().coming.map { java.time.Instant.ofEpochSecond(it.start).atZone(ZoneId.systemDefault()).dayOfWeek }
+            expect("the TV records on its own weekdays: $days", days.none { it == java.time.DayOfWeek.SATURDAY || it == java.time.DayOfWeek.SUNDAY })
+            b_told("early")
+            b_putAway()
+            sees("12:15 to 1:15 AM", 30_000)
+            b_find("12:15 to 1:15 AM")
+            pic("early-upcoming")
+            b_tab("Series")
+            down()
+            held()
+            b_find("Edit recording rule")
+            ok()
+            sees("Weekdays")
+            pic("early-rule-reopened")
+            back()
         }
     }
 
@@ -949,241 +1169,417 @@ class AsAskedTest {
     fun i09_ruleIdentityAndRecordingLifecycle() = walk("09") {
         val a = list.first { it.plain }
         phone { addSeries(SeriesRule(a.key, "By The Clock", nights = listOf(1, 2), at = "15:00", minutes = 60)) }
+        fun rows(): List<String> {
+            val seen = mutableListOf(b_ring)
+            while (b_moves(KEYCODE_DPAD_DOWN)) seen += b_ring
+            return seen.distinct()
+        }
         part("never-and-last-day") {
-            page(Page.Recordings, "Recordings")
-            Hands.until("the rule is known") { tv.keeping.kept()?.shows?.size == 1 }
-            goTo("Next ")
+            b_page(Page.Recordings)
+            b_wait("the rule is known", 40_000) { tv.keeping.kept()?.shows?.size == 1 }
+            SystemClock.sleep(1000)
+            pic("recordings")
+            b_tab("Series")
+            pic("series-tab")
+            down()
             pic("rule-row")
             held()
-            goTo("Edit recording rule")
+            b_find("Edit recording rule")
+            pic("on-edit-rule")
             ok()
-            goTo("Repeat")
+            b_wait("the form") { b_ring.isNotEmpty() && "Edit recording rule" != b_ring.trim() }
+            pic("form")
+            b_find("Repeat")
+            pic("on-repeat")
             ok()
+            b_wait("the days") { "Repeat" !in b_ring }
+            SystemClock.sleep(600)
             notSees("Never")
             pic("days-only")
-            goTo("Monday")
+            b_find("Monday")
             ok()
-            goTo("Tuesday")
+            SystemClock.sleep(600)
+            pic("monday-cleared")
+            b_find("Tuesday")
             ok()
             sees("Choose at least one day")
             pic("last-day-stays")
             back()
-            goTo("Save")
+            SystemClock.sleep(800)
+            pic("back-in-form")
+            b_find("Save")
+            pic("on-save")
             ok()
+            house("the rule is Tuesdays") { phone { series() }.singleOrNull()?.rule?.nights == listOf(2) }
             SystemClock.sleep(1500)
             pic("saved")
             back()
-            page(Page.Recordings, "Recordings")
+            SystemClock.sleep(1000)
+            pic("after-back")
+            b_page(Page.Recordings)
+            SystemClock.sleep(1000)
+            pic("reopened")
+            notSees("One-time")
+            b_tab("Series")
+            down()
+            val found = rows()
+            expect("the Series tab has exactly the one rule: $found", found.count { "By The Clock" in it } == 1)
             pic("series-reopened")
-            expect("one rule, and no recording beside it", phone { series() }.size == 1 && phone { recordings() }.count { it.series == 0L } == 0)
-            tab("One-time")
-            SystemClock.sleep(800)
-            pic("one-time-tab")
+            expect("one rule, and no recording beside it", phone { series() }.size == 1 && phone { recordings() }.none { it.series == 0L })
         }
         for (s in phone { series() }) phone { endSeries(s.id) }
         for (r in phone { recordings() }) phone { removeRecording(r.id) }
         val r = phone { record(RecordRequest(a.key, 0, now + 1800, "Running Test", fromReel = true)) }
-        house("it has a picture", 60_000) { phone { recordings() }.first { it.id == r.id }.since > 0 }
+        house("it has a picture", 90_000) { phone { recordings() }.first { it.id == r.id }.since > 0 }
         part("stop-and-keep") {
-            page(Page.Recordings, "Recording now")
-            goTo("Running Test")
+            b_page(Page.Recordings)
+            sees("Recording now", 40_000)
+            b_find("Running Test")
+            pic("running-selected")
             held()
-            goTo("Stop and keep")
-            pic("stop-selected")
+            b_find("Stop and keep")
+            pic("menu-stop-selected")
             ok()
             sees("Keep recording")
-            pic("confirm")
-            answer("Keep recording")
+            b_opens("Keep recording")
+            pic("confirm-keep-selected")
             ok()
-            SystemClock.sleep(1500)
+            SystemClock.sleep(2500)
             pic("continues")
             expect("it continues", phone { recordings() }.first { it.id == r.id }.state == "recording")
-            goTo("Running Test")
+            expect("the ring is back on it: $b_ring", "Running Test" in b_ring)
             held()
-            goTo("Stop and keep")
+            b_find("Stop and keep")
             ok()
-            answer("Stop and keep")
-            pic("confirm-stop")
+            b_opens("Keep recording")
+            right()
+            b_opens("Stop and keep")
+            pic("confirm-stop-selected")
             ok()
-            house("only the recorded part") { phone { recordings() }.filter { it.card.title == "Running Test" }.singleOrNull()?.state in setOf("done", "partial") }
-            SystemClock.sleep(1500)
+            house("only the recorded part", 40_000) { phone { recordings() }.filter { it.card.title == "Running Test" }.singleOrNull()?.state in setOf("done", "partial") }
+            SystemClock.sleep(1000)
             pic("stopped")
+            val kept = phone { recordings() }.filter { it.card.title == "Running Test" }
+            note("kept: ${kept.map { "${it.state}, ${it.secs} s, ${it.bytes} bytes" }}")
+            expect("less than the half hour that was asked for: ${kept.map { it.stop - it.start }} s", kept.singleOrNull()?.let { it.stop - it.start in 1..1500 } == true)
+            SystemClock.sleep(6000) // the news goes
+            b_find("Running Test")
+            expect("it is there once: ${Hands.words}", Regex("Running Test").findAll(Hands.words).count() <= 2) // its row, and the words about it beside the list
+            pic("kept-selected")
             held()
-            sees("Play")
+            b_opens("Play")
             pic("its-menu")
             back()
+            SystemClock.sleep(1000)
+            pic("after-back-from-menu")
         }
     }
 
     @Test
     fun i10_overlapAndPriority() = walk("10") {
-        val cards = list.filter { it.plain }
         val guide = phone { guide("mine", limit = 100) }.channels
-        val without = cards.filter { c -> guide.firstOrNull { it.key == c.key }?.catchup == 0 }.take(2)
-        val with = cards.filter { c -> (guide.firstOrNull { it.key == c.key }?.catchup ?: 0) > 0 }.take(2)
-        var first: LongRange? = null
-        fun recordNext(c: Card, tag: String) {
-            guideOn(c.title)
-            right()
-            // The second is the program of its channel that runs at the time of the first, so that the two overlap.
-            first?.let { had ->
-                for (n in 0 until 12) if ((e.desk!!.grid.here.program?.stop ?: 0) <= had.first + 60) right() else break
-                if ((e.desk!!.grid.here.program?.start ?: 0) >= had.last - 60) left()
-            }
-            val p = e.desk!!.grid.here.program
-            first = if (first == null && p != null) p.start..p.stop else null
+        val plain = list.filter { it.plain }
+        val without = plain.filter { c -> guide.firstOrNull { it.key == c.key }?.catchup == 0 }.take(2)
+        val with = plain.filter { c -> (guide.firstOrNull { it.key == c.key }?.catchup ?: 0) > 0 }.take(2)
+        note("without catch-up: ${without.map { it.title }}; with: ${with.map { it.title }}")
+        fun here() = Hands.onMain { e.desk!!.grid.here.program }
+
+        /** Holds OK where the guide's ring is, and records what is there. What the server says is read. */
+        fun recordsHere(tag: String): Pair<tallylamp.core.guide.Program, String> {
+            val p = checkNotNull(here()) { "no program under the ring" }
             pic("$tag-program")
             held()
-            goTo("Record")
+            b_find("Record")
+            pic("$tag-menu")
             ok()
-            SystemClock.sleep(1500)
-            pic("$tag-notice")
-            note("program ${p?.title} ${p?.start?.let(says::clock)} to ${p?.stop?.let(says::clock)}: ${Hands.words.take(500)}")
-            if (tv.sheets.any) { answer("OK"); ok() }
+            b_opens(p.title)
+            pic("$tag-what")
+            ok()
+            val said = b_told(tag)
+            b_putAway()
+            SystemClock.sleep(600)
+            pic("$tag-back-in-guide")
+            return p to said
         }
+
+        fun overlap(channels: List<Card>, tag: String): Triple<tallylamp.core.guide.Program, tallylamp.core.guide.Program, String> {
+            e.guide()
+            for (i in 0 until 80) {
+                if (e.desk!!.grid.channel?.name == channels[0].title) break
+                down()
+            }
+            var n = 0
+            while (n++ < 6 && (here()?.start ?: 0) <= now + 180) right()
+            val (first, _) = recordsHere("$tag-first")
+            for (i in 0 until 80) {
+                if (e.desk!!.grid.channel?.name == channels[1].title) break
+                if (i < 40) down() else up()
+            }
+            n = 0
+            while (n++ < 12 && here()?.let { it.stop <= first.start + 60 || it.start <= now + 180 } == true) right()
+            val (second, said) = recordsHere("$tag-second")
+            expect("the two overlap: ${says.clock(first.start)} to ${says.clock(first.stop)} and ${says.clock(second.start)} to ${says.clock(second.stop)}", second.start < first.stop && first.start < second.stop)
+            return Triple(first, second, said)
+        }
+
+        fun details(title: String, start: Long, tag: String): String {
+            val rec = phone { recordings() }.first { it.card.title == title && it.start == start }
+            b_page(Page.Recordings)
+            b_wait("it is on the page", 40_000) { tv.keeping.kept()?.coming?.any { it.id == rec.id } == true }
+            SystemClock.sleep(600)
+            b_find(title)
+            SystemClock.sleep(600)
+            pic("$tag-details")
+            return Hands.words.also { note("$tag details: ${it.takeLast(600)}; clash ${rec.clash}; plan ${rec.plan}") }
+        }
+
         part("without-catch-up") {
-            recordNext(without[0], "first")
-            recordNext(without[1], "second")
-            page(Page.Recordings, "Upcoming")
-            pic("upcoming")
-            val second = phone { recordings() }.maxBy { it.id }
-            find(second.card.title)
-            pic("second-details")
-            note("details: ${Hands.words}")
-            expect("the second says which wins", "has priority" in Hands.words || "Only one" in Hands.words || "Overlaps" in Hands.words)
+            val (first, second, said) = overlap(without, "no")
+            val winner = "${first.title} has priority"
+            expect("the second notice names the winner, \"$winner\": $said", winner in said)
+            expect("and promises nothing for the second", "will be recorded" !in said)
+            expect("the details of the second name the same winner", winner in details(second.title, second.start, "no-second"))
             ok()
-            find("Record even if someone is watching")
-            pic("priority-selected")
+            b_find("Record even if someone is watching")
+            pic("no-priority-selected")
             sees("Stops what viewers")
             back()
-            expect("Back leaves priority unchanged", phone { recordings() }.first { it.id == second.id }.must.not())
-            pic("after-back")
+            SystemClock.sleep(1000)
+            pic("no-after-back")
+            expect("Back leaves priority unchanged", phone { recordings() }.none { it.must })
+            expect("and the ring is on the second again: $b_ring", second.title in b_ring)
+            details(first.title, first.start, "no-first")
         }
         for (r in phone { recordings() }) phone { removeRecording(r.id) }
         part("with-catch-up") {
-            recordNext(with[0], "catch-first")
-            recordNext(with[1], "catch-second")
-            page(Page.Recordings, "Upcoming")
-            find(phone { recordings() }.maxBy { it.id }.card.title)
-            pic("catch-details")
-            note("details: ${Hands.words}")
+            val (first, second, said) = overlap(with, "catch")
+            val outcome = "so it is saved from catch-up later"
+            expect("the second notice says what happens: $said", outcome in said && first.title in said)
+            val told = details(second.title, second.start, "catch-second")
+            expect("the details of the second say the same", outcome in told && first.title in told)
+            details(first.title, first.start, "catch-first")
         }
         for (r in phone { recordings() }) phone { removeRecording(r.id) }
         part("future-event") {
-            page(Page.Events, "Events")
-            SystemClock.sleep(2000)
-            down(2)
+            b_page(Page.Events)
+            SystemClock.sleep(2500)
+            pic("events")
+            val events = phone { games("week") }.events
+            note("games to come this week: ${events.count { it.begins > now + 600 }}")
+            // Along the board until the ring is on a game that has not begun.
+            fun coming() = events.firstOrNull { it.title.isNotEmpty() && it.title in b_ring && it.begins > now + 600 }
+            fun search(): Boolean {
+                for (column in 0 until 8) {
+                    var n = 0
+                    while (coming() == null && n++ < 12 && b_moves(KEYCODE_DPAD_DOWN)) Unit
+                    if (coming() != null) return true
+                    while (n-- > 1 && coming() == null) b_moves(KEYCODE_DPAD_UP)
+                    if (coming() != null) return true
+                    if (!b_moves(KEYCODE_DPAD_RIGHT)) return false
+                }
+                return false
+            }
+            if (!search()) {
+                // Nothing more today: the week has it.
+                b_page(Page.Events)
+                for (i in 0 until 4) if (!b_ring.startsWith("Today")) up()
+                runCatching { b_to("This week", KEYCODE_DPAD_RIGHT, 4) }
+                ok()
+                SystemClock.sleep(1500)
+                down()
+                search()
+            }
+            val event = coming()
+            val game = checkNotNull(event) { "no game to come under the ring, which is on \"$b_ring\"" }
             pic("event-selected")
             held()
-            goTo("Record")
-            pic("event-record")
+            b_find("Record")
+            pic("event-record-selected")
             ok()
             SystemClock.sleep(1500)
-            pic("event-notice")
-            if (tv.sheets.any) back()
-        }
-        part("custom-schedule") {
-            page(Page.Recordings, "Recordings")
-            toSchedule()
-            ok()
-            goTo("Channel")
-            ok()
-            find(without[1].title)
-            ok()
-            find("Record even if someone is watching")
-            pic("form-priority")
+            if (tv.sheets.any && "Record" in Hands.words && phone { recordings() }.isEmpty()) {
+                pic("event-what")
+                ok()
+            }
+            b_told("event")
+            b_putAway()
+            pic("event-after")
+            val of = phone { recordings() }.single()
+            note("the event is recorded as ${of.card.title} from ${of.channelName}, ${says.clock(of.start)} to ${says.clock(of.stop)}")
+
+            // A time of one's own over it, on a channel without catch-up: the form says what priority does, and the server who has the hour.
+            val t = java.time.Instant.ofEpochSecond((of.start + 599) / 300 * 300).atZone(ZoneId.systemDefault())
+            val other = without.first { it.key != of.channel }
+            b_form(other.title, (t.hour + 11) % 12 + 1, t.minute, t.hour >= 12, null, "custom")
+            b_find("Record even if someone is watching")
+            SystemClock.sleep(600)
+            pic("custom-priority-selected")
             sees("Stops what viewers")
-            back()
+            b_find("Schedule recording")
+            ok()
+            val said = b_told("custom")
+            b_putAway()
+            val mine = phone { recordings() }.first { it.channel == other.key }
+            val losing = if (mine.clash.isNotEmpty() || mine.later) mine else phone { recordings() }.first { it.id == of.id }
+            val winner = if (losing.id == mine.id) of else mine
+            val outcome = if (losing.later) "so it is saved from catch-up later" else "${winner.card.title} has priority"
+            expect("the notice says who has the hour, \"$outcome\": $said", outcome in said || "overlaps it" in said)
+            val told = details(losing.card.title, losing.start, "custom-loser")
+            expect("the details say the same, \"$outcome\"", outcome in told)
         }
     }
 
     @Test
     fun i11_reminderPersistence() = walk("11") {
         through { d ->
-            fun form() {
-                settings(Group.RECORDINGS, "Set a custom reminder")
-                find("Set a custom reminder")
+            val (a, b) = list.filter { it.plain }.take(2)
+            fun form(tag: String) {
+                b_settings(Group.RECORDINGS)
+                b_find("Set a custom reminder")
+                pic("$tag-on-custom")
                 ok()
-                sees("Set reminder")
+                b_opens("Channel")
+                pic("$tag-form")
             }
+            fun channelOf(c: Card) {
+                b_find("Channel")
+                ok()
+                b_wait("the channels") { "Channel" != b_ring.trim() && b_ring.isNotEmpty() }
+                b_find(c.title)
+                ok()
+                SystemClock.sleep(600)
+            }
+            /** The wheels to the moment [t], by presses of the minutes and hours. */
+            fun wheels(t: Long) {
+                val z = java.time.Instant.ofEpochSecond(t).atZone(ZoneId.systemDefault())
+                b_clock("${(z.hour + 11) % 12 + 1}", z.minute, if (z.hour < 12) "AM" else "PM")
+            }
+            fun slot(t: Long) = (t + 299) / 300 * 300
             part("in-the-past") {
-                form()
-                goTo("Channel")
+                form("past")
+                channelOf(a)
+                b_find("Day")
+                expect("the day is today: $b_ring", "Today" in b_ring)
+                pic("past-day")
+                b_find("Time")
+                pic("past-time-row")
                 ok()
-                find(list.first { it.plain }.title)
+                val before = slot(now - 20 * 60)
+                wheels(before)
+                pic("past-twenty-minutes-ago")
+                sees("That time has already passed")
                 ok()
-                goTo("Time")
-                pic("time-row")
-                ok()
-                Hands.focusOn("Hour")
-                right()
-                repeat(20) { down() }
-                pic("twenty-minutes-ago")
-                ok()
-                SystemClock.sleep(800)
-                pic("needs-correction")
-                sees("already passed")
+                SystemClock.sleep(1000)
+                pic("past-ok-refused")
+                expect("the wheels stay until it can be taken: $b_ring", b_ring.startsWith("Hour") || b_ring.startsWith("Minute") || b_ring == "AM AM" || b_ring == "PM PM")
                 back()
+                SystemClock.sleep(800)
+                pic("past-after-back")
+                b_find("Set reminder")
+                pic("past-form-kept")
                 back()
             }
             part("inside-the-lead") {
-                form()
-                goTo("Time")
+                form("lead")
+                channelOf(a)
+                b_find("Time")
                 ok()
-                right()
-                up(3)
+                // Less than the five minutes of the lead, and more than it takes to press the rest.
+                wheels(slot(now + 90))
+                pic("lead-time")
                 ok()
-                pic("three-minutes-ahead")
-                goTo("Set reminder")
-                pic("save-selected")
+                SystemClock.sleep(600)
+                b_find("Set reminder")
+                pic("lead-on-save")
                 ok()
+                sees("so you're reminded right away", 20_000)
+                pic("lead-alert")
                 SystemClock.sleep(1500)
-                pic("alert-time")
-                expect("an alert time that is possible is said: ${Hands.words}", "remind" in Hands.words.lowercase())
+                pic("lead-card")
+                expect("the alert is possible: it comes now", tv.reminders.card != null)
+                if (tv.reminders.card != null) {
+                    b_find("Dismiss")
+                    ok()
+                }
             }
             for (r in phone { reminders() }) phone { forgetReminder(r.key) }
             part("refused-and-accepted") {
-                d.refuse = Regex("PUT /api/reminders/.*Refused.*")
-                val (a, b) = list.filter { it.plain }.take(2)
-                d.refuse = Regex("PUT /api/reminders/${Regex.escape(android.net.Uri.encode(a.key, ":"))}.*|PUT /api/reminders/${Regex.escape(a.key)}.*")
-                val at = now + 3 * 3600
-                Hands.onMain { tv.only(Page.Home); tv.keeping.remind(a.key, at, "Refused One") }
-                Hands.onMain { tv.keeping.remind(b.key, at, "Accepted One") }
-                sees("The door says no")
+                b_wait("no reminder is left on the TV", 40_000) { tv.keeping.told.isEmpty() }
+                d.wait = 25_000
+                d.refuse = Regex("PUT /api/reminders/.*(${Regex.escape(a.key)}|${Regex.escape(android.net.Uri.encode(a.key))}).*")
+                e.guide()
+                for (i in 0 until 80) {
+                    if (e.desk!!.grid.channel?.name == a.title) break
+                    down()
+                }
+                right(2)
+                val refused = Hands.onMain { e.desk!!.grid.here.program!!.title }
+                fun reminds(tag: String) {
+                    held()
+                    b_find("Remind me")
+                    pic("$tag-remind-selected")
+                    ok()
+                }
+                reminds("refused")
+                pic("refused-pending")
+                down()
+                val accepted = Hands.onMain { e.desk!!.grid.here.program!!.title }
+                note("refused: $refused on ${a.title}; accepted: $accepted on ${b.title}")
+                reminds("accepted")
+                house("the second is taken while the first waits") { phone { reminders() }.map { it.channel } == listOf(b.key) }
+                pic("accepted-while-pending")
+                sees("The door says no", 40_000)
                 pic("one-refused")
                 d.refuse = null
-                SystemClock.sleep(1000)
-                enter("http://127.0.0.1:${d.port}")
-                house("only the accepted one") { phone { reminders() }.map { it.title } == listOf("Accepted One") }
-                page(Page.MyList, "Upcoming reminders")
+                d.wait = 1500
+                house("only the accepted one") { phone { reminders() }.map { it.title } == listOf(accepted) }
+                reopen()
+                b_page(Page.MyList)
+                sees("Upcoming reminders", 30_000)
+                b_find(accepted)
                 pic("after-reopening")
-                notSees("Refused One")
-                sees("Accepted One")
+                notSees(refused)
             }
             for (r in phone { reminders() }) phone { forgetReminder(r.key) }
             part("guide-and-cancel") {
-                guideOn(list.first { it.plain }.title)
+                b_wait("no reminder is left on the TV", 40_000) { tv.keeping.told.isEmpty() }
+                e.guide()
                 right(2)
+                val p = Hands.onMain { e.desk!!.grid.here.program!! }
+                pic("guide-program")
                 held()
-                goTo("Remind me")
-                pic("remind-selected")
+                b_find("Remind me")
+                pic("guide-remind-selected")
                 ok()
                 house("one reminder") { phone { reminders() }.size == 1 }
-                pic("reminded")
-                SystemClock.sleep(1000)
+                pic("guide-reminded")
+                reopen()
+                e.guide()
+                for (n in 0 until 6) if (Hands.onMain { e.desk!!.grid.here.program?.start } != p.start) right()
+                pic("guide-after-reopening")
                 held()
-                goTo("Cancel reminder")
-                pic("cancel-selected")
+                b_find("Cancel reminder")
+                pic("guide-cancel-selected")
                 ok()
                 sees("Undo")
-                pic("cancelled")
-                press(KEYCODE_DPAD_DOWN)
-                pic("on-undo")
+                pic("guide-cancelled")
+                house("none") { phone { reminders() }.isEmpty() }
+                down()
+                pic("guide-on-undo")
                 ok()
-                house("exactly one survives") { phone { reminders() }.size == 1 }
-                pic("undone")
+                house("exactly one survives") { phone { reminders() }.map { it.start } == listOf(p.start) }
+                SystemClock.sleep(1500)
+                pic("guide-undone")
             }
         }
+    }
+
+    /** Which app is in front, as the box says it. */
+    private fun b_front(): String = Hands.shell("dumpsys activity activities").lineSequence().firstOrNull { "ResumedActivity" in it }.orEmpty().trim()
+
+    /** A reminder that comes up in a minute or less, set as on a phone. [lead]: minutes before the start at which the card comes. */
+    private fun b_soon(channel: Card, tag: String, lead: Int = 1) = (now + lead * 60 + 40).let { at ->
+        phone { remind(tallylamp.core.guide.Marks.key(channel.key, at), tallylamp.core.wire.ReminderRequest(channel.key, at, "Due Now $tag", lead)) }
     }
 
     @Test
@@ -1191,50 +1587,89 @@ class AsAskedTest {
         Hands.shell("appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         val lumen = channel("Lumen")
         val marigold = channel("Marigold")
-        fun soon(tag: String) = (now + 75).let { at -> phone { remind(tallylamp.core.guide.Marks.key(marigold.key, at), tallylamp.core.wire.ReminderRequest(marigold.key, at, "Due Now $tag", 0)) } }
-        fun leftWith(tag: String): Boolean {
-            Hands.onMain { tv.settings.choose(All.ThisTv.corner, true) }
-            Hands.onMain { hub.tuner.stop() }
+        fun forgets() {
+            for (r in phone { reminders() }) phone { forgetReminder(r.key) }
+        }
+        fun front() {
+            app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            b_wait("Tallylamp is in front, whole") { tv.isShown && !tv.inCorner }
+        }
+        fun leftWith(tag: String) {
+            forgets()
+            front()
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
             e.watch(lumen)
-            soon(tag)
-            SystemClock.sleep(2000)
+            b_soon(marigold, tag)
+            SystemClock.sleep(3000)
             home()
             SystemClock.sleep(3000)
+            expect("the small picture stands over Android's home: ${b_front()}", tv.inCorner && app.packageName !in b_front())
             pic("$tag-small-picture")
-            return runCatching { Hands.until("the card", 120_000) { tv.reminders.card != null } }.isSuccess
+            expect("the card came", runCatching { Hands.until("the card", 120_000) { tv.reminders.card != null } }.isSuccess)
+        }
+        part("this-tv") {
+            b_settings(Group.THIS_TV)
+            b_find("Picture in picture on Home")
+            if (!tv.settings.now[All.ThisTv.corner]) ok()
+            b_wait("it is on") { tv.settings.now[All.ThisTv.corner] }
+            pic("setting-on")
         }
         part("card") {
-            expect("the card came", leftWith("a"))
-            SystemClock.sleep(2000)
+            leftWith("a")
+            SystemClock.sleep(1000)
             pic("card-2s")
-            SystemClock.sleep(3000)
+            SystemClock.sleep(2200)
             pic("card-5s")
+            right()
+            pic("on-remind-at-start")
             right()
             pic("on-dismiss")
             ok()
-            SystemClock.sleep(2000)
+            b_wait("the card is gone") { tv.reminders.card == null }
+            SystemClock.sleep(1500)
             pic("dismissed")
-            expect("the other app is left alone", !tv.isShown)
+            expect("the other app is left alone: ${b_front()}", app.packageName !in b_front())
         }
         part("watch") {
-            phone { reminders() }.forEach { phone { forgetReminder(it.key) } }
-            app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            Hands.until("back") { tv.isShown }
-            expect("the card came again", leftWith("b"))
+            leftWith("b")
             SystemClock.sleep(1500)
-            pic("card-watch")
+            pic("card-watch-selected")
             ok()
-            holds("full video again", 40_000) { tv.isShown && e.state.session?.key == marigold.key }
+            holds("full video again, on Marigold", 60_000) { tv.isShown && !tv.inCorner && e.state.session?.key == marigold.key && tv.player.state.value.picture.shown > 5 }
+            expect("Tallylamp is in front: ${b_front()}", app.packageName in b_front())
+            SystemClock.sleep(1500)
             pic("watching")
         }
-        part("back-and-at-start") {
-            phone { reminders() }.forEach { phone { forgetReminder(it.key) } }
-            expect("the card came a third time", leftWith("c"))
+        part("back") {
+            leftWith("c")
+            SystemClock.sleep(1500)
+            pic("card-before-back")
             back()
+            b_wait("Back takes the card away") { tv.reminders.card == null }
             SystemClock.sleep(1500)
             pic("after-back")
-            note("Back on the card: shown=${tv.isShown}")
+            expect("and leaves the other app: ${b_front()}", app.packageName !in b_front())
         }
+        part("remind-at-start") {
+            leftWith("d")
+            SystemClock.sleep(1500)
+            right()
+            pic("remind-at-start-selected")
+            ok()
+            b_wait("the card is gone") { tv.reminders.card == null }
+            SystemClock.sleep(1000)
+            pic("remind-at-start-chosen")
+            expect("it comes again as the program begins", runCatching { Hands.until("the second card", 120_000) { tv.reminders.card != null } }.isSuccess)
+            SystemClock.sleep(1500)
+            pic("second-card")
+            expect("with what has started now: ${Hands.words.takeLast(300)}", tv.reminders.card != null)
+            right()
+            ok()
+            b_wait("the card is gone") { tv.reminders.card == null }
+            expect("the other app is left alone: ${b_front()}", app.packageName !in b_front())
+        }
+        front()
+        forgets()
     }
 
     @Test
@@ -2192,35 +2627,54 @@ class AsAskedTest {
     @Test
     fun n02_reminderCardOverTheHomeScreen() = walk("L2") {
         Hands.shell("appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
+        val lumen = channel("Lumen")
+        val marigold = channel("Marigold")
         part("card") {
-            Hands.onMain { tv.settings.choose(All.ThisTv.corner, true) }
-            settings(Group.RECORDINGS, "Set a custom reminder")
-            find("Set a custom reminder")
+            b_settings(Group.THIS_TV)
+            b_find("Picture in picture on Home")
+            if (!tv.settings.now[All.ThisTv.corner]) ok()
+            b_wait("picture in picture is on") { tv.settings.now[All.ThisTv.corner] }
+            pic("pip-on")
+            // The wheels go in fives, so no start is "one minute ahead": the card is asked for one minute before the next five.
+            Hands.onMain { tv.settings.choose(All.Recordings.before, 1) }
+            b_settings(Group.RECORDINGS)
+            b_find("Set a custom reminder")
+            pic("on-custom")
             ok()
-            goTo("Channel")
+            b_opens("Channel")
             ok()
-            find("Marigold")
+            b_wait("the channels") { "Channel" != b_ring.trim() && b_ring.isNotEmpty() }
+            b_find("Marigold")
             ok()
-            goTo("Time")
+            SystemClock.sleep(600)
+            b_find("Time")
             ok()
-            Hands.focusOn("Hour")
-            right()
-            up()
+            var start = (now + 299) / 300 * 300
+            if (start - now < 130) start += 300
+            val z = java.time.Instant.ofEpochSecond(start).atZone(ZoneId.systemDefault())
+            b_clock("${(z.hour + 11) % 12 + 1}", z.minute, if (z.hour < 12) "AM" else "PM")
+            pic("time")
             ok()
+            SystemClock.sleep(600)
+            b_find("Set reminder")
             pic("form")
-            goTo("Set reminder")
             ok()
-            SystemClock.sleep(1500)
+            house("the reminder is in the house") { phone { reminders() }.map { it.start to it.channel } == listOf(start to marigold.key) }
+            SystemClock.sleep(1200)
             pic("set")
-            e.watch(channel("Lumen"))
+            e.watch(lumen)
+            SystemClock.sleep(1500)
+            pic("watching-lumen")
             home()
             SystemClock.sleep(3000)
+            expect("the small picture stands over Android's home: ${b_front()}", tv.inCorner && app.packageName !in b_front())
             pic("small-window")
-            expect("the card came", runCatching { Hands.until("card", 150_000) { tv.reminders.card != null } }.isSuccess)
-            SystemClock.sleep(2500)
+            expect("the card came", runCatching { Hands.until("card", 420_000) { tv.reminders.card != null } }.isSuccess)
+            SystemClock.sleep(1500)
             pic("card")
-            Hands.press(KEYCODE_DPAD_CENTER)
-            holds("Marigold on the full screen", 40_000) { tv.isShown && e.state.session?.key == channel("Marigold").key }
+            ok()
+            holds("Marigold on the full screen", 60_000) { tv.isShown && !tv.inCorner && e.state.session?.key == marigold.key && tv.player.state.value.picture.shown > 5 }
+            expect("Tallylamp is in front: ${b_front()}", app.packageName in b_front())
             SystemClock.sleep(1500)
             pic("watching-marigold")
         }
@@ -2548,50 +3002,48 @@ class AsAskedTest {
 
     @Test
     fun n12_hardConflictAndEndTimes() = walk("L12") {
-        fun schedule(channel: String, hour: Int, minute: Int, pm: Boolean, repeat: String?, tag: String) {
-            page(Page.Recordings, "Recordings")
-            toSchedule()
+        val guide = phone { guide("mine", limit = 100) }.channels
+        fun catchup(name: String) = guide.firstOrNull { it.name == name }?.catchup
+        note("catch-up: Chapel Light ${catchup("Chapel Light")}, Foundry ${catchup("Foundry")}")
+        expect("neither of the two has catch-up", catchup("Chapel Light") == 0 && catchup("Foundry") == 0)
+        fun schedule(channel: String, hour: Int, minute: Int, repeat: String?, tag: String): String {
+            b_form(channel, hour, minute, true, repeat, tag, pictures = true)
             ok()
-            goTo("Channel")
-            ok()
-            find(channel)
-            ok()
-            goTo("Start time")
-            ok()
-            Hands.focusOn("Hour")
-            var n = 0
-            while (!Regex("\\b$hour:").containsMatchIn(Hands.focused) && n++ < 30) press(KEYCODE_DPAD_UP)
-            right()
-            n = 0
-            while (":%02d".format(minute) !in Hands.focused && n++ < 70) press(KEYCODE_DPAD_UP)
-            right()
-            if (("PM" in Hands.focused) != pm) up()
-            ok()
-            goTo("Repeat")
-            ok()
-            find(repeat ?: "Never")
-            ok()
-            pic("$tag-form")
-            find("Schedule recording")
-            ok()
-            SystemClock.sleep(1500)
-            pic("$tag-notice")
-            note("$tag: ${Hands.words.take(500)}")
-            if (tv.sheets.any) { find("OK"); ok() }
+            val said = b_told(tag)
+            b_putAway()
+            return said
         }
         part("two-overlapping") {
-            schedule("Chapel Light", 11, 15, true, null, "first")
-            schedule("Foundry", 11, 15, true, null, "second")
-            sees("priority")
-            page(Page.Recordings, "Upcoming")
+            schedule("Chapel Light", 11, 15, null, "first")
+            val said = schedule("Foundry", 11, 15, null, "second")
+            expect("a warning that says who has priority: $said", "Recording conflict" in said && "has priority" in said && "Chapel Light 11:15 PM" in said)
+            expect("and promises nothing for the second", "will be recorded" !in said)
+            b_page(Page.Recordings)
+            b_wait("both are on the page", 40_000) { tv.keeping.kept()?.coming?.size == 2 }
+            SystemClock.sleep(1000)
             pic("upcoming")
-            sees("11:15 PM to 12:15 AM")
+            sees("11:15 PM to 12:15 AM Tue")
+            expect("no end time is cut: ${Hands.cut}", Hands.cut.none { "12:" in it })
+            b_find("Foundry 11:15 PM")
+            SystemClock.sleep(600)
+            pic("upcoming-second-selected")
+            back()
+            SystemClock.sleep(800)
+            pic("after-back")
         }
         part("weekdays") {
-            schedule("Chapel Light", 6, 15, true, "Weekdays", "weekdays")
-            page(Page.Recordings, "Upcoming")
+            val said = schedule("Chapel Light", 6, 15, "Weekdays", "weekdays")
+            expect("the rule is saved: ${said.take(300)}", "Recording rule saved" in said)
+            expect("on the household's clock", phone { series() }.single().rule.at == "13:15")
+            b_page(Page.Recordings)
+            b_wait("the weekdays are on the page", 40_000) { tv.keeping.series.singleOrNull()?.coming?.isNotEmpty() == true }
+            SystemClock.sleep(1000)
             pic("weekday-rows")
-            sees("6:15")
+            sees("6:15 to 7:15 PM")
+            b_find("6:15 to 7:15 PM")
+            SystemClock.sleep(600)
+            pic("weekday-row-selected")
+            expect("no end time is cut: ${Hands.cut}", Hands.cut.none { "12:" in it || "7:15" in it })
         }
     }
 
@@ -2680,39 +3132,77 @@ class AsAskedTest {
     fun n15_tabRingsTwentyFourHoursAndVersions() = walk("L15") {
         part("tabs") {
             val a = list.first { it.plain }
+            // One of each: a series, something to come, and one recording of its own that is saved.
             phone { addSeries(SeriesRule(a.key, "By The Clock", nights = listOf(1), at = "15:00", minutes = 60)) }
             phone { record(RecordRequest(a.key, now + 7200, now + 9000, "Once Only", fromReel = false)) }
-            page(Page.Recordings, "Recordings")
-            SystemClock.sleep(1500)
-            goTo("All", KEYCODE_DPAD_DOWN, 4)
+            val saved = phone { record(RecordRequest(a.key, 0, now + 1800, "Saved One", fromReel = true)) }
+            house("it has a picture", 90_000) { phone { recordings() }.first { it.id == saved.id }.since > 0 }
+            phone { stopRecording(saved.id) }
+            house("it is saved", 40_000) { phone { recordings() }.first { it.id == saved.id }.state in setOf("done", "partial") }
+            b_page(Page.Recordings)
+            sees("One-time", 30_000)
+            SystemClock.sleep(1000)
+            pic("page")
+            for (i in 0 until 6) {
+                if (listOf("All", "Upcoming", "Series", "One-time").any { b_ring.trim() == it }) break
+                up()
+            }
+            runCatching { b_to("All", KEYCODE_DPAD_LEFT, 4) }.onFailure { b_to("All", KEYCODE_DPAD_RIGHT, 4) }
+            SystemClock.sleep(600)
             pic("all-tab")
-            goTo("One-time", KEYCODE_DPAD_RIGHT, 4)
+            b_to("One-time", KEYCODE_DPAD_RIGHT, 4)
+            SystemClock.sleep(600)
             pic("one-time-tab")
+            ok()
+            SystemClock.sleep(1000)
+            pic("one-time-chosen")
+            sees("Saved One")
+            back()
+            SystemClock.sleep(1000)
+            pic("after-back")
         }
         part("end-late-24h") {
-            Hands.onMain { hub.prefer { it.copy(clock24 = true) } }
-            settings(Group.RECORDINGS, "End late")
-            find("End late")
-            SystemClock.sleep(800)
+            b_settings(Group.LOOK)
+            b_find("24-hour clock")
+            ok()
+            b_wait("24 hours") { hub.boot.value?.prefs?.clock24 == true }
+            pic("24-on")
+            back()
+            b_settings(Group.RECORDINGS)
+            b_find("End late")
+            SystemClock.sleep(1200)
             pic("end-late-help")
             val late = { household: Int -> Hands.onMain { tv.keeping.let { k -> k.says.oclock(tallylamp.core.keep.RuleClock.here(tallylamp.core.keep.Wall(household, emptySet()), k.home, k.says.zone, now).at) } } }
             note("the household's zone is ${tv.keeping.home}, the TV's ${ZoneId.systemDefault()}: 22:00 and 05:00 there are ${late(22 * 60)} and ${late(5 * 60)} here")
             sees("${late(22 * 60)} until just before ${late(5 * 60)}")
-            expect("in the 24 hour form", "PM" !in Hands.words)
+            expect("in the 24 hour form", Regex("\\b[AP]M\\b") !in Hands.words)
+            ok()
+            SystemClock.sleep(1000)
+            pic("end-late-choices")
+            back()
         }
         part("versions") {
-            Hands.onMain { tv.settings.change { Settings() } }
+            Hands.onMain { hub.prefer { it.copy(clock24 = false) } }
             val film = film("Honest Reef: Both Sides")
-            page(Page.Title(film.key), film.title)
-            Hands.until("versions", 40_000) { "versions" in Hands.words }
-            goTo("versions", KEYCODE_DPAD_RIGHT, 8)
+            b_page(Page.Title(film.key))
+            b_wait("the versions are counted", 60_000) { "versions" in Hands.words }
+            b_to("versions", KEYCODE_DPAD_RIGHT, 8)
+            pic("on-versions")
             ok()
             sees("remembers it for this title")
-            SystemClock.sleep(1000)
+            SystemClock.sleep(1200)
+            val rows = mutableListOf(b_ring)
             pic("versions")
-            note("versions: ${Hands.words.take(1200)}")
-            expect("nothing said twice", Regex("(?i)saved on [^.]*\\.\\s+already saved").containsMatchIn(Hands.words).not() && Regex("\\. about ").containsMatchIn(Hands.words).not())
+            while (b_moves(KEYCODE_DPAD_DOWN)) rows += b_ring
+            pic("versions-bottom")
+            note("versions:\n" + rows.joinToString("\n"))
+            val said = rows.joinToString("\n")
+            expect("nothing said twice", rows.none { r -> Regex("Saved on server").findAll(r).count() > 1 || Regex("Labeled (\\w+)").findAll(r).map { it.groupValues[1] }.toList().let { it.size != it.distinct().size } })
+            expect("no lower case after a period", Regex("\\. about ") !in said)
             back()
+            SystemClock.sleep(1000)
+            pic("after-back")
+            expect("the ring is back on the button: $b_ring", "versions" in b_ring)
         }
     }
 

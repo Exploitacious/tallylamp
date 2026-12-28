@@ -45,6 +45,9 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
+/** How wide the words about the time may be at the end of a row: "11:45 PM to 12:45 AM Tue", also in large words. */
+private val WHEN = 200.dp
+
 /** A line of the page: the plate, two lines of words, and at the end what is to be seen at a glance. With focus it has the wash. */
 @Composable
 private fun Line(name: String, begins: Boolean, onPress: () -> Unit, onHold: () -> Unit, onLook: () -> Unit, before: @Composable () -> Unit, content: @Composable RowScope.(ink: Color, quiet: Color) -> Unit) {
@@ -95,8 +98,8 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
         if (r.series > 0 && r.isAhead && !rows.own) Mark(Icon.LOOP, "Part of a series", quiet)
         if (r.keep) Mark(Icon.LOCK, "Protected from auto-delete", quiet)
         if (r.card.seen) Mark(Icon.CHECK, "Watched", quiet)
-        // As wide as its words: a range that runs over noon or midnight says both halves of the day, on two lines where they are wide.
-        if (r.isAhead) Column(Modifier.widthIn(min = 112.dp, max = 140.dp), horizontalAlignment = Alignment.End) {
+        // As wide as its words: a range over midnight says both halves of the day and the day it ends on, and that stands on one line.
+        if (r.isAhead) Column(Modifier.widthIn(min = 112.dp, max = WHEN), horizontalAlignment = Alignment.End) {
             Words(if (r.state == "waiting") "Waiting" else says.day(r.start, now), style = look.type.label, color = ink)
             Words(says.times(r.start, r.stop), style = look.type.small, color = quiet, lines = 2, align = TextAlign.End)
         }
@@ -125,7 +128,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
             Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + r.channelName, style = look.type.small, color = quiet)
             Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
-        Column(Modifier.widthIn(min = 112.dp, max = 140.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.widthIn(min = 112.dp, max = WHEN), horizontalAlignment = Alignment.End) {
             Words("Until ${says.on(r.stop, now)}", style = look.type.label, color = ink, lines = 2, align = TextAlign.End)
             Words(Say.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
         }

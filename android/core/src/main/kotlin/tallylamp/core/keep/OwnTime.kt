@@ -54,7 +54,18 @@ data class OwnTime(
     fun start(zone: ZoneId): Long = day.atStartOfDay().plusMinutes(from.toLong()).atZone(zone).toEpochSecond()
     fun stop(zone: ZoneId): Long = start(zone) + minutes * 60L
 
-    fun title(says: Say): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.ofDay(from)}" }
+    fun title(says: Say): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.ofDay(from)}".trim() }
+
+    /**
+     * What the form says will happen: the name somebody typed or else the channel's, and when. The name that is made of the channel and the hour is not said here, which would give the hour twice
+     * over. What repeats says its hours once, and the next day it comes on.
+     */
+    fun comes(says: Say, now: Long, reminds: Boolean = false): String {
+        val what = name.trim().ifEmpty { channel?.title.orEmpty() }
+        val days = nights ?: return "$what. ${says.day(start(says.zone), now)}, ${if (reminds) says.ofDay(from) else says.times(start(says.zone), stop(says.zone))}."
+        val next = RuleClock.upcoming(Wall(from, days), says.zone, now)
+        return "$what. ${Say.nights(days)}, ${says.range(next, next + minutes * 60L)}. Next: ${Say.midway(says.day(next, now))}."
+    }
 
     /** Why it cannot be done like this, or null. [reminds]: it is an alert, which is of no use once its moment has passed, however long the hidden duration would still run. */
     fun wrong(zone: ZoneId, now: Long, reminds: Boolean = false): String? = when {
@@ -97,6 +108,16 @@ data class OwnTime(
 
         private fun minuteOf(t: Long, says: Say) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }
     }
+}
+
+/**
+ * One turn of a wheel of minutes: to the next five, up or down, and round the same hour. The hour stands on a wheel of its own, and somebody who has set it has set it: from 6:55 the next is 6:00.
+ * [at] is minutes counted from a full hour.
+ */
+fun turnsMinutes(at: Int, by: Int): Int {
+    val m = at % 60
+    val to = if (by > 0) (m / 5 + 1) * 5 else (m + 4) / 5 * 5 - 5
+    return at - m + to.mod(60)
 }
 
 /** How long the episodes of a series stay, as the few choices somebody needs. The one that is set is among them, whatever it is. */

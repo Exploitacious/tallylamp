@@ -28,6 +28,9 @@ enum class Weight {
 
     /** Only words, until it has focus. */
     QUIET,
+
+    /** The button that ends a list of lines. The line with the ring is light there, so this one is light only when it has the ring: one thing looks chosen at a time. */
+    LAST,
 }
 
 @Composable
@@ -46,13 +49,14 @@ fun Button(
     val tones = look.tones
     val space = look.space
     Pressable(onPress, modifier, onHold, align = Alignment.Center) { focused ->
+        val light = weight == Weight.PRIMARY || weight == Weight.LAST && focused
         val back = when {
-            weight == Weight.PRIMARY -> tones.focus
+            light -> tones.focus
             focused -> tones.glass3
-            weight == Weight.PLAIN -> tones.glass2
+            weight != Weight.QUIET -> tones.glass2
             else -> tones.glass0.copy(alpha = 0f)
         }
-        val ink = if (weight == Weight.PRIMARY) tones.onFocus else if (weight == Weight.QUIET && !focused) tones.ink2 else tones.ink1
+        val ink = if (light) tones.onFocus else if (weight == Weight.QUIET && !focused) tones.ink2 else tones.ink1
         Row(
             (if (wide) Modifier.fillMaxWidth() else Modifier).background(back, RoundedCornerShape(space.control)).heightOf(note).padding(horizontal = space.s16),
             Arrangement.spacedBy(space.s8), Alignment.CenterVertically,
@@ -60,7 +64,7 @@ fun Button(
             if (icon != null) Drawing(icon, size = 18.dp, color = ink)
             Column {
                 Words(label, style = look.type.button, color = ink)
-                if (note.isNotEmpty()) Words(note, style = look.type.small, color = if (weight == Weight.PRIMARY) ink else tones.ink2)
+                if (note.isNotEmpty()) Words(note, style = look.type.small, color = if (light) ink else tones.ink2)
             }
         }
     }

@@ -205,6 +205,41 @@ class OwnTimeTest {
     private val now = t("2026-12-26T12:00:00-05:00") // a Saturday
 
     @Test
+    fun `the form says the channel and the hours once, and a name somebody typed`() {
+        val c = Card("c:a", "channel", "Lumen")
+        val once = OwnTime(c, day = LocalDate.of(2026, 12, 26), from = 18 * 60 + 15)
+        assertEquals("Lumen. Today, 6:15 to 7:15 PM.", once.comes(says, now))
+        assertEquals("Porch Light. Today, 6:15 to 7:15 PM.", once.copy(name = " Porch Light ").comes(says, now))
+        assertEquals("Lumen. Today, 6:15 PM.", once.comes(says, now, reminds = true))
+        // The 26th is a Saturday.
+        assertEquals("Lumen. Weekdays, 6:15 to 7:15 PM. Next: Monday.", once.copy(nights = setOf(1, 2, 3, 4, 5)).comes(says, now))
+        assertEquals("Lumen. Every day, 11:45 PM to 12:45 AM. Next: today.", once.copy(from = 23 * 60 + 45, nights = emptySet()).comes(says, now))
+    }
+
+    @Test
+    fun `without a channel the name is the hour alone, with nothing in front of it`() {
+        assertEquals("6:15 AM", OwnTime(day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15).title(says))
+    }
+
+    @Test
+    fun `the half of the day stays with its hour where a sentence wraps`() {
+        assertEquals("It runs until 6:44\u00a0AM, or 11:00\u00a0PM.", Say.together("It runs until 6:44 AM, or 11:00 PM."))
+        assertEquals("Watch 2 AMC films", Say.together("Watch 2 AMC films"))
+    }
+
+    @Test
+    fun `the minutes turn round their own hour, and the hour stays as it was set`() {
+        fun t(h: Int, m: Int) = h * 60 + m
+        assertEquals(t(6, 15), turnsMinutes(t(6, 10), 1))
+        assertEquals(t(6, 0), turnsMinutes(t(6, 55), 1))
+        assertEquals(t(6, 55), turnsMinutes(t(6, 0), -1))
+        assertEquals(t(23, 0), turnsMinutes(t(23, 55), 1))
+        // From between two fives it goes to the one on that side.
+        assertEquals(t(6, 10), turnsMinutes(t(6, 7), 1))
+        assertEquals(t(6, 5), turnsMinutes(t(6, 7), -1))
+    }
+
+    @Test
     fun `a time of one's own is that hour of that day, also on the day the clock is changed`() {
         val o = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 11, 1), from = 60 * 20, minutes = 90) // the clock went back that morning
         assertEquals(t("2026-11-01T20:00:00-05:00"), o.start(ny))

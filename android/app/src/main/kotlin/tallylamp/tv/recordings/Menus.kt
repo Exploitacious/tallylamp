@@ -94,7 +94,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
-    SideSheet(r.card.title, listOf(r.channelName, says.time(r.start, now)).filter { it.isNotEmpty() }.joinToString(", ")) {
+    SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
         for ((i, d) in does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")

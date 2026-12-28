@@ -312,7 +312,7 @@ internal fun Told(at: Looked) {
             val r = at.r
             Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 Words(r.card.title, style = look.type.head, lines = 3)
-                Words(listOf(r.channelName, "${says.day(r.start, now)} ${says.times(r.start, r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
+                Words(listOf(r.channelName, "${Say.midway(says.day(r.start, now))} ${says.times(r.start, r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
                 val episode = listOf(tallylamp.core.keep.episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", ")
                 if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
                 for (say in listOf(r.clash.ifEmpty { "" }.let { if (it.isEmpty()) "" else "$it." }, r.note, r.plan, r.goes).filter { it.isNotBlank() }.distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)

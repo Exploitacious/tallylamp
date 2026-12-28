@@ -61,6 +61,8 @@ fun Entry(
     address: Boolean = false,
     /** The keyboard is there at once, for a sheet that is about this line alone. */
     opens: Boolean = false,
+    /** Before what was typed, where the line stands among others and a word alone would not say what it is. */
+    label: String = "",
 ) {
     val tones = look.tones
     val space = look.space
@@ -80,8 +82,9 @@ fun Entry(
     }
     Box(modifier) {
         if (!typing) {
-            Pressable({ typing = true }, frame.focusRequester(button).background(tones.glass2, shape), says = hint, align = Alignment.CenterStart) {
-                Inside { Words(text.ifEmpty { hint }, color = if (text.isEmpty()) tones.ink3 else tones.ink1) }
+            val shows = if (text.isEmpty()) hint else label + text
+            Pressable({ typing = true }, frame.focusRequester(button).background(tones.glass2, shape), says = if (label.isEmpty()) hint else shows, align = Alignment.CenterStart) {
+                Inside { Words(shows, color = if (text.isEmpty()) tones.ink3 else tones.ink1) }
             }
         } else {
             fun end(done: Boolean) {
