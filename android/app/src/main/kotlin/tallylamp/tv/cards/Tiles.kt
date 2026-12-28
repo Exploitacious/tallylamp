@@ -45,6 +45,7 @@ import tallylamp.tv.kit.Poster
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.Wide
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.widest
 import tallylamp.tv.look.look
 
 /** The forms a shelf comes in, by the words the server has for them (Row.shape), with what fits between the gutters. */
@@ -180,15 +181,21 @@ fun EventTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Mod
             Modifier.size(Form.EVENT.width, 118.dp).clip(RoundedCornerShape(space.tube)).background(if (live) bar.wash else tones.glass1).border(0.5.dp, tones.line, RoundedCornerShape(space.tube)).padding(space.s12),
             Arrangement.SpaceBetween,
         ) {
+            // Where the name and the hour do not both fit on the first line, such as "Tomorrow 1:30 AM" beside a channel, the hour stands at the foot and both are whole.
+            val time = if (live) "On now" else say.time(starts, now)
+            val marks = 7.dp + space.s8 + (if (reminded) 12.dp + space.s8 else 0.dp) + (if (live) 8.dp + space.s8 else 0.dp) + space.s8
+            val above = widest(look.type.small, listOf(card.sub)) + widest(look.type.small, listOf(time)) + marks <= Form.EVENT.width - space.s12 * 2
+            val hour = @Composable { Words(time, style = look.type.small, color = if (live) tones.ink1 else tones.ink2) }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp).background(bar.mark, RoundedCornerShape(1.dp)))
                 Words(card.sub, Modifier.weight(1f), look.type.small, tones.ink2)
                 if (reminded) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
                 if (live) Lamp(LampState.ON, size = 8.dp)
-                Words(if (live) "On now" else say.time(starts, now), style = look.type.small, color = if (live) tones.ink1 else tones.ink2)
+                if (above) hour()
             }
             if (sides != null) Column { Words(sides.first, style = look.type.label); Words(sides.second, style = look.type.label) } else Words(card.title, style = look.type.label, lines = 2)
             Row(Modifier.fillMaxWidth().heightIn(min = 16.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+                if (!above) hour()
                 if (card.why.isNotEmpty()) Words(card.why, Modifier.weight(1f), look.type.small, tones.ink2)
                 if (live && ends > starts) Passed((now - starts).toFloat() / (ends - starts), bar.mark, if (card.why.isEmpty()) Modifier.weight(1f) else Modifier.width(56.dp))
             }
