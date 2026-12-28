@@ -263,6 +263,9 @@ export function forget(what: string, key?: string): void {
     (k) => `${k}/`.startsWith(of) || of.startsWith(`${k}/`),
   );
   const held = touched.filter((k) => HELD.test(k));
+  // Never pressed here, a card that is held shows it as it was all the same.
+  const named = `${mark}/${key}`;
+  if (key && HELD.test(named) && !held.includes(named)) held.push(named);
   correct((m) => touched.forEach((k) => HELD.test(k) || m.delete(k)));
   if (held.length) void readAnew(held);
 }

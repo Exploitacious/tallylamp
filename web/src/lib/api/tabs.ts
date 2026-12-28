@@ -39,9 +39,16 @@ export function changeOf(path: string): string | undefined {
   return CHANGES[first];
 }
 
+/** The star, the entry of the watchlist or the team it is about: a page that shows it need not have pressed it itself. */
+export function keyOfWrite(path: string): string | undefined {
+  const [, first, key] = /^(favorites|watchlist|follows)\/([^/?]+)/.exec(path) ?? [];
+  const named = first && key && decodeURIComponent(key);
+  return named && named.includes(':') ? named : undefined; // else it is all of them: watchlist/restore
+}
+
 /** What another tab wrote. */
-export function heard(what: string): void {
-  if (what !== 'who') return events.tell('changed', { what });
+export function heard(what: string, key?: string): void {
+  if (what !== 'who') return events.tell('changed', { what, ...(key ? { key } : {}) });
   // First who is here: read again before that, the new person's answers would be kept as the old one's.
   const was = session.profile?.id;
   void session.refresh().then(() => session.profile?.id === was && resync()); // another person reads everything anyway
@@ -50,9 +57,12 @@ export function heard(what: string): void {
 // Not every TV's browser has it, and one of those has one tab.
 if (typeof BroadcastChannel === 'function') {
   const others = new BroadcastChannel(`tallylamp:${BASE}`);
-  others.onmessage = (e: MessageEvent<string>) => heard(e.data);
+  others.onmessage = (e: MessageEvent<string>) => {
+    const [what = '', key] = e.data.split(' ');
+    heard(what, key);
+  };
   page.wrote = (path) => {
     const what = changeOf(path);
-    if (what) others.postMessage(what);
+    if (what) others.postMessage([what, keyOfWrite(path)].filter(Boolean).join(' '));
   };
 }
