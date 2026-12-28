@@ -3,8 +3,8 @@
   import { Icon } from './ui';
 
   /**
-   * The mark of a recording, the same wherever one is planned: a disc while it is made, a ring while it is to come, and the sign of
-   * something to decide when it lost its time. Its words are read out; `said` where they stand beside it anyway.
+   * The mark of a recording, the same wherever one is planned: a disc while it is made, a ring while it is to come or keeps only a
+   * part, and the sign of something to decide when it lost its time. Its words are read out; `said` where they stand beside it anyway.
    */
   interface Props {
     state: RecordState;
@@ -28,8 +28,11 @@
     border-radius: 50%;
     background: var(--lamp);
   }
+  /* A part of it is no full disc, also while it runs. */
   .scheduled,
-  .waiting {
+  .waiting,
+  .part,
+  .parting {
     background: none;
     box-shadow: inset 0 0 0 2px var(--lamp);
   }

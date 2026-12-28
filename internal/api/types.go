@@ -1090,6 +1090,10 @@ type Recording struct {
 	Warn bool   `json:"warn,omitempty"`
 	// Had: it was there before this was asked, so there is nothing of it to undo.
 	Had bool `json:"had,omitempty"`
+
+	// OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
+	// program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
+	OfProgram bool `json:"ofProgram,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).

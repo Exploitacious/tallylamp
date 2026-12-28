@@ -538,7 +538,7 @@ func (f *fit) move(r Rec, p model.Program) {
 		if running {
 			stop = latest(stop, r.Stop) // what runs may run longer, never shorter
 		}
-		r.Start, r.Stop, r.Title = start, stop, p.Title
+		r.Start, r.Stop, r.Title, r.OfProgram = start, stop, p.Title, f.rule.Span == 0 && !f.clocked(p)
 		if r.Series == 0 {
 			r.Series, r.Asked = f.rule.ID, true
 		}
@@ -640,7 +640,7 @@ func (f *fit) add(x pick) {
 	r := Rec{
 		Channel: f.rule.Channel, Title: x.p.Title, Start: time.Unix(x.p.Start, 0), Stop: time.Unix(x.p.Stop, 0),
 		PadStart: f.rule.PadStart, PadStop: f.rule.PadStop, Must: f.rule.Must, Series: f.rule.ID, Profile: f.rule.Profile,
-		State: Scheduled, Created: f.now,
+		State: Scheduled, Created: f.now, OfProgram: f.rule.Span == 0 && !x.clock,
 	}
 	if x.clock {
 		r.Note = noteByClock
@@ -729,7 +729,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			continue
 		}
 		r := Rec{Channel: rule.Channel, Title: p.Title, Start: time.Unix(p.Start, 0), Stop: time.Unix(p.Stop, 0), PadStart: rule.PadStart, PadStop: rule.PadStop,
-			Must: rule.Must, Series: id, Asked: true, Profile: who.Profile, State: Scheduled, Created: now}
+			Must: rule.Must, Series: id, Asked: true, Profile: who.Profile, State: Scheduled, Created: now, OfProgram: true}
 		for _, o := range k.all() {
 			if o.Series != id || o.Start.Sub(r.Start).Abs() > sameStart {
 				continue

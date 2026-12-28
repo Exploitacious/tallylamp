@@ -112,3 +112,23 @@ func TestJudge(t *testing.T) {
 		}
 	}
 }
+
+// A stretch of a channel that was booked by hand takes nothing from the whole program around it, nor the other way: one
+// connection brings both, whichever was asked for first, and whatever the padding.
+func TestPlanAPartBesideTheWhole(t *testing.T) {
+	part := Rec{ID: 1, Channel: "a", Start: clock(20, 45), Stop: clock(21, 0), PadStart: time.Minute, PadStop: time.Minute, State: Scheduled, Created: clock(1, 1)}
+	whole := Rec{ID: 2, Channel: "a", Start: clock(19, 30), Stop: clock(21, 0), PadStart: 2 * time.Minute, PadStop: 5 * time.Minute, State: Scheduled, Created: clock(1, 2)}
+	other := Rec{ID: 3, Channel: "b", Start: clock(21, 0), Stop: clock(22, 0), PadStart: 5 * time.Minute, State: Scheduled, Created: clock(1, 3)}
+	for name, recs := range map[string][]Rec{
+		"the part first":   {part, whole, other},
+		"the part running": {func() Rec { r := part; r.State = Recording; return r }(), whole, other},
+		"the whole must":   {part, func() Rec { r := whole; r.Must = true; return r }(), other},
+	} {
+		got := plan(recs, nil)
+		for id, want := range map[int64][2]time.Time{1: {clock(20, 44), clock(21, 0)}, 2: {clock(19, 28), clock(21, 0)}, 3: {clock(21, 0), clock(22, 0)}} {
+			if s := got[id]; s.clash != nil || s.later || !s.from.Equal(want[0]) || !s.to.Equal(want[1]) {
+				t.Errorf("%s: %d runs %v to %v (%+v), want %v", name, id, s.from, s.to, s.clash, want)
+			}
+		}
+	}
+}

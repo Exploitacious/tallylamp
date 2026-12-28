@@ -4,7 +4,7 @@
   import { player } from '../lib/player';
   import { Button, Icon, IconButton, menu } from '../lib/ui';
   import { help, moreMenu } from './more';
-  import { canRecord, recordMenu, running } from './record.svelte';
+  import { canRecord, partOnly, recordMenu, running } from './record.svelte';
   import { stage } from './stage.svelte';
   import { playPause, skip } from './surface';
   import Volume from './Volume.svelte';
@@ -35,6 +35,8 @@
   );
   const recordings = data.recordings();
   const rec = $derived(live ? running(recordings.data) : undefined);
+  /** A stretch of the program is no recording of it: the button is not lit for that. */
+  const stretch = $derived(!!rec && partOnly(rec));
   const fav = $derived(card ? (channel ? marks.fav(card) : marks.listed(card)) : false);
   const listKey = $derived(episode ? card!.key.split('/')[0]! : card?.key);
   function star() {
@@ -51,10 +53,16 @@
   word: string,
   hint: string,
   run: (e: MouseEvent) => void,
-  opts: { pressed?: boolean; lit?: boolean; disabled?: boolean } = {},
+  opts: { pressed?: boolean; lit?: boolean; part?: boolean; disabled?: boolean } = {},
 )}
   {#if block}
-    <button type="button" class={['tool', { lit: opts.lit }]} disabled={opts.disabled} aria-label={label} onclick={run}>
+    <button
+      type="button"
+      class={['tool', { lit: opts.lit, part: opts.part }]}
+      disabled={opts.disabled}
+      aria-label={label}
+      onclick={run}
+    >
       <span class="face"><Icon name={icon} size={1.5} /></span><span class="t-small">
         {word}
       </span>
@@ -65,7 +73,7 @@
       {label}
       {hint}
       kind="bare"
-      class={opts.lit ? 'lit' : ''}
+      class={{ lit: opts.lit, part: opts.part }}
       pressed={opts.pressed}
       disabled={opts.disabled}
       onclick={run}
@@ -197,11 +205,17 @@
     {#if canRecord()}
       {@render tool(
         'record',
-        rec ? (rec.since ? `Recording ${rec.card.title}` : `Waiting to record ${rec.card.title}`) : 'Recording options',
-        rec ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
+        stretch
+          ? 'Record. Part is being recorded'
+          : rec
+            ? rec.since
+              ? `Recording ${rec.card.title}`
+              : `Waiting to record ${rec.card.title}`
+            : 'Recording options',
+        rec && !stretch ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
         'r',
         (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Recording options' }),
-        { lit: !!rec },
+        { lit: !!rec && !stretch, part: stretch },
       )}
     {/if}
     {#if channel || card?.kind === 'film' || episode}
@@ -261,6 +275,24 @@
   .tools :global(.lit),
   .tool.lit {
     color: var(--lamp);
+  }
+  /* Only a stretch of the program is being recorded: the ring of a part, as the guide marks it. */
+  .face {
+    position: relative;
+  }
+  .tools :global(.ib.part)::after,
+  .tool.part .face::after {
+    content: '';
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--lamp);
+  }
+  .tool.part .face::after {
+    right: calc(50% - 1.125rem);
   }
 
   .transport.block {

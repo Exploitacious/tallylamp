@@ -68,7 +68,7 @@ func (v *view) savable(i int, p model.Program) bool {
 	if p.Stop > v.now || v.archived(i, p.Start) != 0 || v.onDisk(key, p.Start) {
 		return true
 	}
-	_, ok := v.recordingOf(key, p.Start, p.Stop)
+	_, ok := v.recordingOf(key, p.Title, p.Start, p.Stop)
 	return ok
 }
 
@@ -91,7 +91,7 @@ func (v *view) savedProgram(x *store.SavedProgram) (api.SavedProgram, bool) {
 		v.logo(&card, c)
 	}
 	out := api.SavedProgram{Key: savedKey(x.Channel, x.Start), Channel: key, Start: x.Start, Stop: x.Stop, State: lost}
-	switch r, ok := v.recordingOf(key, x.Start, x.Stop); {
+	switch r, ok := v.recordingOf(key, x.Title, x.Start, x.Stop); {
 	case x.Start > v.now && listed:
 		out.State = coming
 	case x.Stop > v.now && x.Start <= v.now && listed:

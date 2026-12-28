@@ -34,7 +34,8 @@
       : '',
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
-  const planned = $derived(of && programs().recordState(of.on.key, of.p.s, of.p.e));
+  const planned = $derived(of && programs().recordState(of.on.key, of.p));
+  const parts = $derived(of ? programs().partsSaid(of.on.key, of.p) : []);
   const told = $derived(acts.some((a) => a.on && a.id === 'remind'));
   /** These answer on the button itself; the others lead away. */
   const stays = (id: string) => /^(?:record|remind|save)/.test(id);
@@ -56,9 +57,16 @@
           </p>
           {#if facts}<p class="t-small ink-2 num">{facts}</p>{/if}
           <!-- The buttons say what a press does; what is already set is said here. -->
-          {#if told || planned}<p class="t-label" role="status">
-              {told ? `Reminder set${planned ? ', ' : ''}` : ''}{#if planned}<RecordMark state={planned} said />
+          {#if told || (planned && !parts.length)}<p class="t-label" role="status">
+              {told
+                ? `Reminder set${planned && !parts.length ? ', ' : ''}`
+                : ''}{#if planned && !parts.length}<RecordMark state={planned} said />
                 {recordingWords(planned)}{/if}
+            </p>{/if}
+          <!-- Only a stretch of it is booked: which one, and by what. -->
+          {#if planned && parts.length}<p class="t-label" role="status">
+              <RecordMark state={planned} said />
+              {parts.join(' ')}
             </p>{/if}
         </div>
         {#if about?.art}<div class="art"><Art id={about.art} width={160} fit="cover" /></div>{/if}

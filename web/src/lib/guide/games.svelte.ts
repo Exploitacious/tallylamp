@@ -9,6 +9,7 @@ import { player } from '../player';
 import { begun, gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
+import { cancelOf, canceledSaid, covers, partSaid, partState, type Cover } from './covers';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
@@ -29,18 +30,34 @@ class Games {
     !!team && marks.followed(team, !!data.library().data?.teams.some((t) => t.key === team));
 
   records = (e: EventCard): boolean => this.#over.get(e.key)?.on ?? (!!e.record || !!this.recordingOf(e));
-  recordingOf(e: EventCard): Recording | undefined {
+  /**
+   * What is to be recorded of this game, with how much of it each keeps (guide/covers.ts). What was asked for another game
+   * is not this one's, and what somebody made of the channel counts by the hours it keeps.
+   */
+  #booked(e: EventCard): { r: Recording; cover: Cover }[] {
     const feeds = new Set(e.feeds.map((f) => f.channel));
-    const open = data
-      .recordings()
-      .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
-    return (
-      open?.find((r) => r.event === e.key) ??
-      // One that somebody made of the channel at that hour. What was asked for another game is not this one's.
-      open?.find(
-        (r) => !r.event && (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600,
-      )
-    );
+    const span = spanOf(e);
+    return (data.recordings().data ?? []).flatMap((r) => {
+      if (r.state !== 'scheduled' && r.state !== 'recording' && r.state !== 'waiting') return [];
+      // Without a time only the game itself says which is its own.
+      const may = r.event === e.key || (!r.event && !!e.begins && (r.card.title === e.title || feeds.has(r.channel)));
+      const cover = may ? covers(r, span) : undefined;
+      return cover ? [{ r, cover }] : [];
+    });
+  }
+  /** The recording that keeps all of the game, its own before another. */
+  recordingOf(e: EventCard): Recording | undefined {
+    const all = this.#booked(e);
+    return (all.find((x) => x.cover === 'own') ?? all.find((x) => x.cover === 'all'))?.r;
+  }
+  /** Those that keep only a part of it. */
+  partsOf(e: EventCard): Recording[] {
+    return this.#booked(e).flatMap((x) => (x.cover === 'part' ? [x.r] : []));
+  }
+  /** Which part of it is booked, and by which booking; nothing where all of it is. */
+  partsSaid(e: EventCard): string[] {
+    if (this.records(e)) return [];
+    return this.partsOf(e).map((r) => partSaid(r, spanOf(e), session.prefs.clock24));
   }
   /** Something of it is kept: from the list of recordings, else as the games came with it. */
   begun = (e: EventCard): boolean => {
@@ -49,25 +66,36 @@ class Games {
   };
   /** What its mark shows and says: from the list of recordings, else as the games came with it. */
   recordState(e: EventCard): RecordState | undefined {
-    const asked = this.#over.get(e.key)?.on;
-    if (asked === false) return undefined;
-    const r = this.recordingOf(e);
-    if (r) return stateOfRecording(r);
-    // Just pressed, it is as asked until the server has said what it will do.
-    return (e.recordState as RecordState | undefined) ?? (asked ? 'scheduled' : undefined);
+    if (this.records(e)) {
+      const r = this.recordingOf(e);
+      // Just pressed, it is as asked until the server has said what it will do.
+      return r ? stateOfRecording(r) : ((e.recordState as RecordState | undefined) ?? 'scheduled');
+    }
+    const part = this.partsOf(e)[0];
+    return part && partState(part);
   }
-  async record(e: EventCard, on: boolean): Promise<void> {
+  /**
+   * `made`: what the button that was pressed spoke of, so that a press on an old sheet or menu takes nothing that was
+   * booked since. `undo`: the Undo of the press that made it, which says nothing more.
+   */
+  async record(e: EventCard, on: boolean, made?: Recording, undo = false): Promise<void> {
     const mine = { on };
-    this.#over.set(e.key, mine);
+    // Taken away, it is shown as not recorded only where nothing else keeps all of it.
+    const stays =
+      !on && made && this.#booked(e).some((x) => (x.r.id === made.id ? x.cover === 'part' : x.cover !== 'part'));
+    if (!stays) this.#over.set(e.key, mine);
     // Not over a later press.
     const giveWay = () => void (this.#over.get(e.key) === mine && this.#over.delete(e.key));
+    let gone: string | undefined;
     // What is known of the recordings is changed before its turn ends: the press that waits behind it looks there.
     const turn = queue(gameKey(e.key), async () => {
       if (!on) {
-        const r = this.recordingOf(e);
+        const r = made ?? this.recordingOf(e);
         if (!r) return;
+        const said = canceledSaid(r, spanOf(e), session.prefs.clock24);
         await later.removeRecording(r.id);
         data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
+        gone = said;
         return;
       }
       const start = e.begins || clock.now();
@@ -89,7 +117,10 @@ class Games {
       invalidate('library');
       // Once read again the server says it, also what another device books or cancels from now on.
       void invalidate('recordings', 'events').then(giveWay);
-      if (r && turn.latest()) toldRecording(r, () => void this.record(e, false), gameKey(e.key));
+      if (!turn.latest()) return;
+      if (r) toldRecording(r, () => void this.record(e, false, r, true), gameKey(e.key));
+      // Another one than the game's own went: it is named.
+      else if (gone && !undo) notices.say(gone, { about: [gameKey(e.key)] });
     } catch (err) {
       giveWay();
       notices.fail(err);
@@ -102,6 +133,9 @@ class Games {
   }
 }
 export const games = new Games();
+
+/** A game as a stretch of time; one that says no end runs three hours. */
+export const spanOf = (e: EventCard) => ({ s: e.begins, e: e.ends || e.begins + 3 * 3600, t: e.title, event: e.key });
 
 export const cardOfGame = (e: EventCard): Card => ({
   key: e.key,
@@ -126,6 +160,9 @@ export function gameMenu(e: EventCard, among: readonly EventCard[], about: () =>
   const now = clock.now();
   const live = isLive(e, now);
   const records = games.records(e);
+  // Bound now: what is pressed later takes away what this menu spoke of, or nothing.
+  const made = games.recordingOf(e);
+  const named = made && cancelOf(made, spanOf(e), session.prefs.clock24);
   const told = games.reminded(e);
   const sides = [e.away, e.home].filter((s) => !!s?.key);
   return [
@@ -138,10 +175,20 @@ export function gameMenu(e: EventCard, among: readonly EventCard[], about: () =>
       },
     session.features?.recording !== false &&
       !(records && session.kid) && {
-        label: records ? (games.begun(e) ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
+        label: records
+          ? (named?.label ?? (games.begun(e) ? 'Stop and delete recording' : 'Cancel recording'))
+          : 'Record',
         icon: 'record',
-        run: () => void games.record(e, !records),
+        ...(records && named?.note ? { note: named.note } : {}),
+        run: () => void games.record(e, !records, made),
       },
+    ...(records || session.kid
+      ? []
+      : games.partsOf(e).map((part) => {
+          const c = cancelOf(part, spanOf(e), session.prefs.clock24);
+          const run = () => void games.record(e, false, part);
+          return { label: c.label, icon: 'close' as const, ...(c.note ? { note: c.note } : {}), run };
+        })),
     !live && {
       label: 'Try channel',
       icon: 'tv',

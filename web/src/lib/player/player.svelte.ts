@@ -264,6 +264,7 @@ class Player {
     warn: () =>
       notices.say('The sleep timer stops playback in 1 minute.', {
         stay: 55_000,
+        about: ['sleep'], // turned off or set anew, it has nothing left to keep from stopping
         action: { label: 'Keep watching', run: () => this.sleep.set(this.sleep.choice === 'end' ? 'off' : 30) },
       }),
     fade: (part) => this.#fade(part),
@@ -343,6 +344,7 @@ class Player {
   /** Plays something. The tuning card is up before this returns. */
   async play(target: Target, opts: PlayOptions = {}): Promise<void> {
     if (this.#isOn(target, opts)) return this.resume();
+    notices.withdraw(['halt']); // "Resume" would take the place of what is asked for now
     clearTimeout(this.#zap);
     clearTimeout(this.#far);
     const run = ++this.#run;
@@ -681,6 +683,7 @@ class Player {
       this.#clear();
       notices.say(say, {
         stay: 14_000,
+        about: ['halt'], // gone once something plays here again
         action: card && { label: 'Resume', run: () => void this.play(card.play ?? { key: card.key }, { card }) },
       });
     } else {

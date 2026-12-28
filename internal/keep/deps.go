@@ -50,6 +50,10 @@ type Rec struct {
 	Archive  bool   // waiting to be fetched from catch-up
 	Bytes    int64
 	Created  time.Time
+
+	// OfProgram: asked for as the program the guide had then, by that name, so it is that program's recording also where
+	// it begins late. Hours somebody chose are not, whatever they called them.
+	OfProgram bool
 }
 
 // State is where a recording is in its life.

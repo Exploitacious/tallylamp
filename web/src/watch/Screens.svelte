@@ -5,6 +5,7 @@
   import { Button, EmptyState, Icon, Sheet, Skeleton, type IconName } from '../lib/ui';
   import { stage } from './stage.svelte';
   import { later } from '../lib/api/later';
+  import { read, standsWhile } from '../lib/holds.svelte';
 
   /*
    * Moving what plays between devices: there and on from here, or theirs to this one. The device that gives it up stops first, so the
@@ -32,17 +33,32 @@
       await later.command(s.id, { do: 'play', target });
       close();
       await player.stop();
-      notices.say(`Playing ${card.title} on ${s.name}.`, {
+      const note = notices.say(`Playing ${card.title} on ${s.name}.`, {
         kind: 'good',
         stay: 12_000,
         action: { label: 'Bring it back', run: () => void fetchBack(s, card.key) },
       });
+      standsWhile(note, stillThere(s, card.key));
     } catch (err) {
       player.resume();
       notices.fail(err);
     } finally {
       busy = '';
     }
+  }
+  /**
+   * The other device still has what was sent, or is about to: "Bring it back" stops it, and must not stop what somebody
+   * else has started there since.
+   */
+  function stillThere(s: Screen, key: string): () => boolean | undefined {
+    const had = s.playing?.key;
+    let came = false;
+    return () =>
+      read(data.screens(), (all) => {
+        const there = all.find((x) => x.id === s.id)?.playing;
+        if (there && (there.key === key || there.play?.key === key)) return (came = true);
+        return came || (there && there.key !== had) ? false : undefined;
+      });
   }
   async function fetchBack(s: Pick<Screen, 'id' | 'playing'>, key: string) {
     try {

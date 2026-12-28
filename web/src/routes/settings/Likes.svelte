@@ -35,6 +35,7 @@
   async function forget() {
     busy = true;
     if (await startOver(t!)) {
+      notices.withdraw(['taste']); // what was said of one of them, with its Undo
       notices.say('Your ratings are cleared.', { kind: 'good' });
       sure = false;
     }

@@ -5,6 +5,7 @@
   import { Button, EmptyState, Field, Icon, IconButton, menu, Pending, Poster, Sheet } from '../../lib/ui';
   import { router } from '../../router';
   import { later } from '../../lib/api/later';
+  import { onceSo, read, standsWhile } from '../../lib/holds.svelte';
 
   /**
    * Every version the provider has of one title, side by side: what is in it, and whether this device plays it as it is. The words are the
@@ -73,9 +74,15 @@
       open = false;
       onplay();
     });
-  const correct = (run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) =>
-    pending.track(regrouped(run, say, back));
-  async function regrouped(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
+  /** `stands`: what the sentence says is still so, by what is read; somebody else may put it otherwise. */
+  interface Correction {
+    run: () => Promise<unknown>;
+    say: string;
+    back: () => Promise<unknown>;
+    stands: () => boolean | undefined;
+  }
+  const correct = (what: Correction) => pending.track(regrouped(what));
+  async function regrouped({ run, say, back, stands }: Correction): Promise<boolean> {
     const old = () => void invalidate('title', 'browse', 'shelves', 'search', 'home');
     const about = [`regroup/${key}`];
     notices.withdraw(about);
@@ -83,11 +90,12 @@
     try {
       await run();
       old();
-      notices.say(say, {
+      const note = notices.say(say, {
         kind: 'good',
         about,
         action: { label: 'Undo', run: () => void back().then(old, (e: unknown) => notices.fail(e)) },
       });
+      standsWhile(note, onceSo(stands));
       return true;
     } catch (err) {
       notices.fail(err);
@@ -99,11 +107,14 @@
   const regroup = (c: CopyLine, verb: string, to?: string) =>
     later.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
   async function join(to: Card) {
-    const done = await correct(
-      () => Promise.all(page.copies.map((c) => regroup(c, 'join', to.key))),
-      `Merged into ${to.title}.`,
-      () => Promise.all(page.copies.map((c) => regroup(c, 'join', key))),
-    );
+    const all = page.copies;
+    const from = key;
+    const done = await correct({
+      run: () => Promise.all(all.map((c) => regroup(c, 'join', to.key))),
+      say: `Merged into ${to.title}.`,
+      back: () => Promise.all(all.map((c) => regroup(c, 'join', from))),
+      stands: () => read(data.title(to.key), (now) => all.every((c) => now.copies.some((x) => x.source === c.source))),
+    });
     if (!done) return;
     open = false;
     router.go(router.href('title', { key: to.key }), { replace: true });
@@ -115,12 +126,15 @@
           label: `Split into a separate ${noun}`,
           icon: 'close',
           note: 'This version gets its own page',
-          run: () =>
-            void correct(
-              () => regroup(c, 'apart'),
-              `“${c.rawName}” is now a separate ${noun}.`,
-              () => regroup(c, 'join', key),
-            ),
+          run: () => {
+            const from = key;
+            void correct({
+              run: () => regroup(c, 'apart'),
+              say: `“${c.rawName}” is now a separate ${noun}.`,
+              back: () => regroup(c, 'join', from),
+              stands: () => read(data.title(from), (now) => !now.copies.some((x) => x.source === c.source)),
+            });
+          },
         },
       ],
       { at, title: c.label },

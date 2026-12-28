@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invalidate, notices, session, type ChannelDetail } from '../lib/api';
+  import { data, invalidate, notices, session, type ChannelDetail } from '../lib/api';
   import type { Variant } from '../lib/api/model';
   import { many } from '../lib/format/words';
   import { claimWords, pictureWords } from '../lib/guide/picture';
@@ -8,6 +8,7 @@
   import { Button, IconButton, menu } from '../lib/ui';
   import SameAs from './SameAs.svelte';
   import { later } from '../lib/api/later';
+  import { onceSo, read, standsWhile } from '../lib/holds.svelte';
 
   /** The rows behind one channel: what each says it is, what it turned out to be, and which one to try first. */
   interface Props {
@@ -41,20 +42,24 @@
 
   let same = $state(false);
   async function apart(v: Variant) {
+    const from = c.card.key;
     try {
       await later.regroup('channels', { source: v.source, verb: 'apart' });
       invalidate('channel', 'guide', 'scopes', 'home', 'search');
-      notices.say(`${v.rawName} is now a separate channel.`, {
-        about: [`regroup/${c.card.key}`],
+      const note = notices.say(`${v.rawName} is now a separate channel.`, {
+        about: [`regroup/${from}`],
         action: {
           label: 'Undo',
           run: () =>
             void later
-              .regroup('channels', { source: v.source, verb: 'join', key: c.card.key })
+              .regroup('channels', { source: v.source, verb: 'join', key: from })
               .then(() => invalidate('channel', 'guide', 'scopes', 'home', 'search'))
               .catch((e: unknown) => notices.fail(e)),
         },
       });
+      // Joined again by somebody else.
+      const away = () => read(data.channel(from), (now) => !now.channel.variants.some((x) => x.source === v.source));
+      standsWhile(note, onceSo(away));
     } catch (err) {
       notices.fail(err);
     }

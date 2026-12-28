@@ -3,7 +3,8 @@
   import { clock } from '../lib/clock.svelte';
   import { around, clockTime, dayName, left, span, through } from '../lib/format/time';
   import { isLive, isOver, leagueOf, type Game } from '../lib/guide/board';
-  import { games, playGame } from '../lib/guide/games.svelte';
+  import { cancelOf } from '../lib/guide/covers';
+  import { games, playGame, spanOf } from '../lib/guide/games.svelte';
   import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
   import { Button, Icon, IconButton, Progress, Sheet } from '../lib/ui';
@@ -23,6 +24,10 @@
   const told = $derived(!!e && games.reminded(e));
   const records = $derived(!!e && games.records(e));
   const planned = $derived(e && games.recordState(e));
+  const parts = $derived(e ? games.partsSaid(e) : []);
+  const made = $derived(e && games.recordingOf(e));
+  /** What the button says of what a press takes away. */
+  const cancels = $derived(e && made ? cancelOf(made, spanOf(e), h24) : undefined);
   const sides = $derived(e ? [e.away, e.home].filter((s) => !!s) : []);
   $effect(() => {
     if (open) void data.library().warm(); // who is followed
@@ -54,9 +59,17 @@
           {[leagueOf(e), game?.parts ? `${game.parts.length} events at once` : e.note].filter(Boolean).join(', ')}
         </p>
         <!-- The buttons say what a press does; what is already set is said here. -->
-        {#if told || planned}<p class="t-label" role="status">
-            {told ? `Reminder set${planned ? ', ' : ''}` : ''}{#if planned}<RecordMark state={planned} said />
+        {#if told || (planned && !parts.length)}<p class="t-label" role="status">
+            {told ? `Reminder set${planned && !parts.length ? ', ' : ''}` : ''}{#if planned && !parts.length}<RecordMark
+                state={planned}
+                said
+              />
               {recordingWords(planned)}{/if}
+          </p>{/if}
+        <!-- Only a stretch of it is booked: which one, and by what. -->
+        {#if planned && parts.length}<p class="t-label" role="status">
+            <RecordMark state={planned} said />
+            {parts.join(' ')}
           </p>{/if}
       </div>
       {#if live && e.ends}
@@ -86,10 +99,20 @@
             icon="record"
             pressed={records}
             disabled={records && session.kid}
-            onclick={() => void games.record(e, !records)}
+            note={records ? cancels?.note : undefined}
+            onclick={() => void games.record(e, !records, made)}
           >
-            {records ? (games.begun(e) ? 'Stop and delete' : 'Cancel recording') : 'Record'}
+            {#if !records}Record{:else if cancels?.note}{cancels.label}{:else}{games.begun(e)
+                ? 'Stop and delete'
+                : 'Cancel recording'}{/if}
           </Button>
+          <!-- Beside "Record": what keeps only a part of it goes by its own name. -->
+          {#if !records && !session.kid}
+            {#each games.partsOf(e) as part (part.id)}
+              {const c = $derived(cancelOf(part, spanOf(e), h24))}
+              <Button icon="close" note={c.note} onclick={() => void games.record(e, false, part)}>{c.label}</Button>
+            {/each}
+          {/if}
         {/if}
         {#if !live && !game?.parts}
           <Button icon="tv" note={over ? undefined : 'May show nothing until it starts'} onclick={() => watch()}>

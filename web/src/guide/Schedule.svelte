@@ -6,7 +6,7 @@
   import { clockTime, dayName, left, span, through } from '../lib/format/time';
   import { midnight } from '../lib/guide/axis';
   import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
-  import { begun } from '../lib/record';
+  import { cancelOf } from '../lib/guide/covers';
   import { look } from '../lib/look.svelte';
   import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
@@ -78,9 +78,15 @@
   }
   function record(p: Program) {
     const mine = programs();
-    if (mine.records(on.key, p.s, p.e)) void mine.unrecord(on, p);
+    if (mine.records(on.key, p)) void mine.unrecord(on, p, mine.recordingOf(on.key, p));
     else void mine.record(on, p);
   }
+  /** What the button of a program that is set would take away: its name, and its hours where those are not the program's. */
+  const cancels = (p: Program) => {
+    const made = programs().recordingOf(on.key, p);
+    const c = made && cancelOf(made, p, h24);
+    return c ? [c.label, c.note].filter(Boolean).join(', ') : 'Cancel recording';
+  };
 </script>
 
 <div bind:this={box} class={['days', { inside }]} data-nav="list">
@@ -98,8 +104,8 @@
 
 {#snippet line(p: Program)}
   {const phase = $derived(phaseOf(p, now))}
-  {const records = $derived(programs().records(on.key, p.s, p.e))}
-  {const planned = $derived(programs().recordState(on.key, p.s, p.e))}
+  {const records = $derived(programs().records(on.key, p))}
+  {const planned = $derived(programs().recordState(on.key, p))}
   {const told = $derived(programs().reminded(on.key, p.s))}
   <li
     class={['line', phase, { came: p.s === at }]}
@@ -139,11 +145,7 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records
-            ? begun(programs().recordingOf(on.key, p.s, p.e))
-              ? 'Stop and delete recording'
-              : 'Cancel recording'
-            : 'Record'}
+          label={records ? cancels(p) : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}

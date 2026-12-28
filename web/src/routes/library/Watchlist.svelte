@@ -64,7 +64,8 @@
       again();
       if (!count) return void notices.say('There was nothing to remove.');
       notices.say(`Removed ${what} from your watchlist.`, {
-        about: ['listed'],
+        // Gone when another device changes the watchlist: the server holds what was emptied last, whoever emptied it.
+        about: ['emptied'],
         action: {
           label: 'Undo',
           run: () =>

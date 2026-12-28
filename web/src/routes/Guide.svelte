@@ -238,7 +238,8 @@
           const p = pointed?.cell?.p;
           if (!pointed || !p || p.e <= clock.now()) return false;
           const mine = programs();
-          if (mine.records(pointed.channel.key, p.s, p.e)) void mine.unrecord(pointed.channel, p);
+          if (mine.records(pointed.channel.key, p))
+            void mine.unrecord(pointed.channel, p, mine.recordingOf(pointed.channel.key, p));
           else void mine.record(pointed.channel, p);
         },
         details: () => {
