@@ -104,7 +104,7 @@
       {#each keys as k (k.id)}
         <li>
           {#if sure === k.id}
-            <div>
+            <div class="ask">
               <p class="t-label">Revoke the API key for {k.name}?</p>
               <p class="t-small ink-2">{k.name} stops working until you give it a new key.</p>
             </div>
@@ -114,7 +114,7 @@
             </span>
           {:else}
             <div>
-              <p class="t-label cut">{k.name}</p>
+              <p class="t-label">{k.name}</p>
               <p class="t-small ink-2 num">
                 {CAN[k.scope] ?? ''}, {k.lastUsed ? `used ${midway(ago(k.lastUsed, clock.minute))}` : 'never used'}
               </p>
@@ -130,7 +130,7 @@
 <style>
   .do {
     display: flex;
-    flex: none;
+    flex-wrap: wrap;
     gap: var(--s8);
   }
   form,
@@ -156,6 +156,7 @@
   }
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--s12);
@@ -163,6 +164,17 @@
     box-shadow: 0 1px var(--line-1);
   }
   li > div {
+    flex: 1;
     min-width: 0;
+  }
+  /* The question keeps a line to be read on: the buttons go below it where both do not fit. */
+  li > .ask {
+    flex-basis: 14rem;
+  }
+  /* Large text on a phone: the button stops growing, so that the key's name has the line. */
+  @media (max-width: 18rem) {
+    li > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
   }
 </style>
