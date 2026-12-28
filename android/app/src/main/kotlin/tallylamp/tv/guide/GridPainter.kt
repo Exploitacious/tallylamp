@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -350,7 +351,11 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         if (before > 0f) drawRect(tones.bar(color).mark, Offset(at - before, y + (h - square) / 2), Size(square, square))
         // Three letters of a name say more than dots alone.
         if (room < 40.dp.toPx()) {
-            clipRect(at, y, minOf(at + room, at + seen) + pad / 2, y + h) { words(texts.get(p, long, p.title, 4000), at, y, h, ink) }
+            val all = texts.get(p, long, p.title, 4000)
+            var edge = minOf(room, seen) + pad / 2
+            // It ends with a whole letter: half of one reads as another, or as something broken.
+            if (all != null && all.getParagraphDirection(0) == ResolvedTextDirection.Ltr) edge = wholeLetters(edge, all.getOffsetForPosition(Offset(edge, 0f))) { all.getHorizontalPosition(it, true) }
+            clipRect(at, y, at + edge, y + h) { words(all, at, y, h, ink) }
             if (!lit || c.progress <= 0) return
         }
         val laid = if (room < 40.dp.toPx()) null else if (seen >= room - 1) texts.get(p, title, p.title, room.toInt()) else {
@@ -377,4 +382,11 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         const val NONE = "none"
         const val SHUT = "shut"
     }
+}
+
+/** Where the last letter ends that is whole within [edge]. [near]: how many letters begin before it; [to]: where so many end. */
+internal inline fun wholeLetters(edge: Float, near: Int, to: (Int) -> Float): Float {
+    var n = near
+    while (n > 0 && to(n) > edge) n--
+    return to(n)
 }
