@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: in History, showing only channels left every movie and episode in the list.
 - Fixed in the TV app: the menu lines that remove a lock show an open lock, and no longer the same closed one as "Lock".
 - Fixed in the TV app: while editing multiple channels, the head of the guide says how many are selected, and not only a number of channels.
 - Fixed in the TV app: the buttons above History stand in one line; the round one no longer hangs below the others.

@@ -10,7 +10,7 @@ data class Day(val name: String, val items: List<HistoryItem>) {
 
 /** What a page of the history leaves out, which is a matter of looking and changes nothing in the history. */
 data class HistoryView(
-    /** "", "film" or "show": only that kind. */
+    /** "", "film", "show" or "channel": only that kind. */
     val kind: String = "",
     /** Without what is on a channel this moment. */
     val withoutNow: Boolean = false,
@@ -21,6 +21,7 @@ data class HistoryView(
         days > 0 && say.days(it.at, now) >= days -> false
         kind == "film" && it.card.kind != "film" -> false
         kind == "show" && it.card.kind != "episode" && it.card.kind != "show" -> false
+        kind == "channel" && it.card.kind != "channel" -> false
         // Something that ended a moment ago on a channel is still being watched.
         withoutNow && it.card.kind == "channel" && now - it.at < 3 * 60 -> false
         else -> true
