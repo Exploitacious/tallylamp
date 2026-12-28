@@ -245,6 +245,17 @@ class WindowTest {
     }
 
     @Test
+    fun `on now, fewer hours and then as many again show the same hours`() {
+        clock.time = at("20:36")
+        val screen = screen(evening)
+        screen.draw()
+        val was = screen.viewport.targetLeft
+        screen.viewport.zoom(2, screen.cursor)
+        screen.viewport.zoom(3, screen.cursor)
+        assertEquals(was, screen.viewport.targetLeft)
+    }
+
+    @Test
     fun `a frame grows when there is more in sight than it had room for`() {
         val crumbs = (0 until 180).map { Program(at("20:00") + it * 60L, at("20:00") + (it + 1) * 60L, "m$it") }
         val screen = screen(*Array(8) { crumbs })
