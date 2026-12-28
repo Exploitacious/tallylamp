@@ -172,6 +172,12 @@
   .phone header {
     padding: 0 var(--s8) 0 var(--s4);
   }
+  /* The way back keeps to a finger's width, for what is typed beside it. */
+  @media (max-width: 19rem) {
+    .phone header > :global(.ib) {
+      width: 44px;
+    }
+  }
   .phone .body {
     padding: var(--s12) var(--s8) 45vh; /* the last answer can be pulled above the keyboard */
   }

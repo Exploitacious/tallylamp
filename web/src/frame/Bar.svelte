@@ -202,6 +202,16 @@
   .find-box > .cut {
     flex: 1;
   }
+  /* What is playing is a name, and the field's words are a hint: the field gives way first, down to its magnifier. */
+  .find-box {
+    flex-shrink: 10000; /* one px taken from the name ends it in dots */
+    container-type: inline-size;
+  }
+  @container (max-width: 9rem) {
+    .find-box > :global(:not(svg)) {
+      display: none;
+    }
+  }
   .person {
     display: grid;
     place-items: center;
@@ -302,6 +312,29 @@
   }
   .phone .right {
     gap: 0;
+  }
+  /*
+   * Large text on a narrow phone: beside the buttons the name had one or two letters. It has a line of its own under them,
+   * laid over the page so that nothing in it moves.
+   */
+  @media (max-width: 19rem) {
+    .phone > .where {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      position: absolute;
+      inset: 100% 0 auto;
+      padding: 0 var(--gutter) var(--s4);
+      background: var(--glass-0);
+      box-shadow: 0 1px var(--line-1);
+      pointer-events: none;
+    }
+    /* A page with a bar of its own stuck up there keeps the room for it. */
+    :global(:root:has(main [data-sticks])) .phone > .where {
+      display: none;
+    }
   }
 
   .tv {

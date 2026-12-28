@@ -102,4 +102,19 @@
   .slow {
     flex: none;
   }
+  /* Large text on a narrow phone: the magnifier gives its room to what was typed, and the rest closes up. */
+  @media (max-width: 19rem) {
+    .lead {
+      display: none;
+    }
+    .field {
+      gap: var(--s4);
+    }
+    .boxed {
+      padding-inline: var(--s12) var(--s4);
+    }
+    .field > :global(.ib) {
+      width: 44px;
+    }
+  }
 </style>

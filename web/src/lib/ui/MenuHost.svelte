@@ -213,6 +213,7 @@
   .sheet {
     inset: auto 0 0;
     width: 100%;
+    min-width: 0; /* large text made the menu's own least width more than the window */
     max-width: none;
     max-height: 80vh;
     padding: var(--s8) var(--s8) calc(var(--s12) + env(safe-area-inset-bottom, 0px));
