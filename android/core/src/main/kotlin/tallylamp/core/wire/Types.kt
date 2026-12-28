@@ -1473,8 +1473,6 @@ data class Recording(
     val channel: String,
     /** and what it is called */
     val channelName: String = "",
-    /** Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone. */
-    val event: String = "",
     val start: Long,
     val stop: Long,
     /** "scheduled", "recording", "waiting", "done", "partial", "missed" */
@@ -1487,6 +1485,8 @@ data class Recording(
     val must: Boolean = false,
     /** the rule that scheduled it */
     val series: Long = 0L,
+    /** Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone. */
+    val event: String = "",
     /** "S4 E66", when the guide numbers episodes */
     val code: String = "",
     /** first shown, YYYY-MM-DD, when the guide says so */

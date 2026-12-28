@@ -1183,10 +1183,6 @@ export interface Recording {
   card: Card;
   channel: string; // its key
   channelName?: string; // and what it is called
-  /**
-   * Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
-   */
-  event?: string;
   start: number /* int64 */;
   stop: number /* int64 */;
   state: string; // "scheduled", "recording", "waiting", "done", "partial", "missed"
@@ -1195,6 +1191,10 @@ export interface Recording {
   clash?: string;
   must?: boolean; // wins over whoever is watching here
   series?: number /* int64 */; // the rule that scheduled it
+  /**
+   * Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
+   */
+  event?: string;
   code?: string; // "S4 E66", when the guide numbers episodes
   aired?: string; // first shown, YYYY-MM-DD, when the guide says so
   about?: string; // what the guide said about it
