@@ -247,16 +247,23 @@ test("the player's controls stay in reach at large text", async ({ app, browser,
       await page.goto(watch);
       await waitForPicture(page);
       const upright = shape.width < shape.height;
+      // Beside a picture the controls go after a while: a busy machine takes that long over a few of them.
+      const stir = async () => {
+        if (upright) return;
+        await page.mouse.move(300, 300);
+        await page.mouse.move(340, 330, { steps: 4 });
+      };
       if (upright) {
         const titles = page.getByRole('link', { name: `${other.name}, view details` });
         expect(await cut(titles.locator('.words > span')), at).toEqual([]);
       } else {
-        await page.mouse.move(300, 300);
-        await page.mouse.move(340, 330, { steps: 4 });
+        await stir();
         await whole(page.locator('footer button'), at);
       }
-      for (const name of ['Subtitles and audio', 'Quality and feeds', 'Recording options', 'More'])
+      for (const name of ['Subtitles and audio', 'Quality and feeds', 'Recording options', 'More']) {
+        await stir();
         await whole(page.getByRole('button', { name, exact: true }), at);
+      }
       if (upright) {
         await whole(page.getByRole('button', { name: /^(Channel up|Channel down|Pause|Play|Full screen)$/ }), at);
         // The list under the buttons has room for a channel.
@@ -319,6 +326,26 @@ test('the small picture on a computer does not grow with the text over the page'
       await page.mouse.up();
       expect(Math.abs((await box()).width - was.width - 160), at).toBeLessThan(12);
       await page.evaluate(() => localStorage.removeItem('tl-corner'));
+      // What stands last on a page can be scrolled clear of it.
+      if (shape.text) {
+        await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Events' }).click();
+        const tiles = page.getByRole('main').locator('button[data-item]');
+        await expect(tiles.first()).toBeVisible();
+        await expect
+          .poll(async () => {
+            await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+            return tiles.evaluateAll(
+              (all) =>
+                all.filter((el) => {
+                  const r = el.getBoundingClientRect();
+                  if (r.bottom < 0 || r.top > innerHeight) return false;
+                  const hit = document.elementFromPoint(r.right - 4, r.bottom - 4);
+                  return !!hit?.closest('[data-dock]');
+                }).length,
+            );
+          }, at)
+          .toBe(0);
+      }
       await mini.hover();
       await mini.getByRole('button', { name: words.frame.stop, exact: true }).click();
     });
@@ -482,6 +509,7 @@ test("the player's menus, lists and panels keep to a narrow phone", async ({ app
     await page.getByRole('button', { name: 'Recording options', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'Recording options' });
     expect(await sideways(menu), 'the menu').toBeLessThanOrEqual(1);
+    expect((await menu.boundingBox())!.width, "the menu's width").toBeLessThanOrEqual(small.width);
     await menu.getByRole('menuitem', { name: /^Save a clip/ }).click();
     const keep = page.getByRole('region', { name: 'Save a clip' });
     await whole(keep.getByRole('button'), 'in the clip panel');
