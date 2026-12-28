@@ -142,6 +142,24 @@ test("the guide's tools and reader keep every button at large text", async ({ ap
   }
 });
 
+test('the guide keeps rows in sight and its buttons with a picture playing', async ({ app, browser, mistakes }) => {
+  await inShape(shaped(browser, app, laptop, mistakes), async (page) => {
+    await page.goto(`${app.url}/guide`);
+    const grid = page.getByRole('grid', { name: 'Guide' });
+    await expect(grid).toBeVisible();
+    // Two rows and the ruler: a short window leaves the description out to keep them.
+    expect((await grid.boundingBox())!.height).toBeGreaterThan(230);
+  });
+  // The picture stands in the reader only where the window holds it beside the buttons.
+  await inShape(shaped(browser, app, { ...desktop, text: 24 }, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Guide' }).click();
+    await whole(page.getByRole('region', { name: 'About the program' }).getByRole('button'), 'beside the picture');
+  });
+});
+
 test("the guide's list leaves its names the width at large text", async ({ app, browser, mistakes }) => {
   await inShape(shaped(browser, app, { ...phone, text: 24 }, mistakes), async (page) => {
     await page.goto(`${app.url}/guide`);
@@ -167,6 +185,12 @@ test("search's best answer keeps its name and its buttons at large text", async 
         expect(await cut(top.locator('.facts > span')), at).toEqual([]);
         const buttons = top.getByRole('button');
         await whole(buttons, at);
+        // The rows under it too.
+        if (shape.text === 24 && shape.width < 700) {
+          const rows = page.getByRole('main').locator('a[data-item] .words');
+          const narrow = await rows.evaluateAll((all) => all.map((el) => el.clientWidth).filter((w) => w < 180));
+          expect(narrow, `the rows, ${at}`).toEqual([]);
+        }
         for (const b of await buttons.all())
           if (await b.isVisible()) expect(await over(b, title), `a button over the name, ${at}`).toBe(false);
       }
