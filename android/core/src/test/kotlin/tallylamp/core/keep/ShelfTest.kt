@@ -43,6 +43,12 @@ class ShelfTest {
     }
 
     @Test
+    fun `one that runs late ends when the recorder stops, not when the program does`() {
+        assertEquals(3610L, rec(1, 10).ends)
+        assertEquals(3610L + 30 * 60, rec(1, 10, state = "recording") { it.copy(padStop = 30) }.ends)
+    }
+
+    @Test
     fun `an ended series stays together, a new one is there before it has anything, and two parts of an evening are no show`() {
         val k = shelve(listOf(rec(1, 10), rec(2, 10 + DAY, "Late Lamp!"), rec(3, 30, "Quiz", channel = "c:b"), rec(4, 40, "Quiz", channel = "c:b")), listOf(series(7, "Morning")))
         assertEquals(listOf("The Late Lamp" to 2, "Morning" to 0), k.shows.map { it.title to it.episodes.size })
@@ -190,6 +196,8 @@ class RuleClockTest {
         assertEquals("8:00 to 9:00 PM", says.times(t("2026-12-26T20:00:00"), t("2026-12-26T21:00:00")))
         assertEquals("11:00 PM to 12:00 AM", says.times(t("2026-12-26T23:00:00"), t("2026-12-27T00:00:00")))
         assertEquals("11:15 PM to 12:15 AM Sun", says.times(t("2026-12-26T23:15:00"), t("2026-12-27T00:15:00")))
+        // Stopped within the minute it began: one time, not the same one twice.
+        assertEquals("7:47 AM", says.times(t("2026-12-26T07:47:05"), t("2026-12-26T07:47:45")))
         val stamp = "\u001f" + t("2026-12-27T00:15:00") + "\u001f"
         assertEquals("by its name: \"tomorrow\" counted from another day than today would be wrong", "Stopped at 12:15 AM Sun.", says.written("Stopped at $stamp.", "Stopped at 5:15 AM.", now))
         assertEquals("Stopped at 12:15 AM.", says.written("Stopped at $stamp.", "", t("2026-12-27T00:05:00")))
@@ -203,6 +211,53 @@ class OwnTimeTest {
     private val says = Say(zone = ny)
     private fun t(text: String) = ZonedDateTime.parse("${text}[America/New_York]").toEpochSecond()
     private val now = t("2026-12-26T12:00:00-05:00") // a Saturday
+
+    @Test
+    fun `the form says the channel and the hours once, and a name somebody typed`() {
+        val c = Card("c:a", "channel", "Lumen")
+        val once = OwnTime(c, day = LocalDate.of(2026, 12, 26), from = 18 * 60 + 15)
+        assertEquals("Lumen. Today, 6:15 to 7:15 PM.", once.comes(says, now))
+        assertEquals("Porch Light. Today, 6:15 to 7:15 PM.", once.copy(name = " Porch Light ").comes(says, now))
+        assertEquals("Lumen. Today, 6:15 PM.", once.comes(says, now, reminds = true))
+        // The 26th is a Saturday.
+        assertEquals("Lumen. Weekdays, 6:15 to 7:15 PM. Next: Monday.", once.copy(nights = setOf(1, 2, 3, 4, 5)).comes(says, now))
+        assertEquals("Lumen. Every day, 11:45 PM to 12:45 AM. Next: today.", once.copy(from = 23 * 60 + 45, nights = emptySet()).comes(says, now))
+    }
+
+    @Test
+    fun `without a channel the name is the hour alone, with nothing in front of it`() {
+        assertEquals("6:15 AM", OwnTime(day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15).title(says))
+        // A reminder is called after its channel alone: its time stands beside it.
+        val c = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15)
+        assertEquals(listOf("Lumen", "Porch Light"), listOf(c.title(says, reminds = true), c.copy(name = "Porch Light").title(says, reminds = true)))
+    }
+
+    @Test
+    fun `the half of the day stays with its hour where a sentence wraps`() {
+        assertEquals("It runs until 6:44\u00a0AM, or 11:00\u00a0PM.", Say.together("It runs until 6:44 AM, or 11:00 PM."))
+        assertEquals("Watch 2 AMC films", Say.together("Watch 2 AMC films"))
+        assertEquals(listOf("Waiting for Lumen to finish.", "Skipped.", ""), listOf("Waiting for Lumen to finish", "Skipped.", "").map(Say::sentence))
+        assertEquals("what trails off has its end already", "Saving reminder\u2026", Say.sentence("Saving reminder\u2026"))
+    }
+
+    @Test
+    fun `an hour that a name ends on is not said a second time`() {
+        assertEquals("Overlaps Lumen 11:15 PM. Only one.", Say.once("Overlaps Lumen 11:15 PM at 11:15 PM. Only one."))
+        assertEquals("Overlaps Lumen 23:15, so later.", Say.once("Overlaps Lumen 23:15 at 23:15, so later."))
+        for (other in listOf("Overlaps Lumen 1:15 PM at 11:15 PM.", "Overlaps Lumen 11:15 PM at 1:15 PM.", "Overlaps The Game at 8:00 AM.")) assertEquals(other, Say.once(other))
+    }
+
+    @Test
+    fun `the minutes turn round their own hour, and the hour stays as it was set`() {
+        fun t(h: Int, m: Int) = h * 60 + m
+        assertEquals(t(6, 15), turnsMinutes(t(6, 10), 1))
+        assertEquals(t(6, 0), turnsMinutes(t(6, 55), 1))
+        assertEquals(t(6, 55), turnsMinutes(t(6, 0), -1))
+        assertEquals(t(23, 0), turnsMinutes(t(23, 55), 1))
+        // From between two fives it goes to the one on that side.
+        assertEquals(t(6, 10), turnsMinutes(t(6, 7), 1))
+        assertEquals(t(6, 5), turnsMinutes(t(6, 7), -1))
+    }
 
     @Test
     fun `a time of one's own is that hour of that day, also on the day the clock is changed`() {

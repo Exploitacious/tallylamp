@@ -101,7 +101,8 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /**
      * The hours of a recording: "8:00 to 9:30 PM", and over midnight with the day it ends on, "11:15 PM to 12:15 AM Wed". One that ends as the day does says nothing more.
      */
-    fun times(start: Long, stop: Long): String = range(start, stop).let { if (date(start) == date(stop - 1)) it else "$it ${named(date(stop).dayOfWeek).take(3)}" }
+    // One that was stopped within the minute it began has one time, not "7:47 to 7:47".
+    fun times(start: Long, stop: Long): String = if (stop - start < 60 && clock(start) == clock(stop)) clock(start) else range(start, stop).let { if (date(start) == date(stop - 1)) it else "$it ${named(date(stop).dayOfWeek).take(3)}" }
 
     /** "8:00 to 9:00 PM", with the day in front when it is not today. */
     fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") times(start, stop) else "$it, ${times(start, stop)}" }
@@ -202,6 +203,19 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
 
         /** The same words in the middle of a sentence: "Beacon, started 5 minutes ago". */
         fun midway(words: String): String = words.replace(Regex("^(?:Started|Starting|Just|Tomorrow|Yesterday|Today|In)\\b")) { it.value.lowercase() }
+
+        private val TWICE = Regex("""(?<![\d:])(\d{1,2}:\d\d(?: [AP]M)?) at \1(?![\d])""")
+
+        /** A recording somebody gave no name is called after its channel and its hour, so "Overlaps Lumen 11:15 PM at 11:15 PM" says the hour twice. */
+        fun once(words: String): String = words.replace(TWICE, "$1")
+
+        /** [words] as a sentence with its end: the server writes some without, for its own to go on. */
+        fun sentence(words: String): String = if (words.isEmpty() || words.last() in ".!?\u2026") words else "$words."
+
+        private val HALF = Regex("(\\d) ([AP]M)\\b")
+
+        /** For a sentence that wraps: "6:44" at the end of one line and "AM" at the start of the next reads as two things. */
+        fun together(words: String): String = words.replace(HALF, "$1\u00a0$2")
 
         /** "English", "English and French", "English, French or Spanish". */
         fun list(words: List<String>, join: String = "and"): String = if (words.size < 2) words.firstOrNull().orEmpty() else "${words.dropLast(1).joinToString(", ")} $join ${words.last()}"

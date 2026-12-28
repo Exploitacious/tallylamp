@@ -51,6 +51,9 @@ val Recording.isHere: Boolean get() = state == "done" || state == "partial" || s
 val Recording.comesIn: Boolean get() = state == "recording" && since > 0
 val Recording.isAhead: Boolean get() = state == "scheduled" || state == "waiting"
 
+/** When the recorder stops: after the program by what it was given to run over, which is what the server says of one that runs. */
+val Recording.ends: Long get() = stop + padStop * 60L
+
 private fun plain(title: String) = title.lowercase().removePrefix("the ").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
 /**

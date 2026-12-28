@@ -33,6 +33,19 @@ func TestAnOverlapNamesItsMomentBesideItsClock(t *testing.T) {
 	})
 }
 
+// What is being recorded says until when, and a screen in another zone writes that hour on its own clock too.
+func TestWhatIsBeingRecordedNamesItsEndByItsMoment(t *testing.T) {
+	inDen(t, func(d *den) {
+		r := d.ask("c:abc", "Jeopardy", -time.Minute, time.Hour)
+		if !strings.HasPrefix(r.Say, "Jeopardy is being recorded until ") || strings.Contains(r.Say, mark) {
+			t.Fatalf("said %q", r.Say)
+		}
+		if !strings.Contains(r.SayTimed, mark) || written(r.SayTimed, false, d.k.o.Zone()) != r.Say {
+			t.Errorf("sayTimed %q, want %q with the moment in it", r.SayTimed, r.Say)
+		}
+	})
+}
+
 func TestARuleWithNoRoomNamesTheEpisodeByItsMoment(t *testing.T) {
 	inDen(t, func(d *den) {
 		taken := d.ask("c:espn", "The Game", time.Hour, time.Hour)

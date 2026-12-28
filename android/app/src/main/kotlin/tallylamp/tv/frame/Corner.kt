@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,8 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keys.Place
 import tallylamp.core.pages.Page
@@ -27,13 +31,13 @@ import tallylamp.core.watch.STRAY
 import tallylamp.core.watch.Shows
 import tallylamp.core.watch.isStill
 import tallylamp.core.wire.Prompt
-import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.Words
 import tallylamp.tv.look.look
+import tallylamp.tv.recordings.here
 import tallylamp.tv.remind.ReminderCard
 import tallylamp.tv.watch.PromptCard
 import tallylamp.tv.watch.StillThere
@@ -52,6 +56,10 @@ class CornerDesk(private val tv: Tv) {
     /** Somebody has gone to it: the keys are its own. */
     var entered by mutableStateOf(false)
         private set
+
+    /** Where the card lies, in the root's pixels, for what must not lie on it. */
+    var panel by mutableStateOf<Rect?>(null)
+        internal set
 
     private val prompt: Prompt? get() = tv.hub.value?.tuner?.state?.value?.prompt
 
@@ -149,6 +157,7 @@ internal fun Corner(tv: Tv, hub: Hub) {
     }
     // Beside a sheet at the right, and not under it.
     Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).padding(end = if (tv.sheets.any) look.space.sheetWidth else 0.dp), Alignment.BottomEnd) {
-        FocusArea(active = desk.entered, closed = desk.entered) { CornerCard { if (prompt != null) PromptCard(prompt) else ReminderCard(tv.reminders, due!!, desk.way) } }
+        FocusArea(active = desk.entered, closed = desk.entered) { CornerCard(Modifier.onGloballyPositioned { desk.panel = it.boundsInRoot() }) { if (prompt != null) PromptCard(prompt) else ReminderCard(tv.reminders, due!!, desk.way) } }
+        DisposableEffect(Unit) { onDispose { desk.panel = null } }
     }
 }

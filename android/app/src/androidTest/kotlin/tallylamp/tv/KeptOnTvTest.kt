@@ -164,7 +164,7 @@ class KeptOnTvTest {
         house { h.phone.record(RecordRequest(a.key, soon, soon + 3600, "The Harbor Game", fromReel = false)) }
         Hands.until("the TV knows it") { tv.keeping.all?.size == 1 }
         Hands.onMain { tv.keeping.record(b.key, soon + 600, soon + 3000, "Second Feature") }
-        Hands.sees("Overlaps The Harbor Game at ${says.clock(soon)}")
+        Hands.sees(Say.together("Overlaps The Harbor Game at ${says.clock(soon)}"))
         assertFalse("no promise of what will not happen: ${Hands.words}", "Second Feature will be recorded" in Hands.words)
         h.shot("k-04-conflict")
         Hands.focusOn("OK")
@@ -385,6 +385,8 @@ class KeptOnTvTest {
 /** A door in front of the house: every request goes through as it is, but those that match [refuse], which get a no after a moment. */
 internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
     @Volatile var refuse: Regex? = null
+    /** How long a refused request waits for its no. */
+    @Volatile var wait = 1500L
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port get() = server.localPort
     private val open = java.util.Collections.synchronizedList(mutableListOf<Socket>())
@@ -419,7 +421,7 @@ internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
         while (got < length) got += input.read(body, got, length - got).also { check(it >= 0) }
         val out = s.getOutputStream()
         if (refuse?.matches("$method $path") == true) {
-            Thread.sleep(1500)
+            Thread.sleep(wait)
             val no = """{"error":{"code":"demo","message":"The door says no"}}""".toByteArray()
             out.write("HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\nContent-Length: ${no.size}\r\nConnection: close\r\n\r\n".toByteArray() + no)
             return

@@ -24,8 +24,9 @@ func (k *Keeper) told(who model.Viewer, id int64, had, series bool) (api.Recordi
 	slots := plan(all, k.fromArchive(all))
 	out := k.wire(who, r, slots[id])
 	out.Had = had
-	out.Say, out.Warn = k.tells(who, r, out, all, slots, series)
-	if timed, _ := k.tells(who, r, withMoments(out), all, slots, series); timed != out.Say {
+	clock := func(t time.Time) string { return play.Clock(t.In(k.o.Zone()), k.clock24(who)) }
+	out.Say, out.Warn = k.tells(who, r, out, all, slots, series, clock)
+	if timed, _ := k.tells(who, r, withMoments(out), all, slots, series, stamp); timed != out.Say {
 		out.SayTimed = timed
 	}
 	return out, nil
@@ -37,9 +38,10 @@ func withMoments(r api.Recording) api.Recording {
 	return r
 }
 
-// tells is what is said of one that was asked for: what becomes of it, and what becomes of another because of it.
-func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, slots map[int64]slot, series bool) (say string, warn bool) {
-	say, warn = k.promise(who, r, out, slots[r.ID])
+// tells is what is said of one that was asked for: what becomes of it, and what becomes of another because of it. at
+// writes a time of day that is not already in out: this viewer's clock, or the moment for an app with its own.
+func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, slots map[int64]slot, series bool, at func(time.Time) string) (say string, warn bool) {
+	say, warn = k.promise(who, r, out, slots[r.ID], at)
 	if other := k.beats(who, r, all, slots); other != "" {
 		say, warn = say+" "+other, true
 	}
@@ -51,11 +53,11 @@ func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, sl
 }
 
 // promise is what will happen to it. warn: that is not simply what was asked for.
-func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot) (say string, warn bool) {
+func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot, at func(time.Time) string) (say string, warn bool) {
 	title := out.Card.Title
 	// While it runs, until when: the same moment the sheet names that asks another screen about the provider connection.
 	running := func() string {
-		return title + " is being recorded until " + play.Clock(s.to.In(k.o.Zone()), k.clock24(who)) + "."
+		return title + " is being recorded until " + at(s.to) + "."
 	}
 	switch r.State {
 	case Done:

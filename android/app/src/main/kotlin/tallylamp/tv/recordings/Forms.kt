@@ -39,6 +39,7 @@ import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.keep.paddingChoices
+import tallylamp.core.keep.turnsMinutes
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.House
 import tallylamp.core.wire.SeriesFind
@@ -112,22 +113,19 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     val fixed = form.recording > 0
     val title = if (reminds) "Set a custom reminder" else if (form.runs) "Change end time" else if (fixed) "Change times" else if (form.rule > 0) "Edit recording rule" else "Schedule a recording"
     val wrong = form.wrong(says.zone, now, reminds)
-    // A repeat says when it comes next; a household in another zone keeps it by its own clock, which its changes to daylight saving time go by.
-    val next = form.nights?.let { RuleClock.upcoming(Wall(form.from, it), says.zone, now) }
-    val comes = if (next != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}. Next: ${says.whenOf(next, next + form.minutes * 60L, now)}" +
-        (if (home.rules != says.zone.rules) ". Repeats follow your household's clock (${Say.zoneName(home)})" else "")
-    else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.times(form.start(says.zone), form.stop(says.zone))}"
+    // A household in another zone keeps what repeats by its own clock, which its changes to daylight saving time go by.
+    val comes = form.comes(says, now, reminds) + if (form.nights != null && home.rules != says.zone.rules) " Repeats follow your household's clock (${Say.zoneName(home)})." else ""
     val late = !reminds && lateRepeat(form, says.zone, home, now)
     val save = @Composable {
-        Words(wrong ?: "${form.title(says)}. $comes.", Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 4)
+        Words(wrong ?: comes, Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 4)
         Button(
             if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
                 if (wrong != null) tv.notices.say("$wrong.")
                 // The form stays, with what was typed, until the house has said yes.
-                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says)) { tv.sheets.close("own-time") }
+                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says, reminds)) { tv.sheets.close("own-time") }
                 else keeping.save(form) { tv.sheets.close("own-time") }
             },
-            Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.PRIMARY, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
+            Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.LAST, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
         )
     }
     SideSheet(title, if (fixed) form.name else "", foot = { save() }, width = FORM) {
@@ -151,9 +149,9 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
                 open { Length(form.minutes, { "Ends at ${says.on(form.copy(minutes = it).stop(says.zone), form.start(says.zone))}" }) { form = form.copy(minutes = it) } }
             }, Modifier.focusName("own/long", begins = form.runs), "Ends at ${says.on(form.stop(says.zone), form.start(says.zone))}")
             // A rule that is there keeps repeating: "Never" would have made one recording and left the rule as it was. It is ended where that is said.
-            if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights, once = form.rule == 0L) { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"), if (form.rule > 0) ENDS_ELSEWHERE else "")
+            if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights, once = form.rule == 0L, title = "Repeat") { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"), if (form.rule > 0) ENDS_ELSEWHERE else "")
         }
-        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
+        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), form.copy(name = "").title(says, reminds).let { if (it.isEmpty()) "Name" else "Name: $it" }, label = "Name: ")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
             ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { afterSays(it, shared?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
@@ -165,12 +163,12 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
 private fun early(n: Int?) = when (n) {
     null -> "Default"
     0 -> "None"
-    else -> Say.many(n, "minute")
+    else -> Say.length(n)
 }
 
 /** Under "Default" in the list: what the household's setting comes to now. */
 private fun sharedSays(chosen: Int?, shared: Int?): String =
-    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}"
+    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.length(shared)}"
 
 /** The same under "End late", in the list: what starts late in the evening and repeats gets ten minutes whatever the household has. */
 internal fun afterSays(chosen: Int?, shared: Int?, late: Boolean): String = sharedSays(chosen, shared).let { if (it.isEmpty() || !late) it else "$it. $LATE_ABOUT" }
@@ -209,7 +207,7 @@ internal fun Clock(title: String, at: Int, say: (Int) -> String, no: (Int) -> St
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Wheel("own/hour", say(now).substringBefore(':'), "Hour ${say(now)}", true, { now = (now + it * 60).mod(24 * 60) }, done)
             Words(":", style = look.type.digits)
-            Wheel("own/minute", "%02d".format(now % 60), "Minute ${now % 60}", false, { now = ((now / 5 + it) * 5).mod(24 * 60) }, done)
+            Wheel("own/minute", "%02d".format(now % 60), "Minute ${now % 60}", false, { now = turnsMinutes(now, it) }, done)
             say(now).substringAfter(' ', "").let { half -> if (half.isNotEmpty()) Wheel("own/half", half, half, false, { now = (now + 12 * 60) % (24 * 60) }, done) }
         }
         if (wrong.isNotEmpty()) Words("$wrong.", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 2)
@@ -231,7 +229,7 @@ internal fun Length(at: Int, say: (Int) -> String, onDone: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Wheel("own/hours", "${now / 60}", "${now / 60} hours", true, { to(now + it * 60) }, done)
             Words("hours", style = look.type.head, color = look.tones.ink2)
-            Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} minutes", false, { to((now / 5 + it) * 5) }, done)
+            Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} minutes", false, { to(turnsMinutes(now, it)) }, done)
             Words("minutes", style = look.type.head, color = look.tones.ink2)
         }
         Words(TURNS, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
@@ -264,14 +262,14 @@ private fun Wheel(name: String, shows: String, says: String, begins: Boolean, on
 
 /** Once, or on which days again. Days are ticked in and out, and the sheet stays until Back. Where there is no "once", the last day stays ticked: unticking it would mean either nothing or every day. */
 @Composable
-internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, onChange: (Set<Int>?) -> Unit) {
+internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, title: String = "Days of the week", onChange: (Set<Int>?) -> Unit) {
     val tv = LocalTv.current
     var now by remember { mutableStateOf(at) }
     fun to(n: Set<Int>?) {
         now = n?.let { if (it.size == 7) emptySet() else it }
         onChange(now)
     }
-    SideSheet(if (once) "Repeat" else "Days of the week", now?.let(Say::nights) ?: "Never") {
+    SideSheet(title, now?.let(Say::nights) ?: "Never") {
         if (once) ListRow("Never", { to(null); tv.sheets.close(sheet) }, Modifier.focusName("night/once", begins = now == null), chosen = now == null)
         ListRow("Every day", { to(emptySet()); tv.sheets.close(sheet) }, Modifier.focusName("night/all", begins = now?.isEmpty() == true), chosen = now?.isEmpty() == true)
         ListRow("Weekdays", { to(setOf(1, 2, 3, 4, 5)); tv.sheets.close(sheet) }, Modifier.focusName("night/week"), chosen = now == setOf(1, 2, 3, 4, 5))
@@ -408,7 +406,7 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
                     if (id == 0L) tv.open(tallylamp.core.pages.Page.Recorded("${it.id}"))
                 }
             },
-            Modifier.padding(horizontal = 6.dp).focusName("rule/save"), Weight.PRIMARY, Icon.RECORD, wide = true,
+            Modifier.padding(horizontal = 6.dp).focusName("rule/save"), Weight.LAST, Icon.RECORD, wide = true,
         )
     }
     SideSheet(rule.title, channel?.title.orEmpty(), foot = foot, width = FORM) {

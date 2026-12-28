@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import tallylamp.tv.kit.each
 import tallylamp.core.keep.Kept
 import tallylamp.core.keep.Show
+import tallylamp.core.keep.ends
 import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
@@ -92,10 +93,11 @@ fun RecordingsPage() {
     val kept = keeping.kept()
     // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
     var part by rememberSaveable { mutableStateOf(Part.ALL) }
-    var looked by remember { mutableStateOf<Looked?>(null) }
     var ticked by remember { mutableStateOf<Set<Long>?>(null) }
     val parts = Part.entries.filter { it == Part.ALL || kept != null && it.has(kept) }
     val at = if (part in parts) part else Part.ALL
+    // What the words at the right are about is in the list of this part: another part begins without them.
+    var looked by remember(at) { mutableStateOf<Looked?>(null) }
     // What it showed is gone: it does not jump back there when such a thing comes again.
     if (kept != null && part !in parts) SideEffect { part = Part.ALL }
 
@@ -312,10 +314,10 @@ internal fun Told(at: Looked) {
             val r = at.r
             Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 Words(r.card.title, style = look.type.head, lines = 3)
-                Words(listOf(r.channelName, "${says.day(r.start, now)} ${says.times(r.start, r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
+                Words(listOf(r.channelName, "${Say.midway(says.day(r.start, now))} ${says.times(r.start, if (r.state == "recording") r.ends else r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
                 val episode = listOf(tallylamp.core.keep.episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", ")
                 if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
-                for (say in listOf(r.clash.ifEmpty { "" }.let { if (it.isEmpty()) "" else "$it." }, r.note, r.plan, r.goes).filter { it.isNotBlank() }.distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
+                for (say in listOf(r.clash, r.note, r.plan, r.goes).filter { it.isNotBlank() }.map(Say::sentence).distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
                 if (r.about.isNotEmpty()) Words(r.about, style = look.type.small, lines = 6)
                 Words(hintOf(r), Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
             }

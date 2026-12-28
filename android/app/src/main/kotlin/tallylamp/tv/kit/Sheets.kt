@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.core.words.Say
 import tallylamp.core.house.Answer as Served
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -176,7 +177,7 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
             Arrangement.spacedBy(space.s16),
         ) {
             Words(title, style = look.type.title, lines = 3)
-            if (body.isNotEmpty()) Words(body, color = look.tones.ink2, lines = 6)
+            if (body.isNotEmpty()) Words(Say.together(body), color = look.tones.ink2, lines = 6)
             extra()
             val few = answers.size <= 2 && answers.all { it.note.isEmpty() }
             val buttons = @Composable {

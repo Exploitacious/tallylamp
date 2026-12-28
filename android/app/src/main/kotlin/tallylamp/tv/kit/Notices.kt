@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.words.Say
 import tallylamp.tv.look.look
 
 /**
@@ -88,7 +89,7 @@ class Notices(private val scope: CoroutineScope) {
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
         held = false // its button goes with it: the page has the ring again where it was, and the new one's time runs
         // A whole sentence, as everywhere in the house, whoever wrote it.
-        now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)
+        now = Notice(++ids, Say.sentence(words), kind, action, onAction, gone)
         waits()
     }
 

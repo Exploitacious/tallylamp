@@ -25,6 +25,17 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: the menu at the side no longer leaves the channel groups' numbers sticking out beside it.
 - Fixed in the TV app: a look at the channel groups no longer leaves the guide half an hour earlier than it was.
 - Fixed in the TV app: choosing the time under "Remember PIN for" that is already set no longer asks for a PIN.
+- Fixed in the TV app: a recording stopped within the minute it began has one time beside it, not the same time twice.
+- In the TV app the choices for starting early and ending late say "1 hour" and "2 hours", not 60 and 120 minutes.
+- Fixed in the TV app: a sentence in passing that trails off, such as "Saving reminder…", no longer gets a full stop after that.
+- In the TV app a custom reminder without a name is called after its channel, and Recordings no longer describes at the side a recording that the chosen tab does not list.
+- In the TV app a reminder that your server refuses is named, and an overlap with a recording called after its hour no longer says that hour twice.
+- Fixed in the TV app: a sentence in passing no longer lies on a reminder or a question that stands in the corner.
+- Fixed in the TV app: what is being recorded says until when on this TV's clock also when the household is in another time zone, and the row and the question to stop it name the same hour, with the time it runs late.
+- In the TV app a recording conflict names itself once, what overlaps a recording is read whole in its row, and the notes about a recording end as sentences do.
+- Fixed in the TV app: turning the minutes of a time or a duration no longer moves the hour with them, so an hour that was set stays as it was set.
+- In the TV app the form for a recording or a reminder says the channel and the hours once, labels the name, and its button lights up only when it has the ring, so one thing looks chosen at a time.
+- Fixed in the TV app: a recording that runs over midnight gives its end on one line, "today" is written the same everywhere, and a time in a question no longer breaks before "AM" or "PM".
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
 - In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
 - Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.

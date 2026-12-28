@@ -27,6 +27,7 @@ import tallylamp.core.keep.of
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
+import tallylamp.core.keep.ends
 import tallylamp.core.pages.Page
 import tallylamp.core.remind.alertSays
 import tallylamp.core.settings.All
@@ -141,12 +142,15 @@ class Keeping(private val tv: Tv) {
 
     /** With the times in its words on this clock. */
     private fun Recording.here(): Recording = says.let { says ->
-        copy(clash = says.written(clashTimed, clash, start), plan = says.written(planTimed, plan, start), note = says.written(noteTimed, note, start), say = says.written(sayTimed, say, now))
+        copy(
+            clash = Say.once(says.written(clashTimed, clash, start)), plan = Say.once(says.written(planTimed, plan, start)),
+            note = says.written(noteTimed, note, start), say = Say.once(says.written(sayTimed, say, now)),
+        )
     }
 
     private fun Series.here(): Series = says.let { says ->
         copy(
-            say = RuleClock.says(rule, say, channelName, says, home, now), wait = says.written(waitTimed, wait, now), warn = says.written(warnTimed, warn, now),
+            say = RuleClock.says(rule, say, channelName, says, home, now), wait = says.written(waitTimed, wait, now), warn = Say.once(says.written(warnTimed, warn, now)),
             next = next?.here(), coming = coming.map { it.here() }, leftOut = leftOut.map { it.copy(why = says.written(it.whyTimed, it.why, it.start)) },
         )
     }
@@ -178,7 +182,8 @@ class Keeping(private val tv: Tv) {
     }
 
     private fun good(words: String) = tv.notices.say(words, Notices.Kind.GOOD)
-    private fun warns(no: Failed) = tv.notices.say(no.say, Notices.Kind.WARN)
+    /** [what]: what did not happen, before what the server said against it, where its words alone would not say that. */
+    private fun warns(no: Failed, what: String = "") = tv.notices.say("$what ${no.say}".trim(), Notices.Kind.WARN)
     private fun <T> Answer<T>.or(good: (T) -> Unit) = when (this) {
         is Good -> good(value)
         is Failed -> warns(this)
@@ -231,7 +236,10 @@ class Keeping(private val tv: Tv) {
         all = all.orEmpty().filter { it.id != r.id } + r
         val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
         // An overlap that costs nothing is read there too: it names two programs and what happens to one of them.
+        // The server begins that one with what the sheet is called: it is said once, over the sheet.
+        val named = "Recording conflict for ${r.card.title}"
         when {
+            r.clash.isNotEmpty() && words.startsWith("$named. ") -> explains(named, words.removePrefix("$named. "))
             r.clash.isNotEmpty() -> explains("Recording conflict", words)
             r.later -> explains("Recording overlap", words)
             r.warn -> explains("Check this recording", words)
@@ -244,7 +252,7 @@ class Keeping(private val tv: Tv) {
         val what = when {
             r.state == "done" || r.state == "partial" -> "${r.card.title} is saved."
             r.stop <= now -> "${r.card.title} will be saved."
-            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.on(r.stop, now)}."
+            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.on(r.ends, now)}."
             else -> "${r.card.title} is scheduled ${says.at(r.start, now)}."
         }
         return listOf(what, if (r.clash.isEmpty()) "" else "${r.clash}. ${r.plan}", if (everyEpisode) "A rule for new episodes is saved." else "").filter { it.isNotEmpty() }.joinToString(" ")
@@ -303,7 +311,8 @@ class Keeping(private val tv: Tv) {
                 }
                 is Failed -> {
                     told = told.filter { r -> r.key != id } + listOfNotNull(had)
-                    warns(it)
+                    // By name: another one may have been saved meanwhile, and has said so.
+                    warns(it, "The reminder for $title wasn't set.")
                 }
             }
             hub.did("reminders")
@@ -320,7 +329,7 @@ class Keeping(private val tv: Tv) {
                 is Good -> tv.notices.show("Reminder for ${one.title} canceled.", Notices.Kind.INFO, Notices.UNDO, { remind(one.channel, one.start, one.title, one.before, one.key) })
                 is Failed -> {
                     told = told.filter { r -> r.key != id } + one
-                    warns(it)
+                    warns(it, "The reminder for ${one.title} wasn't canceled.")
                 }
             }
             hub.did("reminders")
@@ -349,7 +358,7 @@ class Keeping(private val tv: Tv) {
         for (r in them) tv.scope.launch {
             (hub.client.remind(r.key, ReminderRequest(r.channel, r.start, r.title, r.before)) as? Failed)?.let {
                 told = told.filter { t -> t.key != r.key }
-                warns(it)
+                warns(it, "The reminder for ${r.title} wasn't set again.")
             }
             hub.did("reminders")
         }
