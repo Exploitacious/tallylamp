@@ -88,13 +88,13 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     fun remove(acts: Acts, item: HistoryItem) {
         gone = gone + item.id
         version++
-        acts.tv.notices.undo("Removing ${item.card.title} from history.", { gone = gone - item.id; version++ }) {
+        acts.tv.notices.undo("Removing ${item.card.title} from history.", { gone = gone - item.id; version++ }, gone = {
             acts.ask({ client.forgetHistory(item.id) }, { gone = gone - item.id; version++ }) {
                 items = items.filter { it.id != item.id }
                 version++
                 acts.hub.did("history")
             }
-        }
+        })
     }
 
     fun clear(acts: Acts) = acts.ask({ client.forgetAllHistory() }) {

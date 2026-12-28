@@ -90,6 +90,22 @@ class HouseClientTest {
         slow.join()
     }
 
+    /** A removal that reads first and then deletes: whoever is chosen next must not be chosen in between, or the delete goes out in their name. */
+    @Test
+    fun `whoever comes next waits for a look and the change after it`() = runBlocking {
+        val answers = CountDownLatch(1)
+        reply = { if (it.method == "GET") Reply(200, "[]", before = { answers.await(5, TimeUnit.SECONDS) }) else Reply(204, "") }
+        val write = launch(kotlinx.coroutines.Dispatchers.IO) { house.inOneGo { house.recordings().also { house.removeRecording(1) } } }
+        while (seen.none { it.method == "GET" }) delay(5)
+        val waits = launch { house.settles() }
+        delay(200)
+        assertTrue("it waits from the first question on", waits.isActive)
+        answers.countDown()
+        waits.join()
+        write.join()
+        assertTrue(seen.any { it.method == "DELETE" })
+    }
+
     @After
     fun stop() = server.stop(0)
 

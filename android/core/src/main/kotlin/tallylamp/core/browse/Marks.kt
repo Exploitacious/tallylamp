@@ -11,6 +11,7 @@ import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Scope
 
 /** What somebody can say about a thing, by the names in which the house says that it was changed (Changed.what). */
 enum class Of(val what: String) {
@@ -62,6 +63,15 @@ data class Marked(private val said: Map<Pair<Of, String>, String> = emptyMap()) 
         const val LESS = "less"
         fun of(on: Boolean) = if (on) YES else NO
     }
+}
+
+/**
+ * Of a list of somebody's own that waits to be deleted, by what the house has [now]: null while it is as it [was], "" once it is gone, and else what is said of it, because it was changed since the press.
+ */
+fun listMoved(was: Scope?, now: Scope?, name: String): String? = when {
+    now == null -> ""
+    was == null || now.name == was.name && now.keys == was.keys && now.count == was.count -> null
+    else -> "$name was changed meanwhile, so it was not deleted."
 }
 
 /**

@@ -30,6 +30,8 @@ import tallylamp.core.keep.canceledSaid
 import tallylamp.core.keep.covers
 import tallylamp.core.keep.isOpen
 import tallylamp.core.keep.keepingAll
+import tallylamp.core.keep.movedOf
+import tallylamp.core.keep.stillBooked
 import tallylamp.core.keep.partsOf
 import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.recordHere
@@ -140,7 +142,12 @@ class Keeping(private val tv: Tv) {
                     }
                     // The times in what was read are written by this person's clock and the household's zone.
                     launch { hub.boot.map { it?.prefs?.clock24 to it?.zone }.distinctUntilChanged().drop(1).collect { knows(hub); if (series.isNotEmpty()) asks(hub) } }
-                    launch { hub.changed.collect { if (it in setOf("recordings", "series", "reminders", "seen", "progress", "all")) knows(hub) } }
+                    launch {
+                        hub.changed.collect {
+                            if (it in setOf("recordings", "series", "reminders", "seen", "progress", "all")) knows(hub)
+                            if (ended.isNotEmpty() && it in setOf("recordings", "series", "all")) asks(hub)
+                        }
+                    }
                 }
             }
         }
@@ -212,7 +219,7 @@ class Keeping(private val tv: Tv) {
         }
     }
 
-    private fun good(words: String) = tv.notices.say(words, Notices.Kind.GOOD)
+    private fun good(words: String, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null) = tv.notices.say(words, Notices.Kind.GOOD, about, moved)
     /** [what]: what did not happen, before what the server said against it, where its words alone would not say that. */
     private fun warns(no: Failed, what: String = "") = tv.notices.say("$what ${no.say}".trim(), Notices.Kind.WARN)
     private fun <T> Answer<T>.or(good: (T) -> Unit) = when (this) {
@@ -266,6 +273,8 @@ class Keeping(private val tv: Tv) {
         val r = answer.here()
         all = all.orEmpty().filter { it.id != r.id } + r
         val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
+        // The sentence speaks of this booking: taken off, changed or ended by somebody else, it goes.
+        val still: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { now -> if (stillBooked(answer, now)) null else "" } }
         // An overlap that costs nothing is read there too: it names two programs and what happens to one of them.
         // The server begins that one with what the sheet is called: it is said once, over the sheet.
         val named = "Recording conflict for ${r.card.title}"
@@ -274,7 +283,7 @@ class Keeping(private val tv: Tv) {
             r.clash.isNotEmpty() -> explains("Recording conflict", words)
             r.later -> explains("Recording overlap", words)
             r.warn -> explains("Check this recording", words)
-            else -> good(words)
+            else -> good(words, listOf(RECORDINGS), still)
         }
     }
 
@@ -338,7 +347,7 @@ class Keeping(private val tv: Tv) {
             when (val it = hub.client.remind(id, ReminderRequest(channel, start, title, before))) {
                 is Good -> {
                     done()
-                    good(alertSays(title, start, before, now, says))
+                    good(alertSays(title, start, before, now, says), listOf("$REMINDERS/$id"))
                 }
                 is Failed -> {
                     told = told.filter { r -> r.key != id } + listOfNotNull(had)
@@ -357,7 +366,8 @@ class Keeping(private val tv: Tv) {
         told = told - one
         tv.scope.launch {
             when (val it = hub.client.forgetReminder(id)) {
-                is Good -> tv.notices.show("Reminder for ${one.title} canceled.", Notices.Kind.INFO, Notices.UNDO, { remind(one.channel, one.start, one.title, one.before, one.key) })
+                // Undo brings back this one, and only while nothing stands under its name: a newer one, from here or elsewhere, is not written over.
+                is Good -> tv.notices.show("Reminder for ${one.title} canceled.", Notices.Kind.INFO, Notices.UNDO, { restores(listOf(one)) }, about = listOf("$REMINDERS/${one.key}"))
                 is Failed -> {
                     told = told.filter { r -> r.key != id } + one
                     warns(it, "The reminder for ${one.title} wasn't canceled.")
@@ -382,16 +392,21 @@ class Keeping(private val tv: Tv) {
         return (answers - refused.toSet()).map { it.first } to refused.firstOrNull()?.second as? Failed
     }
 
-    /** The Undo of that: they are there again, and each that the house would not take back is said. */
+    /** The Undo of that: they are there again, and each that the house would not take back is said. One that somebody has set anew meanwhile stays theirs. */
     internal fun restores(them: List<Reminder>) {
         val hub = hub ?: return
-        told = told.filter { r -> them.none { it.key == r.key } } + them
-        for (r in them) tv.scope.launch {
-            (hub.client.remind(r.key, ReminderRequest(r.channel, r.start, r.title, r.before)) as? Failed)?.let {
-                told = told.filter { t -> t.key != r.key }
-                warns(it, "The reminder for ${r.title} wasn't set again.")
+        val back = them.filter { r -> told.none { it.key == r.key } }
+        told = told + back
+        tv.scope.launch {
+            val there = (hub.client.reminders() as? Good)?.value
+            if (there != null) told = told.filter { r -> back.none { it.key == r.key } } + back.map { r -> there.firstOrNull { it.key == r.key } ?: r }
+            for (r in back.filter { r -> there?.none { it.key == r.key } != false }) launch {
+                (hub.client.remind(r.key, ReminderRequest(r.channel, r.start, r.title, r.before)) as? Failed)?.let {
+                    told = told.filter { t -> t.key != r.key }
+                    warns(it, "The reminder for ${r.title} wasn't set again.")
+                }
+                hub.did("reminders")
             }
-            hub.did("reminders")
         }
     }
 
@@ -421,7 +436,9 @@ class Keeping(private val tv: Tv) {
     fun stops(r: Recording) = tv.sheets.show("stops") { StopQuestion(r, { stop(r) }) { tv.sheets.close("stops") } }
 
     private fun RecordWrite.must(yes: Boolean) = copy(must = yes)
-    private fun change(r: Recording, how: (RecordWrite) -> RecordWrite) = does { hub ->
+    private fun change(of: Recording, how: (RecordWrite) -> RecordWrite) = does { hub ->
+        // Over what it is now: a menu that was drawn earlier must not write back hours that somebody has changed since.
+        val r = all?.firstOrNull { it.id == of.id } ?: of
         hub.client.saveRecording(r.id, how(RecordWrite(r.channel, r.start, r.stop, r.card.title, must = r.must))).or { knows(it) }
     }
 
@@ -446,28 +463,76 @@ class Keeping(private val tv: Tv) {
             r.state == "missed" -> "Removing ${r.card.title} from the list."
             else -> "Deleting the recording of ${r.card.title}."
         }
-        tv.notices.undo(say, back = { gone -= ids.toSet() }, gone = {
+        val changed = when {
+            r != null -> "${if (r.card.lock == LockShut) "Something on ${r.channelName}" else r.card.title} was changed meanwhile, so it was not deleted."
+            which.distinctBy { it.card.title }.size == 1 -> "An episode of ${which[0].card.title} was changed meanwhile, so none of them was deleted."
+            else -> "A recording was changed meanwhile, so none of them was deleted."
+        }
+        val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { movedOf(which, it, changed) } }
+        // Somebody else changed them or was quicker: they are shown as they are, and nothing of them is deleted.
+        fun leaves(why: String) {
+            gone -= ids.toSet()
+            if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
+        }
+        tv.notices.undo(say, back = { gone -= ids.toSet() }, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
             does { hub ->
-                val no = ids.mapNotNull { id -> (hub.client.removeRecording(id) as? Failed)?.takeUnless { (it as? Failed.Refused)?.status == 404 }?.let { id to it } }
-                // What was refused is back, alone: the others are gone.
-                val kept = no.map { it.first }.toSet()
-                all = all?.filter { it.id !in ids || it.id in kept }
-                gone -= ids.toSet()
-                no.firstOrNull()?.let { warns(it.second) }
+                hub.client.inOneGo {
+                    // What is there now is what counts, not what was there at the press. Where that cannot be read, nothing is deleted.
+                    val there = hub.client.recordings()
+                    if (there !is Good) {
+                        leaves("")
+                        warns(there as Failed)
+                        return@inOneGo
+                    }
+                    movedOf(which, there.value, changed)?.let { why ->
+                        all = there.value.map { it.here() }
+                        leaves(why)
+                        return@inOneGo
+                    }
+                    val no = ids.mapNotNull { id -> (hub.client.removeRecording(id) as? Failed)?.takeUnless { (it as? Failed.Refused)?.status == 404 }?.let { id to it } }
+                    // What was refused is back, alone: the others are gone.
+                    val kept = no.map { it.first }.toSet()
+                    all = all?.filter { it.id !in ids || it.id in kept }
+                    gone -= ids.toSet()
+                    no.firstOrNull()?.let { warns(it.second) }
+                }
             }
         })
     }
 
     fun end(s: Series) {
         ended += s.id
-        tv.notices.undo("Ending the series ${s.title}. What was recorded stays.", back = { ended -= s.id }, gone = {
-            does { hub ->
-                val no = hub.client.endSeries(s.id) as? Failed
-                if (no == null) series = series.filter { it.id != s.id }
-                ended -= s.id
-                no?.let(::warns)
-            }
-        })
+        val changed = "The rule of ${s.title} was changed meanwhile, so it was not ended."
+        fun since(now: List<Series>): String? = now.firstOrNull { it.id == s.id }.let { if (it == null) "" else if (it.rule == s.rule) null else changed }
+        fun leaves(why: String) {
+            ended -= s.id
+            if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
+        }
+        tv.notices.undo(
+            "Ending the series ${s.title}. What was recorded stays.", back = { ended -= s.id }, about = listOf(RECORDINGS), lost = ::leaves,
+            moved = { (hub?.client?.series() as? Good)?.value?.let(::since) },
+            gone = {
+                does { hub ->
+                    hub.client.inOneGo {
+                        val there = hub.client.series()
+                        if (there !is Good) {
+                            leaves("")
+                            warns(there as Failed)
+                            return@inOneGo
+                        }
+                        since(there.value)?.let {
+                            series = there.value.map { x -> x.here() }
+                            leaves(it)
+                            return@inOneGo
+                        }
+                        val no = hub.client.endSeries(s.id) as? Failed
+                        if (no == null) series = series.filter { it.id != s.id }
+                        ended -= s.id
+                        no?.let(::warns)
+                    }
+                }
+            },
+        )
     }
 
     fun seen(r: Recording, yes: Boolean) = does { hub ->
@@ -539,3 +604,7 @@ internal fun Prompt.here(says: Say, now: Long): Prompt = copy(title = says.writt
 
 /** The same for who has the provider connection and until when. */
 internal fun Conflict.here(says: Say, now: Long): Conflict = copy(title = says.written(titleTimed, title, now))
+
+/** As the house names these changes (tallylamp.core.house.speaksOf). */
+internal const val RECORDINGS = "recordings"
+internal const val REMINDERS = "reminders"

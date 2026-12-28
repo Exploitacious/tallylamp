@@ -748,7 +748,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         tv.notices.undo(if (n == 0) "Nothing is selected." else "$n of ${mode.list.total} selected.", back = {
             mode.back(before)
             again()
-        }, gone = {})
+        }, gone = {}, about = listOf("favorites", "hidden", "lists"))
     }
 
     /** With what is hidden already, so that it can be brought back; but not with what is left out because nobody here speaks its language. */

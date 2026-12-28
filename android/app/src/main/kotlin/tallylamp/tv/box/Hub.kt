@@ -618,6 +618,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 tv.settings.again()
                 greet()
                 news.tryEmit("all")
+                tv.notices.heard("all")
             }
             is HouseEvent.LineIs -> lineIs.value = e.line
             is HouseEvent.Says -> {
@@ -630,7 +631,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 scope.launch { list(tv.known.list, anew = false) }
                 news.tryEmit("catalog")
             }
-            is HouseEvent.Changes -> when (val what = e.changed.what) {
+            is HouseEvent.Changes -> when (val what = e.changed.what.also { tv.notices.heard(it, e.changed.key) }) {
                 "config" -> tv.settings.again()
                 "prefs", "screens" -> {
                     greet()
@@ -684,7 +685,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         val on = !isFavorite(card)
         val said = if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites."
         // On the watchlist a star that is taken leaves the page, like everything else there, and can be put back where it stood. Anywhere else it is a switch that is in sight.
-        if (on || tv.pages.top != Page.MyList) return catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(said, Notices.Kind.GOOD) }) { client.favorite(card.key, on) }
+        val about = tallylamp.tv.cards.about(Of.STAR, card.key)
+        if (on || tv.pages.top != Page.MyList) return catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(said, Notices.Kind.GOOD, about) }) { client.favorite(card.key, on) }
         catalogue.marks.set<Undoable>(Of.STAR, card.key, Marked.NO, { press ->
             tv.notices.show(said, Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
                 scope.launch {
@@ -692,7 +694,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                     catalogue.marks.show(Of.STAR, card.key, null)
                     did(Of.STAR.what)
                 }
-            })
+            }, about = about)
         }) { client.unfavoriteUndoable(card.key) }
     }
 }

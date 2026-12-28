@@ -42,6 +42,7 @@ import tallylamp.core.guide.facts
 import tallylamp.core.guide.ownOrder
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.orNull
 import tallylamp.core.house.programOf
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.Span
@@ -348,7 +349,14 @@ fun SortSheet(at: Where, g: Scope) {
         )
         if (now == Order.WATCHED && prefs != null) ListRow("Reset channel watch time", {
             val was = prefs.watchedFrom
-            at.room.hub.prefer(yes = { at.tv.notices.undo("Channel watch time was reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {}) }) { it.copy(watchedFrom = at.room.clock.now()) }
+            val from = at.room.clock.now()
+            // Reset anew or set otherwise on another device, the time of before is not written over that.
+            at.room.hub.prefer(yes = {
+                at.tv.notices.undo(
+                    "Channel watch time was reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {}, about = listOf("prefs"),
+                    moved = { at.room.hub.client.prefs().orNull()?.let { if (it.watchedFrom == from) null else "" } },
+                )
+            }) { it.copy(watchedFrom = from) }
         }, Modifier.focusName("order/anew"), "Viewing history stays.", icon = Icon.RESTART)
         if (g.id != "all" || at.room.grownUp) {
             MenuPart("Favorites")

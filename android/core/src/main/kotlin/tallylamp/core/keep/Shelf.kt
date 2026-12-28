@@ -139,6 +139,24 @@ fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boole
     )
 }
 
+/** What a person can change of a recording: a removal that waits is not carried out over that. */
+private fun Recording.asChosen() = listOf(start, stop, must, keep, goAfter)
+
+/**
+ * Of recordings that wait to be deleted, by what the house has [now]: null while they are as they were, "" once all are gone, and else [changed], because somebody else changed one since the press.
+ */
+fun movedOf(was: List<Recording>, now: List<Recording>, changed: String): String? {
+    val there = was.map { w -> now.firstOrNull { it.id == w.id } }
+    if (was.indices.any { i -> there[i]?.let { it.asChosen() != was[i].asChosen() } == true }) return changed
+    return if (there.all { it == null }) "" else null
+}
+
+/** The same of a booking that a sentence has just promised: gone, ended, changed in its hours, or with its hour lost since. */
+fun stillBooked(made: Recording, now: List<Recording>): Boolean {
+    val r = now.firstOrNull { it.id == made.id } ?: return false
+    return (r.isOpen || !made.isOpen) && listOf(r.start, r.stop, r.must, r.clash.isNotEmpty()) == listOf(made.start, made.stop, made.must, made.clash.isNotEmpty())
+}
+
 /** After how many days a single one goes: as the house has it, never, or in so many. */
 private val GOES_AFTER = listOf(0, 1, 2, 3, 5, 7, 14, 30, 60, 90, -1)
 

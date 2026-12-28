@@ -61,6 +61,9 @@ class Settings(entries: Map<String, JsonElement> = emptyMap()) {
         return Settings(out)
     }
 
+    /** All that [undone] would put back is still as [after] left it. A choice made there since, here or from elsewhere, makes the Undo of before an old one. */
+    fun holds(before: Settings, after: Settings): Boolean = (before.entries.keys + after.entries.keys).all { before.entries[it] == after.entries[it] || entries[it] == after.entries[it] }
+
     /** What the keys do. A key that is not in here is as it was out of the box. */
     val keys: KeyMap by lazy { KeyMap.read(changedKeys(entries)).map }
 

@@ -35,6 +35,7 @@ import tallylamp.core.wire.Library
 import tallylamp.core.wire.Reminder
 import tallylamp.core.wire.Row
 import tallylamp.core.words.Say
+import tallylamp.tv.cards.about
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
@@ -65,6 +66,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.recordings.REMINDERS
 
 /** What somebody keeps: films, shows, channels, what they want to be reminded of, and recordings that stay. The history by day is one press away. */
 @Composable
@@ -187,7 +189,7 @@ private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empt
                 acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
                     back()
                     acts.ask({ acts.hub.client.restoreWatchlist(kind) }) { acts.hub.did("watchlist") }
-                })
+                }, about = listOf(Of.LISTED.what))
             }
         }
         there.forEachIndexed { i, r -> ListRow(r.title, { empties(KINDS.getValue(r.id), listOf(r), said(r)) }, Modifier.focusName("empty/${r.id}", begins = i == 0), end = "${r.cards.size}") }
@@ -251,6 +253,6 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
                 marks.show(of, key, null)
                 acts.hub.did(of.what)
             }
-        })
+        }, about = taken.flatMap { (of, key, _) -> about(of, key) } + canceled.map { "$REMINDERS/${it.key}" })
     }
 }

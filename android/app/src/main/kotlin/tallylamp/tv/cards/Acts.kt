@@ -26,6 +26,7 @@ import tallylamp.core.browse.titleKey
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.orNull
 import tallylamp.core.keep.otherSaid
 import tallylamp.core.keep.partSaid
 import tallylamp.core.keep.span
@@ -238,14 +239,14 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). What is taken off can be put back where it stood: the server says how (POST /api/undo). */
     fun save(key: String, name: String, on: Boolean) =
-        if (on) marks.set<Unit>(Of.LISTED, key, Marked.YES, { tv.notices.say(listed(name, true), Notices.Kind.GOOD) }) { client.watchlist(key, true) }
+        if (on) marks.set<Unit>(Of.LISTED, key, Marked.YES, { tv.notices.say(listed(name, true), Notices.Kind.GOOD, about(Of.LISTED, key)) }) { client.watchlist(key, true) }
         else marks.set<Undoable>(Of.LISTED, key, Marked.NO, { press ->
             tv.notices.show(listed(name, false), Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
                 ask({ client.undo(press.undo) }) {
                     marks.show(Of.LISTED, key, null)
                     hub.did(Of.LISTED.what)
                 }
-            })
+            }, about = about(Of.LISTED, key))
         }) { client.unwatchUndoable(key) }
 
     /** Of a film, an episode, a season ("<show>/<n>") or a show. */
@@ -266,7 +267,7 @@ class Acts(val tv: Tv, val hub: Hub) {
                 keys.forEach { marks.show(Of.SEEN, it, null) }
                 hub.did(Of.SEEN.what)
             }
-        })
+        }, about = keys.map { about(Of.SEEN, it).single() })
 
     /**
      * "Not for me" takes it off every shelf, so like everything that takes something away it is told to the house only when Undo has passed, and the sentence says what is about to happen and not that it has.
@@ -276,11 +277,25 @@ class Acts(val tv: Tv, val hub: Hub) {
         val key = (if (c.kind == "program") c.about else c.titleKey)
         val was = marked[Of.TASTE, key]
         fun tell(v: String, yes: () -> Unit) = marks.tell<Unit>(Of.TASTE, key, was, { yes() }) { client.judge(key, v.ifEmpty { null }) }
+        val before = marked.taste(c)
         marks.show(Of.TASTE, key, verdict)
         when (verdict) {
-            Marked.LESS -> tv.notices.undo("Removing ${nameOf(c)} from your suggestions.", { marks.show(Of.TASTE, key, was) }, { tell(verdict) {} })
-            Marked.MORE -> tell(verdict) { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD) }
-            else -> tell("") { tv.notices.say("Rating removed: ${nameOf(c)}") }
+            // Rated anew on another device while this waits, it is theirs that holds.
+            Marked.LESS -> tv.notices.undo(
+                "Removing ${nameOf(c)} from your suggestions.", { marks.show(Of.TASTE, key, was) }, { tell(verdict) {} }, about(Of.TASTE, key),
+                moved = {
+                    client.taste().orNull()?.let { t ->
+                        val now = if (t.less.any { it.titleKey == key }) Marked.LESS else if (t.more.any { it.titleKey == key }) Marked.MORE else ""
+                        if (now == before) null else "${nameOf(c)} was rated meanwhile, so it was not removed."
+                    }
+                },
+                lost = { why ->
+                    marks.show(Of.TASTE, key, null)
+                    if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
+                },
+            )
+            Marked.MORE -> tell(verdict) { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD, about(Of.TASTE, key)) }
+            else -> tell("") { tv.notices.say("Rating removed: ${nameOf(c)}", about = about(Of.TASTE, key)) }
         }
     }
 
@@ -295,11 +310,24 @@ class Acts(val tv: Tv, val hub: Hub) {
     private fun forget(c: Card) {
         val key = c.play?.key ?: c.key
         marks.show(Of.FORGOTTEN, key, Marked.YES)
-        tv.notices.undo("Removing ${nameOf(c)} from Continue watching.", { marks.show(Of.FORGOTTEN, key, null) }) { marks.tell<Unit>(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }
+        // Watched on elsewhere while this waits, the place is another one, and it stays.
+        tv.notices.undo(
+            "Removing ${nameOf(c)} from Continue watching.", { marks.show(Of.FORGOTTEN, key, null) }, { marks.tell<Unit>(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }, about(Of.SEEN, key),
+            moved = {
+                client.library().orNull()?.let { l ->
+                    val now = l.`continue`.firstOrNull { (it.play?.key ?: it.key) == key }
+                    if (now == null) "" else if (now.progress?.pos == c.progress?.pos) null else "${nameOf(c)} was watched meanwhile, so it was not removed."
+                }
+            },
+            lost = { why ->
+                marks.show(Of.FORGOTTEN, key, null)
+                if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
+            },
+        )
     }
 
     fun follow(team: String, name: String, on: Boolean) =
-        marks.set<Unit>(Of.FOLLOWED, team, Marked.of(on), { tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD) }) { client.follow(team, on) }
+        marks.set<Unit>(Of.FOLLOWED, team, Marked.of(on), { tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD, about(Of.FOLLOWED, team)) }) { client.follow(team, on) }
 
     // ---- what is to come ----
 
@@ -335,6 +363,9 @@ class Acts(val tv: Tv, val hub: Hub) {
         tv.notices.say("The trailer app on this TV did not open", Notices.Kind.WARN)
     }
 }
+
+/** What a sentence speaks of, as the house names a change of it (Notices.heard). */
+internal fun about(of: Of, key: String) = listOf("${if (of == Of.FORGOTTEN) Of.SEEN.what else of.what}/$key")
 
 private fun listed(name: String, on: Boolean) = if (on) "Added $name to your watchlist" else "Removed $name from your watchlist"
 

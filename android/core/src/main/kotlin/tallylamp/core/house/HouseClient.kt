@@ -533,7 +533,10 @@ class HouseClient(
 
     private val writes = MutableStateFlow(0)
 
-    private suspend fun <T> onItsWay(tells: suspend () -> Answer<T>): Answer<T> {
+    /** A change that looks first, counted from its first question on: whoever comes next is not chosen between the look and the change. */
+    suspend fun <T> inOneGo(looksThenTells: suspend () -> T): T = onItsWay(looksThenTells)
+
+    private suspend fun <T> onItsWay(tells: suspend () -> T): T {
         writes.update { it + 1 }
         return try {
             tells()

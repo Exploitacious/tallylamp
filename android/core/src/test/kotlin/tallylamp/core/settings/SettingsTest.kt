@@ -212,4 +212,13 @@ class SettingsTest {
         assertNull(k.read(JsonPrimitive(12)))
         assertEquals("steps of a scale take what lies between them", 7, (All.Banner.seconds.kind as Kind.Number).read(JsonPrimitive(7)))
     }
+
+    @Test
+    fun `an Undo of settings holds until something it would put back is changed again`() {
+        val had = Settings()
+        val after = had.with(All.Banner.clock, false)
+        assertTrue(after.holds(had, after))
+        assertTrue("another setting is none of its business", after.with(All.Banner.facts, false).holds(had, after))
+        assertFalse(had.holds(had, after))
+    }
 }

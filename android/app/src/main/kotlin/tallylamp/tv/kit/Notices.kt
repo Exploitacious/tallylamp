@@ -37,16 +37,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.house.speaksOf
 import tallylamp.core.words.Say
 import tallylamp.tv.look.look
 
 /**
  * One sentence in passing, and with it perhaps one thing to do, such as Undo: a person has six seconds for it, and gets there with Down from the end of a page. It never takes focus by
- * itself.
+ * itself. A sentence and its Undo stand only while what they speak of is as they say ([heard]).
  */
 @Stable
 class Notices(private val scope: CoroutineScope) {
-    class Notice(val id: Long, val say: String, val kind: Kind, val action: String?, val onAction: () -> Unit, /** What it stands for is done when nobody took it back. */ val gone: () -> Unit)
+    class Notice(
+        val id: Long, val say: String, val kind: Kind, val action: String?, val onAction: () -> Unit, /** What it stands for is done when nobody took it back. */ val gone: () -> Unit,
+        /** What it speaks of, as the house names a change (tallylamp.core.house.speaksOf): "recordings", "favorites/c:1". */
+        val about: List<String> = emptyList(),
+        /** Asked when there is news of that: null while it is as it was, "" once it is gone, else what is said of the change. Without one any news of it is enough. */
+        val moved: (suspend () -> String?)? = null,
+        /** It ended for that, and not by its time: what waited to be done is not done. */
+        val lost: (String) -> Unit = {},
+    )
     enum class Kind { INFO, GOOD, WARN }
 
     var now by mutableStateOf<Notice?>(null)
@@ -79,18 +88,39 @@ class Notices(private val scope: CoroutineScope) {
 
     private var ids = 0L
 
-    fun say(words: String, kind: Kind = Kind.INFO) = show(words, kind, null, {}, {})
+    fun say(words: String, kind: Kind = Kind.INFO, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null) = show(words, kind, null, {}, {}, about, moved)
 
     /** Something was taken away, and is really gone after six seconds. */
-    fun undo(words: String, back: () -> Unit, gone: () -> Unit) = show(words, Kind.INFO, UNDO, back, gone)
+    fun undo(words: String, back: () -> Unit, gone: () -> Unit, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null, lost: (String) -> Unit = {}) =
+        show(words, Kind.INFO, UNDO, back, gone, about, moved, lost)
 
-    fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
+    fun show(
+        words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null, lost: (String) -> Unit = {},
+    ) {
         if (words.isEmpty()) return // whoever left a PIN pad knows what they did (Failed.LEFT)
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
         held = false // its button goes with it: the page has the ring again where it was, and the new one's time runs
         // A whole sentence, as everywhere in the house, whoever wrote it.
-        now = Notice(++ids, Say.sentence(words), kind, action, onAction, gone)
+        now = Notice(++ids, Say.sentence(words), kind, action, onAction, gone, about, moved, lost)
         waits()
+    }
+
+    /**
+     * Something was changed on another screen or by another person, or is read anew: the sentence that speaks of it goes, with its Undo, once it is not so any more. The echo of one's own press reads the
+     * same, and leaves it be: the house tells a press of its own only of what is checked here ([Notice.moved]).
+     */
+    fun heard(what: String, key: String = "") {
+        val n = now?.takeIf { it.about.any { a -> speaksOf(a, what, key) } } ?: return
+        val moved = n.moved ?: return ends(n.id, "")
+        scope.launch { moved()?.let { ends(n.id, it) } }
+    }
+
+    private fun ends(id: Long, why: String) {
+        val n = now?.takeIf { it.id == id } ?: return
+        now = null
+        held = false
+        leaving?.cancel()
+        n.lost(why)
     }
 
     /** Its time runs here and not in what draws it: what was taken away goes for good also when nobody looks any more. */

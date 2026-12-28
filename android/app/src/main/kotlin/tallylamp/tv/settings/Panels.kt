@@ -271,7 +271,7 @@ private fun CopyFrom() {
                                 is Good -> {
                                     tv.sheets.close("copy")
                                     val after = tv.settings.now
-                                    tv.notices.undo("Copied the settings of ${o.name}.", back = { tv.settings.change { it.undone(had, after) } }, gone = {})
+                                    tv.undoChoice("Copied the settings of ${o.name}.", had)
                                 }
                                 is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
                             }
@@ -481,7 +481,7 @@ private fun HiddenThings() {
             }
             all(true) {
                 shown = shown + rest
-                tv.notices.undo("Showing ${Say.many(rest.size, "item")} again.", back = { all(false) { shown = shown - rest.toSet() } }, gone = {})
+                tv.notices.undo("Showing ${Say.many(rest.size, "item")} again.", back = { all(false) { shown = shown - rest.toSet() } }, gone = {}, about = rest.map { "hidden/$it" })
             }
         }, Modifier.focusName("hidden/all"), icon = Icon.CHECK)
         rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in shown) "Shown" else "Hidden") }

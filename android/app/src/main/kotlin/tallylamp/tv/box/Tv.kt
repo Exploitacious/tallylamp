@@ -36,6 +36,7 @@ import tallylamp.core.pages.Pages
 import tallylamp.core.pages.Running
 import tallylamp.core.pages.Start
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Settings
 import tallylamp.core.settings.SettingsKeeper
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Card
@@ -75,6 +76,12 @@ class Tv(val app: Application) {
     val updates = Updates(app, scope)
     val sheets = Sheets()
     val notices = Notices(scope)
+
+    /** Something of this TV's settings was turned from [had] to what they are now, with the way back for as long as nobody has chosen otherwise there since. */
+    fun undoChoice(words: String, had: Settings) {
+        val after = settings.now
+        notices.undo(words, back = { settings.change { it.undone(had, after) } }, gone = {}, about = listOf(SETTINGS), moved = { if (settings.now.holds(had, after)) null else "" })
+    }
     val player = BoxPlayer(scope, { hub.value?.client?.media(it)?.toString() ?: it }, { settings.now }, { hub.value?.prefs })
     val keys = KeyDesk(this)
 
@@ -156,6 +163,7 @@ class Tv(val app: Application) {
                 WakeWatch.adjust(app, settings.now)
                 reminders.sets()
                 launcher.adjust()
+                notices.heard(SETTINGS) // what a sentence says of a choice may not be so any more
             }
         }
         scope.launch {
@@ -605,3 +613,6 @@ class TvApp : Application() {
 }
 
 val Context.tv: Tv get() = (applicationContext as TvApp).tv
+
+/** What a sentence is about that speaks of this TV's settings (Notices.heard). */
+internal const val SETTINGS = "settings"

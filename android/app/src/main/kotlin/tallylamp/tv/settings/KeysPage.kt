@@ -241,7 +241,7 @@ private fun ResetQuestion() {
         tv.sheets.close("reset")
         tv.settings.change { it.with(KeyMap.DEFAULT) }
         val after = tv.settings.now
-        tv.notices.undo("Remote buttons reset.", back = { tv.settings.change { it.undone(had, after) } }, gone = {})
+        tv.undoChoice("Remote buttons reset.", had)
     }))
 }
 

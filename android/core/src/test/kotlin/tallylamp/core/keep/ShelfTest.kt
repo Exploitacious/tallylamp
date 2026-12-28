@@ -121,6 +121,28 @@ class ShelfTest {
     }
 
     @Test
+    fun `a removal that waits is not carried out over what somebody else changed meanwhile`() {
+        val was = listOf(rec(1, 10, state = "scheduled"), rec(2, 20, state = "scheduled"))
+        assertNull("the echo of one's own press reads the same", movedOf(was, was, "changed"))
+        assertNull("one of two is gone: the other one still waits", movedOf(was, was.drop(1), "changed"))
+        assertEquals("", movedOf(was, listOf(rec(3, 90)), "changed"))
+        for (other in listOf(was[0].copy(stop = was[0].stop + 600), was[0].copy(must = true), was[0].copy(keep = true), was[0].copy(goAfter = 3)))
+            assertEquals("changed", movedOf(was, listOf(other, was[1]), "changed"))
+        assertNull("watched meanwhile is no change of it", movedOf(was, listOf(was[0].copy(card = was[0].card.copy(seen = true)), was[1]), "changed"))
+    }
+
+    @Test
+    fun `a sentence about a booking holds while that one is booked as it was`() {
+        val made = rec(1, 10, state = "scheduled")
+        assertTrue(stillBooked(made, listOf(made.copy(state = "recording"))))
+        assertFalse(stillBooked(made, emptyList()))
+        assertFalse("another booking under another id is another one", stillBooked(made, listOf(made.copy(id = 2))))
+        assertFalse(stillBooked(made, listOf(made.copy(state = "done"))))
+        assertFalse(stillBooked(made, listOf(made.copy(stop = made.stop + 60))))
+        assertFalse(stillBooked(made, listOf(made.copy(clash = "Overlaps another recording"))))
+    }
+
+    @Test
     fun `the button finds what runs on a channel`() {
         val all = listOf(rec(1, 10, state = "done"), rec(2, 20, state = "recording"), rec(3, 900, state = "scheduled"))
         assertEquals(2L, all.runningOn("c:a")!!.id)

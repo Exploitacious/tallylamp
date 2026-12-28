@@ -2,8 +2,10 @@ package tallylamp.tv.guide
 
 import tallylamp.core.guide.OWN_LIST
 import tallylamp.tv.kit.Sending
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tallylamp.core.browse.Marked
+import tallylamp.core.browse.listMoved
 import tallylamp.core.browse.Of
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.PROVIDER_GROUP
@@ -89,7 +91,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
             tv.notices.undo("${c.name} is hidden.", back = {
                 marks.show(Of.HIDDEN, c.key, null)
                 ask({ hub.client.hidden(c.key, false) }, no = { marks.show(Of.HIDDEN, c.key, Marked.YES) }, did = "hidden")
-            }, gone = {})
+            }, gone = {}, about = listOf("hidden/${c.key}"))
         }
     }
 
@@ -128,18 +130,30 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
+        // As it was at the press: it may be renamed or filled by another device while this waits.
+        val was = tv.scope.async { hub.client.lists().orNull()?.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) } }
+        val moved: suspend () -> String? = {
+            hub.client.lists().orNull()?.let { all -> listMoved(was.await(), all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }, name) }
+        }
+        fun leaves(why: String) {
+            back()
+            if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
+            hub.did("lists")
+        }
         // The house is told when Undo has passed, and nothing is deleted before: the sentence says what is about to happen.
-        tv.notices.undo("Deleting the list $name.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
+        tv.notices.undo("Deleting the list $name.", back = back, about = listOf("lists/$id"), moved = moved, lost = ::leaves, gone = {
+            tv.scope.launch { hub.client.inOneGo { moved()?.let(::leaves) ?: ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } } }
+        })
     }
 
     // ---- groups ----
 
     /** The provider's groups are hidden by the house, for this person on every screen; the others are left out on this TV. */
     fun hideGroup(s: Scope) {
-        if (s.id.startsWith(PROVIDER_GROUP)) return ask({ hub.client.hidden(s.id, true) }, did = "hidden") { tv.notices.undo("${s.name} is hidden.", back = { ask({ hub.client.hidden(s.id, false) }, did = "hidden") }, gone = {}) }
-        val off = tv.settings.now[All.Channels.groupsOff]
-        if (!tv.settings.choose(All.Channels.groupsOff, off + s.id)) return
-        tv.notices.undo("${s.name} is hidden on this TV.", back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - s.id) }, gone = {})
+        if (s.id.startsWith(PROVIDER_GROUP)) return ask({ hub.client.hidden(s.id, true) }, did = "hidden") { tv.notices.undo("${s.name} is hidden.", back = { ask({ hub.client.hidden(s.id, false) }, did = "hidden") }, gone = {}, about = listOf("hidden/${s.id}")) }
+        val had = tv.settings.now
+        if (!tv.settings.choose(All.Channels.groupsOff, had[All.Channels.groupsOff] + s.id)) return
+        tv.undoChoice("${s.name} is hidden on this TV.", had)
     }
 
 }

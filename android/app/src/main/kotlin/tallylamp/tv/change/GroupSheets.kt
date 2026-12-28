@@ -89,7 +89,7 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
         val had = at.tv.settings.now
         if (!at.tv.settings.change { it.with(All.Channels.groupsBy, by).without(All.Channels.groups) }) return
         val after = at.tv.settings.now
-        if (hand) at.tv.notices.undo("Your custom group order was replaced.", back = { at.tv.settings.change { it.undone(had, after) } }, gone = {})
+        if (hand) at.tv.undoChoice("Your custom group order was replaced.", had)
     }
     SideSheet("Group order", "On this TV") {
         for (by in GroupsBy.entries) ListRow(

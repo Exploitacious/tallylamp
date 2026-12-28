@@ -2,6 +2,7 @@ package tallylamp.tv.change
 
 import tallylamp.core.guide.putBack
 import tallylamp.tv.kit.Sending
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.OWN_LIST
@@ -9,6 +10,7 @@ import tallylamp.core.guide.Shift
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.orNull
 import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.ChannelEdit
 import tallylamp.core.wire.ChannelFilter
@@ -41,19 +43,25 @@ internal class Changes(private val at: Where) {
 
     /**
      * [back]: how it was, for Undo; null where nothing can bring that back. [done]: what happens once the house has said yes, such as closing the sheet. [form]: what somebody typed, which stays in its
-     * form until then, and a no is said there.
+     * form until then, and a no is said there. [looks]: how the thing that was changed stands, as the house has it; where that is no longer as this change left it, somebody else has had it since, and Undo
+     * would write over theirs. Null: it could not be read.
      */
-    private fun <T> ask(what: suspend () -> Answer<T>, back: (suspend () -> Answer<*>)?, done: () -> Unit = {}, form: Sending? = null, words: (T) -> String) {
+    private fun <T> ask(what: suspend () -> Answer<T>, back: (suspend () -> Answer<*>)?, done: () -> Unit = {}, form: Sending? = null, looks: (suspend () -> Any?)? = null, words: (T) -> String) {
         fun came(value: T) {
             told()
             done()
             val say = words(value)
-            if (back == null) at.tv.notices.say(say, Notices.Kind.GOOD) else at.tv.notices.undo(say, back = {
+            if (back == null) return at.tv.notices.say(say, Notices.Kind.GOOD)
+            // Looked at once, right after the change.
+            val mine = looks?.let { at.tv.scope.async { it() } }
+            val moved: suspend () -> String? = { mine?.await()?.let { left -> looks()?.let { now -> if (now == left) null else "" } } }
+            at.tv.notices.undo(say, back = {
                 does {
+                    if (moved() != null) return@does at.tv.notices.say("This has changed again since, so it was left as it is.", Notices.Kind.WARN)
                     (back() as? Failed)?.let(::warn)
                     hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
                 }
-            }, gone = {})
+            }, gone = {}, about = listOf("channels", "locks", "hidden", "lists"), moved = moved)
         }
         if (form != null) return form.send(what, ::came)
         does {
@@ -76,7 +84,15 @@ internal class Changes(private val at: Where) {
     // ---- one channel ----
 
     fun channel(c: ChannelRow, set: ChannelChange, back: ChannelChange, words: String, done: () -> Unit = {}, form: Sending? = null) =
-        ask({ client.changeChannel(c.key, set) }, { client.changeChannel(c.key, back) }, done, form) { r -> listOf(words, r.say).filter { it.isNotEmpty() }.joinToString(" ") }
+        ask({ client.changeChannel(c.key, set) }, { client.changeChannel(c.key, back) }, done, form, looks = editOf(c.key)) { r -> listOf(words, r.say).filter { it.isNotEmpty() }.joinToString(" ") }
+
+    /** What the household has made of a channel. */
+    private fun editOf(key: String): suspend () -> Any? = { client.channel(key).orNull()?.let { it.edit ?: ChannelEdit() } }
+
+    /** A group's name and lock. */
+    private fun groupNow(id: String): suspend () -> Any? = { client.groups().orNull()?.let { all -> all.groups.firstOrNull { it.id == id }?.let { it.name to it.locked } ?: "gone" } }
+
+    private fun editsOf(keys: Set<String>): suspend () -> Any? = { client.changedChannels().orNull()?.filter { it.card.key in keys }?.associate { it.card.key to it.edit } }
 
     fun rename(c: ChannelRow, was: ChannelEdit, name: String, form: Sending, done: () -> Unit) =
         channel(c, ChannelChange(name = name), ChannelChange(name = was.name), if (name.isEmpty()) "${c.name} has its original name again." else "Renamed ${c.name} to $name.", done, form)
@@ -87,6 +103,7 @@ internal class Changes(private val at: Where) {
         { client.changeChannel(c.key, ChannelChange(logo = logo)) },
         // A picture that somebody had put there from an address is gone with the change: only its address would bring it back.
         if (was.logo == "own") null else ({ client.changeChannel(c.key, ChannelChange(logo = was.logo)) }),
+        looks = editOf(c.key),
     ) { if (logo.isEmpty()) "${c.name} has its original logo again." else if (logo == "none") "${c.name} shows its name instead of a logo." else "Changed the logo of ${c.name}." }
 
     fun shift(c: ChannelRow, was: ChannelEdit, minutes: Int) = channel(c, ChannelChange(shift = minutes), ChannelChange(shift = was.shift), moved(c.name, minutes))
@@ -97,7 +114,7 @@ internal class Changes(private val at: Where) {
             val d = (client.channel(c.key) as? Good)?.value
             val by = d?.lockedBy.orEmpty()
             if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
-            ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }) {
+            ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }, looks = editOf(c.key)) {
                 if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked for everyone."
             }
         }
@@ -106,22 +123,22 @@ internal class Changes(private val at: Where) {
     // ---- a group ----
 
     fun renameGroup(g: Scope, name: String, form: Sending, done: () -> Unit) = ask(
-        { client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }, done, form,
+        { client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }, done, form, looks = groupNow(g.id),
     ) { if (name.isEmpty()) "${g.name} has its original name again." else "Renamed ${g.name} to $name." }
 
     fun lockGroup(id: String, name: String, on: Boolean) = needsPin(at.tv, !on) {
-        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name for everyone." }
+        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }, looks = groupNow(id)) { if (on) "Locked $name and everything in it." else "Unlocked $name for everyone." }
     }
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */
     fun shiftGroup(g: Scope, minutes: Int) = does {
         val all = ChannelFilter(scope = g.id, all = true)
         had({ client.changedChannels() }) { was ->
+            val in_ = keysOf(g.id)
             ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
                 val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
-                val in_ = keysOf(g.id)
                 back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
-            }) { r -> moved(Say.many(r.count, "channel"), minutes) }
+            }, looks = editsOf(in_)) { r -> moved(Say.many(r.count, "channel"), minutes) }
         }
     }
 
@@ -149,7 +166,8 @@ internal class Changes(private val at: Where) {
     fun removeGroup(g: Scope) = does {
         had({ client.groups() }) { all ->
             val was = all.groups.firstOrNull { it.id == g.id } ?: return@had at.tv.notices.say("${g.name} was already deleted.")
-            ask({ client.removeGroup(g.id) }, { client.addGroup(was.name, was.keys, was.locked) }) { "Deleted ${g.name}." }
+            // Somebody who has made one of that name meanwhile has it.
+            ask({ client.removeGroup(g.id) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
         }
     }
 
@@ -193,7 +211,7 @@ internal class Changes(private val at: Where) {
                     if (last is Failed) break
                 }
                 last
-            }, done) { words(it.count) }
+            }, done, looks = { members(both).orNull()?.entries?.associate { (g, now) -> g.id to now.filter { it in keys }.toSet() } }) { words(it.count) }
         }
     }
 
@@ -215,7 +233,7 @@ internal class Changes(private val at: Where) {
         if (hides != null) had({ client.hiddenThings() }) { was ->
             val then = was.channels.map { it.key }.toSet()
             val changed = keys.filter { (it in then) != hides }
-            ask(change, { if (changed.isEmpty()) Good(Unit) else client.hidden(changed, !hides) }, done) { words(it.count) }
+            ask(change, { if (changed.isEmpty()) Good(Unit) else client.hidden(changed, !hides) }, done, looks = { client.hiddenThings().orNull()?.channels?.map { it.key }?.filter { it in changed }?.toSet() }) { words(it.count) }
         } else had({ client.changedChannels() }) { all ->
             val edits = all.associate { it.card.key to it.edit }
             val was = keys.associateWith { edits[it] ?: ChannelEdit() }
@@ -225,7 +243,7 @@ internal class Changes(private val at: Where) {
                     set.shift != null -> back(was.mapValues { it.value.shift }) { ChannelChange(shift = it) }
                     else -> null
                 } ?: Good(Unit)
-            }, done) { words(it.count) }
+            }, done, looks = editsOf(keys.toSet())) { words(it.count) }
         }
     }
 
