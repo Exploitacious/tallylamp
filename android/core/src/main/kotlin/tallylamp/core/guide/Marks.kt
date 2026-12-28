@@ -35,6 +35,18 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
         return null
     }
 
+    /** What the ring beside a program says in words; empty when nothing keeps it. One that has lost its hour to another recording is promised nowhere. */
+    fun word(channel: String, start: Long, stop: Long, now: Long): String {
+        val r = recording(channel, start, stop) ?: return ""
+        return when {
+            r.state == "recording" -> "Recording"
+            r.state == "waiting" -> "Waiting to record"
+            r.clash.isNotEmpty() -> "Recording conflict"
+            stop <= now -> "Will be saved" // what is over is fetched from the archive of its channel
+            else -> "Will be recorded"
+        }
+    }
+
     fun reminder(channel: String, start: Long): Reminder? {
         val all = told[channel] ?: return null
         for (r in all) if (r.start == start) return r

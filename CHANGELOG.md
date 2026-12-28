@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the guide said "Will be recorded" about a program that lost its hour to another recording. It says "Recording conflict" now, and "Waiting to record" while a recording waits.
 - Fixed in the TV app: choosing several in the watchlist no longer ticks protected recordings, which it cannot take off, and Back ends the choosing.
 - Fixed in the TV app: Undo of a settings reset (and of a new group order, copied settings and remote buttons) gives back only what that changed, so a choice made after it stays; a refused hide, genre, device or Trakt switch goes back alone.
 - Fixed in the TV app: every time of a recording is on this TV's clock, with the day where it differs, also when the household is in another time zone and over a change to daylight saving time; a repeat says when it comes next. A rule by the clock no longer offers "Never", which made one more recording and left the rule running.
