@@ -144,7 +144,7 @@ private fun TheHistory(page: Page.History) {
                         Modifier.padding(top = space.s8).focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) memory?.go("h/kind") } }.focusGroup()
                             // With large words they are wider than the room beside the picture. The ring lies around the first one, and is not to be cut.
                             .offset(x = (-5).dp).horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 5.dp),
-                        Arrangement.spacedBy(space.s8),
+                        Arrangement.spacedBy(space.s8), Alignment.CenterVertically, // the round one is taller than the others
                     ) {
                         Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
                         Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
