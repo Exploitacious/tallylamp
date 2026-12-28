@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a sentence in passing no longer lies on a reminder or a question that stands in the corner.
 - Fixed in the TV app: what is being recorded says until when on this TV's clock also when the household is in another time zone, and the row and the question to stop it name the same hour, with the time it runs late.
 - In the TV app a recording conflict names itself once, what overlaps a recording is read whole in its row, and the notes about a recording end as sentences do.
 - Fixed in the TV app: turning the minutes of a time or a duration no longer moves the hour with them, so an hour that was set stays as it was set.

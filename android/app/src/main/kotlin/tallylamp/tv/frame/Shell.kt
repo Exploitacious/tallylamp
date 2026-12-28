@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -151,8 +152,9 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     if (hub != null) AsksForLocked(tv, hub)
     LockPad(tv)
-    // Over the full picture the bottom is the banner's. What is said in passing keeps off the pad and off the sheet on top.
-    NoticeHost(tv.notices, top = top == Page.Watching, over = if (tv.locks.asks != null) tv.locks.panel else tv.sheets.all.lastOrNull()?.panel)
+    // Over the full picture the bottom is the banner's. What is said in passing keeps off the pad, off the sheet on top, and off the card in the corner.
+    val asked = if (tv.locks.asks != null) tv.locks.panel else tv.sheets.all.lastOrNull()?.panel
+    NoticeHost(tv.notices, top = top == Page.Watching, over = listOfNotNull(asked, tv.corner.panel).reduceOrNull(::around))
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
 }
@@ -184,3 +186,6 @@ private fun PageOf(page: Page, hub: Hub?) {
         }
     }
 }
+
+/** The smallest that holds both. */
+private fun around(a: Rect, b: Rect) = Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))

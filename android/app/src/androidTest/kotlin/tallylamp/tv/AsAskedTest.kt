@@ -923,6 +923,28 @@ class AsAskedTest {
         expect("\"$what\" stands on one line: ${a?.height()} beside ${b?.height()} pixels", a != null && b != null && a.height() <= b.height())
     }
 
+    /** What is said in passing lies on none of [others]. */
+    private fun b_apart(said: String, vararg others: String) {
+        val notice = Hands.where(said)
+        for (o in others) {
+            val there = Hands.where(o)
+            expect("\"$said\" at $notice is not on \"$o\" at $there", notice != null && there != null && !android.graphics.Rect.intersects(notice, there))
+        }
+    }
+
+    /** Every sentence in passing from now on: one takes the place of the one before, sooner than a busy machine looks. */
+    private fun b_listens(): MutableSet<String> {
+        val heard = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+        kotlin.concurrent.thread(isDaemon = true) {
+            val end = SystemClock.elapsedRealtime() + 90_000
+            while (SystemClock.elapsedRealtime() < end) {
+                Hands.onMain { tv.notices.now?.say }?.let(heard::add)
+                SystemClock.sleep(100)
+            }
+        }
+        return heard
+    }
+
     /** Waits for a sheet or a form to give the ring to what says [what]. */
     private fun b_opens(what: String) = b_wait("\"$what\" has the ring") { what in b_ring }
 
@@ -1499,6 +1521,7 @@ class AsAskedTest {
                 SystemClock.sleep(1500)
                 pic("lead-card")
                 expect("the alert is possible: it comes now", tv.reminders.card != null)
+                b_apart("so you're reminded right away", "Remind at start", "Back dismisses it")
                 if (tv.reminders.card != null) {
                     b_to("Dismiss", KEYCODE_DPAD_RIGHT, 3)
                     pic("lead-on-dismiss")
@@ -1523,6 +1546,7 @@ class AsAskedTest {
                     pic("$tag-remind-selected")
                     ok()
                 }
+                val heard = b_listens()
                 reminds("refused")
                 pic("refused-pending")
                 down()
@@ -1531,9 +1555,7 @@ class AsAskedTest {
                 reminds("accepted")
                 house("the second is taken while the first waits") { phone { reminders() }.map { it.channel } == listOf(b.key) }
                 pic("accepted-while-pending")
-                runCatching { Hands.until("the refusal is said", 60_000) { tv.notices.now?.say == "The door says no" } }
-                    .onFailure { throw AssertionError("the refusal is not said, but: ${Hands.onMain { tv.notices.now?.say }}") }
-                SystemClock.sleep(600)
+                Hands.eventually("the refusal is said, not only $heard", 40_000) { "The door says no." in heard }
                 pic("one-refused")
                 d.refuse = null
                 d.wait = 1500
