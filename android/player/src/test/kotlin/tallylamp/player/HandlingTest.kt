@@ -76,6 +76,13 @@ class HandlingTest {
     }
 
     @Test
+    fun `large rows of captions are one block and never lie on each other`() {
+        val lines = listOf(-1f, null, -2f, 1f)
+        assertEquals("as they are made for, each keeps its place", listOf(listOf(0), listOf(1), listOf(2), listOf(3)), rowBlocks(lines, 100))
+        assertEquals("what is no row, then the foot of the picture in its order, then its head", listOf(listOf(1), listOf(2, 0), listOf(3)), rowBlocks(lines, 150))
+    }
+
+    @Test
     fun `the proportions of a picture are those the library will tell`() {
         val old = Format.Builder().setWidth(720).setHeight(576).setPixelWidthHeightRatio(16f / 15).build()
         assertEquals(Proportions(720, 576, 16f / 15), proportionsOf(old, null))
