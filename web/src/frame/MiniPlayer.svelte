@@ -3,7 +3,7 @@
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { left } from '../lib/format/time';
-  import { IconButton, Progress } from '../lib/ui';
+  import { IconButton, Progress, rem } from '../lib/ui';
   import { router } from '../router';
   import PictureTools from './PictureTools.svelte';
 
@@ -49,8 +49,7 @@
    */
   const clear = (set: HTMLElement) => {
     const root = document.documentElement;
-    const large = parseFloat(getComputedStyle(root).fontSize) > 16;
-    if (look.tv || !large || at.corner[0] !== 'b' || router.match?.name === 'guide') return;
+    if (look.tv || rem() <= 16 || at.corner[0] !== 'b' || router.match?.name === 'guide') return;
     const watch = new ResizeObserver(() => root.style.setProperty('--corner', `${set.offsetHeight}px`));
     watch.observe(set);
     return () => (watch.disconnect(), root.style.removeProperty('--corner'));
