@@ -59,13 +59,36 @@ fun PairingPage() {
     var another by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), Alignment.Center) {
         val house = hub
-        // Whoever pressed "Change server" by mistake finds the code again.
+        // Whoever pressed "Change server" by mistake finds the code again: the same one, which a phone may be typing by now. So it is asked for here, and goes on while another server is looked for.
+        val pairing = house?.let { asksToBeLetIn(it) }
         BackHandler(house != null && another) { another = false }
-        if (house == null || another) FindHouse(asked = another) { address ->
+        if (house == null || pairing == null || another) FindHouse(asked = another) { address ->
             another = false
             tv.belongsTo(address)
-        } else LetIn(house) { another = true }
+        } else LetIn(house, pairing) { another = true }
     }
+}
+
+/** The code this TV is let in by, and what became of the last question about it. */
+private class Pairing {
+    var step by mutableStateOf<PairStep?>(null)
+    var code by mutableStateOf<PairStep.Code?>(null)
+}
+
+@Composable
+private fun asksToBeLetIn(hub: Hub): Pairing {
+    val context = LocalContext.current
+    val standing by hub.standing.collectAsState()
+    val pairing = remember(hub) { Pairing() }
+    LaunchedEffect(hub, standing == Standing.SignedOut) {
+        if (standing != Standing.SignedOut) return@LaunchedEffect
+        hub.client.pairing(nameOf(context)).collect {
+            pairing.step = it
+            if (it is PairStep.Code) pairing.code = it
+            if (it is PairStep.In) hub.came(it.boot)
+        }
+    }
+    return pairing
 }
 
 @Composable
@@ -115,20 +138,11 @@ private fun ownNetwork(context: Context): Pair<InetAddress, Int>? {
 private fun nameOf(context: Context): String = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL
 
 @Composable
-private fun LetIn(hub: Hub, another: () -> Unit) {
-    val context = LocalContext.current
+private fun LetIn(hub: Hub, pairing: Pairing, another: () -> Unit) {
     val standing by hub.standing.collectAsState()
     val away by hub.away.collectAsState()
-    var step by remember(hub) { mutableStateOf<PairStep?>(null) }
-    var code by remember(hub) { mutableStateOf<PairStep.Code?>(null) }
-    LaunchedEffect(hub, standing == Standing.SignedOut) {
-        if (standing != Standing.SignedOut) return@LaunchedEffect
-        hub.client.pairing(nameOf(context)).collect {
-            step = it
-            if (it is PairStep.Code) code = it
-            if (it is PairStep.In) hub.came(it.boot)
-        }
-    }
+    val step = pairing.step
+    val code = pairing.code
     val host = hub.address.host + (if (hub.address.port == 80 || hub.address.port == 443) "" else ":${hub.address.port}") + hub.address.encodedPath.trimEnd('/')
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s24)) {
         when {

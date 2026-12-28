@@ -481,6 +481,38 @@ class GuideOnTvTest {
         Hands.walkTo("Show or hide groups")
         press(KEYCODE_BACK)
         until("with nothing in it the ring is in the groups already") { desk.on == On.GROUPS }
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Edit multiple channels")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("There are no channels here to edit.")
+        until("no mode over nothing, and the ring stays in the groups") { desk.editing == null && desk.on == On.GROUPS }
+    }
+
+    @Test
+    fun whoeverSwitchesEveryGroupOffIsOfferedThemBack() {
+        e.begin()
+        e.guide()
+        until("the groups") { desk.groups.isNotEmpty() }
+        val every = Hands.onMain { e.room.every }
+        Hands.onMain { tv.settings.choose(All.Channels.groupsOff, every.map { it.id }) }
+        Hands.sees("All channel groups are hidden")
+        Hands.focusOn("Show or hide groups")
+        Hands.picture("guide-24-every-group-off")
+        press(KEYCODE_DPAD_LEFT)
+        until("Left opens the menu") { desk.on == On.MENU }
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("Show or hide groups")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Visible groups on this TV")
+        val lineup = every.first { it.id == "mine" } // one with channels, unlike Favorites of somebody who has none
+        Hands.walkTo(lineup.name)
+        press(KEYCODE_DPAD_CENTER)
+        press(KEYCODE_BACK)
+        until("the rows are back, with the ring on one") { desk.on == On.GRID && desk.grid.channel != null && desk.group.id == lineup.id }
+        Hands.onMain { tv.settings.choose(All.Channels.groupsOff, every.map { it.id }) }
+        Hands.focusOn("Show or hide groups")
+        press(KEYCODE_BACK)
+        until("Back leaves the guide") { tv.pages.top != Page.Guide }
     }
 
     @Test

@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
-import tallylamp.core.house.Good
 import tallylamp.core.tune.TunerState
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -110,6 +109,8 @@ fun ClosedPage() {
     var tries by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     val clock = remember(boot?.prefs?.clock24) { tallylamp.core.words.Say(boot?.prefs?.clock24 == true) }
+    // What a try without the server said of it is over once it is heard again.
+    LaunchedEffect(away == null) { if (away == null) wrong = "" }
     // Beside each other, so that a reminder in the corner covers no key of the pad.
     Row(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), Alignment.Center) {
@@ -117,12 +118,10 @@ fun ClosedPage() {
             PinPad(PIN_TO_CONTINUE, { pin ->
                 busy = true
                 tv.scope.launch {
-                    when (val answer = hub.client.unlock(pin, LockDesk.APP)) {
-                        is Good -> hub.greet()
-                        is Failed -> {
-                            wrong = answer.say
-                            tries++
-                        }
+                    val no = hub.toldOfTheStart() ?: hub.client.unlock(pin, LockDesk.APP) as? Failed
+                    if (no == null) hub.greet() else {
+                        wrong = no.say
+                        tries++
                     }
                     busy = false
                 }

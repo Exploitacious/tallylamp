@@ -255,7 +255,7 @@ internal fun typeName(tv: Tv, title: String, was: String, hint: String, onDone: 
         else -> onDone(it.trim(), sending)
     }
     SideSheet(title) {
-        Entry(text, { text = it }, {
+        Entry(text, { text = it; sending.typed() }, {
             text = it
             done(it)
         }, Modifier.padding(vertical = look.space.s4).focusName("name/text", begins = true), hint, Icon.EDIT)

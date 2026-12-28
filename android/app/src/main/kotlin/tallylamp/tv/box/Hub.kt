@@ -3,6 +3,8 @@ package tallylamp.tv.box
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.util.Log
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -315,6 +317,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         return if (!waits()) null else says.withLock { if (waits()) asks() else null }
     }
 
+    /**
+     * The server hears that the app has started before it is given a PIN. It shuts what a PIN had opened when it hears of a start, so a TV that started without it and said so only afterwards took
+     * back the PIN that had just been typed. Null when it has heard.
+     */
+    suspend fun toldOfTheStart(): Failed? = says.withLock { if (begins) asks() else null }
+
     private suspend fun askUntilAnswered() {
         var wait = 1.seconds
         while (true) {
@@ -441,6 +449,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     fun unlocked(l: Locks, what: String) {
         booted.value = booted.value?.copy(locks = l)
         openedAt = BoxClock.now
+        if (what == LockDesk.SETTINGS) settingsOpened++
         locksAre(l)
         if (what != LockDesk.CHANNELS) return
         // The one channel it was for has a row with programs now, and the lists say so for as long as it plays (docs/API.md). Two minutes later that may be over.
@@ -455,6 +464,10 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private var closes: Job? = null
 
     private var openedAt: Long? = null
+
+    /** How often a PIN has opened the settings, for what a page could not read while they were shut: it asks again, whichever line the pad came for. */
+    var settingsOpened by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
 
     /**
      * What the house answers now may name what is on a locked channel, because somebody gave a PIN: for as long as that is good, or for the one channel it was for, which the house keeps open for two minutes. None of it is

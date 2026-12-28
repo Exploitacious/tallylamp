@@ -146,7 +146,9 @@ class GuideViewport(private val wall: WallClock) {
         val share = ((cursor.moment - targetLeft).toDouble() / span).coerceIn(0.0, 1.0)
         span = next
         cursor.span = next
-        targetLeft = wall.floorHalf(cursor.moment - (share * next).toLong())
+        // On now the view is that of now at any width. Kept by its share it lost half an hour at every look at the groups, which stand beside fewer hours.
+        if (cursor.onNow) nowLeft = hoursOfNow(cursor.moment)
+        targetLeft = if (cursor.onNow) nowLeft else wall.floorHalf(cursor.moment - (share * next).toLong())
         left = targetLeft.toDouble()
     }
 

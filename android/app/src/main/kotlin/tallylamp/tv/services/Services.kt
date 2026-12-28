@@ -66,7 +66,7 @@ internal fun serviceLines(desk: Desk): List<Line> {
     var trakt by remember { mutableStateOf<Trakt?>(null) }
     var all by remember { mutableStateOf<Services?>(null) }
     var locked by remember { mutableStateOf(false) }
-    LaunchedEffect(hub, desk.tv.sheets.any) {
+    LaunchedEffect(hub, desk.tv.sheets.any, hub.settingsOpened) {
         while (true) { // a sheet over the page may have changed any of it, and so may somebody who sets it up on a phone and looks here whether it holds
             (hub.client.trakt() as? Good)?.let { trakt = it.value }
             when (val a = hub.client.services()) {

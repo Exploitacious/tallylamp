@@ -182,6 +182,7 @@ internal fun Where.press(c: ChannelRow, p: Program, d: ProgramDetail? = null) {
 
 /** One line about a group, which only the guide and the lists over the picture have. */
 private const val SORT_CHANNELS = "Sort channels"
+internal const val SHOW_GROUPS = "Show or hide groups"
 
 private class Doing(val id: String, val label: String, val icon: Icon, val note: String = "", val does: () -> Unit)
 
@@ -216,7 +217,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
     add(Doing("by", "Group order", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
     add(Doing("new-list", "New group", Icon.PLUS) { at.sheet("new-group") { NewGroupSheet(at, emptyList()) } })
-    add(Doing("groups", "Show or hide groups", Icon.CHECK) { at.sheet("groups") { GroupsSheet(at) } })
+    add(Doing("groups", SHOW_GROUPS, Icon.CHECK) { at.sheet("groups") { GroupsSheet(at) } })
     if (open && g.id != "fav" && g.id != "hidden") add(Doing("tick", "Edit favorites", Icon.STAR) { at.closing { at.inGuide { tickFavorites() } } })
     if (open && g.id != "fav" && g.id != "hidden" && g.id != RECENT && !own) add(Doing("shown", "Show or hide channels", Icon.CHECK) { at.closing { at.inGuide { tickShown() } } })
     if (open && g.id != "hidden") add(Doing("into", "Add channels to a list", Icon.PLUS) { at.sheet("into") { IntoListSheet(at) } })

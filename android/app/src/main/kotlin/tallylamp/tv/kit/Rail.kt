@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.wire.Profile
@@ -64,7 +65,7 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     val two = small + small
     val rows = places.size + if (person != null) 1 else 0
     val under = listOf(holds != null, lampSays.isNotEmpty() || lamp != LampState.UNKNOWN).count { it }
-    val row = minOf(space.controlHeight, (LocalConfiguration.current.screenHeightDp.dp - space.gutterY * 2 - space.s4 * (rows + under) - two * under) / rows)
+    val row = minOf(space.controlHeight, (LocalConfiguration.current.screenHeightDp.dp - space.gutterY * 2 - space.s4 * (rows + under) - (two + space.s4 * 2) * under) / rows)
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
     Column(
         modifier.fillMaxHeight().width(wide).clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
@@ -93,12 +94,14 @@ private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String
     val tones = look.tones
     Pressable(onPress, Modifier.fillMaxWidth().focusName("rail/$id", begins = here).then(if (entry != null) Modifier.focusRequester(entry) else Modifier), ring = false, says = name) { focused ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = high).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
+            // Two lines of words would fill their row to its edges: they have a little air above and below.
+            Modifier.fillMaxWidth().heightIn(min = high).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)).padding(vertical = if (lines > 1) look.space.s4 else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (focused) tones.onFocus else if (here) tones.ink1 else tones.ink2
             Box(Modifier.width(44.dp), Alignment.Center) { mark(ink) }
-            if (open) Words(name, style = if (lines > 1) look.type.small else look.type.label, color = ink, lines = lines)
+            // A sentence of ours breaks into two lines of about one length, so that no word stands alone. The server's, under the lamp, breaks where it did: a device keeps its name on one line.
+            if (open) Words(name, style = if (lines == 1) look.type.label else if (id == "lamp") look.type.small else look.type.small.copy(lineBreak = LineBreak.Heading), color = ink, lines = lines)
         }
     }
 }

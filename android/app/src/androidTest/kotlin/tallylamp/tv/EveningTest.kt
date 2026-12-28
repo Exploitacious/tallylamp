@@ -70,13 +70,17 @@ class EveningTest {
         }
         seen("Pair this TV")
         Hands.shot("02-code")
-        // OK by mistake leads to another address, and Back to a code again.
+        // OK by mistake leads to another address, and Back to the same code, which somebody may be typing on a phone already.
+        fun code() = Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))
+        Hands.eventually("a code") { code() != null }
+        val first = code()
         Hands.focusOn("Change server")
         Hands.press(KEYCODE_DPAD_CENTER)
         seen("Connect to your Tallylamp server")
         Hands.press(KEYCODE_BACK)
         seen("Pair this TV")
-        val shown = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
+        val shown = checkNotNull(code()) { "no code in ${Hands.words}" }
+        assertEquals("the code from before", first, shown)
         runBlocking { assertTrue(phone.approve(shown.replace(" ", ""), first = true) is Good) }
 
         // ---- who is watching: Ada has a PIN ----

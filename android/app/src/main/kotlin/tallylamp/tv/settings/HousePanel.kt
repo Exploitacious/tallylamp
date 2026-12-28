@@ -73,14 +73,14 @@ internal fun house(desk: Desk): List<Line> {
             }
         }
     }
-    val screens by produceState<HouseSays<List<Screen>>?>(null, again) {
+    val screens by produceState<HouseSays<List<Screen>>?>(null, again, hub.settingsOpened) {
         suspend fun asks() {
             value = hub.client.screens()
         }
         asks()
         hub.changed.collect { if (it in setOf("screens", "all")) asks() }
     }
-    val guides by produceState<HouseSays<Guides>?>(null, again) { value = hub.client.guides() }
+    val guides by produceState<HouseSays<Guides>?>(null, again, hub.settingsOpened) { value = hub.client.guides() }
     val c = boot?.catalog
     val services = tallylamp.tv.services.serviceLines(desk)
     fun phone(title: String, page: String) = { tv.sheets.show("phone") { OnPhone(title, page) } }

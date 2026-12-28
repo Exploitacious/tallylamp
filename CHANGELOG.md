@@ -6,6 +6,25 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 - In the TV app a movie's page no longer says that it plays without a stream when the saved copy is another version than the one that would play.
 - Fixed in the TV app: what somebody takes away ("Not for me", Remove from Continue watching) is told to your server in their name also when the profile is switched before its Undo has passed. It went to the profile that came next.
+- Fixed in the TV app: digits typed into a PIN pad are no longer wiped when the message about your server goes away.
+- Fixed in the TV app: a TV that starts while your server cannot be reached lets you in at the first try of the PIN once the server is back; before, the accepted PIN was taken back at once and nothing happened.
+- Fixed in the TV app: the PIN page that shows before the app opens no longer says that your server cannot be reached after it is back.
+- Fixed in the TV app: after the PIN for a change under "Remember PIN for", the ring is back on that row, not at the top of the page.
+- Fixed in the TV app: a very narrow program in the guide ends with a whole letter, not with half of one.
+- Fixed in the TV app: editing the channels of an empty group says that there are none, instead of opening a page with nothing to select.
+- Fixed in the TV app: Back from "Change server" shows the same pairing code as before, not a new one that no phone has.
+- Fixed in the TV app: the two-line rows at the foot of the side menu have room around their words, and break so that no word is left alone on the second line.
+- In the TV app a movie with one version offers "Version details" under More, and no longer "Versions, choose which one plays".
+- Fixed in the TV app: a PIN typed for one locked line under Settings, Household now loads all of them, not only the one that was pressed.
+- Fixed in the TV app: what a form says about a name or a number, such as "That is the current name", goes away once something else is typed.
+- Fixed in the TV app: a screen reader now reads what has been typed into a line, not only "Press OK to type".
+- Fixed in the TV app: a screen reader now says whether a switch is on or off.
+- In the TV app a menu that has scrolled shows a line under its title, and every "Try again" has the same sign.
+- Fixed in the TV app: hiding the channel group you are looking at shows the next one, instead of the hidden group's name over no channels.
+- Fixed in the TV app: with every channel group switched off, the guide says so and offers "Show or hide groups", instead of standing there with nothing selected.
+- Fixed in the TV app: the menu at the side no longer leaves the channel groups' numbers sticking out beside it.
+- Fixed in the TV app: a look at the channel groups no longer leaves the guide half an hour earlier than it was.
+- Fixed in the TV app: choosing the time under "Remember PIN for" that is already set no longer asks for a PIN.
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
 - In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
 - Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.

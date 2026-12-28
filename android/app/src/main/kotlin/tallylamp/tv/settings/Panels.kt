@@ -130,7 +130,7 @@ internal fun rememberHouse(): HouseSettings {
     val hub = LocalHub.current
     val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
     val known by edits.state.collectAsState()
-    LaunchedEffect(edits) { followHousehold(hub.changed) { edits.asks() } }
+    LaunchedEffect(edits, hub.settingsOpened) { followHousehold(hub.changed) { edits.asks() } }
     return HouseSettings(known, tv, edits) { hub.client.past { hub.client.houseSettings() } }
 }
 
@@ -291,7 +291,7 @@ private fun CopyFrom() {
 @Composable
 internal fun Unavailable(why: String, close: (() -> Unit)? = null, begins: Boolean = true, again: () -> Unit) {
     Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
-    ListRow("Try again", again, Modifier.focusName("again", begins))
+    ListRow("Try again", again, Modifier.focusName("again", begins), icon = Icon.REFRESH)
     if (close != null) ListRow("Close", close, Modifier.focusName("close"))
 }
 

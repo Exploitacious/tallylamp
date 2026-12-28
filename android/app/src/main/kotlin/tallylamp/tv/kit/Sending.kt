@@ -30,6 +30,11 @@ class Sending(private val tv: Tv) {
 
     internal var stands = true
 
+    /** What was said was said of what stood there: once somebody types something else it says nothing about it. */
+    fun typed() {
+        no = ""
+    }
+
     fun <T> send(what: suspend () -> Answer<T>, yes: (T) -> Unit) {
         if (busy) return
         busy = true

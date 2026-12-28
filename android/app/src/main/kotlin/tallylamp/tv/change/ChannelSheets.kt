@@ -102,6 +102,7 @@ internal fun NameEntry(
     LaunchedEffect(listens) {
         if (!listens) ear?.stop() else ear?.listen({ no = "Say the name" }, {}, { words, last ->
             name = words.replaceFirstChar { it.uppercase() }
+            sending.typed()
             if (last) {
                 listens = false
                 no = ""
@@ -112,7 +113,7 @@ internal fun NameEntry(
         })
     }
     SideSheet(title, if (before.isNotEmpty()) "Current name: $before" else "") {
-        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(vertical = look.space.s4), hint = "Press OK to type", icon = Icon.EDIT, opens = opens)
+        Entry(name, { name = it; sending.typed() }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(vertical = look.space.s4), hint = "Press OK to type", icon = Icon.EDIT, opens = opens)
         if (no.isNotEmpty()) Words(no, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         if (came.isNotEmpty()) ListRow(ORIGINAL, { onDone("") }, Modifier.focusName("came"), came, icon = Icon.RESTART)
         ListRow("Save", { done(name) }, Modifier.focusName("save"), if (name.isBlank() || name.trim() == before) "" else name.trim(), icon = Icon.CHECK)
@@ -144,8 +145,12 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
         delay(150) // more digits may come
         value = at.room.hub.client.numbers("$n").orNull()?.firstOrNull { it.number == n && it.key != c.key }
     }
+    fun rub() {
+        sending.typed()
+        typed = typed.dropLast(1)
+    }
     fun digit(it: Char) {
-        sending.no = ""
+        sending.typed()
         if (typed.length < 5) typed = (typed + it).trimStart('0')
     }
     // Whoever types with the remote has only OK left to press.
@@ -166,7 +171,7 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
                 android.view.KeyEvent.KEYCODE_DEL -> '<'
                 else -> return@onPreviewKeyEvent false
             }
-            if (e.type == KeyEventType.KeyDown) if (it == '<') typed = typed.dropLast(1) else if (e.nativeKeyEvent.repeatCount == 0) {
+            if (e.type == KeyEventType.KeyDown) if (it == '<') rub() else if (e.nativeKeyEvent.repeatCount == 0) {
                 digit(it)
                 byKeys = true
             }
@@ -180,7 +185,7 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
             )
             for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 for (k in line) Pressable(
-                    { when (k) { '<' -> typed = typed.dropLast(1); '>' -> save(); else -> digit(k) } }, Modifier.focusName("digit/$k", begins = k == '1'),
+                    { when (k) { '<' -> rub(); '>' -> save(); else -> digit(k) } }, Modifier.focusName("digit/$k", begins = k == '1'),
                     says = when (k) { '<' -> "Delete digit"; '>' -> "Save"; else -> "$k" }, align = Alignment.Center,
                 ) { focused ->
                     Box(Modifier.size(72.dp, 38.dp).background(if (k == '>' && n > 0) look.tones.focus else if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(look.space.control)), Alignment.Center) {

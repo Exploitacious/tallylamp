@@ -99,7 +99,7 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
     val move = look.move
     val comes = remember { Animatable(if (move.still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
-    val grouped = desk.on == On.GROUPS || desk.on == On.MENU
+    val grouped = (desk.on == On.GROUPS || desk.on == On.MENU) && !desk.bare
     // The groups come in at the left of the channels and move them out of the way. The menu of the app lies over the groups.
     val before = space.gutterX - 8.dp
     val left = if (grouped) before + GROUPS_WIDE else 0.dp
@@ -110,11 +110,11 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
             // It begins at the very edge of the screen and keeps what is in it inside of what a television shows.
             Box(Modifier.offset(left).fillMaxHeight().width(LIST_WIDE + space.gutterX - 24.dp).background(if (small) look.tones.glass1 else look.tones.over).padding(start = if (grouped) 0.dp else space.gutterX - 24.dp, top = space.gutterY - 8.dp, bottom = space.gutterY - 8.dp)) {
                 Box(
-                    Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> with(painter) { paint(desk, millis, still) } },
+                    Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> !desk.bare && with(painter) { paint(desk, millis, still) } },
                 )
                 Nothing(desk, Modifier.align(Alignment.Center).padding(horizontal = space.s24))
             }
-            if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp))
+            if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp).underTheMenu(desk))
             ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))
             // Under the smaller picture, where there is room for all of it; the programs of a channel and the groups take that place when they are there.
             if (small && plot && !grouped && desk.on != On.PROGRAMS && !settings[All.Banner.listPrograms]) {
