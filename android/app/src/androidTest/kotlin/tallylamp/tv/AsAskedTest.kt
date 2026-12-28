@@ -3313,7 +3313,13 @@ class AsAskedTest {
         item = if (allowed) "25u-2" else "25u-1"
         File(shots, "notes-$item.txt").delete()
         e.begin()
-        sees("Update available", 60_000)
+        settings(Group.THIS_TV, "TV app version")
+        find("TV app version")
+        holds("the server's newer app is known", 60_000) { tv.updates.state.value !is tallylamp.tv.box.Updates.State.None }
+        SystemClock.sleep(900)
+        pic("version-row-offered")
+        ok()
+        sees("Update available")
         SystemClock.sleep(900)
         pic("update-offered")
         goTo("Later", KEYCODE_DPAD_RIGHT, 4)
@@ -3321,7 +3327,7 @@ class AsAskedTest {
         ok()
         SystemClock.sleep(1200)
         pic("later-chosen")
-        expect("the offer is gone", "Update available" !in Hands.words)
+        expect("the sheet is closed and the ring is on the row: ${Hands.ringOn}", "Update available" !in Hands.words && "TV app version" in Hands.ringOn)
         reopen()
         settings(Group.THIS_TV, "TV app version")
         find("TV app version")
