@@ -15,6 +15,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: with large text, a long value under a setting's name starts where the name does, also on its second line.
 - Fixed in the TV app: while a reminder or a question stands in the corner, a sentence in passing shows at the top, not on the line you have selected.
 - In the TV app, "Record even if someone is watching" and "Allow auto-delete" no longer show a closed lock.
+- The list of what can play beside something else calls what is already coming in "Streaming now", not "Playing on other devices": nobody else may be watching it.
 - Fixed in the TV app: with large captions, two captions that stand side by side are no longer put under one another.
 - In the TV app one title removed with "Select multiple" is named, and "Reset this setting" says what it clears in plain words.
 - Fixed in the TV app: Home no longer goes back to how it was when the app started, for example when you turn on private watching.

@@ -578,6 +578,9 @@ func TestWhatCanStandBeside(t *testing.T) {
 		if want := []string{"on c:us:espn", "reel c:us:cnn", "films m:heat-1995"}; !slices.Equal(have, want) {
 			t.Errorf("offered %v, want %v", have, want)
 		}
+		if len(b.Rows) > 0 && b.Rows[0].Title != "Streaming now" { // it need not be another device's
+			t.Errorf("what comes in is headed %q", b.Rows[0].Title)
+		}
 		_ = theirs
 		a := h.play(sam, rec, with(first))
 		c := h.play(sam, rec, with(first))

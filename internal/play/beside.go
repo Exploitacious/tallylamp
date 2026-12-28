@@ -306,7 +306,8 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 			cards = append(cards, card(it, t))
 		}
 	}
-	add("on", "Playing on other devices", "wide", cards)
+	// Not "on other devices": what comes in may be for a recording, or what this device left a moment ago.
+	add("on", "Streaming now", "wide", cards)
 	out.Free = !brings && p.quiet()
 
 	// The hours of channels that are on the disk.
