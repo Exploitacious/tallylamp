@@ -139,8 +139,10 @@
   }
 
   // ---- what it would do ----
+  /** The time in the field, by this person's clock: the browser writes its field by its own language. */
+  const chosen = $derived(at ? clockTime(timeToday(at), h24) : '');
   /** What the recordings are called when nobody says. */
-  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Optional');
+  const usual = $derived(channel && at ? `${channel.title} at ${chosen}` : 'Optional');
   const rule = $derived<SeriesRule | undefined>(
     channel && (clocked ? at : title.trim())
       ? {
@@ -295,7 +297,9 @@
             label="Start time"
             type="time"
             bind:value={at}
-            hint={at && at < '05:00' ? `Times before ${fiveAM} count toward the previous day.` : undefined}
+            hint={at
+              ? `Starts at ${chosen}.${at < '05:00' ? ` Times before ${fiveAM} count toward the previous day.` : ''}`
+              : undefined}
           />
           <Select label="Duration" bind:value={minutes} options={lengths(minutes)} />
         {:else}
@@ -304,7 +308,9 @@
             type="time"
             bind:value={at}
             clear
-            hint={at ? 'Includes airings up to 1 hour earlier or 90 minutes later.' : 'Leave empty for any time.'}
+            hint={at
+              ? `Includes airings up to 1 hour before or 90 minutes after ${chosen}.`
+              : 'Leave empty for any time.'}
           />
         {/if}
         <Select label="Keep episodes" bind:value={keep} options={keepChoices(keep)} />
