@@ -46,13 +46,16 @@ describe('the client', () => {
     });
     await expect(later.addList('Mine', [])).rejects.toMatchObject({ status: 0, code: 'unreachable' });
     expect(post).toHaveBeenCalledTimes(1);
-    // Saying twice that something is a favorite, or what this one screen plays, is saying it once.
-    await expect(api.setFavorite('c:us:x', true)).rejects.toMatchObject({ code: 'unreachable' });
+    // Saying twice which feed comes first, or what this one screen plays, is saying it once.
+    await expect(later.setFirst('c:us:x', 'live:1')).rejects.toMatchObject({ code: 'unreachable' });
     expect(post).toHaveBeenCalledTimes(3);
     await expect(api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' })).rejects.toMatchObject({
       code: 'unreachable',
     });
     expect(post).toHaveBeenCalledTimes(5);
+    // A favorite is sent once: sent again, the server would answer that this press added nothing.
+    await expect(api.setFavorite('c:us:x')).rejects.toMatchObject({ code: 'unreachable' });
+    expect(post).toHaveBeenCalledTimes(6);
   });
   it('gives up at the deadline and says so', async () => {
     vi.useFakeTimers();
@@ -85,8 +88,8 @@ describe('the client', () => {
     const spy = serve(() => new Response(null, { status: 204 }));
     await later.setSeen('s:show-2022/2/4', true);
     expect(spy.mock.calls[0]![0]).toMatch(/api\/seen\/s%3Ashow-2022\/2\/4\?undo=1$/);
-    await later.setHidden('group:US | USA?', false);
-    expect(spy.mock.calls[1]![0]).toMatch(/hidden\/group%3AUS%20%7C%20USA%3F$/);
+    await api.forgetReminder('group:US | USA?');
+    expect(spy.mock.calls[1]![0]).toMatch(/reminders\/group%3AUS%20%7C%20USA%3F$/);
     expect(spy.mock.calls[1]![1].method).toBe('DELETE');
   });
   it('asks for a picture no smaller than it is shown', () => {

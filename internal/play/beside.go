@@ -262,7 +262,7 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 		return it
 	}
 	card := func(it *item, t api.Target) api.Card {
-		c := p.card(who.Profile, it)
+		c := p.marked(who.Profile, it)
 		c.Play = &t
 		return c
 	}

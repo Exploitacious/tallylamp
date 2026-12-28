@@ -1190,8 +1190,8 @@ export function apply(r: Room, text: string): void {
 
 /** What a press may write over, as it is now; calling it puts that back. */
 function snapshot(r: Room): () => void {
-  const sets = [r.seen, r.watchlist, r.programs, r.follows].map((s) => [s, [...s]] as const);
-  const maps = [r.taste, r.progress].map((m) => [m as Map<string, unknown>, [...m]] as const);
+  const sets = [r.seen, r.watchlist, r.programs, r.follows, r.hidden].map((s) => [s, [...s]] as const);
+  const maps = [r.taste, r.progress, r.reminders].map((m) => [m as Map<string, unknown>, [...m]] as const);
   const favorites = [...r.favorites];
   return () => {
     for (const [set, had] of sets) {
@@ -1203,7 +1203,8 @@ function snapshot(r: Room): () => void {
       for (const [k, v] of had) map.set(k, v);
     }
     r.favorites = favorites;
-    for (const what of ['seen', 'progress', 'favorites', 'watchlist', 'follows', 'taste']) r.send('changed', { what });
+    for (const what of ['seen', 'progress', 'favorites', 'watchlist', 'follows', 'taste', 'hidden', 'reminders'])
+      r.send('changed', { what });
   };
 }
 

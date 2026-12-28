@@ -234,15 +234,14 @@ export const api = {
   search: (q: string, all = false, o?: CallOptions) => get<T.Results>('search', { q, all }, o),
   library: (o?: CallOptions) => get<T.Library>('library', undefined, o),
 
-  setFavorite: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
-  setWatchlist: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`watchlist/${key(k)}`, undefined, o) : del<void>(`watchlist/${key(k)}`, o),
-  // With a way back: the answer names what `undo` takes back, so that it returns to where it was.
+  // With a way back: the answer names what `undo` takes back, so that it returns to how it was. Empty when the press
+  // changed nothing. What puts something there is never sent twice: the second would take its own doing for what was there.
+  setFavorite: (k: string) => put<T.Undoable>(`favorites/${key(k)}?undo=1`, undefined, { twice: false }),
+  setWatchlist: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   unfavorite: (k: string) => del<T.Undoable>(`favorites/${key(k)}?undo=1`),
   unlist: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
   undo: (press: string) => post<void>(`undo/${id(press)}`),
-  remind: (k: string, r: Reminder, o?: CallOptions) => put<void>(`reminders/${key(k)}`, r, o),
+  remind: (k: string, r: Reminder) => put<T.Undoable>(`reminders/${key(k)}?undo=1`, r, { twice: false }),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
   lists: (o?: CallOptions) => get<T.Scope[]>('lists', undefined, o),
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),

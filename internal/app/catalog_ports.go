@@ -159,6 +159,11 @@ func (p Playable) Card(profile, key string) (api.Card, bool) {
 	return p.c.Browse.Card(ctx, p.viewer(ctx, profile), key)
 }
 
+// Mark puts this viewer's marks and places on cards that came without them.
+func (p Playable) Mark(ctx context.Context, who model.Viewer, cards []*api.Card) error {
+	return p.c.Browse.Mark(ctx, who, cards)
+}
+
 // InHouse lists what a profile can play without the line.
 func (p Playable) InHouse(profile string, limit int) []api.Card {
 	ctx, cancel := context.WithTimeout(context.Background(), readsLimit)

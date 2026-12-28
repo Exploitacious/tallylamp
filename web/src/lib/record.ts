@@ -1,7 +1,7 @@
 import { openSeries } from '../series/open';
 import { api, data, invalidate, marks, notices, session, type Card, type Recording } from './api';
 import { later } from './api/later';
-import { inTurn, takeBack } from './api/turns';
+import { inTurn, queue, takeBack, tell } from './api/turns';
 import { clock } from './clock.svelte';
 
 /**
@@ -13,9 +13,11 @@ const STALE = ['recordings', 'series', 'library', 'program', 'events'];
 /**
  * What came of asking for a recording, in the server's words: it alone knows whether something else has that hour, or the
  * provider connection. `undo` is offered to an adult (only one may delete a recording), and only for what this press made.
+ * `about` is what was pressed: canceled or deleted later, the sentence goes.
  */
-export function toldRecording(r: Recording, undo?: () => void): void {
+export function toldRecording(r: Recording, undo?: () => void, about = recordKey(r.channel, r.start)): void {
   notices.say(r.say ?? 'Added to your recordings.', {
+    about: [about, `recording/${r.id}`],
     kind: r.warn ? 'warn' : 'good',
     // A conflict is three sentences.
     stay: r.warn ? 12_000 : undefined,
@@ -54,16 +56,19 @@ export async function recordProgram(c: Card): Promise<void> {
   const start = c.starts ?? c.on?.start ?? 0;
   try {
     const stop = c.on?.start === start ? c.on.stop : (await api.program(c.key, start)).program.e;
-    const rec = await inTurn(recordKey(c.key, start), () =>
+    const about = recordKey(c.key, start);
+    const turn = queue(about, () =>
       later.record({ channel: c.key, start, stop, title: c.title, fromReel: start <= clock.now() }),
     );
+    const rec = await turn.done;
     invalidate(...STALE);
-    toldRecording(rec, () => void unrecord(rec));
+    // Canceled while it was on its way: that press speaks.
+    if (turn.latest()) toldRecording(rec, () => void unrecord(rec, about), about);
   } catch (err) {
     notices.fail(err);
   }
 }
-async function unrecord(r: Recording, about = recordKey(r.channel, r.start)): Promise<void> {
+async function unrecord(r: Recording, about: string): Promise<void> {
   try {
     await inTurn(about, () => later.removeRecording(r.id));
     invalidate(...STALE);
@@ -76,7 +81,8 @@ async function unrecord(r: Recording, about = recordKey(r.channel, r.start)): Pr
 export async function recordEvent(e: { key: string; title: string; begins: number; ends?: number }): Promise<void> {
   const start = e.begins || clock.now();
   try {
-    const rec = await inTurn(gameKey(e.key), () =>
+    const about = gameKey(e.key);
+    const turn = queue(about, () =>
       later.record({
         channel: e.key,
         start,
@@ -88,8 +94,9 @@ export async function recordEvent(e: { key: string; title: string; begins: numbe
         event: e.key,
       }),
     );
+    const rec = await turn.done;
     invalidate(...STALE);
-    toldRecording(rec, () => void unrecord(rec, gameKey(e.key)));
+    if (turn.latest()) toldRecording(rec, () => void unrecord(rec, about), about);
   } catch (err) {
     notices.fail(err);
   }
@@ -113,18 +120,15 @@ export async function saveProgram(
   const key = programKey(channel, start);
   const changed = () => void data.library().refresh();
   let press = '';
-  const send = async () => (save ? await later.saveProgram(key) : (await later.removeProgram(key)).undo);
+  const send = async () => (await (save ? later.saveProgram(key) : later.removeProgram(key))).undo;
   const ok = await marks.set('listed', key, save, send, LISTED, (id) => (press = id as string));
   if (ok !== false) changed();
   if (!ok) return ok;
-  // Undo of a removal gives it back with the date it had, also one that could not be saved anew.
+  // Undo takes back this press alone: a removal comes back with the date it had, also one that could not be saved anew.
   const back = async () => {
-    if (save) await saveProgram(channel, start, title, false);
-    else if (await takeBack(press, [{ mark: 'listed', key, back: true }], LISTED)) changed();
+    if (await takeBack(press, [{ mark: 'listed', key, back: !save }], LISTED)) changed();
   };
-  notices.say(save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`, {
-    kind: save ? 'good' : 'info',
-    action: { label: 'Undo', run: () => void back() },
-  });
+  const words = save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`;
+  tell(words, press ? () => void back() : undefined, [`listed/${key}`], save ? 'good' : undefined);
   return true;
 }

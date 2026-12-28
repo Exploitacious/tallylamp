@@ -5,7 +5,7 @@ import { later } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
-import { remove, takeBack, written } from './turns';
+import { remove, said, takeBack, tell, written } from './turns';
 import type * as T from './types';
 
 /**
@@ -15,11 +15,14 @@ import type * as T from './types';
  */
 
 /** Out of every list. Search still finds it. */
-export function setHidden(key: string, on: boolean, name?: string): void {
+export function setHidden(key: string, name?: string): void {
+  let press = '';
+  const send = async () => (await later.hide(key)).undo;
+  const stale = STALE['hidden']!;
   void marks
-    .set('hidden', key, on, () => later.setHidden(key, on), ['guide', 'home', 'scopes', 'library'])
+    .set('hidden', key, true, send, stale, (id) => (press = id as string))
     .then((ok) => {
-      if (ok && on && name) marks.undo(`${name} is hidden. Search still finds it.`, () => setHidden(key, false));
+      if (ok && name) said(`${name} is hidden. Search still finds it.`, 'hidden', key, false, press, stale);
     });
 }
 /**
@@ -34,7 +37,8 @@ export function setSeen(key: string, on: boolean, name?: string): void {
     .then((ok) => {
       if (!ok || !name) return;
       const say = on ? `${name} is marked as watched.` : `${name} is marked as not watched.`;
-      marks.undo(say, () => void takeBack(press, [{ mark: 'seen', key }], STALE['seen']!));
+      const back = () => void takeBack(press, [{ mark: 'seen', key }], STALE['seen']!);
+      tell(say, back, [`seen/${key}`]);
     });
 }
 /** Many episodes at once, in one press: Undo gives all of them back as they were. */
@@ -45,7 +49,8 @@ export async function setSeenAll(keys: string[], on: boolean, say?: string): Pro
   const ok = await marks.set('seen', keys, on, send, STALE['seen']!, (id) => (press = id as string));
   if (!ok || !say) return;
   const marked = keys.map((key) => ({ mark: 'seen' as const, key }));
-  marks.undo(say, () => void takeBack(press, marked, STALE['seen']!));
+  const about = keys.map((k) => `seen/${k}`);
+  tell(say, () => void takeBack(press, marked, STALE['seen']!), about);
 }
 export function setFollow(team: string, on: boolean, name?: string): void {
   let press = '';
@@ -54,10 +59,11 @@ export function setFollow(team: string, on: boolean, name?: string): void {
     .set('followed', team, on, send, STALE['follows']!, (id) => (press = id as string))
     .then((ok) => {
       if (!ok || !name) return;
-      if (on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
+      const about = [`followed/${team}`];
+      if (on) tell(`You'll see ${name} first in Events.`, undefined, about, 'good');
       else {
         const back = () => void takeBack(press, [{ mark: 'followed', key: team, back: true }], STALE['follows']!);
-        marks.undo(`You're not following ${name} anymore.`, back);
+        tell(`You're not following ${name} anymore.`, back, about);
       }
     });
 }

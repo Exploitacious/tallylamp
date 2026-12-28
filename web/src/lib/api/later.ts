@@ -45,7 +45,7 @@ export const later = {
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
   history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
   // My list's programs, by channel@start, and a whole kind of the list at once.
-  saveProgram: (k: string) => put<void>(`watchlist/${key(k)}`),
+  saveProgram: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
   emptyList: (kind: ListKind) => inTurn('listed', () => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`)),
   restoreList: (kind: ListKind) => inTurn('listed', () => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`)),
@@ -184,8 +184,7 @@ export const later = {
   setFollow: (team: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   unfollow: (team: string) => del<T.Undoable>(`follows/${key(team)}?undo=1`),
-  setHidden: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
+  hide: (k: string) => put<T.Undoable>(`hidden/${key(k)}?undo=1`, undefined, { twice: false }),
   removeList: (list: string, o?: CallOptions) => inTurn(`list/${list}`, () => del<void>(`lists/${id(list)}`, o)),
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
   saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>

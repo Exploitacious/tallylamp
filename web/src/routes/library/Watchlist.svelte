@@ -2,13 +2,12 @@
   import { cardMenu } from '../../lib/menus';
   import { data, invalidate, marks, notices, type Card } from '../../lib/api';
   import { later, type ListKind } from '../../lib/api/later';
-  import { inTurn } from '../../lib/api/turns';
   import type { SavedProgram } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
   import { dayName } from '../../lib/format/time';
   import { onAt } from './onat';
   import { many } from '../../lib/format/words';
-  import { saveProgram } from '../../lib/record';
+  import { programKey, saveProgram } from '../../lib/record';
   import { session } from '../../lib/api';
   import { Button, IconButton, menu, RowCard, type MenuItems } from '../../lib/ui';
   import Posters from './Posters.svelte';
@@ -18,13 +17,9 @@
 
   const now = $derived(clock.minute);
   const h24 = $derived(session.prefs.clock24);
-  /** Taken off here, until the next answer says the same. */
-  let off = $state<string[]>([]);
-  $effect(() => {
-    void programs;
-    off = [];
-  });
-  const shown = $derived(programs.filter((p) => !off.includes(p.key)));
+  const listKey = (p: SavedProgram) => programKey(p.channel, p.start);
+  /** Also what was just taken off or put back here. */
+  const shown = $derived(programs.filter((p) => marks.listed({ key: listKey(p), listed: true })));
   const listed = $derived(cards.filter((c) => marks.listed({ key: c.key, listed: true })));
   const films = $derived(listed.filter((c) => c.kind === 'film').length);
   const shows = $derived(listed.filter((c) => c.kind === 'show').length);
@@ -45,19 +40,10 @@
   };
 
   async function take(p: SavedProgram): Promise<void> {
-    off = [...off, p.key];
     const name = p.card.lock === 'shut' ? `Something on ${p.card.sub}` : p.card.title;
     // One that nothing can play any more can't be saved again, so it gets no Undo.
-    if (p.state === 'gone') {
-      try {
-        await inTurn(`listed/${p.key}`, () => later.removeProgram(p.key));
-        invalidate('library');
-        void data.library().refresh();
-      } catch (err) {
-        off = off.filter((k) => k !== p.key); // it is still on the list
-        notices.fail(err);
-      }
-    } else if ((await saveProgram(p.channel, p.start, name, false)) === false) off = off.filter((k) => k !== p.key);
+    if (p.state === 'gone') await marks.set('listed', listKey(p), false, () => later.removeProgram(p.key), ['library']);
+    else await saveProgram(p.channel, p.start, name, false);
   }
 
   const items = (p: SavedProgram): MenuItems => [
@@ -77,6 +63,7 @@
       again();
       if (!count) return void notices.say('There was nothing to remove.');
       notices.say(`Removed ${what} from your watchlist.`, {
+        about: ['listed'],
         action: {
           label: 'Undo',
           run: () =>

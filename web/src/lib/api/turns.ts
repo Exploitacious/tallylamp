@@ -1,6 +1,6 @@
 import { invalidate } from './cache.svelte';
 import { api, ApiError, page } from './client';
-import { marks, notices, session, type Mark, type Said, type Under } from './stores.svelte';
+import { marks, notices, session, STALE, type Mark, type Said, type Under } from './stores.svelte';
 
 /**
  * Writes about the same thing go out one after another, never side by side: sent together, the older of two can arrive last and
@@ -99,6 +99,8 @@ export function queue<R>(
       new Promise<R>((resolve) => resolve(send())).then(answered, refused);
     },
   };
+  // A new press on a thing: what was said of the one before goes. A write about a whole list is no press on any of it.
+  notices.withdraw(w.about.filter((a) => a.includes('/')));
   for (const x of [...line]) {
     if (!covers(w, x)) continue;
     x.overtaken = true;
@@ -208,6 +210,33 @@ export async function takeBack(
   return true;
 }
 
+/** A sentence, with Undo only for what a press did. `about`: the things it speaks of, by the names writes go by. */
+export function tell(say: string, back: (() => void) | undefined, about: string[], kind?: 'good'): void {
+  notices.say(say, { about, kind: kind ?? 'info', action: back && { label: 'Undo', run: back } });
+}
+
+/**
+ * What a mark says once the server has it. `press` names what to take back, and is empty when the press changed nothing:
+ * then there is no Undo, which could only take away what an earlier press or another device put there. `back`: what stands
+ * again once it is taken back.
+ */
+export function said(say: string, mark: Mark, key: string, back: boolean, press: string, stale: string[]): void {
+  const undo = () => void takeBack(press, [{ mark, key, back }], stale);
+  tell(say, press ? undo : undefined, [`${mark}/${key}`], back ? undefined : 'good');
+}
+
+/**
+ * Takes a star or a watchlist entry away. The id takes it back to the place it had; none when the server did not do it, or
+ * when something else was pressed since.
+ */
+export async function unmark(mark: 'fav' | 'listed', key: string): Promise<string | undefined> {
+  let press: string | undefined;
+  const send = async () => (await (mark === 'fav' ? api.unfavorite(key) : api.unlist(key))).undo;
+  const got = (id: unknown) => (press = id as string);
+  const ok = await marks.set(mark, key, false, send, STALE[mark === 'fav' ? 'favorites' : 'watchlist']!, got);
+  return ok ? press : undefined;
+}
+
 // ---- taking away ----
 
 /** Something taken away: gone from the screen now, from the server when the chance to undo has passed. */
@@ -226,7 +255,8 @@ export function remove(removal: Removal): void {
   const { id } = removal;
   marks.keep(id); // one that was waiting already starts over
   marks.taken.set(id, true);
-  const note = notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => marks.keep(id) } });
+  const action = { label: 'Undo', run: () => marks.keep(id) };
+  const note = notices.say(removal.say, { stay: 6000, about: [id], action });
   const send = async (leaving: boolean) => {
     clearTimeout(timer);
     marks.unsent.delete(id);

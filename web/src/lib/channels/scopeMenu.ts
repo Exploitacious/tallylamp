@@ -46,6 +46,7 @@ export function scopeMenu(s: Scope): MenuItems {
           (ok) =>
             ok &&
             notices.say(`${s.name} is hidden.`, {
+              about: [`scope/${s.id}`],
               action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
             }),
         ),

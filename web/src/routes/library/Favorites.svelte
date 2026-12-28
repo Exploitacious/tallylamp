@@ -8,7 +8,7 @@
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
   import { removeList, saveList } from '../../lib/api/acts';
-  import { takeBack } from '../../lib/api/turns';
+  import { takeBack, tell, unmark } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
@@ -100,13 +100,14 @@
       );
       if (ok)
         notices.say(`Removed ${what} from ${from.name}.`, {
+          about: [`list/${from.id}`],
           action: { label: 'Undo', run: () => void saveList(from, before) },
         });
       return;
     }
     // Gone at once, said when the server has all of them. When it refuses one, the others come back: a press that failed
     // has changed nothing.
-    const presses = await Promise.all(gone.map((k) => marks.unmark('fav', k)));
+    const presses = await Promise.all(gone.map((k) => unmark('fav', k)));
     /** Newest first: each goes back to the place it had when it was taken. */
     const back = async () => {
       for (let i = gone.length - 1; i >= 0; i--) {
@@ -115,7 +116,8 @@
       }
     };
     if (presses.some((p) => !p)) return void back();
-    marks.undo(`Removed ${what} from Favorites.`, () => void back());
+    const about = gone.map((k) => `fav/${k}`);
+    tell(`Removed ${what} from Favorites.`, () => void back(), about);
   }
 
   // ---- several at once ----

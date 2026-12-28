@@ -22,6 +22,17 @@ type ProgramView interface {
 	// Replays says of entries of somebody's history whether what they were of can still be played, in the
 	// order given.
 	Replays(ctx context.Context, who model.Viewer, rows []store.Watched) ([]Replay, error)
+	// Mark puts this person's marks on cards that were made for nobody in particular, or for somebody else, and
+	// their places on those that have none.
+	Mark(ctx context.Context, who model.Viewer, cards []*Card) error
+}
+
+// markCards puts on cards what whoever asks said of them.
+func (s *Server) markCards(ctx context.Context, who Who, cards []*Card) error {
+	if s.parts.Programs == nil {
+		return nil
+	}
+	return s.parts.Programs.Mark(ctx, who.Viewer(), cards)
 }
 
 // Replay is what can still be had of something that was watched.
@@ -61,10 +72,19 @@ func (s *Server) putListed(w http.ResponseWriter, r *http.Request, who Who) erro
 	if err != nil {
 		return err
 	}
-	if err := s.st.SaveProgram(r.Context(), p); errors.Is(err, store.ErrFull) {
+	press := ""
+	if undoWanted(r) {
+		press, err = s.st.SaveProgramUndoable(r.Context(), p)
+	} else {
+		err = s.st.SaveProgram(r.Context(), p)
+	}
+	if errors.Is(err, store.ErrFull) {
 		return fail(http.StatusConflict, "list_full", "Your Watchlist is full. Remove some programs first.")
 	} else if err != nil {
 		return err
+	}
+	if undoWanted(r) {
+		return s.doneUndoable(w, r, who, "watchlist", r.PathValue("key"), press)
 	}
 	return s.done(w, who, "watchlist", r.PathValue("key"))
 }

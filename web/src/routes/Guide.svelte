@@ -162,7 +162,7 @@
         label: 'Hide this channel',
         icon: 'close',
         run: () => {
-          setHidden(c.key, true, c.name);
+          setHidden(c.key, c.name);
           grid?.show(index);
         },
       },

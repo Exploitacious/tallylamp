@@ -10,6 +10,12 @@
           "key": "m:the-lantern-1978"
         },
         "poster": "7438e175dd5d2627e52479a0",
+        "progress": {
+          "dur": 6900,
+          "pos": 1260,
+          "updated": 1931130000,
+          "where": "Living room TV"
+        },
         "rating": 8,
         "title": "The Lantern",
         "year": 1978

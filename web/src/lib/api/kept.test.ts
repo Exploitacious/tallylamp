@@ -27,17 +27,17 @@ const press = () => notices.items.at(-1)!.action!.run();
 beforeEach(() => {
   vi.useFakeTimers();
   going = [];
-  vi.spyOn(api, 'setFavorite').mockImplementation(held('favorite'));
+  vi.spyOn(api, 'setFavorite').mockImplementation(held('favorite', { undo: 'f0' }));
   vi.spyOn(api, 'unfavorite').mockImplementation(held('unfavorite', { undo: 'f1' }));
-  vi.spyOn(api, 'setWatchlist').mockImplementation(held('listed'));
+  vi.spyOn(api, 'setWatchlist').mockImplementation(held('listed', { undo: 'w0' }));
   vi.spyOn(api, 'unlist').mockImplementation(held('unlisted', { undo: 'w1' }));
-  vi.spyOn(api, 'remind').mockImplementation(held('reminded'));
+  vi.spyOn(api, 'remind').mockImplementation(held('reminded', { undo: 'r0' }));
   vi.spyOn(api, 'undo').mockImplementation(held('undo'));
   vi.spyOn(later, 'setSeen').mockImplementation(held('seen', { undo: 's1' }));
   vi.spyOn(later, 'setSeenAll').mockImplementation(held('seenall', { undo: 'a1' }));
   vi.spyOn(later, 'setFollow').mockImplementation(held('follow'));
   vi.spyOn(later, 'unfollow').mockImplementation(held('unfollow', { undo: 't1' }));
-  vi.spyOn(later, 'setHidden').mockImplementation(held('hidden'));
+  vi.spyOn(later, 'hide').mockImplementation(held('hidden', { undo: 'h0' }));
   marks.clear();
   notices.items = [];
 });
@@ -59,7 +59,7 @@ const writes: [string, () => void, () => boolean][] = [
   ['a watched mark', () => setSeen('s:a', true, 'Orchard'), () => marks.seen({ key: 's:a' })],
   ['many marks', () => void setSeenAll(['s:a/1/1', 's:a/1/2'], true, 'Marked.'), () => marks.seen({ key: 's:a/1/1' })],
   ['a followed team', () => setFollow('t:a', true, 'Ravens'), () => marks.followed('t:a')],
-  ['a hidden channel', () => setHidden('c:a', true, 'Lumen'), () => marks.hidden('c:a')],
+  ['a hidden channel', () => setHidden('c:a', 'Lumen'), () => marks.hidden('c:a')],
 ];
 
 describe('a change that is written', () => {

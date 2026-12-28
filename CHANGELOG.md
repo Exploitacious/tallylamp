@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Undo no longer takes away what was already there. History, recordings, "watched lately" and what another device plays carry your favorite, watchlist, watched and rating marks, and adding something that is there already offers no Undo (`?undo=1` on a `PUT` answers with an empty id then).
+- In the web app what you press gives way to what the server says once it has answered: a recording canceled here and booked again on another device shows again, and so do the other marks, switches and choices changed elsewhere, also after a lost connection.
+- In the web app a new press on something takes away the earlier notice about it, so "will be recorded" or "Added" no longer stands beside its opposite with an Undo of its own.
 - In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
 - In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
 - In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.

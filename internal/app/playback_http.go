@@ -70,9 +70,7 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("POST /api/house/device", p.nameDevice)
 	s.Handle("POST /api/prompts/{id}", p.answer)
 
-	s.Handle("GET /api/recordings", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
-		return api.WriteJSON(w, r, http.StatusOK, p.keep.List(who.Viewer()))
-	})
+	s.Handle("GET /api/recordings", p.recordings)
 	s.Handle("POST /api/recordings", p.record)
 	s.Handle("PUT /api/recordings/{id}", p.editRecording)
 	s.Handle("POST /api/recordings/{id}/stop", p.stopRecording)
@@ -89,6 +87,25 @@ func (p *Playback) Routes(s *api.Server) {
 	}
 	s.Handle("POST /api/titles/{key}/fetch", p.bring)
 	s.Handle("DELETE /api/titles/{key}/fetch", p.dontBring)
+}
+
+// marker is a catalog that knows what a person said of things: the recorder's cards come without it.
+type marker interface {
+	Mark(ctx context.Context, who model.Viewer, cards []*api.Card) error
+}
+
+func (p *Playback) recordings(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	out := p.keep.List(who.Viewer())
+	if m, ok := p.c.Catalog.(marker); ok {
+		cards := make([]*api.Card, len(out))
+		for i := range out {
+			cards[i] = &out[i].Card
+		}
+		if err := m.Mark(r.Context(), who.Viewer(), cards); err != nil {
+			return err
+		}
+	}
+	return api.WriteJSON(w, r, http.StatusOK, out)
 }
 
 // said turns an error with words for people into an answer. The rest is logged by the

@@ -324,7 +324,7 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 				out.Channels = append(out.Channels, card)
 			}
 		} else if v.p.reach == catalog.Everyone {
-			out.Channels = append(out.Channels, api.Card{Key: it.Key, Kind: "channel", Title: cmp.Or(it.Snap.Title, it.Key)})
+			out.Channels = append(out.Channels, api.Card{Key: it.Key, Kind: "channel", Title: cmp.Or(it.Snap.Title, it.Key), Fav: v.p.fav[it.Key]})
 		}
 	}
 	// The ones the lists have lost have no number and come last.
@@ -709,7 +709,7 @@ func (b *Browse) Edits(ctx context.Context, who model.Viewer) (*api.ChannelEdits
 	for _, x := range all {
 		i, ok := v.s.ChannelAt(v.s.Resolve(x.Key))
 		if !ok {
-			out.Channels = append(out.Channels, api.EditedChannel{Card: api.Card{Key: x.Key, Kind: "channel", Title: cmp.Or(x.Name, x.Snap.Title, x.Key), Number: x.Number},
+			out.Channels = append(out.Channels, api.EditedChannel{Card: api.Card{Key: x.Key, Kind: "channel", Title: cmp.Or(x.Name, x.Snap.Title, x.Key), Number: x.Number, Fav: v.p.fav[x.Key]},
 				Edit: *editOf(x), Was: api.ChannelWas{Name: cmp.Or(x.Snap.Title, x.Key)}, Gone: true})
 			continue
 		}

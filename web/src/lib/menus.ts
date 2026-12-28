@@ -49,7 +49,7 @@ export function cardMenu(c: Card): MenuItems {
           icon: 'record',
           run: () => recordProgram({ ...c, title: c.on!.title, starts: c.on!.start }),
         },
-      { label: 'Hide this channel', icon: 'close', run: () => setHidden(c.key, true, c.title) },
+      { label: 'Hide this channel', icon: 'close', run: () => setHidden(c.key, c.title) },
     ];
   }
   if (c.kind === 'event') return eventMenu(eventOf(c), isOn(c));
