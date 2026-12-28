@@ -153,8 +153,13 @@ func TestAGameIsRecordedWhereItIsOpen(t *testing.T) {
 		room := sam
 		room.Shut = true
 		q := api.RecordRequest{Channel: "e:x", Event: "e:x", Start: time.Now().Add(time.Hour).Unix(), Stop: time.Now().Add(2 * time.Hour).Unix()}
-		if r, err := d.k.Add(d.t.Context(), room, q); err != nil || r.Channel != "c:espn" {
+		if r, err := d.k.Add(d.t.Context(), room, q); err != nil || r.Channel != "c:espn" || r.Event != "e:x" {
 			t.Errorf("%+v %v", r, err)
+		}
+		// Where its channel is shut the list does not say which game it is.
+		d.guide.locked = "c:espn"
+		if l := d.k.List(room); len(l) != 1 || l[0].Card.Title != "Locked" || l[0].Event != "" {
+			t.Errorf("shut: %+v", l)
 		}
 	})
 }

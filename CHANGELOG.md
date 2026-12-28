@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In TV mode the guide keeps the words about a program beside its picture in a window that is not as wide as a TV, where they were cut or gone, and a taller window shows more channels.
+- The recording of a game with no start time is marked on its tile and can be canceled there after a reload and on every other device too. A recording says which game it was asked for (`event`).
+- The bar under the guide has a space between "Will be recorded," and the channel, and room for two rows of buttons. In TV mode Keyboard shortcuts and Open-source licenses are found with their headings in sight, and a page with tabs opens on its own tab.
 - In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
 - In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
 - In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.

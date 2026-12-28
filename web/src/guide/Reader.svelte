@@ -59,8 +59,10 @@
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
       <p class="t-small ink-2 num cut">
-        {#if planned}<RecordMark state={planned} said /> {recordingWords(planned)},
-        {/if}{facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
+        {#if planned}<RecordMark state={planned} said />
+          {`${recordingWords(planned)}, `}{/if}{facts}{#if program && flagOf(program)}, <span class="flag">
+            {flagOf(program)}
+          </span>{/if}
       </p>
     </div>
     <p class="desc t-small ink-2">
@@ -104,7 +106,7 @@
     grid-template-columns: minmax(15rem, 0.9fr) minmax(8rem, 1fr) 24rem;
     align-items: center;
     gap: var(--s24);
-    height: 4.5rem;
+    height: 5rem; /* two rows of buttons */
     padding: 0 calc(var(--gutter) - var(--s8)) 0 var(--gutter);
     background: var(--glass-1);
     border-top: 1px solid var(--line-1);

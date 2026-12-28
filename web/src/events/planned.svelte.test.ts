@@ -97,10 +97,23 @@ describe('a planned recording', () => {
     expect(said(list)).toEqual(['Recording conflict']);
   });
 
+  it('of a game with no time is known by the game, wherever it was asked for', async () => {
+    const g = game({ key: 'e:herons-otters', title: 'Herons vs Otters', begins: 0, ends: 0 });
+    data
+      .recordings()
+      .put([recording({ id: 9, event: g.key, channel: 'c:elsewhere', card: { ...g, kind: 'recording' } })]);
+    const sheet = show(GameSheet, { open: true, game: { e: g }, among: [g] });
+    const tile = show(GameTile, { game: { e: g }, onpress: () => {}, items: () => [] });
+    await settle();
+    expect([said(sheet), said(tile)]).toEqual([['Will be recorded'], ['Will be recorded']]);
+    expect(read(sheet)).toContain('Cancel recording');
+  });
+
   it('made here for a game with no time stays marked, and can be cancelled', async () => {
     const g = game({ key: 'e:herons-otters', title: 'Herons vs Otters', begins: 0, ends: 0 });
     const made = recording({
       id: 9,
+      event: g.key,
       start: Math.floor(Date.now() / 1000),
       card: { key: 'r:9', kind: 'recording', title: g.title },
     });

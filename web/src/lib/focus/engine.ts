@@ -43,6 +43,9 @@ const FOCUSABLE =
 /** Moved around with a remote: TV mode at any width (lib/look.svelte.ts). */
 export const isRemote = () => document.documentElement.hasAttribute('data-remote');
 
+/** The one of a group that is open or chosen. */
+const CURRENT = '[aria-current]:not([aria-current=false]),[aria-selected=true]';
+
 function reachable(el: HTMLElement): boolean {
   if (el.tabIndex < 0 && !el.hasAttribute('data-item')) return false;
   if (el.closest('[inert],[aria-hidden=true]')) return false;
@@ -171,7 +174,7 @@ function enter(group: Element, picked: HTMLElement, dir: Dir, from: DOMRect): bo
   if (hosts.get(group)?.enter?.(dir, from)) return true;
   const how = group.getAttribute('data-enter');
   if (how === 'current') {
-    const el = group.querySelector<HTMLElement>('[aria-current]:not([aria-current=false]),[aria-selected=true]');
+    const el = group.querySelector<HTMLElement>(CURRENT);
     if (el && reachable(el)) {
       focus(el);
       return true;
@@ -342,11 +345,12 @@ function enterFrom(to: HTMLElement, within: Element | null, dir: Dir, from: DOMR
 }
 
 export function focusFirst(root: ParentNode): boolean {
-  const el =
-    [...root.querySelectorAll<HTMLElement>('[data-autofocus]')].find(reachable) ??
-    focusables(root.querySelector('main') ?? root)[0] ??
-    focusables(root)[0];
+  const named = [...root.querySelectorAll<HTMLElement>('[data-autofocus]')].find(reachable);
+  let el = named ?? focusables(root.querySelector('main') ?? root)[0] ?? focusables(root)[0];
   if (!el) return false;
+  // Among tabs it is the open one: the first would scroll it out of sight.
+  const open = !named && el.closest('[data-enter=current]')?.querySelector<HTMLElement>(CURRENT);
+  if (open && reachable(open)) el = open;
   focus(el);
   return true;
 }

@@ -68,7 +68,7 @@
           icon="keyboard"
           onclick={() => ((open = false), onhelp())}
         >
-          Keyboard shortcuts
+          {look.remote ? 'Remote buttons' : 'Keyboard shortcuts'}
         </Button>{/if}
       {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void signOut()}>
           Sign out of this device

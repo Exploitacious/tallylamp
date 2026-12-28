@@ -403,8 +403,9 @@
   .tv {
     --above: calc(var(--bar) + 0.75rem);
     --inset: 0rem;
-    /* Six rows and the ruler: with text read from the sofa, what a program is about needs the rest. */
-    grid-template-rows: minmax(0, 1fr) 21.5rem;
+    /* Six rows and the ruler: with text read from the sofa, what a program is about needs the rest. In a window taller than a TV that is
+       as much as its picture takes (TvTop.svelte), and there are more rows. */
+    grid-template-rows: minmax(0, calc(42vw * 9 / 16 + 1.25rem)) minmax(21.5rem, 1fr);
     height: calc(100vh - var(--above) - 1.5rem);
     margin: calc(-1 * var(--s16)) calc(-1 * var(--gutter)) -30vh;
     padding: 0 var(--gutter);

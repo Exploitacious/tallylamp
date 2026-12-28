@@ -1050,19 +1050,21 @@ type Recording struct {
 	Card    Card   `json:"card"`
 	Channel string `json:"channel"`               // its key
 	Name    string `json:"channelName,omitempty"` // and what it is called
-	Start   int64  `json:"start"`
-	Stop    int64  `json:"stop"`
-	State   string `json:"state"`          // "scheduled", "recording", "waiting", "done", "partial", "missed"
-	Note    string `json:"note,omitempty"` // why it is partial or missed; what it is waiting for
-	Bytes   int64  `json:"bytes,omitempty"`
-	Clash   string `json:"clash,omitempty"`
-	Must    bool   `json:"must,omitempty"`   // wins over whoever is watching here
-	Series  int64  `json:"series,omitempty"` // the rule that scheduled it
-	Code    string `json:"code,omitempty"`   // "S4 E66", when the guide numbers episodes
-	Aired   string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
-	About   string `json:"about,omitempty"`  // what the guide said about it
-	Keep    bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
-	Goes    string `json:"goes,omitempty"`   // when it goes by itself: "Deleted on January 9"
+	// Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
+	Event  string `json:"event,omitempty"`
+	Start  int64  `json:"start"`
+	Stop   int64  `json:"stop"`
+	State  string `json:"state"`          // "scheduled", "recording", "waiting", "done", "partial", "missed"
+	Note   string `json:"note,omitempty"` // why it is partial or missed; what it is waiting for
+	Bytes  int64  `json:"bytes,omitempty"`
+	Clash  string `json:"clash,omitempty"`
+	Must   bool   `json:"must,omitempty"`   // wins over whoever is watching here
+	Series int64  `json:"series,omitempty"` // the rule that scheduled it
+	Code   string `json:"code,omitempty"`   // "S4 E66", when the guide numbers episodes
+	Aired  string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
+	About  string `json:"about,omitempty"`  // what the guide said about it
+	Keep   bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
+	Goes   string `json:"goes,omitempty"`   // when it goes by itself: "Deleted on January 9"
 	// GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
 	// (House.recordDays), -1 until somebody deletes it.
 	GoAfter int    `json:"goAfter,omitempty"`

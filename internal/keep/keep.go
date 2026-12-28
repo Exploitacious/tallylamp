@@ -823,7 +823,7 @@ func veiled(r api.Recording) api.Recording {
 	}
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
-	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", clash, plan, ""
+	r.Event, r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", clash, plan, ""
 	return r
 }
 
@@ -855,7 +855,7 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		note = written(note, h24, k.o.Zone())
 	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
+		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
 		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}

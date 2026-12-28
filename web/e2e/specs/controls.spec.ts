@@ -460,6 +460,68 @@ test('a remote comes to every result, also where a list is several across', asyn
   await expect.poll(at).toBe(row - 2);
 });
 
+test('above the guide in TV mode the words keep their room, also in a window that is not as wide as a TV', async ({
+  app,
+}) => {
+  const { page } = app;
+  for (const [width, height] of [
+    [960, 900],
+    [960, 720],
+    [960, 540],
+    [1280, 900],
+    [1920, 1080],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Said after the window has changed: the app writes what it holds back when that happens.
+    await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+    await page.goto(`${app.url}/guide`);
+    const words = page.locator('main .top .what');
+    await expect(words.locator('p').nth(1)).toBeVisible();
+    const box = await page.locator('main .top').evaluate((top) => {
+      const [what, set] = [...top.children].map((e) => e.getBoundingClientRect());
+      const facts = top.querySelector('.facts')!;
+      return {
+        what: what!.width,
+        right: set!.right,
+        shape: set!.width / set!.height,
+        cut: facts.scrollWidth - what!.width,
+      };
+    });
+    const at = `${width} by ${height}: ${JSON.stringify(box)}`;
+    expect(box.what, at).toBeGreaterThan(width * 0.4);
+    expect(box.right, at).toBeLessThanOrEqual(width);
+    expect(box.shape, at).toBeCloseTo(16 / 9, 1);
+  }
+});
+
+test('what is only read is found in TV mode with its heading in sight', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  for (const at of ['keys', 'licenses']) {
+    await page.goto(`${app.url}/settings/about?at=${at}`);
+    const heading = page.locator(`[data-setting="${at}"] h2`);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const under = () =>
+      heading.evaluate(
+        (h) =>
+          h.getBoundingClientRect().top - document.querySelector('header[data-fixed]')!.getBoundingClientRect().bottom,
+      );
+    await expect.poll(under, at).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('the bar under the guide sets the state of a recording apart from the channel', async ({ app }) => {
+  const { page } = app;
+  const on = page.locator('main .reader .what');
+  await page.goto(`${app.url}/guide`);
+  await page.locator('main [role=gridcell], main [role=row] [data-s]').first().waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.locator('main .reader').getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(on).toContainText(/(Recording|recorded|to record|conflict), \S/);
+});
+
 test('the smallest subtitles on a phone can still be read', async ({ app }) => {
   const { page } = app;
   const prefs = await app.api<object>('GET', 'prefs');

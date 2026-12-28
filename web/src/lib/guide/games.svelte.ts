@@ -13,8 +13,6 @@ import { isLive, leagueOf } from './board';
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
   #over = new SvelteMap<string, boolean>();
-  /** The one a press here made, by game: of one with no time of its own, nothing else says it is its recording. */
-  #made = new SvelteMap<string, number>();
 
   follows = (e: EventCard): boolean => {
     const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
@@ -32,12 +30,11 @@ class Games {
   records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
   recordingOf(e: EventCard): Recording | undefined {
     const feeds = new Set(e.feeds.map((f) => f.channel));
-    const made = this.#made.get(e.key);
     const open = data
       .recordings()
       .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
     return (
-      open?.find((r) => r.id === made) ??
+      open?.find((r) => r.event === e.key) ??
       open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
     );
   }
@@ -72,7 +69,6 @@ class Games {
         fromReel: start < clock.now(),
         event: e.key,
       });
-      this.#made.set(e.key, r.id);
       data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
       return r;
     });

@@ -599,3 +599,33 @@ func TestAGameSaysWhatBecameOfItsRecording(t *testing.T) {
 		}
 	}
 }
+
+// Nothing but the game itself says that the recording of one without a time is its own: the hours are those of whoever asked.
+func TestAGameWithNoTimeKnowsItsRecording(t *testing.T) {
+	w := newWorld(t, func(e *catalogtest.Engine) {
+		e.Channel("USA | ESPN PLUS", "US - ESPN+ 005 : HOCKEY – OTTERS @ HERONS", 0)
+	})
+	game := func() api.EventCard {
+		e, err := w.b.Events(ctx, w.sam, "undated", "", "")
+		w.ok(err)
+		for _, x := range e.Events {
+			if strings.Contains(x.Key, "otters") {
+				return x
+			}
+		}
+		t.Fatalf("no game: %+v", e.Events)
+		return api.EventCard{}
+	}
+	g, now := game(), w.at.Unix()
+	if g.Begins != 0 || g.Record {
+		t.Fatalf("%+v", g)
+	}
+	w.h.recs = []api.Recording{{Event: "e:another", Channel: g.Feeds[0].Channel, Card: api.Card{Title: g.Title}, Start: now, Stop: now + 3600, State: "scheduled"}}
+	if game().Record {
+		t.Error("marked by the recording of another game")
+	}
+	w.h.recs[0].Event = g.Key
+	if x := game(); !x.Record || x.RecordState != "scheduled" {
+		t.Errorf("its own recording: %v %q", x.Record, x.RecordState)
+	}
+}

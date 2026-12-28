@@ -134,10 +134,11 @@
   .hint {
     margin-top: auto;
   }
+  /* As tall as the room that Guide.svelte leaves above the rows, but the words keep the larger half where a window is not as wide as a TV. */
   .set {
-    height: 100%;
+    width: min(42vw, (100vh - var(--above) - 24.25rem) * 16 / 9);
     aspect-ratio: 16 / 9;
-    min-height: 0;
+    align-self: start;
   }
   .art {
     display: grid;
