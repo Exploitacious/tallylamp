@@ -329,8 +329,8 @@ class RecordingsOnTvTest {
     }
 
     /** A recording as short as a test can wait for, which is on its shelf after. */
-    private fun kept(channel: String, title: String): Recording {
-        val r = house { h.phone.record(RecordRequest(channel, 0, now + 900, title, fromReel = true)) }
+    private fun kept(channel: String, title: String, fromReel: Boolean = true): Recording {
+        val r = house { h.phone.record(RecordRequest(channel, 0, now + 900, title, fromReel = fromReel)) }
         Hands.eventually("it runs, and has a picture", 60_000) { all.first { it.id == r.id }.since > 0 }
         Thread.sleep(6000)
         house { h.phone.stopRecording(r.id) }
@@ -342,8 +342,9 @@ class RecordingsOnTvTest {
     @Test
     fun anotherOrderSortsThePageWithNothingOn() {
         val (a, b) = h.channels
-        kept(a.key, "Apple Hour")
-        kept(b.key, "Zebra Hour")
+        // Both begin when they are asked for: taken from what the server holds of a channel, which is newer would depend on what was watched before this test.
+        kept(a.key, "Apple Hour", fromReel = false)
+        kept(b.key, "Zebra Hour", fromReel = false)
         open()
         fun byName() = Hands.words.let { it.indexOf("Apple Hour") < it.indexOf("Zebra Hour") }
         Hands.sees("One-time recordings")
