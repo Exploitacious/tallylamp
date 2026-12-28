@@ -61,11 +61,13 @@ beforeEach(() => {
   air = [];
   sent = [];
   refuse = [];
-  vi.spyOn(api, 'setFavorite').mockImplementation((k) => slow(`add ${k}`, has(`fav/${k}`, true)));
+  vi.spyOn(api, 'setFavorite').mockImplementation((k) => slow(`add ${k}`, has(`fav/${k}`, true, { undo: `put:${k}` })));
   vi.spyOn(api, 'unfavorite').mockImplementation((k) =>
     slow(`remove ${k}`, has(`fav/${k}`, false, { undo: `un:${k}` })),
   );
-  vi.spyOn(api, 'setWatchlist').mockImplementation((k) => slow(`list ${k}`, has(`listed/${k}`, true)));
+  vi.spyOn(api, 'setWatchlist').mockImplementation((k) =>
+    slow(`list ${k}`, has(`listed/${k}`, true, { undo: `put:${k}` })),
+  );
   vi.spyOn(api, 'unlist').mockImplementation((k) =>
     slow(`unlist ${k}`, has(`listed/${k}`, false, { undo: `un:${k}` })),
   );
@@ -240,7 +242,7 @@ describe('a recording asked for and canceled before the answer', () => {
 describe('a program saved for later and taken off again at once', () => {
   it('is off the list, and only that is said', async () => {
     vi.spyOn(api, 'library').mockResolvedValue({ programs: [] } as unknown as T.Library);
-    vi.spyOn(later, 'saveProgram').mockImplementation((k) => slow(`save ${k}`, () => void server.set(k, true)));
+    vi.spyOn(later, 'saveProgram').mockImplementation((k) => slow(`save ${k}`, has(k, true, { undo: 'p0' })));
     vi.spyOn(later, 'removeProgram').mockImplementation((k) => slow(`drop ${k}`, has(k, false, { undo: 'p1' })));
     const on = { key: 'c:a', name: 'Lumen' };
     const p = { s: 2_000_000_000, e: 2_000_003_600, t: 'Mirror' };

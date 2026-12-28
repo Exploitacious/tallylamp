@@ -4,7 +4,10 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
 
-  /** Past this a message is several sentences, and its button goes under them: beside it they stood in a narrow column. */
+  /**
+   * Past this the sentence and its button do not share a line, and the button goes under: beside it the words stood in a narrow
+   * column, and on a small phone the close button was off the screen. A letter of the button counts four times: it never wraps.
+   */
   const LONG = 90;
   let home = $state<HTMLElement>();
   let box = $state<HTMLElement>();
@@ -71,7 +74,7 @@
   >
     {#each notices.items as n (n.id)}
       <div
-        class={['notice', n.kind, { long: n.action && n.say.length > LONG }]}
+        class={['notice', n.kind, { long: n.action && n.say.length + 4 * n.action.label.length > LONG }]}
         data-over-picture
         role="group"
         onpointerenter={() => notices.hold(n.id)}

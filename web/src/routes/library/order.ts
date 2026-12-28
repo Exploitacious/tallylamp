@@ -25,6 +25,22 @@ export function around(all: readonly string[], seen: readonly string[]): string[
   return [...out, ...next];
 }
 
+/**
+ * Puts back what one press took off, into the list as it is by now: each after the nearest of those that stood before it in
+ * `had`, else before the nearest that stood after it. What was added, taken off or moved since stays as it is.
+ */
+export function putBack(now: readonly string[], gone: readonly string[], had: readonly string[]): string[] {
+  const out = [...now];
+  for (const k of had.filter((x) => gone.includes(x) && !now.includes(x))) {
+    const at = had.indexOf(k);
+    const there = (x: string) => out.includes(x);
+    const before = had.slice(0, at).reverse().find(there);
+    const after = had.slice(at + 1).find(there);
+    out.splice(before ? out.indexOf(before) + 1 : after ? out.indexOf(after) : out.length, 0, k);
+  }
+  return out;
+}
+
 /** Everything between two rows, for a press with Shift. */
 export function between<T>(list: readonly T[], a: T, b: T): T[] {
   const [i, j] = [list.indexOf(a), list.indexOf(b)];

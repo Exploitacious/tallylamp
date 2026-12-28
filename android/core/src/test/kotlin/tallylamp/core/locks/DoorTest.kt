@@ -46,6 +46,10 @@ class DoorTest {
         assertEquals(Door.Open, Door.of(sam, first, knew))
         assertEquals(1900L, first.ends())
         assertEquals(Door.Pin, Door.of(sam, first.at(1900), knew))
+        val one = locks(settings = false).copy(keyUntil = 1700) // asked every time: one channel is open, and that ends too
+        assertEquals(1700L, one.ends())
+        assertEquals(one, one.at(1699))
+        assertEquals(0L, one.at(1700).keyUntil)
         val restart = locks(minutes = -1).copy(open = true, door = true)
         assertNull("until the app starts again", restart.ends())
         assertEquals(restart, restart.at(Long.MAX_VALUE))

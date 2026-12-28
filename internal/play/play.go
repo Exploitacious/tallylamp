@@ -616,7 +616,13 @@ func (p *Player) start(ctx context.Context, epoch int, who model.Viewer, it *ite
 		return nil, trouble, err
 	}
 	for _, o := range goes {
-		p.finish(o, "")
+		// The screen named what it opened this in place of, and what follows on from it. Anything else it had on was
+		// another page's, which has to be told, or it takes the session for lost and takes the line back.
+		why := ""
+		if o.id != req.Replace && o.id != s.after && !o.external && !req.External {
+			why = sayOtherTab(it.title)
+		}
+		p.finish(o, why)
 	}
 	p.tellScreens()
 	p.firstConverts(s)

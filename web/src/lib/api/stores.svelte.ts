@@ -18,6 +18,8 @@ export interface NoticeItem {
   action?: { label: string; run: () => void } | undefined;
   /** Milliseconds on screen; 0 stays until it is closed. */
   stay: number;
+  /** What it is said of, by the names the writes go by (turns.ts): a newer press on one of them takes it away. */
+  about?: string[] | undefined;
 }
 
 /** What a server action does when its button is pressed. Set by the app, which knows how to play and navigate. */
@@ -33,11 +35,10 @@ class Notices {
 
   /** One plain sentence at the bottom of the screen. Returns its id. */
   say(say: string, opts: Partial<Omit<NoticeItem, 'id' | 'say'>> = {}): number {
-    const same = this.items.find((n) => n.say === say);
-    if (same) this.close(same.id);
+    this.withdraw(opts.about, say);
     const id = this.#next++;
     const stay = opts.stay ?? (opts.action ? 8000 : 4500);
-    this.items = [...this.items.slice(-2), { id, say, kind: opts.kind ?? 'info', action: opts.action, stay }];
+    this.items = [...this.items.slice(-2), { kind: 'info', ...opts, id, say, stay }];
     if (stay)
       this.#timers.set(
         id,
@@ -56,6 +57,14 @@ class Notices {
       action,
     });
   };
+  /**
+   * Something was pressed again, so what was said of an earlier press on it goes: it would stand beside the opposite, with
+   * an Undo for what is no longer so. So does the same sentence, which would stand there twice.
+   */
+  withdraw(about: string[] = [], say?: string): void {
+    for (const n of this.items)
+      if (n.say === say || n.about?.some((a) => about.some((b) => a === b || a.startsWith(`${b}/`)))) this.close(n.id);
+  }
   close(id: number): void {
     clearTimeout(this.#timers.get(id));
     this.#timers.delete(id);
@@ -154,6 +163,10 @@ class Session {
     persistFor(undefined);
     const had = readNow<T.Boot>('screen:boot');
     if (had?.value.state !== 'ready' || had.value.locks?.start) return;
+    const l = had.value.locks;
+    // A PIN's time ran out while nobody looked: what was kept here may name what is locked again. Only one of the two
+    // is ever set.
+    if ((l?.until ?? l?.keyUntil)! <= clock.now()) return void forgetOthers();
     this.#take(had.value, false);
     if (had.value.line && Date.now() - had.at < LINE_KEEPS) {
       const was = (house.line = had.value.line);
@@ -208,6 +221,8 @@ class Session {
       if (this.boot) {
         clearCache();
         marks.clear();
+        // Said to the one before, whose Undo would act on this one's lists. With nobody on before, it is nobody else's.
+        if (before) notices.items = [];
       }
       // A child finds nothing that was looked for or shown before them, with the browser's own tools either. Loaded again,
       // the page has none of it in memory to write back.
@@ -218,6 +233,9 @@ class Session {
     persistFor(boot.profile?.id);
     const { home, ...rest } = boot;
     this.boot = rest;
+    // What a PIN holds open with an end is shut by this device when that comes; it follows the answers from here on.
+    const l = boot.locks;
+    if (l?.until ?? l?.keyUntil ?? l?.doorUntil) void import('./lockends.svelte');
     if (boot.prefs) {
       // What the page before this one had on the way counts over the answer, and is saved again once there is a server.
       const left = onTheWay(boot.profile?.id ?? '');
@@ -361,35 +379,17 @@ export class Marks {
     }
   }
 
-  /**
-   * Takes a star or a watchlist entry away. The id takes it back to the place it had; none when the server did not do it, or
-   * when something else was pressed since.
-   */
-  async unmark(mark: 'fav' | 'listed', key: string): Promise<string | undefined> {
-    let press: string | undefined;
-    const send = async () => (await (mark === 'fav' ? api.unfavorite(key) : api.unlist(key))).undo;
-    const got = (id: unknown) => (press = id as string);
-    const ok = await this.set(mark, key, false, send, STALE[mark === 'fav' ? 'favorites' : 'watchlist']!, got);
-    return ok ? press : undefined;
-  }
-
   #mark(mark: 'fav' | 'listed', key: string, on: boolean, say: string | undefined): void {
-    const stale = STALE[mark === 'fav' ? 'favorites' : 'watchlist']!;
-    if (!on) {
-      void this.unmark(mark, key).then((press) => {
-        const back = () => import('./turns').then((t) => t.takeBack(press!, [{ mark, key, back: true }], stale));
-        if (press && say) this.undo(say, () => void back());
-      });
-      return;
-    }
-    const send = () => (mark === 'fav' ? api.setFavorite(key, true) : api.setWatchlist(key, true));
-    void this.set(mark, key, true, send, stale).then((ok) => {
-      if (ok && say)
-        notices.say(say, {
-          kind: 'good',
-          action: { label: 'Undo', run: () => this.#mark(mark, key, false, undefined) },
-        });
-    });
+    const fav = mark === 'fav';
+    let press = '';
+    const send = async () => {
+      const add = fav ? api.setFavorite : api.setWatchlist;
+      return (await (on ? add : fav ? api.unfavorite : api.unlist)(key)).undo;
+    };
+    const stale = STALE[fav ? 'favorites' : 'watchlist']!;
+    void this.set(mark, key, on, send, stale, (id) => (press = id as string)).then(
+      (ok) => void (ok && say && import('./turns').then((t) => t.said(say, mark, key, !on, press, stale))),
+    );
   }
   setFavorite(key: string, on: boolean, name?: string): void {
     this.#mark('fav', key, on, name && (on ? `Added ${name} to Favorites.` : `Removed ${name} from Favorites.`));
@@ -403,14 +403,13 @@ export class Marks {
     );
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
-    const send = () => (r ? api.remind(key, r) : api.forgetReminder(key));
-    void this.set('reminded', key, r !== null, send, STALE['reminders']!).then((ok) => {
+    let press = '';
+    const send = async () => (r ? (await api.remind(key, r)).undo : api.forgetReminder(key));
+    const stale = STALE['reminders']!;
+    void this.set('reminded', key, r !== null, send, stale, (id) => (press = id as string)).then((ok) => {
       if (!ok || !r) return;
       if (name)
-        notices.say(`Reminder set for ${name}.`, {
-          kind: 'good',
-          action: { label: 'Undo', run: () => this.setReminder(key, null) },
-        });
+        void import('./turns').then((t) => t.said(`Reminder set for ${name}.`, 'reminded', key, false, press, stale));
       offerClosed();
     });
   }
@@ -422,6 +421,7 @@ export class Marks {
   >();
   /** It stays after all: what was waiting to be taken away is not sent. */
   keep(id: string): void {
+    notices.withdraw([id]);
     clearTimeout(this.unsent.get(id)?.timer);
     this.unsent.delete(id);
     this.taken.delete(id);
@@ -439,33 +439,6 @@ export class Marks {
     await Promise.all([...this.unsent.values()].map((u) => u.send(true)));
   }
 
-  /** A sentence with its way back. */
-  undo(say: string, back: () => void): void {
-    notices.say(say, { action: { label: 'Undo', run: back } });
-  }
-
-  /** Someone changed this on another screen: believe the server again. */
-  forget(what: string, key?: string): void {
-    const mark = (
-      {
-        favorites: 'fav',
-        watchlist: 'listed',
-        progress: 'seen',
-        seen: 'seen',
-        follows: 'followed',
-        reminders: 'reminded',
-        hidden: 'hidden',
-        taste: 'taste',
-      } as const
-    )[what as 'seen'] as Mark | undefined;
-    const gone = `${what}/${key}`;
-    if ((what === 'progress' || what === 'taste') && key && !this.unsent.has(gone)) this.taken.delete(gone);
-    if (!mark) return;
-    for (const m of [this.over, this.under?.had])
-      if (key) m?.delete(`${mark}/${key}`);
-      else for (const k of [...(m?.keys() ?? [])]) if (k.startsWith(`${mark}/`)) m?.delete(k);
-  }
-
   clear(): void {
     this.under = undefined;
     this.over.clear();
@@ -481,20 +454,21 @@ export const marks = new Marks();
  * not here is about nearly everything: channels, locks, people.
  */
 export const STALE: Record<string, string[]> = {
-  favorites: ['library', 'home', 'scopes', 'guide'],
-  progress: ['library', 'home', 'title', 'history'],
-  seen: ['library', 'home', 'title', 'history'],
-  watchlist: ['library', 'home', 'title', 'shelves'],
+  favorites: ['library', 'home', 'scopes', 'guide', 'history', 'search', 'channel', 'program'],
+  progress: ['library', 'home', 'title', 'history', 'recordings', 'browse', 'shelves', 'search'],
+  seen: ['library', 'home', 'title', 'history', 'recordings', 'browse', 'shelves', 'search'],
+  watchlist: ['library', 'home', 'title', 'shelves', 'browse', 'search', 'history', 'program'],
   follows: ['library', 'home', 'events'],
   reminders: ['library', 'events', 'program', 'reminders'],
   hidden: ['library', 'home', 'guide', 'scopes'],
   recordings: ['recordings', 'series', 'library', 'home', 'program', 'events'],
   lists: ['lists', 'scopes', 'library'],
   history: ['history', 'library', 'home'],
-  taste: ['taste', 'home', 'shelves', 'title', 'browse'],
+  taste: ['taste', 'home', 'shelves', 'title', 'browse', 'library', 'search', 'history'],
   prefs: [],
   screens: ['screens'],
   guides: ['guides'],
+  house: ['house'],
   config: [],
 };
 
@@ -526,7 +500,6 @@ export function wire(): () => void {
     }),
     events.on('title', (t) => invalidate(`title/${t.key}`)),
     events.on('changed', (c) => {
-      marks.forget(c.what, c.key);
       const old = STALE[c.what];
       if (!old?.length) void session.refresh();
       if (old) invalidate(...old);

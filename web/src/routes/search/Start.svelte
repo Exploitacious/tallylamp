@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { pressPlay, watchHref } from '../../lib/actions';
-  import { data, marks, type Card } from '../../lib/api';
+  import { data, marks, notices, type Card } from '../../lib/api';
   import { look } from '../../lib/look.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { recent } from '../../lib/search/recent.svelte';
-  import { Button, contextMenu, Icon, IconButton, Plate, RowCard } from '../../lib/ui';
+  import { Button, contextMenu, Icon, IconButton, Plate, RowCard, type MenuItems } from '../../lib/ui';
   import { cardMenu } from '../../lib/menus';
   import { viewEvent } from '../../lib/ui';
   import RowTools from './RowTools.svelte';
@@ -45,6 +46,23 @@
     finder.type(q);
     document.querySelector<HTMLInputElement>('input[name=q]')?.focus();
   }
+  let searches = $state<HTMLElement>();
+  /** With a way back, and the focus on the neighbor of what went, or in the field when that was the last. */
+  async function forget(q: string): Promise<void> {
+    const before = recent.list;
+    const at = before.indexOf(q);
+    recent.remove(q);
+    notices.say(`Removed “${q}” from recent searches.`, {
+      action: { label: 'Undo', run: () => recent.restore(before) },
+    });
+    await tick();
+    const left = searches?.querySelectorAll<HTMLElement>('.ask') ?? [];
+    (left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLInputElement>('input[name=q]'))?.focus();
+  }
+  const recentMenu = (q: string): MenuItems => [
+    { label: 'Search', icon: 'search', run: () => ask(q) },
+    { label: 'Remove from recent searches', icon: 'close', run: () => void forget(q) },
+  ];
   function press(c: Card, e: MouseEvent) {
     pressPlay(c, e);
     if (e.defaultPrevented) ondone();
@@ -75,14 +93,22 @@
   <div class="cols">
     <div class="col">
       {#if recent.list.length}
-        <section data-nav="list" aria-labelledby="s-recent">
+        <section data-nav="list" aria-labelledby="s-recent" bind:this={searches}>
           <header>
             <h2 id="s-recent" class="t-head">Recent searches</h2>
             <Button kind="quiet" size="s" onclick={() => recent.clear()}>Clear</Button>
           </header>
           {#each recent.list.slice(0, 5) as q (q)}
             <div class="line">
-              <button type="button" class="ask t-label" onclick={() => ask(q)}>
+              <button
+                type="button"
+                class="ask t-label"
+                onclick={() => ask(q)}
+                {@attach contextMenu(
+                  () => recentMenu(q),
+                  () => q,
+                )}
+              >
                 <Icon name="clock" size={1.125} /><span class="cut">{q}</span>
               </button>
               <IconButton
@@ -90,7 +116,7 @@
                 label="Remove {q} from recent searches"
                 size="s"
                 tabindex={-1}
-                onclick={() => recent.remove(q)}
+                onclick={() => void forget(q)}
               />
             </div>
           {/each}

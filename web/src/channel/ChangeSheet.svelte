@@ -80,6 +80,13 @@
     const say = set.name === undefined ? undefined : `Renamed to ${set.name}.`;
     void run(async () => {
       const taken = await change(key, set, say);
+      // Read again, the card says it: what was sent is no longer what there is to compare with. Closing does not wait
+      // for that.
+      if (taken)
+        void page?.refresh().then(() => {
+          if (asked.name === set.name) delete asked.name;
+          if (asked.number === set.number) delete asked.number;
+        });
       // What a field was refused stays said until that field has been saved: the button to discard it stays with it.
       if (taken) {
         if (set.name !== undefined && name?.trim() === set.name) name = undefined;
@@ -206,7 +213,12 @@
         note={c.lockedBy?.length
           ? `Locked because ${c.lockedBy.join(', ')} is locked.`
           : 'An adult PIN is needed on shared devices and for child profiles.'}
-        save={(on) => run(() => change(of, { locked: on }))}
+        save={async (on) => {
+          const taken = await run(() => change(of, { locked: on }));
+          // Closing does not wait for the reading; the switch does.
+          if (taken) await page?.refresh();
+          return taken;
+        }}
       />
       {#if groups?.length}
         <div class="groups">

@@ -7,14 +7,14 @@
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
-  import { removeList, saveList } from '../../lib/api/acts';
-  import { takeBack } from '../../lib/api/turns';
+  import { editList, removeList, saveList } from '../../lib/api/acts';
+  import { takeBack, tell, unmark } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import Head from './Head.svelte';
-  import { around, moveTo, toTop } from './order';
+  import { around, moveTo, putBack, toTop } from './order';
   import Order from './Order.svelte';
   import { later } from '../../lib/api/later';
 
@@ -92,21 +92,22 @@
   }
   async function takeOff(gone: string[], what: string) {
     if (list) {
-      const before = list.keys ?? [];
+      const had = list.keys ?? [];
       const from: Scope = list;
-      const ok = await saveList(
-        from,
-        before.filter((k) => !gone.includes(k)),
-      );
-      if (ok)
+      // Of these channels and no others: what was said of another press on the list, with its Undo, stays.
+      const about = gone.map((k) => `list/${from.id}/${k}`);
+      const off = () => editList(from, (l) => ({ keys: (l.keys ?? []).filter((k) => !gone.includes(k)) }), about);
+      const back = () => editList(from, (l) => ({ keys: putBack(l.keys ?? [], gone, had) }), about);
+      if (await off())
         notices.say(`Removed ${what} from ${from.name}.`, {
-          action: { label: 'Undo', run: () => void saveList(from, before) },
+          about,
+          action: { label: 'Undo', run: () => void back() },
         });
       return;
     }
     // Gone at once, said when the server has all of them. When it refuses one, the others come back: a press that failed
     // has changed nothing.
-    const presses = await Promise.all(gone.map((k) => marks.unmark('fav', k)));
+    const presses = await Promise.all(gone.map((k) => unmark('fav', k)));
     /** Newest first: each goes back to the place it had when it was taken. */
     const back = async () => {
       for (let i = gone.length - 1; i >= 0; i--) {
@@ -115,7 +116,8 @@
       }
     };
     if (presses.some((p) => !p)) return void back();
-    marks.undo(`Removed ${what} from Favorites.`, () => void back());
+    const about = gone.map((k) => `fav/${k}`);
+    tell(`Removed ${what} from Favorites.`, () => void back(), about);
   }
 
   // ---- several at once ----

@@ -195,7 +195,7 @@ func (v *view) planned() []api.Recording {
 // eventCard is a game as pages show it; planned says which are to be recorded.
 func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 	e := &v.s.Live.Events[i]
-	c := api.EventCard{Event: *e, State: stateOf(e, v.now), Follow: v.follows(e)}
+	c := api.EventCard{Event: *e, State: stateOf(e, v.now), Follow: v.follows(e), Lock: v.openGame(e.Key)}
 	if v.who.Shut && v.who.Opened != e.Key && slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return v.shutKey(f.Channel) }) {
 		c.Feeds = slices.DeleteFunc(slices.Clone(e.Feeds), func(f model.Feed) bool { return v.shutKey(f.Channel) })
 	}
@@ -206,6 +206,9 @@ func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 		c.Reminder = c.Reminder || r.Key == e.Key && !r.Fired
 	}
 	for _, r := range planned {
+		if _, another := v.s.EventAt(r.Event); another && r.Event != e.Key {
+			continue // asked for another game that is on the same channel around then
+		}
 		if r.Event == e.Key || (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
 			r.Start < c.Ends && r.Stop > c.Begins {
 			c.Record, c.RecordState = true, recordState(r)

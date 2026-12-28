@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { marks, notices, type ChannelEdit, type ChannelWas } from '../../../lib/api';
+  import type { ChannelEdit, ChannelWas } from '../../../lib/api';
+  import { tell } from '../../../lib/api/turns';
   import { later, laterData } from '../../../lib/api/later';
   import { change, doing } from '../../../lib/channels/edit';
   import { changes } from '../../../lib/channels/words';
@@ -16,8 +17,8 @@
   async function back(key: string, edit: ChannelEdit | undefined, was: ChannelWas) {
     if (!(await doing(() => later.restoreChannel(key)))) return;
     const say = `Restored the defaults of ${was.name}.`;
-    if (edit && edit.logo !== 'own') marks.undo(say, () => void change(key, edit));
-    else notices.say(say, { kind: 'good' });
+    const undo = edit && edit.logo !== 'own' ? () => void change(key, edit) : undefined;
+    tell(say, undo, [`channel/${key}`], undo ? undefined : 'good');
   }
 </script>
 

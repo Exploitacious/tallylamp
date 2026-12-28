@@ -22,6 +22,7 @@ import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.followHousehold
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Edits
 import tallylamp.core.settings.Group
@@ -129,7 +130,7 @@ internal fun rememberHouse(): HouseSettings {
     val hub = LocalHub.current
     val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
     val known by edits.state.collectAsState()
-    LaunchedEffect(edits) { edits.asks() }
+    LaunchedEffect(edits) { followHousehold(hub.changed) { edits.asks() } }
     return HouseSettings(known, tv, edits) { hub.client.past { hub.client.houseSettings() } }
 }
 

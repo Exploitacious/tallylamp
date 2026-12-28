@@ -174,3 +174,23 @@ func TestStillWatchingIsAPreference(t *testing.T) {
 		t.Errorf("after another change: %d", p.StillHours)
 	}
 }
+
+// A device that another one's change leaves with nobody on it is told to ask who is there: its pages learn that from
+// nothing else.
+func TestADevicePutOffItsProfileIsTold(t *testing.T) {
+	w := newWorld(t, false)
+	_, tv := w.screen(w.sam.ID)
+	samTok, _ := w.screen(w.sam.ID)
+	listening, _, _, _, _ := w.s.hub.subscribe(tv.ID, w.sam.ID, true, "")
+	want(t, w.do("PUT", "/api/screens/"+tv.ID, samTok, ScreenEdit{Trust: "kid"}), 200, "")
+	for {
+		select {
+		case f := <-listening.queue:
+			if f.name == "changed" && strings.Contains(string(f.data), `"locks"`) {
+				return
+			}
+		default:
+			t.Fatal("the device was not told to ask again who is on it")
+		}
+	}
+}

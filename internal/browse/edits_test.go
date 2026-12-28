@@ -55,6 +55,15 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 		w.ok(w.st.AddWatched(ctx, "sam", store.Watched{Key: cnn, At: w.at.AddDate(0, 0, -d).Unix(), Secs: 5000, Screen: string(rune('a' + d)), Snap: store.Snap{Kind: "channel"}}))
 	}
 	w.h.reel[cnn] = []model.Stretch{{From: w.at.Add(-time.Hour), To: w.at}}
+	on, err := w.b.Channel(ctx, w.sam, cnn) // and what is on there now is saved for later
+	w.ok(err)
+	for _, p := range on.Schedule {
+		if p.Start <= w.at.Unix() && w.at.Unix() < p.Stop {
+			kept, err := w.b.ToSave(ctx, w.sam, cnn, p.Start)
+			w.ok(err)
+			w.ok(w.st.SaveProgram(ctx, kept))
+		}
+	}
 	shut := w.sam
 	shut.Shut = true
 	ask := func(who model.Viewer) map[string]string {
@@ -125,7 +134,7 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 	if !strings.Contains(after["guide mine"], `"lock":"shut"`) || !strings.Contains(after["search cnn"], cnn) || !strings.Contains(after["digits"], `"lock":"shut"`) {
 		t.Error("the channel itself is gone from the lists")
 	}
-	_, err := w.b.Program(ctx, shut, cnn, w.at.Unix())
+	_, err = w.b.Program(ctx, shut, cnn, w.at.Unix())
 	if no, ok := errors.AsType[*api.Fail](err); !ok || no.Code != "locked" || no.Key != cnn {
 		t.Errorf("a program's page: %v", err)
 	}
@@ -133,8 +142,45 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 		t.Error("shut, or not")
 	}
 	// On a grown-up's own screen all is as it was, with the mark.
-	if n, was := told(ask(w.sam)), told(before); !slices.Equal(n, was) {
+	own := ask(w.sam)
+	if n, was := told(own), told(before); !slices.Equal(n, was) {
 		t.Errorf("their own screen: %v, before %v", n, was)
+	}
+	// A screen takes an answer away when the PIN's time is over by the mark in it.
+	for _, name := range told(own) {
+		if !strings.Contains(own[name], `"lock":"open"`) {
+			t.Errorf("no mark in %s: %.400s", name, own[name])
+		}
+	}
+	// Also on a card that comes with no card of its channel: a program's, a game's.
+	for name, body := range own {
+		var answer any
+		w.ok(json.Unmarshal([]byte(body), &answer))
+		var walk func(any)
+		walk = func(v any) {
+			switch v := v.(type) {
+			case []any:
+				for _, x := range v {
+					walk(x)
+				}
+			case map[string]any:
+				title, _ := v["title"].(string)
+				if (v["kind"] == "program" || v["kind"] == "event") && (strings.HasSuffix(title, " Watch") || strings.HasPrefix(title, "Devils")) && v["lock"] != api.LockOpen {
+					t.Errorf("%s: %s %q has no mark", name, v["kind"], title)
+				}
+				for _, x := range v {
+					walk(x)
+				}
+			}
+		}
+		walk(answer)
+	}
+	// And on a program's card, which a search and the shelves give out.
+	v, err := w.b.view(ctx, w.sam)
+	w.ok(err)
+	i, _ := v.s.ChannelAt(cnn)
+	if c := v.program(i, on.Schedule[0]); c.Lock != api.LockOpen {
+		t.Errorf("a program's card: %+v", c)
 	}
 	// A PIN for this one channel opens this one.
 	with := shut

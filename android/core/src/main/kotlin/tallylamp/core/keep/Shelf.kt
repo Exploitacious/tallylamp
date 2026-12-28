@@ -102,6 +102,8 @@ enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, BESIDE, ELSEWHER
  */
 fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boolean = false): List<Does> = buildList {
     val runs = r.state == "recording"
+    // Set to record, and nothing of it has come in: there is nothing to keep or to delete.
+    val unbegun = runs && r.since == 0L
     if (runs) {
         if (r.since > 0) add(Does.FROM_START)
         add(Does.LIVE)
@@ -123,11 +125,11 @@ fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boole
     if (!grown) return@buildList
     if (r.state == "scheduled") add(if (r.must) Does.GIVES_WAY else Does.COMES_FIRST)
     if (r.state == "scheduled" || runs) add(Does.TIMES)
-    if (runs) add(Does.STOP)
+    if (runs && !unbegun) add(Does.STOP)
     if (r.series > 0) add(Does.END_SERIES)
     add(
         when {
-            r.isAhead && !r.isHere -> Does.CANCEL
+            unbegun || r.isAhead && !r.isHere -> Does.CANCEL
             runs -> Does.DROP
             r.state == "missed" -> Does.OFF_LIST
             else -> Does.DELETE

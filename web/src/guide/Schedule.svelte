@@ -6,6 +6,7 @@
   import { clockTime, dayName, left, span, through } from '../lib/format/time';
   import { midnight } from '../lib/guide/axis';
   import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
+  import { begun } from '../lib/record';
   import { look } from '../lib/look.svelte';
   import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
@@ -138,7 +139,11 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records ? (phase === 'on' ? 'Stop and delete recording' : 'Cancel recording') : 'Record'}
+          label={records
+            ? begun(programs().recordingOf(on.key, p.s, p.e))
+              ? 'Stop and delete recording'
+              : 'Cancel recording'
+            : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}
@@ -157,6 +162,10 @@
 {/snippet}
 
 <style>
+  /* Its own width, counted in the text's size: a narrow phone and a large text leave the same little room. */
+  .days {
+    container-type: inline-size;
+  }
   section {
     content-visibility: auto;
     contain-intrinsic-size: auto calc(var(--n) * 3.5rem + 2.75rem);
@@ -270,6 +279,70 @@
     }
     .line:not(.on):hover {
       background: var(--glass-2);
+    }
+  }
+  /* On the narrowest, how long it runs gives its room to the name: the next line's time says it too. */
+  @media (max-width: 479px) {
+    :global(:root:not([data-tv])) .long {
+      display: none;
+    }
+    .hit {
+      gap: var(--s8);
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+    /* No lengths to keep in line, so a row with one button holds no room for a second. */
+    .line.line .tools {
+      min-width: 0;
+    }
+  }
+  /* Two buttons stand above each other where side by side they would leave the name a few letters. */
+  @media (max-width: 359px) {
+    .line.line .tools {
+      flex-direction: column;
+    }
+  }
+  /* Where a time and a name do not fit side by side, the name goes under the time and the buttons under both. */
+  @container (max-width: 17rem) {
+    .line {
+      flex-wrap: wrap;
+    }
+    .hit {
+      display: grid;
+      flex-basis: 100%;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.125rem var(--s8);
+    }
+    .time {
+      grid-area: 1 / 1;
+      width: auto;
+    }
+    .go {
+      grid-area: 1 / 2;
+    }
+    .words {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .long {
+      display: none;
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .line.line .tools {
+      flex-direction: row;
+      min-width: 0;
+      margin-left: auto;
     }
   }
 </style>

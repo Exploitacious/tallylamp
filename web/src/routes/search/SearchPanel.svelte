@@ -7,6 +7,7 @@
   import { firstDo } from '../../lib/does';
   import { focus, focusFirst, navHost, type Dir } from '../../lib/focus';
   import { count, many } from '../../lib/format/words';
+  import { commands } from '../../lib/search/commands';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, Chips, EmptyState, menu, RowCard, Skeleton } from '../../lib/ui';
   import { rem } from '../../lib/ui';
@@ -189,10 +190,24 @@
     },
   };
 
+  /** What is on screen, for somebody who hears the page. Nothing while the answer to these words is on its way. */
   const say = $derived.by(() => {
-    if (!finder.words || finder.command || !finder.current || !laid) return '';
+    if (!finder.words) return '';
+    if (finder.command) return commands(finder.words).length ? '' : 'No matching command.';
+    if (finder.error)
+      return laid
+        ? `${finder.error.message} Showing results for “${finder.answers?.q}”.`
+        : `Search failed. ${finder.error.message}`;
+    if (!finder.current || !laid) return '';
     const n = (laid.top ? 1 : 0) + laid.columns.flat().reduce((sum, s) => sum + s.total, 0);
-    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : `${none}.`;
+    if (!n) return `${none}.`;
+    return [
+      finder.found?.fixed && `No results for “${finder.answers?.q}”. Showing results for ${finder.found.fixed}.`,
+      `${many(n, 'result')}${only ? ` in ${only.title}` : ''}.`,
+      laid.top && `${laid.top.title} is first.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
   });
 </script>
 

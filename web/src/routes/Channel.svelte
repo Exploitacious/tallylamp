@@ -117,7 +117,7 @@
         {
           label: 'Hide this channel',
           icon: 'close',
-          run: () => setHidden(c.card.key, true, c.card.title),
+          run: () => setHidden(c.card.key, c.card.title),
         },
       ],
       { at: e.currentTarget as Element, title: c.card.title },
@@ -333,6 +333,16 @@
   h2 {
     overflow-wrap: anywhere;
   }
+  /* Where the name would get less than a word's width beside them, the buttons stand under it. */
+  .phone header {
+    flex-wrap: wrap;
+  }
+  .phone .who {
+    flex-basis: 8rem;
+  }
+  .phone .tools {
+    margin-left: auto;
+  }
   .facts {
     display: flex;
     flex-wrap: wrap;
@@ -419,5 +429,15 @@
   }
   .wait {
     padding: 1rem 0;
+  }
+  /* At large text the side column would take what the schedule and the name need: it goes under them. */
+  @media (max-width: 60rem) {
+    :global(:root:not([data-tv])) .page:not(.phone) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global(:root:not([data-tv])) aside {
+      position: static;
+      max-height: none;
+    }
   }
 </style>

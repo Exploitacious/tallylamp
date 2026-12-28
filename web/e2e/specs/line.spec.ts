@@ -311,3 +311,19 @@ test.describe('a recording has the line', () => {
     await expect(tablet.says(/we'll notify you when/i)).toBeVisible();
   });
 });
+
+test('the question goes when whoever it is about stops, and what was asked for plays', async ({
+  app,
+  otherScreen,
+  panel,
+}) => {
+  await app.watch(other.name);
+  const phone = await otherScreen('Kitchen phone', 'phone');
+  await phone.page.goto(`${phone.url}/watch/${encodeURIComponent(channelKey(news.name))}`);
+  await expect(phone.sheet.getByRole('button', { name: 'Join stream' })).toBeVisible();
+
+  await app.api('POST', 'line/stop', {});
+  await expect(phone.sheet).toBeHidden();
+  await waitForPicture(phone.page, 30_000);
+  await shows(phone, panel, news.rows);
+});

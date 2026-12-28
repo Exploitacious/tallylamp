@@ -2,7 +2,7 @@ import { aborted, api, ApiError, ConflictError } from '../api/client';
 import { beacon } from './beacon';
 import { events } from '../api/events.svelte';
 import { able } from '../api/able';
-import { invalidate } from '../api/cache.svelte';
+import { invalidate, keepsItself } from '../api/cache.svelte';
 import { house, marks, notices, offerClosed, session as person } from '../api/stores.svelte';
 import type {
   Beat,
@@ -1873,3 +1873,14 @@ function best(list: Choice[], want: { lang: string; label: string }): Choice | u
 }
 
 export const player = new Player();
+
+// What zapping and the list over the picture hold of other channels goes with everything else (a lock that shut, another
+// person): the names of programs are asked for again.
+keepsItself(
+  'lineup',
+  () => undefined,
+  () => {
+    player.lineup = player.lineup.map(({ on: _, ...c }) => c);
+    player.channels.refresh();
+  },
+);

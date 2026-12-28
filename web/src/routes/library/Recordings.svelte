@@ -6,7 +6,7 @@
   import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
   import { shelve, upNext, type Group } from '../../lib/series/shelf';
-  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard, tip } from '../../lib/ui';
+  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard } from '../../lib/ui';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
@@ -128,6 +128,7 @@
             </span>
           </p>
           <h2 class="t-title cut-2">{r.card.title}</h2>
+          {#if r.note}<p class="t-label ink-2">{r.note}</p>{/if}
           <div class="rail t-small num">
             <span>{when(r.since ?? r.start, now, h24)}</span>
             <Progress value={through(r.start, r.stop, now)} hue label={left(r.stop - now)} />
@@ -137,7 +138,9 @@
         <div class="do" data-nav="row">
           <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from beginning</Button>
           <Button icon="tv" onclick={() => play({ key: r.channel })}>Watch live</Button>
-          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>Stop and keep</Button>{/if}
+          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>
+              {r.since ? 'Stop and keep' : 'Cancel recording'}
+            </Button>{/if}
           <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
         </div>
       </section>
@@ -182,7 +185,7 @@
                     width={5}
                   />{/if}
                 <span class="what">
-                  <span class="t-head cut">{g.title}</span>
+                  <span class="t-head cut-2">{g.title}</span>
                   <span class="t-small ink-2 cut-2 num">{howFar(g)}</span>
                   {#if g.bytes}<span class="t-small ink-3 num">{size(g.bytes)}</span>{/if}
                 </span>
@@ -203,14 +206,21 @@
         <h2 id="r-done" class="t-head">Recorded</h2>
         <div class="rows" data-nav="list">
           {#each shelves.single as r (r.id)}
-            <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
-              {#snippet trailing()}
-                {#if r.note}<span class="ink-2 note" {@attach tip(() => r.note ?? '')}>
-                    <Icon name="warn" size={1.125} /><span class="t-small cut">{r.note}</span>
-                  </span>{/if}
-                <IconButton icon="more" label="More for {r.card.title}" size="s" tabindex={-1} onclick={openMenu(r)} />
-              {/snippet}
-            </RowCard>
+            <div>
+              <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
+                {#snippet trailing()}
+                  <IconButton
+                    icon="more"
+                    label="More for {r.card.title}"
+                    size="s"
+                    tabindex={-1}
+                    onclick={openMenu(r)}
+                  />
+                {/snippet}
+              </RowCard>
+              <!-- Whole and in words, under its row: a finger finds no tooltip, and beside the name it was cut or gone. -->
+              {#if r.note}<p class="note t-small ink-2"><Icon name="warn" size={1.125} /><span>{r.note}</span></p>{/if}
+            </div>
           {/each}
         </div>
       </section>
@@ -224,8 +234,8 @@
             <li>
               <button type="button" class="line" onclick={openMenu(r)}>
                 <span class="what">
-                  <span class="t-label cut">{r.card.title}</span>
-                  <span class="t-small ink-2 cut num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
+                  <span class="t-label cut-2">{r.card.title}</span>
+                  <span class="t-small ink-2 cut-2 num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
                 </span>
                 <span class="why t-label ink-2">{r.note ?? "It couldn't be recorded."}</span>
               </button>
@@ -366,10 +376,8 @@
   }
   .note {
     display: flex;
-    align-items: center;
     gap: 0.375rem;
-    min-width: 0;
-    max-width: 40%;
+    margin: 0 var(--s8) var(--s8) 6.75rem;
   }
   .note > :global(svg) {
     flex: none;
@@ -384,14 +392,17 @@
     }
   }
   @media (max-width: 699px) {
+    /* No room for two columns: why it was missed goes under what was. */
     .line {
-      gap: var(--s12);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.125rem;
     }
     .why {
-      display: none;
+      flex: none;
     }
-    .note .cut {
-      display: none;
+    .note {
+      margin-left: var(--s8);
     }
     .now {
       padding: var(--s16);

@@ -543,6 +543,19 @@ func (p *Player) card(profile string, it *item) api.Card {
 	return api.Card{Key: it.key, Kind: it.kind, Title: it.title}
 }
 
+// marked is card with their marks and place on a recording too, which the recorder's card comes without. Only for
+// an answer, never under p.mu: it looks through the recordings.
+func (p *Player) marked(profile string, it *item) api.Card {
+	c := p.card(profile, it)
+	if it.way == wayKept {
+		// What the recorder hides of a locked channel stays hidden.
+		if m, ok := p.d.Catalog.Card(profile, it.key); ok {
+			c.Seen, c.Progress = m.Seen, m.Progress
+		}
+	}
+	return c
+}
+
 func (p *Player) answer(s *session) *api.Session {
 	p.mu.Lock()
 	it, x, q, path := *s.item, s.playing(), s.quality, s.path
@@ -562,7 +575,7 @@ func (p *Player) answer(s *session) *api.Session {
 	}
 	out := &api.Session{
 		ID: s.id, Key: it.key, Kind: it.kind, Mode: "hls", URL: p.mediaURL(s, "index.m3u8"),
-		Card: p.card(profile, &it), Duration: it.dur, Quality: q, Path: path, Joined: joined && it.way == wayLive,
+		Card: p.marked(profile, &it), Duration: it.dur, Quality: q, Path: path, Joined: joined && it.way == wayLive,
 		With: p.with(s, src), External: s.external,
 	}
 	p.mu.Lock()

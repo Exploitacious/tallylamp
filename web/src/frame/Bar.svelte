@@ -119,7 +119,7 @@
     z-index: 30;
     display: flex;
     align-items: center;
-    gap: var(--s32);
+    gap: min(var(--s32), 2.5vw);
     height: calc(var(--bar) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
     background: var(--glass-0);
@@ -139,6 +139,7 @@
   }
   .name {
     display: block;
+    flex: none;
     border-radius: var(--cell);
   }
   nav {
@@ -190,6 +191,7 @@
     align-items: center;
     gap: var(--s8);
     width: 19.5rem;
+    overflow: hidden;
     min-height: 2.25rem;
     padding: 0 0.625rem 0 var(--s12);
     border-radius: var(--round);
@@ -218,8 +220,73 @@
     }
   }
 
+  /*
+   * Text set large grows everything here in step, and the window does not. Where the field would be a few letters it is its
+   * button, and the places close up; where even that is too much they scroll, and every button stays on the screen.
+   */
+  .desktop nav {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* The right end gives way before the places do, down to its three buttons: the field narrows, then the lamp's words. */
+  .desktop .right {
+    flex-shrink: 10000; /* all but nothing is taken from the places first: a hundredth cut their last word */
+    min-width: calc(3 * var(--control) + 2 * var(--s8));
+  }
+  .desktop .right > :global(button) {
+    min-width: var(--control);
+  }
+  @media (max-width: 61rem) {
+    .desktop {
+      gap: var(--s8);
+      padding-inline: 2.5vw;
+    }
+    .desktop .name > :global(svg) {
+      max-width: 11vw;
+    }
+    .desktop .right {
+      gap: 0;
+      min-width: calc(3 * var(--control));
+    }
+    .desktop .place {
+      padding-inline: 0.25rem;
+    }
+    .desktop .place::before {
+      inset-inline: 0.25rem;
+    }
+    .find-box {
+      justify-content: center;
+      width: var(--control);
+      padding: 0;
+    }
+    .find-box > :global(:not(svg)) {
+      display: none;
+    }
+  }
+
   .phone {
     gap: var(--s8);
+  }
+  /* A phone with large text: the buttons stop growing and the name gives up its width, so that all of them fit. */
+  .phone .name {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .phone .right {
+    flex-shrink: 0;
+  }
+  .phone .right > :global(button) {
+    min-width: 44px;
+    max-width: max(44px, 13vw);
+  }
+  .phone .person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phone .person > :global(.face) {
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1;
   }
   .phone > :global(.ib) {
     margin-left: -0.625rem;
@@ -256,7 +323,7 @@
     inset: auto 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     height: var(--tabs);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--glass-0);
@@ -286,5 +353,13 @@
   }
   .tabs a:active :global(svg) {
     transform: scale(0.92);
+  }
+  /* Five words do not stand side by side at large text: the pictures do, and the words are still each tab's name. */
+  @media (max-width: 16rem) {
+    .tabs a {
+      overflow: hidden;
+      text-indent: -200vw;
+      white-space: nowrap;
+    }
   }
 </style>

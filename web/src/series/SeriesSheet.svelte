@@ -24,7 +24,7 @@
   import { clockTime, duration, hourTime, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
-  import { Button, Chips, Field, Icon, Pending, Plate, Select, Sheet, Stepper, Switch } from '../lib/ui';
+  import { Button, Chips, Field, Icon, Pending, Plate, Select, Sheet, Stepper, Switch, TimeField } from '../lib/ui';
   import { router } from '../router';
   import type { Seed } from './open';
 
@@ -294,21 +294,21 @@
       </fieldset>
       <div class="two">
         {#if clocked}
-          <Field
+          <TimeField
             label="Start time"
-            type="time"
             bind:value={at}
+            {h24}
             hint={at
               ? `Starts at ${chosen}.${at < '05:00' ? ` Times before ${fiveAM} count toward the previous day.` : ''}`
               : undefined}
           />
           <Select label="Duration" bind:value={minutes} options={lengths(minutes)} />
         {:else}
-          <Field
+          <TimeField
             label="Approximate start time"
-            type="time"
             bind:value={at}
-            clear
+            {h24}
+            empty="Any time"
             hint={at
               ? `Includes airings up to 1 hour before or 90 minutes after ${chosen}.`
               : 'Leave empty for any time.'}
@@ -489,7 +489,7 @@
   }
   .two {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: var(--s16);
     align-items: start;
   }

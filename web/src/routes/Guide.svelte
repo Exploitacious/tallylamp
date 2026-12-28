@@ -4,6 +4,7 @@
   import { removeList, setHidden } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { keys } from '../lib/focus';
+  import { GUIDE_KEYS } from '../lib/focus/keymap-guide';
   import { many } from '../lib/format/words';
   import { daysOn, midnight, primeTime, timeOn } from '../lib/guide/axis';
   import { useLineup } from '../lib/guide/lineup';
@@ -162,7 +163,7 @@
         label: 'Hide this channel',
         icon: 'close',
         run: () => {
-          setHidden(c.key, true, c.name);
+          setHidden(c.key, c.name);
           grid?.show(index);
         },
       },
@@ -215,34 +216,38 @@
   const toGrid = () => grid?.focus();
 
   onMount(() => {
-    const off = keys.bind('guide', {
-      now: () => grid?.goNow(),
-      tonight: () => grid?.goTo(primeTime(clock.now()).at),
-      dayNext: () => day(1),
-      dayPrev: () => day(-1),
-      pageDown: () => grid?.page(1),
-      pageUp: () => grid?.page(-1),
-      filter: () => strip?.focusFilter(),
-      scopes: () => {
-        if (shape !== 'tv') return false;
-        drawer = true;
+    const off = keys.bind(
+      'guide',
+      {
+        now: () => grid?.goNow(),
+        tonight: () => grid?.goTo(primeTime(clock.now()).at),
+        dayNext: () => day(1),
+        dayPrev: () => day(-1),
+        pageDown: () => grid?.page(1),
+        pageUp: () => grid?.page(-1),
+        filter: () => strip?.focusFilter(),
+        scopes: () => {
+          if (shape !== 'tv') return false;
+          drawer = true;
+        },
+        star: () => {
+          if (!pointed) return false;
+          star(pointed.channel);
+        },
+        recordProgram: () => {
+          const p = pointed?.cell?.p;
+          if (!pointed || !p || p.e <= clock.now()) return false;
+          const mine = programs();
+          if (mine.records(pointed.channel.key, p.s, p.e)) void mine.unrecord(pointed.channel, p);
+          else void mine.record(pointed.channel, p);
+        },
+        details: () => {
+          if (!pointed?.cell?.p) return false;
+          about(pointed.channel, pointed.cell.p);
+        },
       },
-      star: () => {
-        if (!pointed) return false;
-        star(pointed.channel);
-      },
-      recordProgram: () => {
-        const p = pointed?.cell?.p;
-        if (!pointed || !p || p.e <= clock.now()) return false;
-        const mine = programs();
-        if (mine.records(pointed.channel.key, p.s, p.e)) void mine.unrecord(pointed.channel, p);
-        else void mine.record(pointed.channel, p);
-      },
-      details: () => {
-        if (!pointed?.cell?.p) return false;
-        about(pointed.channel, pointed.cell.p);
-      },
-    });
+      GUIDE_KEYS,
+    );
     const drop = afterFrame(() => {
       if (
         !document.activeElement ||

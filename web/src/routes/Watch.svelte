@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { data, marks, notices, session, type Card } from '../lib/api';
   import { starting } from '../lib/actions';
   import { focus, focusFirst, keys } from '../lib/focus';
@@ -24,6 +24,7 @@
   import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
+  import { PLAYER_KEYS } from '../lib/focus/keymap-player';
   import { named } from '../lib/focus/named';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
   import Timeline from '../watch/Timeline.svelte';
@@ -258,34 +259,39 @@
     begin();
     deck.poke(remote ? 6000 : undefined);
     const off = [
-      keys.bind('player', {
-        toggle: playPause,
-        skipBack: () => (skip(-1), deck.poke()),
-        skipAhead: () => (skip(1), deck.poke()),
-        nudgeBack: (p) => sideways(-1, p.repeat),
-        nudgeAhead: (p) => sideways(1, p.repeat),
-        up: () => upDown(1),
-        down: () => upDown(-1),
-        channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
-        channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
-        channels: () => (channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false),
-        last: () => player.last(),
-        mute: () => {
-          player.toggleMute();
-          stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+      keys.bind(
+        'player',
+        {
+          toggle: playPause,
+          skipBack: () => (skip(-1), deck.poke()),
+          skipAhead: () => (skip(1), deck.poke()),
+          nudgeBack: (p) => sideways(-1, p.repeat),
+          nudgeAhead: (p) => sideways(1, p.repeat),
+          up: () => upDown(1),
+          down: () => upDown(-1),
+          channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
+          channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
+          channels: () =>
+            channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false,
+          last: () => player.last(),
+          mute: () => {
+            player.toggleMute();
+            stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+          },
+          fullscreen: () => void player.toggleFull(),
+          pip: () => void player.togglePip(),
+          captions: () => open('tracks'),
+          audio: () => open('tracks'),
+          quality: () => open('quality'),
+          favorite: star,
+          record,
+          skip: skipOrList,
+          next: () => (upNext.shown ? upNext.now() : player.playNext()),
+          live: () => (live ? player.toLive() : false),
+          info: () => void (stage.nerd = !stage.nerd),
         },
-        fullscreen: () => void player.toggleFull(),
-        pip: () => void player.togglePip(),
-        captions: () => open('tracks'),
-        audio: () => open('tracks'),
-        quality: () => open('quality'),
-        favorite: star,
-        record,
-        skip: skipOrList,
-        next: () => (upNext.shown ? upNext.now() : player.playNext()),
-        live: () => (live ? player.toLive() : false),
-        info: () => void (stage.nerd = !stage.nerd),
-      }),
+        PLAYER_KEYS,
+      ),
       // Back takes away what lies over the picture before it leaves it.
       keys.bind('global', {
         back: () => {
@@ -313,6 +319,19 @@
   $effect(() => {
     if (player.status === 'idle' && last && !starting.key)
       untrack(() => router.match?.name === 'watch' && router.back());
+  });
+  // The channel list takes the controls away, and the focus with them. Closed, it goes back to what it was opened from,
+  // as it does after the sheets: noted before the controls have gone.
+  let opener: HTMLElement | null = null;
+  $effect.pre(() => {
+    if (stage.panel === 'strip') return void (opener ??= document.activeElement as HTMLElement | null);
+    const back = opener;
+    opener = null;
+    if (back)
+      void tick().then(() => {
+        const at = document.activeElement;
+        if (back.isConnected && (!at || at === document.body)) back.focus({ preventScroll: true });
+      });
   });
   // What had the focus is gone (the next episode was refused, trouble is over): OK has to reach something.
   $effect(() => {

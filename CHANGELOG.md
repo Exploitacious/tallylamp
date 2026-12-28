@@ -160,11 +160,36 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
 - Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
 
+- History keeps its chart in its card on a small phone and the time of a row on one line on a TV, and its menu says "Watch live" for the channel beside "Watch again" for the program.
+- A title page says "Plays without using your provider connection" only where the saved copy is the one that plays, and otherwise that another version is saved for when the connection is in use. A game is no longer marked as recorded by the recording of another game on its channel.
 - Events does not say a sport twice any more ("Basketball" over "Basketball"): games of no league stand under their sport without a second heading, and as "Other" beside leagues.
 - A screen that asks for a PIN every time asks again when somebody comes back to a locked channel after watching something else. Before, the channel stayed open there for two minutes whatever was watched meanwhile.
 - In TV mode the guide keeps the words about a program beside its picture in a window that is not as wide as a TV, where they were cut or gone, and a taller window shows more channels.
 - The recording of a game with no start time is marked on its tile and can be canceled there after a reload and on every other device too. A recording says which game it was asked for (`event`).
 - The bar under the guide has a space between "Will be recorded," and the channel, and room for two rows of buttons. In TV mode Keyboard shortcuts and Open-source licenses are found with their headings in sight, and a page with tabs opens on its own tab.
+- In the web app, two tabs of one browser stay together: what you mark or change in one shows in the other, and switching profile or locking in one does so in all of them, taking the earlier profile's notices and Undo with it.
+- Playing in a second tab tells the first that "This device switched to" the other channel in another tab, and offers to resume, where it said the channel was not available.
+- Undo on a channel list puts back only the channel that was taken off, and leaves what was renamed or added since. Renaming a list keeps the channels it has by then.
+- In the web app, when whoever holds the provider connection stops while you are being asked about it, the question closes and what you asked for plays.
+- In TV mode a remote can set the time of a weekly schedule and of a recording, with steppers for the hour and the minutes.
+- In TV mode the highlight stays when what you pressed goes away, returns to the program after its details are closed, and to "Channel list" after the list is closed over live TV.
+- "Stop stream" during a recording or a save to the server says that it ends it and what is kept, and the Activity log has one entry for a stopped recording, where it had a second one for "Your server".
+- A recording that has not begun is canceled, not deleted: the web app offers "Cancel recording" and the TV app "Don't record it". A list of signed-in devices that can't be loaded says so with "Try again".
+- Undo no longer takes away what was already there. History, recordings, "watched lately" and what another device plays carry your favorite, watchlist, watched and rating marks, and adding something that is there already offers no Undo (`?undo=1` on a `PUT` answers with an empty id then).
+- In the web app what you press gives way to what the server says once it has answered: a recording canceled here and booked again on another device shows again, and so do the other marks, switches and choices changed elsewhere, also after a lost connection. A star, a watchlist button or a followed team goes by the server's word too, so the player and search results do not fall back to how they stood before the press.
+- In the web app a new press on something takes away the earlier notice about it, so "will be recorded" or "Added" no longer stands beside its opposite with an Undo of its own.
+- A change to the household's settings shows on every open page at once, in the web app and on the TV. A page left open showed the old value, and the next step on it put the old value back. A device name being typed stays, and saving it no longer forgets a name given meanwhile. A `changed` event with `what: "house"` says so.
+- With the browser's text set large, the web app's top bar and tabs keep every button on the screen (on a phone the tabs are their pictures alone), a schedule puts each program's name under its time, the channel page is one column, and the guide's list and favorites leave the pictures out so that names are whole. The buttons of Home's lead card keep their words.
+- On a narrow phone the reminder notice's button goes under its sentence, and a logo in a list no longer lies over the name beside it.
+- Why a recording is incomplete or was missed is written under it on every screen. A phone showed only a warning sign.
+- On a TV, Home shows the whole name of a team you follow.
+- The guide's bar under the grid has a space after "Recording,", and Events offers another day only while This week holds something.
+- In the web app, when the time of an adult PIN runs out, household settings, locked channels and the search shut at that second. They stayed on screen until the server had answered. Only what the PIN had opened is taken away: a page that shows none of it keeps its place, its open sheets and what is being typed.
+- With a remote, one entry of the web app's history can be removed: it is in the row's menu, with Undo. A recent search can be removed from its menu as well, and one removed on a freshly opened page now leaves the list at once.
+- On narrow phones the web app's rows say what they are: long names take two lines in history, lists, search results, schedules and teams, where some were cut to a few letters or nothing, and the Teams page is no longer wider than the screen.
+- A screen reader hears what the web app's search shows: with one kind of result chosen it said that nothing was found. Lists that are still loading are no longer read as empty or up to date.
+- In the web app's profile editor the question before deleting comes into sight together with its buttons, and the way back is called Keep profile.
+- `Boot.locks.keyUntil` says when the one channel opened on a screen that asks every time shuts again.
 - In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
 - In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
 - In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.

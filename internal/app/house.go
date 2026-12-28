@@ -221,6 +221,8 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, who api.Who) erro
 		a.Catalog.Rebuild()
 	}
 	a.Playback.settings(ctx, keep)
+	// A page left open elsewhere would otherwise go on from the old values, and put them back.
+	a.hub.ToAdults("changed", api.Changed{What: "house"})
 	now, err := a.readHouse(ctx)
 	if err != nil {
 		return err

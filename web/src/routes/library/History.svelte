@@ -8,7 +8,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';
-  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch } from '../../lib/ui';
+  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch, type MenuItems } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
   import { later, laterData } from '../../lib/api/later';
@@ -97,7 +97,7 @@
     keepsItself(
       'history',
       () => void reread(),
-      () => (older = []),
+      (only) => (!only || only({ key: 'history', watched: true, peek: () => older })) && (older = []),
     ),
   );
   // The week is only told when all of it is here.
@@ -121,10 +121,20 @@
     ]
       .filter(Boolean)
       .join(', ');
+  /** The channel as it is now, beside the program of then. */
+  const live = (h: HistoryItem) => (h.replay ? 'Watch live' : 'Watch');
   const again = (h: HistoryItem) => {
     const p = h.card.progress;
-    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? 'Watch' : 'Play again';
+    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? live(h) : 'Play again';
   };
+  /** Everything a pointer can do on a row: a remote, and a finger that holds it, have only this. */
+  const items = (h: HistoryItem): MenuItems => [
+    !!h.replay && { label: 'Watch again', icon: 'restart', run: () => play(h.replay!, h.card) },
+    h.replay ? null : undefined,
+    ...cardMenu(h.card, live(h)),
+    null,
+    { label: 'Remove from history', icon: 'close', run: () => forget(h) },
+  ];
   function forget(h: HistoryItem) {
     remove({
       id: `history/${h.id}`,
@@ -143,7 +153,7 @@
       newest.patch(() => ({ items: [], more: false }));
       unfiltered.patch(() => ({ items: [], more: false }));
       invalidate('history', 'home');
-      notices.say('History cleared.', { kind: 'good' });
+      notices.say('History cleared.', { kind: 'good', about: ['history'] });
     } catch (err) {
       notices.fail(err);
     }
@@ -190,18 +200,7 @@
             <div class="line">
               <span class="time t-small ink-2 num">{clockTime(h.at, h24)}</span>
               <div class="card">
-                <RowCard
-                  card={h.card}
-                  shape="wide"
-                  sub={say(h)}
-                  menu={h.replay
-                    ? () => [
-                        { label: 'Watch again', icon: 'restart', run: () => play(h.replay!, h.card) },
-                        null,
-                        ...cardMenu(h.card),
-                      ]
-                    : undefined}
-                >
+                <RowCard card={h.card} shape="wide" sub={say(h)} menu={() => items(h)}>
                   {#snippet trailing()}
                     <span class="tools">
                       {#if h.replay}<Button
@@ -294,13 +293,16 @@
   }
   ol {
     display: flex;
-    gap: var(--s12);
+    gap: clamp(var(--s4), 2vw, var(--s12));
+    max-width: 100%;
   }
+  /* On a small phone, or with large text, seven of them are wider than their card: they give way together. */
   ol li {
     display: grid;
+    flex: 0 1 1.75rem;
     justify-items: center;
     gap: var(--s4);
-    width: 1.75rem;
+    min-width: 0;
   }
   .bar {
     display: flex;
@@ -334,9 +336,11 @@
     align-items: center;
     gap: var(--s4);
   }
+  /* As wide as "12:24 AM" is in its own letters, which are larger on a TV. */
   .time {
     flex: none;
-    width: 4.25rem;
+    width: 5.25em;
+    white-space: nowrap;
   }
   .card {
     flex: 1;
@@ -384,6 +388,26 @@
   }
   /* A narrow window has no room for words beside the name; the row's menu has the rest. */
   @media (max-width: 699px) {
+    /* The time and the buttons get a line of their own, so that the channel and the program have the width. */
+    .line {
+      position: relative;
+      display: block;
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      width: auto;
+      min-height: var(--control);
+      padding: 0 var(--s8);
+    }
+    .tools {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    .card :global(.nr) {
+      display: none;
+    }
     .tools > :global(.button) {
       display: none;
     }

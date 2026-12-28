@@ -35,6 +35,8 @@
   async function send(to: Card): Promise<boolean> {
     busy = true;
     try {
+      // What was said of splitting one of them off is no longer so.
+      notices.withdraw([`regroup/${c.card.key}`]);
       for (const v of c.channel.variants)
         await later.regroup('channels', { source: v.source, verb: 'join', key: to.key });
       invalidate('channel', 'guide', 'scopes', 'home', 'library', 'search');

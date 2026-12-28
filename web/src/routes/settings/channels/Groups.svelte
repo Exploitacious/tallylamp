@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ApiError, marks, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
-  import { remove } from '../../../lib/api/turns';
+  import { remove, tell } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
@@ -61,7 +61,7 @@
       });
     }
     if (await run(() => later.dropGroup(g.id)))
-      marks.undo(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))));
+      tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
   }
   let moving = Promise.resolve<unknown>(undefined);
   /** One after another: each is counted from the order the one before it left, or it would put that one back. */

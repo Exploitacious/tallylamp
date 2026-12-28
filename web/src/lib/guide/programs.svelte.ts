@@ -19,7 +19,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
+import { begun, recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -33,8 +33,14 @@ export type On = Pick<GuideChannel, 'key' | 'name'> & Partial<Omit<GuideChannel,
 export const reminderKey = (channel: string, start: number) => `${channel}@${start}`;
 
 class Programs {
-  /** Recordings asked for or canceled here, until the server's list says the same. */
-  #over = new SvelteMap<string, boolean>();
+  /** Recordings asked for or canceled here, until the server has answered and its list has been read again. */
+  #over = new SvelteMap<string, { on: boolean }>();
+  /** Shows a press at once. What comes back ends it, unless a later press has taken its place. */
+  #lay(key: string, on: boolean): () => void {
+    const mine = { on };
+    this.#over.set(key, mine);
+    return () => void (this.#over.get(key) === mine && this.#over.delete(key));
+  }
   /*
    * Worked out when an answer changes, by hand and not with $derived: a derived that belongs to no component does not wake the
    * answers it reads.
@@ -73,16 +79,16 @@ class Programs {
         return both > 0.6 * Math.min(e - s, r.stop - r.start);
       });
   }
-  /** On their list, as the library says it or as it was just pressed. */
-  saved(channel: string, s: number): boolean {
-    const listed = data.library().data?.programs.some((p) => p.channel === channel && p.start === s) ?? false;
-    return marks.listed({ key: reminderKey(channel, s), listed });
+  /** On their list, as the library or the program's sheet says it, or as it was just pressed. */
+  saved(channel: string, s: number, sheet = false): boolean {
+    const listed = sheet || data.library().data?.programs.some((p) => p.channel === channel && p.start === s);
+    return marks.listed({ key: reminderKey(channel, s), listed: !!listed });
   }
   save(on: On, p: Program, yes: boolean): void {
     void saveProgram(on.key, p.s, p.t, yes);
   }
   records(channel: string, s: number, e: number): boolean {
-    return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
+    return this.#over.get(reminderKey(channel, s))?.on ?? this.recordingOf(channel, s, e) !== undefined;
   }
   /** What its mark shows and says. Just pressed, it is as asked until the server has said what it will do. */
   recordState(channel: string, s: number, e: number): RecordState | undefined {
@@ -99,7 +105,7 @@ class Programs {
     const kept = [...this.#byChannel().values()]
       .flat()
       .map((r) => `${r.channel}@${r.start}-${r.stop} ${stateOfRecording(r)}`);
-    return [...kept, '', ...this.#told(), '', ...this.#over.entries()].join();
+    return [...kept, '', ...this.#told(), '', ...[...this.#over].map(([k, o]) => `${k} ${o.on}`)].join();
   }
 
   /** Every episode: the form opens with what the guide says, for the nights and the rest. */
@@ -111,7 +117,7 @@ class Programs {
   /** False when the server did not take it, which has been said: a form that asked stays open with what was typed. */
   async record(on: On, p: Program): Promise<boolean> {
     const key = reminderKey(on.key, p.s);
-    this.#over.set(key, true);
+    const giveWay = this.#lay(key, true);
     const turn = queue(recordKey(on.key, p.s), async () => {
       const r = await later.record({
         channel: on.key,
@@ -126,18 +132,18 @@ class Programs {
     });
     try {
       const r = await turn.done;
-      invalidate('recordings', 'library', 'program');
+      invalidate('library', 'program');
+      void invalidate('recordings').then(giveWay);
       // Canceled again while it was on its way: what is shown and said is that press's.
       if (!turn.latest()) return true;
-      this.#over.delete(key);
-      toldRecording(r, () => void this.unrecord(on, p, r));
+      toldRecording(r, () => void this.unrecord(on, p, r), recordKey(on.key, p.s));
       // A channel without catch-up: when the TV is streaming at that hour, somebody has to say what goes first. Asked of what is
       // known here and not of the server's sentence, which may be worded anew.
       if (!session.kid && r.state === 'scheduled' && !r.warn && !r.must && !on.catchup)
         offerClosed('If another TV app is streaming then, you are asked here while Tallylamp is open.');
       return true;
     } catch (err) {
-      if (turn.latest()) this.#over.delete(key);
+      giveWay();
       notices.fail(err);
       return false;
     }
@@ -145,7 +151,7 @@ class Programs {
 
   async unrecord(on: On, p: Program, given?: Recording): Promise<void> {
     const key = reminderKey(on.key, p.s);
-    this.#over.set(key, false);
+    const giveWay = this.#lay(key, false);
     let r = given;
     // Looked for in its turn: the press that asks for it may still be on its way.
     const turn = queue(recordKey(on.key, p.s), async () => {
@@ -157,12 +163,12 @@ class Programs {
     });
     try {
       await turn.done;
-      invalidate('recordings', 'series', 'library', 'program');
+      invalidate('series', 'library', 'program');
+      void invalidate('recordings').then(giveWay);
       if (!turn.latest()) return;
-      this.#over.delete(key);
-      if (r && !given) notices.say(`Canceled the recording of ${p.t}.`);
+      if (r && !given) notices.say(`Canceled the recording of ${p.t}.`, { about: [recordKey(on.key, p.s)] });
     } catch (err) {
-      if (turn.latest()) this.#over.delete(key);
+      giveWay();
       notices.fail(err);
     }
   }
@@ -272,7 +278,7 @@ export function actsOf(
       // The press takes it away, so the button says that; that it is recorded is said beside it, by the lamp or a line.
       add(
         'record',
-        phase === 'on' ? 'Stop and delete recording' : 'Cancel recording',
+        begun(mine.recordingOf(on.key, p.s, p.e)) ? 'Stop and delete recording' : 'Cancel recording',
         () => void mine.unrecord(on, p),
         {
           on: true,
@@ -287,7 +293,7 @@ export function actsOf(
       ...(told ? { icon: 'bellOn' } : {}),
     });
   // For later: what is still to come, on, or still to be had. The server knows best, its sheet says so.
-  const kept = mine.saved(on.key, p.s) || !!about?.saved;
+  const kept = mine.saved(on.key, p.s, about?.saved);
   if (kept || (about ? about.savable : phase !== 'past' || canReplay(on, p, now)))
     add('save', kept ? 'Remove from watchlist' : 'Add to watchlist', () => void mine.save(on, p, !kept), {
       icon: kept ? 'check' : 'plus',

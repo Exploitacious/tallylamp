@@ -20,11 +20,7 @@
   const episode = (r: Recording) => (r.card.sub !== channelOf(r) ? r.card.sub : '');
   const name = (r: Recording) => (own && episode(r)) || r.card.title;
   const about = (r: Recording) =>
-    [
-      [own ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '),
-      r.note?.replace(/\.$/, ''),
-      own ? r.about : '',
-    ]
+    [[own ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '), own ? r.about : '']
       .filter(Boolean)
       .join('. ');
 </script>
@@ -48,8 +44,9 @@
           <span class="t-small ink-2">{clockRange(r.start, r.stop, h24)}</span>
         </span>
         <span class="what">
-          <span class="t-label cut">{name(r)}</span>
+          <span class="t-label cut-2">{name(r)}</span>
           <span class="t-small ink-2 cut-2">{about(r)}</span>
+          {#if r.note}<span class="t-small ink-2">{r.note}</span>{/if}
           {#if r.clash}<span class="clash t-small">
               <Icon name="warn" size={0.9375} /><span>
                 {stateOfRecording(r) === 'conflict' ? `${recordingWords('conflict')}. ` : ''}{r.clash}. {r.plan}

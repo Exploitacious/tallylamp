@@ -279,3 +279,14 @@ test('a new version is offered, and loading it is one press', async ({ app, othe
   expect(await app.page.evaluate(() => 'sameVisit' in window)).toBe(false);
   await expect(app.page.getByRole('main')).toBeVisible();
 });
+
+test('a search of the games offers another day only while there is one', async ({ app }) => {
+  const main = app.page.getByRole('main');
+  await app.visit('events?q=zzzz');
+  await expect(main.getByRole('button', { name: 'Clear search' })).toBeVisible();
+  await expect(main.getByText('Try another team or league.')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Show this week' })).toHaveCount(0);
+  await app.visit('events/week?q=zzzz');
+  await expect(main.getByText('Try another team or league.')).toBeVisible();
+  await expect(main.getByText('Try another day')).toHaveCount(0);
+});

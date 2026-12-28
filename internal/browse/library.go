@@ -376,8 +376,10 @@ func (v *view) saved(ctx context.Context, it store.Item) (api.Card, bool) {
 		return api.Card{}, false
 	}
 	s := it.Snap
-	return api.Card{Key: it.Key, Kind: s.Kind, Title: s.Title, Sub: "Not available right now", Year: s.Year, Poster: s.Poster, Wide: s.Wide, Logo: s.Logo,
-		Tone: s.Tone, Hue: s.Hue, Fav: v.p.fav[it.Key], Listed: v.p.listed[it.Key]}, true
+	c := api.Card{Key: it.Key, Kind: s.Kind, Title: s.Title, Sub: "Not available right now", Year: s.Year, Poster: s.Poster, Wide: s.Wide, Logo: s.Logo,
+		Tone: s.Tone, Hue: s.Hue}
+	v.marked(&c)
+	return c, true
 }
 
 func (v *view) team(it store.Item) api.Team {

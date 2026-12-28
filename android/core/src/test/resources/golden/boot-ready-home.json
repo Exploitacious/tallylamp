@@ -266,6 +266,7 @@
   ],
   "recent": [
     {
+      "fav": true,
       "hue": "news",
       "key": "c:us:harbor-news",
       "kind": "channel",
@@ -282,6 +283,7 @@
       "title": "Harbor News"
     },
     {
+      "fav": true,
       "hue": "kids",
       "key": "c:us:otter-kids",
       "kind": "channel",

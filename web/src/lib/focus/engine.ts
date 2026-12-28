@@ -198,6 +198,28 @@ let lastEl: HTMLElement | null = null;
 /** Where it was on the page, for when it is gone. */
 let lastAt = { x: 0, y: 0 };
 
+/** Where something stands on the page: its middle. */
+export function where(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + scrollY + r.height / 2 };
+}
+/** Takes the focus to what stands nearest to where something stood. False when there is nothing. */
+export function nearest(root: ParentNode, at: { x: number; y: number }): boolean {
+  let near: HTMLElement | undefined;
+  let low = Infinity;
+  for (const el of focusables(root)) {
+    const to = where(el);
+    // The same row before the same column: that is where the next one has moved up to.
+    const d = Math.abs(to.x - at.x) + 3 * Math.abs(to.y - at.y);
+    if (d < low) {
+      low = d;
+      near = el;
+    }
+  }
+  near?.focus({ preventScroll: true });
+  return !!near;
+}
+
 /**
  * What had focus was taken off the page: hidden, deleted, watched to the end. The nearest thing to where it stood takes its place,
  * so a person with a remote is not thrown back to the top. False when nothing was lost.
@@ -208,19 +230,7 @@ export function recover(): boolean {
   const active = document.activeElement;
   if (active && active !== document.body && active.tagName !== 'MAIN' && !active.hasAttribute('data-offer'))
     return false;
-  let near: HTMLElement | undefined;
-  let low = Infinity;
-  for (const el of focusables(main)) {
-    const r = el.getBoundingClientRect();
-    // The same row before the same column: that is where the next one has moved up to.
-    const d = Math.abs(r.left + r.width / 2 - lastAt.x) + 3 * Math.abs(r.top + scrollY + r.height / 2 - lastAt.y);
-    if (d < low) {
-      low = d;
-      near = el;
-    }
-  }
-  near?.focus({ preventScroll: true });
-  return !!near;
+  return nearest(main, lastAt);
 }
 
 export function watchFocus(): () => void {
@@ -230,8 +240,7 @@ export function watchFocus(): () => void {
     if (el.closest('main') && el.tagName !== 'MAIN') {
       lastEl = el;
       lastInMain = focusKey(el);
-      const r = el.getBoundingClientRect();
-      lastAt = { x: r.left + r.width / 2, y: r.top + scrollY + r.height / 2 };
+      lastAt = where(el);
     }
   };
   document.addEventListener('focusin', seen);

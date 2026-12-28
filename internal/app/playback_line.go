@@ -140,8 +140,13 @@ func (p *Playback) logLine(ctx context.Context) {
 		st := p.line.Status()
 		p.seeDevices(ctx, st, seen, save)
 		now := holding(st)
-		if st.Use.Glance { // hundreds of them a night, a few seconds each: nobody asks who had the line then
+		switch {
+		case st.Use.Glance: // hundreds of them a night, a few seconds each: nobody asks who had the line then
 			now = ""
+		case st.Grant != "" && len(st.Use.Viewers) == 0 && st.Use.Use != model.UseRecording && st.Use.Use != model.UseFetch:
+			// Ours with nobody on it is being let go: the end of the stretch before, and none of its own. A recording that
+			// was stopped leaves the line so for a moment, and why it ended is said when the line is free.
+			now = last
 		}
 		switch {
 		case now != last:

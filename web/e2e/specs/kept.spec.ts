@@ -305,3 +305,117 @@ test('two presses on Watchlist leave the second, also when the first is slow to 
   await expect(listed).toHaveAttribute('aria-pressed', 'false');
   expect((await app.api<{ watchlist: { key: string }[] }>('GET', 'library')).watchlist).toEqual([]);
 });
+
+/** A PIN that opens for ten minutes, typed on this device, which is shared and so asks. The clock is the browser's. */
+async function pinned(app: App, what: 'channels' | 'settings') {
+  const boot = await app.api<{ profile: { id: string; name: string }; screen: { id: string } }>('GET', 'boot');
+  const sam = { name: boot.profile.name, kind: 'adult', color: 'news', pin: '2468' };
+  await app.api('PUT', `profiles/${boot.profile.id}`, sam);
+  await app.api('PUT', `screens/${boot.screen.id}/locks`, { minutes: 10, settings: true });
+  await app.api('POST', 'unlock', { pin: '2468', what });
+}
+/** From here the server answers nothing, and ten minutes pass at once. */
+async function expire(page: Page) {
+  await page.route(/\/api\//, () => undefined);
+  await page.clock.fastForward('10:05');
+}
+
+test('household settings shut at the second the PIN runs out, without waiting for the server', async ({ app }) => {
+  const { page } = app;
+  await page.clock.install();
+  await pinned(app, 'settings');
+  await app.visit('settings/people');
+  const add = page.getByRole('button', { name: 'Add profile' });
+  await expect(add).toBeVisible();
+
+  await expire(page);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Enter PIN' })).toBeVisible({ timeout: 5_000 });
+  await expect(add).toHaveCount(0);
+});
+
+/** A PIN has opened the locked news channel for ten minutes. Returns what is on there now. */
+async function openedNews(app: App) {
+  await pinned(app, 'channels');
+  const key = channelKey(news.name);
+  await app.api('PUT', `channels/${encodeURIComponent(key)}`, { locked: true });
+  const guide = await app.api<{ channels: { key: string }[]; rows: { s: number; e: number; t: string }[][] }>(
+    'GET',
+    `guide?scope=mine&limit=100`,
+  );
+  const now = Date.now() / 1000;
+  const row = guide.rows[guide.channels.findIndex((c) => c.key === key)]!;
+  return { key, on: row.find((p) => p.s <= now && p.e > now)!.t };
+}
+
+test('what a PIN opened is gone from the page and the search when its time is over', async ({ app }) => {
+  const { page } = app;
+  await page.clock.install();
+  const { key, on } = await openedNews(app);
+
+  await app.visit(`channel/${encodeURIComponent(key)}`);
+  const main = page.getByRole('main');
+  await expect(main.getByText(on).first()).toBeVisible();
+  await app.search(news.name);
+  await expect(app.best(news.name)).toContainText(on);
+
+  await expire(page);
+  await expect(app.searchPanel.getByText(on)).toHaveCount(0, { timeout: 5_000 });
+  await expect(main.getByText(on)).toHaveCount(0);
+});
+
+test('what a PIN opened is gone from the guide when its time is over', async ({ app }) => {
+  const { page } = app;
+  await page.clock.install();
+  const { on } = await openedNews(app);
+  await app.visit('guide');
+  const main = page.getByRole('main');
+  await expect(main.getByText(on).first()).toBeVisible();
+
+  await expire(page);
+  await expect(main.getByText(on)).toHaveCount(0, { timeout: 5_000 });
+});
+
+/** A shared screen that asks every time, with the news channel locked. Returns how to open it, for two minutes. */
+async function asksEveryTime(app: App) {
+  const boot = await app.api<{ profile: { id: string; name: string }; screen: { id: string } }>('GET', 'boot');
+  const sam = { name: boot.profile.name, kind: 'adult', color: 'news', pin: '2468' };
+  await app.api('PUT', `profiles/${boot.profile.id}`, sam);
+  await app.api('PUT', `screens/${boot.screen.id}/locks`, { minutes: 0 });
+  const key = channelKey(news.name);
+  await app.api('PUT', `channels/${encodeURIComponent(key)}`, { locked: true });
+  return () => app.api('POST', 'unlock', { pin: '2468', what: 'channels', key });
+}
+
+test('a page that shows nothing a PIN opened is left as it is when its time is over', async ({ app }) => {
+  const { page } = app;
+  await page.clock.install();
+  const open = await asksEveryTime(app);
+  await open();
+  const twoMinutes = async () => {
+    await page.route(/\/api\//, () => undefined);
+    await page.clock.fastForward('02:01');
+    // A redraw would have been done by the next frame.
+    await page.clock.runFor(500);
+  };
+
+  // What somebody is typing in a sheet stays.
+  await app.visit('settings/people');
+  await page.getByRole('button', { name: 'Add profile' }).click();
+  const name = page.getByRole('dialog').getByRole('textbox').first();
+  await name.fill('Robin');
+  await twoMinutes();
+  expect(await name.count(), 'the sheet is still there').toBe(1);
+  await expect(name).toHaveValue('Robin');
+  await page.keyboard.press('Escape');
+
+  // And a page somebody has scrolled stays where it is.
+  await page.unroute(/\/api\//);
+  await open();
+  await page.setViewportSize({ width: 390, height: 600 });
+  await app.visit(`channel/${encodeURIComponent(channelKey(other.name))}`);
+  await expect(page.getByRole('main').getByRole('heading', { name: other.name, level: 1 })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.body.scrollHeight)).toBeGreaterThan(1200);
+  await page.evaluate(() => scrollTo(0, 500));
+  await twoMinutes();
+  expect(await page.evaluate(() => scrollY)).toBe(500);
+});

@@ -10,13 +10,6 @@
   /** Where this device asks for an adult's PIN, and how long one is remembered. */
   const l = $derived(session.boot?.locks);
   const open = $derived(l ? openFor(l, clock.minute) : []);
-  // What closes by itself is read again when it does, so that the page does not go on offering to close it.
-  $effect(() => {
-    const times = [l?.until, l?.doorUntil].filter((t): t is number => !!t);
-    if (!times.length) return;
-    const wait = setTimeout(() => void session.refresh(), Math.max(0, Math.min(...times) - clock.now()) * 1000 + 1000);
-    return () => clearTimeout(wait);
-  });
   async function set(r: Partial<LockRules>): Promise<boolean> {
     const me = session.screen?.id;
     if (!me) return false;

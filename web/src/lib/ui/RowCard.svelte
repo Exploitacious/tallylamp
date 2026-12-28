@@ -131,6 +131,10 @@
     flex: none;
     width: 4rem;
   }
+  /* A plate is given its width in the markup: where the column is narrower it follows, or it lies over the name. */
+  .art-box > :global(*) {
+    max-width: 100%;
+  }
   .poster {
     width: 2.5rem;
   }
@@ -147,6 +151,31 @@
   }
   .active {
     background: var(--glass-2);
+  }
+  /* On a phone one line has room for a few letters of a long name: the name and what is under it take two. */
+  @media (max-width: 699px) {
+    .words > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+  }
+  /* And on the narrowest the picture gives up part of its width. */
+  @media (max-width: 359px) {
+    .art-box {
+      width: 3rem;
+    }
+    .wide {
+      width: 4rem;
+    }
+  }
+  /* Large text on a phone: the picture would leave the name a few letters, and the name is what it stands for. */
+  @media (max-width: 16rem) {
+    .art-box {
+      display: none;
+    }
   }
   @media (hover: hover) {
     .row:hover {

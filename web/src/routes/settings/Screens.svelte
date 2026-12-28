@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { ApiError, data, house, notices, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, data, house, notices, type Screen } from '../../lib/api';
   import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
-  import { Button, EmptyState, Field, Icon, IconButton, menu, type IconName } from '../../lib/ui';
+  import { Button, EmptyState, Field, Icon, IconButton, menu, Skeleton, type IconName } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
   import Logs from './Logs.svelte';
@@ -74,19 +74,26 @@
   }
 
   // TV apps: only an address and the name we gave it. Nothing else is known about them.
-  let names = $state.raw<DeviceName[]>();
-  const apps = $derived(names ?? houseSettings.now?.names ?? []);
-  const changed = $derived(!!names);
-  const setName = (i: number, v: string) => (names = apps.map((d, k) => (k === i ? { ...d, name: v } : d)));
+  /** What is typed and not saved, by address: the rest of the list stays the server's, which another device may change. */
+  let typed = $state.raw<Record<string, string>>({});
+  const apps = $derived((houseSettings.now?.names ?? []).map((d) => ({ ...d, name: typed[d.addr] ?? d.name })));
+  const changed = $derived(Object.keys(typed).length > 0);
   async function saveNames() {
-    if (names && (await houseSettings.set({ names: names.map((d) => ({ ...d, name: d.name.trim() })) })))
-      names = undefined;
+    if (await houseSettings.set({ names: apps.map((d) => ({ ...d, name: d.name.trim() })) })) typed = {};
   }
 </script>
 
 <section>
   <h2 class="t-head">Signed-in devices</h2>
   <Item id="screens">
+    {#if !data.screens().data}
+      <!-- Not an empty list: this device at least is on it, so there is always something to show or to say. -->
+      {#if data.screens().error}
+        <EmptyState small title="Couldn't load the devices" say={data.screens().error?.message}>
+          <Button onclick={() => void data.screens().refresh()}>Try again</Button>
+        </EmptyState>
+      {:else}<Skeleton w="60%" /><Skeleton w="40%" />{/if}
+    {/if}
     <ul data-nav="list">
       {#each list as s (s.id)}
         <li>
@@ -116,7 +123,7 @@
             <Button size="s" kind="quiet" onclick={() => (out = undefined)}>Cancel</Button>
           {:else}
             <span class="words">
-              <span class="t-label cut">{s.name}</span>
+              <span class="t-label cut-2">{s.name}</span>
               <span class="t-small ink-2 num">
                 {seen(s)}, {trustName(s.trust).toLowerCase()}{s.first ? ', has priority' : ''}
               </span>
@@ -171,10 +178,10 @@
           Other TV apps that play straight from the server have no name, only an address. The name you type here is what
           everyone sees, as in “Living room TV is watching”.
         </p>
-        {#each apps as d, i (d.addr)}
+        {#each apps as d (d.addr)}
           <Field
             value={d.name}
-            oninput={(e) => setName(i, e.currentTarget.value)}
+            oninput={(e) => (typed = { ...typed, [d.addr]: e.currentTarget.value })}
             label={d.addr}
             placeholder="Living room TV"
             maxlength={40}

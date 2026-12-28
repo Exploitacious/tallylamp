@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { data } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
+  import '../lib/focus/hand-on';
   import { outrun } from '../lib/format/onair';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Icon, Skeleton, Tabs } from '../lib/ui';
@@ -161,7 +162,7 @@
   }
   .wait {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: var(--s16);
     margin-top: var(--s16);
   }

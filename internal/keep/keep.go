@@ -768,6 +768,8 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 		x := k.wire(who, r, slots[r.ID])
 		if k.closed(who, r) {
 			x = veiled(x)
+		} else if k.shut(model.Viewer{Shut: true}, r.Channel) {
+			x.Card.Lock = api.LockOpen // told here all the same: a screen takes it away when the PIN's time is over
 		}
 		out = append(out, x)
 	}

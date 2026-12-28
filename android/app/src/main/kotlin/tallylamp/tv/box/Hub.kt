@@ -580,7 +580,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private companion object {
         /** What the house may say has changed, and what each page listens for by itself (Changed.what). */
         val KNOWN = setOf(
-            "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden", "recordings", "series", "prefs", "lists", "history", "profiles", "screens", "guides", "channels", "locks", "config",
+            "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden", "recordings", "series", "prefs", "lists", "history", "profiles", "screens", "guides", "channels", "locks", "config", "house",
             "taste", "all",
         )
 

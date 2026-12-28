@@ -13,6 +13,7 @@ import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
 import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
+import { begun } from '../../lib/record';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later } from '../../lib/api/later';
@@ -40,18 +41,20 @@ const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
 /** What it is called in a sentence: one of a locked channel goes by that. */
 const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channelOf(r)}` : r.card.title);
 
+/** Set, and nothing of it is here: it is canceled, not deleted. */
+const unbegun = (r: Recording) => ['scheduled', 'waiting', 'recording'].includes(r.state) && !begun(r);
+
 /** Deletes with a way back: what is on the disk goes when the chance to undo has passed. */
 export async function remove(r: Recording): Promise<void> {
   if (!(await opened(r))) return;
   const what = named(r);
   takeAway({
     id: idOf(r),
-    say:
-      r.state === 'scheduled' || r.state === 'waiting'
-        ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
-        : r.state === 'missed'
-          ? `Removing ${what}.`
-          : `Deleting the recording of ${what}.`,
+    say: unbegun(r)
+      ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
+      : r.state === 'missed'
+        ? `Removing ${what}.`
+        : `Deleting the recording of ${what}.`,
     send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
   });
@@ -183,18 +186,17 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
         icon: r.must ? 'people' : 'lock',
         run: () => void change(r, { must: !r.must }, r.must ? 'Anyone watching then keeps their stream.' : mustSays),
       },
-    grown && r.state === 'recording' && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
+    grown && r.state === 'recording' && begun(r) && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
     grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => void endSeries(series) },
     grown && {
-      label:
-        r.state === 'scheduled' || r.state === 'waiting'
-          ? 'Cancel recording'
-          : r.state === 'missed'
-            ? 'Remove from list'
-            : r.state === 'recording'
-              ? 'Stop and delete'
-              : 'Delete',
-      icon: r.state === 'scheduled' || r.state === 'missed' ? 'close' : 'trash',
+      label: unbegun(r)
+        ? 'Cancel recording'
+        : r.state === 'missed'
+          ? 'Remove from list'
+          : r.state === 'recording'
+            ? 'Stop and delete'
+            : 'Delete',
+      icon: unbegun(r) || r.state === 'missed' ? 'close' : 'trash',
       run: () => void remove(r),
     },
   ];

@@ -69,13 +69,13 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/library` P | | Library |
 | GET `/api/history` P | before, playable | History |
 | DELETE `/api/history[/{id}]` P | | 204 |
-| PUT, DELETE `/api/favorites/{key}` P | DELETE with `?undo=1` | 204; with `?undo=1` Undoable ("Undo", below) |
+| PUT, DELETE `/api/favorites/{key}` P | `?undo=1` | 204; with `?undo=1` Undoable ("Undo", below) |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
-| PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}`; DELETE with `?undo=1` | 204; with `?undo=1` Undoable |
+| PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}`; `?undo=1` | 204; with `?undo=1` Undoable |
 | DELETE `/api/watchlist` P | kind=films, shows, programs or all | WatchlistEmptied |
 | POST `/api/watchlist/restore` P | kind | WatchlistEmptied: what was last emptied of that kind is back, for a day |
 | GET `/api/taste` P | | Taste: what the picks go by |
-| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show; DELETE with `?undo=1` | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it. DELETE with `?undo=1`: Undoable |
+| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show; `?undo=1` | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it. With `?undo=1`: Undoable |
 | DELETE `/api/taste` P | | 204; forgets everything they said |
 | PUT, DELETE `/api/seen/{key}` P | film, episode, season (`<show>/<n>`) or show; `?undo=1` | 204, or with `?undo=1` Undoable. It replaces the marks below the key; watched also clears the places there, as does DELETE on a season or a show, which starts it over |
 | PUT `/api/seen` P | {keys, seen}; `?undo=1` | 204, or Undoable (many at once, such as every episode up to this one; with `?undo=1` all of them or none) |
@@ -88,11 +88,11 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/state` T | | HouseState, for other programs |
 | POST `/api/do` T | Do | what the app's own route answers |
 | GET `/api/reminders` P | | []Reminder |
-| PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before} | 204 |
+| PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before}; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
-| PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>` | 204 |
+| PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>`; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
 | PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
@@ -186,6 +186,7 @@ Playing, in detail:
 - "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
   `PlayRequest.still` when the screen has a choice of its own, which the app keeps in its settings and sends with every play. What starts by itself
   (`PlayRequest.again`: the next episode, a reconnect) carries the count on from the session it replaces; a press starts it anew.
+- A screen names the session it opens something in place of in `PlayRequest.replace`. A session of the same screen that a play ends without naming it was another tab's, and is told so in `stopped`.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app, or a screen that always comes first, took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back, in two presses when it has `confirm`). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
@@ -362,8 +363,9 @@ What a household changes, in detail. It is kept by the key of a channel and laid
 
 Undo, in detail. A mark on a show clears the marks and places of every episode under it, which no app could list and write again, and a favorite that is put back would go to the end of the list. So the server keeps what a press wrote over:
 
-- Ask with `?undo=1` and the answer is `{"undo": "<id>"}` in place of 204: `PUT` and `DELETE /api/seen/{key}`, `PUT /api/seen`, and `DELETE` on a favorite, a watchlist entry (a film, a show or a program), a verdict or a followed team.
+- Ask with `?undo=1` and the answer is `{"undo": "<id>"}` in place of 204: `PUT` and `DELETE /api/seen/{key}`, `PUT /api/seen`, `PUT` and `DELETE` on a favorite, a watchlist entry (a film, a show or a program) or a verdict, `PUT` on something hidden or a reminder, and `DELETE` on a followed team.
   Without it nothing changes, so an app that knows nothing of this is answered as it always was.
+- A `PUT` that changed nothing, because it was there already (or the verdict was that one), answers with an empty `undo`: an app says what it says, with no Undo, so that no Undo takes away what an earlier press or another device put there.
 - `POST /api/undo/{id}` gives it all back in one step: every mark, place and former place under what was marked, or the entry with the position and date it had. What has been written again since stays as it is (somebody is further
   into an episode by now). When the very thing that was pressed has been marked again since, nothing is written: 409 `changed_since`.
 - An id works once, for the profile that pressed, for 10 minutes; a restart of the server forgets them: 410 `gone`. The last 20 of a profile are kept.
@@ -385,7 +387,8 @@ Locks and the PIN, in detail:
   a rule of its own and the stronger one: a PIN does not widen it.
 - **What a locked channel says.** `lock: "shut"` on cards, `GuideChannel` and `Scope`: name, number and logo are there, `on`, its row and its schedule are empty, it is in no answer that is about programs, and a game that is on
   locked channels alone is in none at all. Recordings and series of it are there as "Locked". The line, other screens and the house log say that something is on, and not what. `POST /api/play`, `/program`, recording and the like answer
-  403 `locked`. With `lock: "open"` it is locked and open here now.
+  403 `locked`. With `lock: "open"` it is locked and open here now: cards, `EventCard` and `GuideChannel` carry it for whatever is of a
+  locked channel, so that a screen knows what to take away when the PIN's time is over.
 - **A lock outlives the lists.** A channel that is in no list for a day is as locked as before, and so are its recordings, its series and what of it was watched, yesterday's games among them. Two channels that the provider makes one keep what either
   had, and of one that becomes several each part is locked.
 - **What else wants the hour of a recording** has no name for somebody who may not hear of it: `clash` is "Overlaps another recording". A question about a recording on a locked channel says "A recording starts at 8:00 PM" on every screen where that is
@@ -393,7 +396,7 @@ Locks and the PIN, in detail:
 - **`POST /api/unlock`** with a grown-up's PIN opens it, for as long as the screen says (`LockRules.minutes`): 10 to 120 minutes, until the app starts again (-1), or for `key` alone for two minutes, long enough to begin (0,
   "always ask"), and no longer than until the screen plays something else that is not beside it: then `changed` says "locks" to it. **What to give as `key`** is in the refusal: `{"error": {"code": "locked", "message": "...", "key": "r:12"}}`. With that the very same request is let through, whatever it was: playing, a program's page, recording, changing, keeping, stopping or
   deleting a recording, and everything about a series. It is the channel, game or recording that was pressed, and the channel for a series; the key of the channel is good for all of its recordings too. What plays goes on when the time is over: a jump
-  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat; and for as long the lists on that screen name what is on there (`lock: "open"`). Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
+  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat; and for as long the lists on that screen name what is on there (`lock: "open"`). Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed, and `Locks.keyUntil`, which says the same of the one thing that was opened where the screen asks every time. Shut it by the clock first: the server may be slow to answer.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
 - **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. `Boot.locks.until` says when the channels a PIN opened lock again and `doorUntil` when the settings do: each has its own time, and an app shows it beside Lock now. The same answer comes on every screen where locked things are shut, for what
@@ -505,6 +508,7 @@ that gives no name, is connected as after `DELETE /api/trakt`.
 - `ping` every 20 s. After 45 s of silence the app closes the connection and opens another.
 - `line`, and every `prompt` that is still open, are sent again right after `hello`.
 - `stage` belongs to a session id. The app keeps the ones for the session it is opening and drops the rest.
+- `changed` with `what: "house"` goes to the adults' screens when the household's settings or a device name were saved, the screen that saved them too: a page that shows `GET /api/house` reads it again.
 - `changed` with `what: "screens"` goes to every screen when the list of screens is another one: somebody joined what was on or left it, stopped or plays something else, or a screen was renamed or signed out. It names nobody;
   read `GET /api/screens` again. A screen that watches privately is in no list and nothing is said of it.
 

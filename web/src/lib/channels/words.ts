@@ -37,8 +37,3 @@ export function openFor(l: Locks, now: number): string[] {
     ...(l.settings && l.door ? [say('Household settings', l.doorUntil)] : []),
   ];
 }
-
-/** When what a PIN has opened closes: a moment to look again, or nothing to wait for. */
-export function closesIn(l: Locks | undefined, now: number): number | undefined {
-  return l?.open && l.until ? Math.max(0, l.until - now) * 1000 : undefined;
-}

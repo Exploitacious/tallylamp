@@ -64,7 +64,11 @@
 </script>
 
 <Sheet bind:open={() => open, (v) => !v && close()} title="Other devices" over>
-  {#if !data.screens().data}
+  {#if !data.screens().data && data.screens().error}
+    <EmptyState small title="Couldn't load the devices" say={data.screens().error?.message}>
+      <Button onclick={() => void data.screens().refresh()}>Try again</Button>
+    </EmptyState>
+  {:else if !data.screens().data}
     <Skeleton w="60%" /><Skeleton w="40%" />
   {:else if ready.length === 0}
     <EmptyState

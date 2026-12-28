@@ -45,6 +45,8 @@
     { value: 'week' as const, label: 'This week', count: counts?.week },
     { value: 'undated' as const, label: 'Time unknown', count: counts?.undated },
   ]);
+  /** This week holds every other day: with nothing in it there is nowhere else to send somebody. */
+  const inWeek = $derived(when !== 'week' && !!counts?.week);
   const chips = $derived([
     { value: '', label: 'All' },
     ...(given?.sports ?? []).map((s) => ({ value: s.id, label: s.name, count: s.count })),
@@ -183,8 +185,12 @@
         <Button kind="primary" onclick={() => router.query({ sport: undefined })}>Show all sports</Button>
       </EmptyState>
     {:else if q}
-      <EmptyState title="No matching games" say="Try another day, or search for the league." icon="search">
-        {#if when !== 'week'}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
+      <EmptyState
+        title="No matching games"
+        say={inWeek ? 'Try another day, or search for the league.' : 'Try another team or league.'}
+        icon="search"
+      >
+        {#if inWeek}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
         <Button onclick={() => (words = '')}>Clear search</Button>
       </EmptyState>
     {:else if when === 'now'}
@@ -192,11 +198,15 @@
         title="No games right now"
         say={next
           ? `Next is ${next.title}, ${around(next.begins, now, session.prefs.clock24)}.`
-          : "See what's coming up this week."}
+          : inWeek
+            ? "See what's coming up this week."
+            : 'Games appear here when your provider lists them.'}
         icon="events"
       >
         {#if next}<Button kind="primary" icon="bell" onclick={() => about({ e: next })}>{next.title}</Button>{/if}
-        <Button onclick={() => go(next ? 'today' : 'week')}>{next ? 'Show today' : 'Show this week'}</Button>
+        {#if next || inWeek}
+          <Button onclick={() => go(next ? 'today' : 'week')}>{next ? 'Show today' : 'Show this week'}</Button>
+        {/if}
       </EmptyState>
     {:else if when === 'undated'}
       <EmptyState title="All games have a time" say="Nothing is listed without one." icon="events" />
@@ -208,7 +218,7 @@
           : 'Games appear here when your provider lists them.'}
         icon="events"
       >
-        {#if when === 'today'}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
+        {#if when === 'today' && inWeek}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
       </EmptyState>
     {/if}
   {/if}

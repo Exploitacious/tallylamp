@@ -1,6 +1,7 @@
 import { resource } from './cache.svelte';
-import { api, BASE, call, del, get, post, put, type CallOptions } from './client';
-import { inTurn } from './turns';
+import { api, ApiError, BASE, call, del, get, post, put, type CallOptions } from './client';
+import './tabs'; // what is written from here, the other tabs hear
+import { inTurn, queue } from './turns';
 import type * as T from './types';
 
 /**
@@ -45,7 +46,7 @@ export const later = {
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
   history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
   // My list's programs, by channel@start, and a whole kind of the list at once.
-  saveProgram: (k: string) => put<void>(`watchlist/${key(k)}`),
+  saveProgram: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
   emptyList: (kind: ListKind) => inTurn('listed', () => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`)),
   restoreList: (kind: ListKind) => inTurn('listed', () => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`)),
@@ -184,18 +185,32 @@ export const later = {
   setFollow: (team: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   unfollow: (team: string) => del<T.Undoable>(`follows/${key(team)}?undo=1`),
-  setHidden: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
+  hide: (k: string) => put<T.Undoable>(`hidden/${key(k)}?undo=1`, undefined, { twice: false }),
   removeList: (list: string, o?: CallOptions) => inTurn(`list/${list}`, () => del<void>(`lists/${id(list)}`, o)),
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
-  saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
-    inTurn(`list/${list}`, () => put<T.Scope>(`lists/${id(list)}`, { name, keys }, o)),
+  /** `was`: the channels it had. Those this adds or takes off were pressed again; the rest of the list was not. */
+  saveList: (list: string, name: string, keys: string[], was: string[] = keys) =>
+    queue(`list/${list}`, () => put<T.Scope>(`lists/${id(list)}`, { name, keys }), {
+      speaks: [...was.filter((k) => !keys.includes(k)), ...keys.filter((k) => !was.includes(k))].map(
+        (k) => `list/${list}/${k}`,
+      ),
+    }).done,
+  /**
+   * Changes what the list is by now, not what a screen last saw of it: read and saved in one turn, so that another press's or
+   * another device's channels and name stay. `speaks`: whose notices a press takes away; a new name or order takes none.
+   */
+  editList: (list: string, edit: ListEdit, speaks: string[] = []) =>
+    queue(
+      `list/${list}`,
+      async () => {
+        const now = (await api.lists()).find((l) => l.id === list);
+        if (!now) throw new ApiError(404, 'not_found', 'That list no longer exists.');
+        return put<T.Scope>(`lists/${id(list)}`, { name: now.name, keys: now.keys ?? [], ...edit(now) });
+      },
+      { speaks },
+    ).done,
   /** Its name alone. The channels on it are asked for in the same turn: one that is just being added is among them. */
-  renameList: (list: string, name: string) =>
-    inTurn(`list/${list}`, async () => {
-      const keys = (await api.lists()).find((l) => l.id === list)?.keys ?? [];
-      return put<T.Scope>(`lists/${id(list)}`, { name, keys });
-    }),
+  renameList: (list: string, name: string) => later.editList(list, () => ({ name })),
   /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */
   stopLine: (holder?: string, o?: CallOptions) => post<void>('line/stop', { holder }, o),
   answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
@@ -207,6 +222,8 @@ export const later = {
 };
 
 export type ListKind = 'films' | 'shows' | 'programs' | 'all';
+/** What an edit makes of a list: its new name, its new channels, or both. */
+export type ListEdit = (now: T.Scope) => { name?: string; keys?: string[] };
 /** A screen's log, as text to read or a file to keep. */
 export const logUrl = (lid: number) => `${BASE}api/logs/${lid}`;
 
