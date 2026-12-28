@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a PIN typed for one locked line under Settings, Household now loads all of them, not only the one that was pressed.
 - Fixed in the TV app: what a form says about a name or a number, such as "That is the current name", goes away once something else is typed.
 - Fixed in the TV app: a screen reader now reads what has been typed into a line, not only "Press OK to type".
 - Fixed in the TV app: a screen reader now says whether a switch is on or off.

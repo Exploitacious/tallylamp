@@ -129,7 +129,7 @@ internal fun rememberHouse(): HouseSettings {
     val hub = LocalHub.current
     val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
     val known by edits.state.collectAsState()
-    LaunchedEffect(edits) { edits.asks() }
+    LaunchedEffect(edits, hub.settingsOpened) { edits.asks() }
     return HouseSettings(known, tv, edits) { hub.client.past { hub.client.houseSettings() } }
 }
 
