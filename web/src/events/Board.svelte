@@ -34,7 +34,7 @@
       </header>
       {#each c.bunches as b, k (b.id)}
         <div class="bunch">
-          <h3 class="t-small num">{b.label}</h3>
+          {#if b.label}<h3 class="t-small num">{b.label}</h3>{/if}
           {#each shown(c, b) as game, n (game.e.key)}
             <GameTile
               {game}
@@ -47,7 +47,7 @@
           {/each}
           {#if shown(c, b).length < b.games.length}
             <button type="button" class="more t-small" data-item onclick={() => open.add(`${c.id}/${b.id}`)}>
-              {b.games.length - MANY} more in {b.label}
+              {b.games.length - MANY} more in {b.label || c.title}
             </button>
           {/if}
         </div>

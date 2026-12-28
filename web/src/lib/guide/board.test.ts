@@ -55,6 +55,19 @@ describe('the board of games', () => {
     expect(col!.bunches[0]!.games).toHaveLength(1);
     expect(col!.bunches[0]!.games[0]!.parts?.map((e) => e.note)).toEqual(['Mat 1', 'Mat 2', 'Mat 10']);
   });
+  it('does not say a sport twice', () => {
+    const labels = (...games: EventCard[]) => columnsOf(games, 'now', now, o)[0]!.bunches.map((b) => b.label);
+    const free = game('', at('19:00'));
+    expect(labels(free)).toEqual(['']);
+    expect(labels(free, game('NHL', at('19:00')))).toEqual(['NHL', 'Other']);
+    const under = (when: 'today' | 'now') => columnsOf([free, game('NHL', at('19:00'), { sport: 'x' })], when, now, o);
+    expect(under('today')[0]!.bunches.map((b) => b.label)).toEqual(['NHL', 'Hockey']);
+    const three = [free, game('', at('19:00'), { sport: 'darts' }), game('NHL', at('19:00'), { sport: 'x' })];
+    expect(fit(columnsOf(three, 'now', now, o), 2, 'More')[1]!.bunches.map((b) => b.label)).toEqual([
+      'darts',
+      'x, NHL',
+    ]);
+  });
   it('gives what does not fit the last column, with the hour in front', () => {
     const cols = columnsOf(
       [game('NHL', at('21:00')), game('NHL', at('22:00')), game('NHL', at('23:00'))],
