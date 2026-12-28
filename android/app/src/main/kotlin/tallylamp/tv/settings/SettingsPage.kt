@@ -125,7 +125,8 @@ fun SettingsPage(group: String) = Guarded { own ->
     var keys by rememberSaveable(group) { mutableStateOf(group == KEYS) }
     BackHandler(keys && !LocalTv.current.sheets.any) { keys = false }
     var were by remember { mutableStateOf(false) }
-    if (keys && !own) KeysPage().also { were = true } else Groups(group, if (were) "keys" else null, own) { keys = true }
+    // Back from the remote's buttons leads to the line that opened them, in its section, whichever section Settings was opened at.
+    if (keys && !own) KeysPage().also { were = true } else Groups(if (were) Group.REMOTE.name else group, if (were) "keys" else null, own) { keys = true }
 }
 
 @Composable
@@ -195,9 +196,10 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
             }
             Column(Modifier.weight(1f).padding(top = space.gutterY).fillMaxHeight()) {
                 val now = inside
-                if (now != null) key(now) { now.content() } else key(at) {
+                key(at) {
+                    // How far the list was gone down is kept while a choice or a dial stands in its place: Back has to find the line it was opened from, however far down that was.
                     val state = rememberLazyListState()
-                    LazyColumn(
+                    if (now != null) key(now) { now.content() } else LazyColumn(
                         Modifier.fillMaxSize().onFocusChanged { inChoices = it.hasFocus }.onPreviewKeyEvent { e ->
                             if (e.key != Key.DirectionLeft) return@onPreviewKeyEvent false
                             if (e.type == KeyEventType.KeyDown) toGroups()
