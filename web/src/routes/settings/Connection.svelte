@@ -7,6 +7,7 @@
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Field, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /**
@@ -223,7 +224,7 @@
     </section>
   {/if}
 {:else if house.answer.error}
-  <p class="t-body">{house.answer.error.message}</p>
+  <Unread why={house.answer.error.message} busy={house.answer.busy} again={() => house.answer.refresh()} />
 {:else}
   <Skeleton w="60%" /><Skeleton w="80%" />
 {/if}

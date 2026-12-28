@@ -7,6 +7,7 @@
   import { Progress, Select, Skeleton, Stepper, Switch } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
   import { hours as inHours, minutes } from './units';
 
   /** The server's own disk: what is on it, how much it may hold, and when it fills itself. */
@@ -240,7 +241,7 @@
     </Item>
   </section>
 {:else if house.answer.error}
-  <p class="t-body">{house.answer.error.message}</p>
+  <Unread why={house.answer.error.message} busy={house.answer.busy} again={() => house.answer.refresh()} />
 {:else}
   <Skeleton kind="cell" h="1.5rem" /><Skeleton w="60%" /><Skeleton w="80%" />
 {/if}

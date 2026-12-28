@@ -10,6 +10,7 @@
   import Logs from './Logs.svelte';
   import Password from './Password.svelte';
   import { first, trustName, trustOptions } from './trust';
+  import Unread from './Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /** Every device that is signed in, and what to call the TV apps that share the provider connection. */
@@ -89,9 +90,12 @@
     {#if !data.screens().data}
       <!-- Not an empty list: this device at least is on it, so there is always something to show or to say. -->
       {#if data.screens().error}
-        <EmptyState small title="Couldn't load the devices" say={data.screens().error?.message}>
-          <Button onclick={() => void data.screens().refresh()}>Try again</Button>
-        </EmptyState>
+        <Unread
+          title="Couldn't load the devices"
+          why={data.screens().error!.message}
+          busy={data.screens().busy}
+          again={() => data.screens().refresh()}
+        />
       {:else}<Skeleton w="60%" /><Skeleton w="40%" />{/if}
     {/if}
     <ul data-nav="list">

@@ -6,10 +6,11 @@
   import { listWords } from '../../lib/format/langs';
   import Picker from '../../lib/taste/Picker.svelte';
   import { setTaste, startOver, tasteData } from '../../lib/taste/say';
-  import { Button, Chips, EmptyState, RowCard, Skeleton } from '../../lib/ui';
+  import { Button, Chips, RowCard, Skeleton } from '../../lib/ui';
   import { rated, shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { landing } from './landing';
+  import Unread from './Unread.svelte';
 
   /** What the picks go by: what they watch most, the genres they leave out, and what they said about single titles. */
   const taste = tasteData();
@@ -134,9 +135,7 @@
     {/if}
   </section>
 {:else if taste.error}
-  <EmptyState small title="Couldn't load this page" say={taste.error.message}>
-    <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>
-  </EmptyState>
+  <Unread why={taste.error.message} busy={taste.busy} again={() => taste.refresh()} />
 {:else}
   <Skeleton w="60%" /><Skeleton w="40%" />
 {/if}

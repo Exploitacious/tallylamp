@@ -5,6 +5,7 @@
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
   const answer = $derived(laterData.guides());
@@ -172,8 +173,7 @@
     </Item>
   </section>
 {:else if answer.error}
-  <p class="t-body">{answer.error.message}</p>
-  <Button onclick={() => void answer.refresh()}>Try again</Button>
+  <Unread why={answer.error.message} busy={answer.busy} again={() => answer.refresh()} />
 {:else}
   <Skeleton w="60%" /><Skeleton w="80%" /><Skeleton w="40%" />
 {/if}

@@ -7,12 +7,21 @@
   import { router } from '../../router';
   import { shows } from './facts.svelte';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
 
   /** One profile's own Trakt account: a code to type there, what to send, what to bring in. */
   let t = $state.raw<Trakt>();
   let busy = $state(false);
   let sure = $state(false);
-  $effect(() => void later.trakt().then((v) => (t = v), notices.fail));
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.trakt().then(
+      (v) => (t = v),
+      (e: Error) => (unread = e.message),
+    );
+  };
+  $effect(() => void read());
   // The search of Settings offers the switches of an account while there is one, and reads the same answer.
   $effect(() => {
     if (t) laterData.trakt().put(t);
@@ -58,7 +67,9 @@
 <section>
   <Item id="trakt-account">
     <div class="stack">
-      {#if !t}
+      {#if unread}
+        <Unread why={unread} again={read} />
+      {:else if !t}
         <Skeleton kind="text" w="14rem" />
       {:else if !t.available}
         <p class="t-body ink-2">

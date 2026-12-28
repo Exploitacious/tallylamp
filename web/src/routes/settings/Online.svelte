@@ -5,6 +5,7 @@
   import { router } from '../../router';
   import Item from './Item.svelte';
   import TraktAccount from './TraktAccount.svelte';
+  import Unread from './Unread.svelte';
 
   /**
    * The server's own keys for the two services on the internet it can use, both off until one is entered. Settings, Trakt
@@ -26,8 +27,13 @@
     clientId = v.trakt.clientId ?? '';
     key = password = secret = '';
   };
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.services().then(take, (e: Error) => (unread = e.message));
+  };
   $effect(() => {
-    if (!own) void later.services().then(take, notices.fail);
+    if (!own) void read();
   });
 
   async function doing(what: string, run: () => Promise<Services>, done?: string): Promise<boolean> {
@@ -82,6 +88,8 @@
 
 {#if own}
   <TraktAccount />
+{:else if unread}
+  <Unread why={unread} again={read} />
 {:else if !s}
   <Skeleton kind="text" w="14rem" />
 {:else}

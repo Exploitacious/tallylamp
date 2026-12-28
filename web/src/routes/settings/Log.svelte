@@ -6,6 +6,7 @@
   import { Button, EmptyState, Skeleton } from '../../lib/ui';
   import { folded } from './log';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
   /** What streamed, by day. It settles arguments between adults, and is no record of what a child does. */
@@ -88,9 +89,7 @@
 {:else}
   {#if log.data}<EmptyState small title="No streaming activity yet" say="Streams appear here once something plays." />
   {:else if log.error}
-    <EmptyState small title="Couldn't load the log" say={log.error.message}>
-      <Button onclick={() => void log.refresh()}>Try again</Button>
-    </EmptyState>
+    <Unread title="Couldn't load the log" why={log.error.message} busy={log.busy} again={() => log.refresh()} />
   {:else}<Skeleton w="50%" /><Skeleton w="70%" /><Skeleton w="60%" />{/if}
 {/each}
 {#if more}<Button {busy} onclick={() => void earlier()}>Load earlier activity</Button>{/if}
