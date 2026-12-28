@@ -137,7 +137,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         line(texts.get(mode, plots[2], mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
         val typed = (mode as? Ordering)?.hand?.typed.orEmpty()
         val n = (mode as? Ticks)?.count
-        val foot = if (n != null) if (n == 1) "1 channel" else "$n channels" else if (typed.isNotEmpty()) "Move to position $typed" else ""
+        val foot = if (n != null) ticked(n, mode is Marking) else if (typed.isNotEmpty()) "Move to position $typed" else ""
         line(texts.get(mode, times, foot, width), 0f, 112.dp.toPx(), tones.ink1)
     }
 
@@ -160,6 +160,9 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         const val REMINDER = tallylamp.tv.cards.REMINDER_SET
     }
 }
+
+/** [chosen]: ticked for something that is asked for afterwards. Where a tick is the thing itself, such as what is shown, "selected" would say the wrong thing. */
+internal fun ticked(n: Int, chosen: Boolean): String = if (!chosen) Say.many(n, "channel") else if (n == 0) "No channels selected" else "${Say.many(n, "channel")} selected"
 
 /** A channel of the list with what is on, for the lists over the picture too. */
 internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) if (c.shut) "${c.name}, locked" else c.name else "${c.name}, ${p.title}"

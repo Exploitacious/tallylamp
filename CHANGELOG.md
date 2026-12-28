@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: while editing multiple channels, the head of the guide says how many are selected, and not only a number of channels.
 - Fixed in the TV app: the buttons above History stand in one line; the round one no longer hangs below the others.
 - Fixed in the TV app: the activity log no longer says "4:18 to 4:18 AM" for something that was over within a minute.
 - Fixed in the TV app: in Locked channels and groups, something that was just unlocked shows an open lock and no longer a closed one.
