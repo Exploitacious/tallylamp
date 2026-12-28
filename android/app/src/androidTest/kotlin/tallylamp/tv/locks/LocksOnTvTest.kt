@@ -374,7 +374,7 @@ class LocksOnTvTest {
         Hands.onMain { tv.keeping.remove(listOf(tv.keeping.all!!.first { it.id == r.id })) }
         Hands.sees("This recording is locked")
         types("2468")
-        Hands.sees("Deleted the recording of")
+        Hands.sees("Deleting the recording of") // said of what is about to happen: it goes when Undo has passed
         Hands.eventually("gone", 15_000) { phone { recordings() }.none { it.id == r.id } }
     }
 

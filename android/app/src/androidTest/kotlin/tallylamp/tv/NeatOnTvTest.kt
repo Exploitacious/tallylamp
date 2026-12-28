@@ -76,6 +76,8 @@ class NeatOnTvTest {
 
     private fun net(on: Boolean) {
         Hands.shell("cmd connectivity airplane-mode ${if (on) "disable" else "enable"}")
+        // The network takes a while to come back, and whatever runs next must not find it still gone.
+        if (on) Hands.eventually("the network is back", 60_000) { runBlocking { phone.health() } is Good }
     }
 
     private fun animations(times: Float) {
@@ -651,7 +653,9 @@ class NeatOnTvTest {
             page(Page.Settings(Group.RECORDINGS.name), "Start early")
             Hands.press(KEYCODE_DPAD_RIGHT)
             Hands.walkTo(tallylamp.tv.settings.END_LATE)
-            says("22:00 to before 05:00")
+            // The late evening is the household's, said as this TV's clock has it, which here is another zone.
+            val late = { household: Int -> Hands.onMain { tv.keeping.let { k -> k.says.oclock(tallylamp.core.keep.RuleClock.here(tallylamp.core.keep.Wall(household, emptySet()), k.home, k.says.zone, System.currentTimeMillis() / 1000).at) } } }
+            says("${late(22 * 60)} until just before ${late(5 * 60)}")
 
             page(Page.Settings(Group.PEOPLE.name), "Sam")
             Hands.press(KEYCODE_DPAD_RIGHT)

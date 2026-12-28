@@ -135,6 +135,10 @@ class ShownOnTvTest {
         val c = Hands.onMain { desk.grid.channel!! }
         val long = "A".repeat(200) // a busy machine loses some of what is typed while the keyboard is still coming
         g.hold(KEYCODE_DPAD_CENTER)
+        // A channel's name is changed once in years, behind one line.
+        Hands.walkTo(tallylamp.core.browse.Menus.EDIT_CHANNEL)
+        g.press(KEYCODE_DPAD_CENTER)
+        Hands.sees(tallylamp.core.browse.Menus.FOR_HOUSEHOLD)
         Hands.walkTo("Rename")
         g.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Current name: ${c.name}")

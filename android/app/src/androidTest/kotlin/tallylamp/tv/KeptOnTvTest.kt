@@ -238,7 +238,13 @@ class KeptOnTvTest {
         h.goTo("Time")
         h.ok()
         Hands.focusOn("Hour")
-        Hands.press(KEYCODE_DPAD_DOWN) // an hour before now
+        // Down the wheel until what it shows is behind us: an hour down from 12 is 11 of the same half of the day, which is still to come.
+        fun shown() = Regex("(\\d{1,2}):(\\d\\d) ([AP])M").find(Hands.focused)!!.destructured.let { (h, m, half) -> (h.toInt() % 12 + if (half == "P") 12 else 0) * 60 + m.toInt() }
+        val at = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        for (n in 0 until 12) {
+            Hands.press(KEYCODE_DPAD_DOWN)
+            if (shown() < at - 1) break
+        }
         h.ok()
         Thread.sleep(300)
         Hands.sees("That time has already passed")
@@ -267,10 +273,10 @@ class KeptOnTvTest {
         d.refuse = Regex("PUT /api/reminders/.*")
         Hands.onMain { tv.only(Page.Home); tv.keeping.remindAt(h.channels[0]) }
         Hands.sees("Set a custom reminder")
-        h.goTo("Time")
+        // Tomorrow, so that whatever hour the wheel stands on is still to come.
+        h.goTo("Day", KEYCODE_DPAD_UP, 6)
         h.ok()
-        Hands.focusOn("Hour")
-        Hands.press(KEYCODE_DPAD_UP)
+        h.goTo("Tomorrow")
         h.ok()
         h.goTo("Set reminder")
         h.ok()
@@ -338,7 +344,7 @@ class KeptOnTvTest {
 }
 
 /** A door in front of the house: every request goes through as it is, but those that match [refuse], which get a no after a moment. */
-private class Door(private val house: okhttp3.HttpUrl) : Closeable {
+internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
     @Volatile var refuse: Regex? = null
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port get() = server.localPort

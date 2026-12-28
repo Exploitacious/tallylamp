@@ -192,7 +192,10 @@ class RecordingsOnTvTest {
         h.ok()
         Hands.until("a rule by the clock") { tv.keeping.series.size == 1 }
         val s = tv.keeping.series.single()
-        assertEquals(listOf(1, 2, 3, 4, 5) to 60, s.rule.nights to s.rule.minutes)
+        assertEquals(60, s.rule.minutes)
+        // Weekdays as this TV counts them. The house keeps the rule by its own clock, where the same hour can be the evening before.
+        val days = s.coming.map { java.time.Instant.ofEpochSecond(it.start).atZone(java.time.ZoneId.systemDefault()).dayOfWeek.value }
+        assertTrue("on weekdays here: $days, kept as ${s.rule.nights} at ${s.rule.at}", days.isNotEmpty() && days.all { it in 1..5 })
         assertEquals(h.channels[1].key, s.channel)
         assertTrue("${s.coming}", s.coming.size in 4..6)
         h.shot("r-23-by-the-clock")

@@ -273,6 +273,8 @@ object Hands {
         private fun bare(): String? {
             val tv = InstrumentationRegistry.getInstrumentation().targetContext.tv
             if (!tv.isShown) return null
+            // Another window over ours has the keys, such as a page of Android's own that leaves a strip of us showing: nothing of ours has to be selected then.
+            if (ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).none { it.window.decorView.hasWindowFocus() }) return null
             val page = tv.pages.top
             val state = tv.hub.value?.tuner?.state?.value
             val over = tv.sheets.any || tv.locks.asks != null || tv.corner.entered || tv.notices.held
