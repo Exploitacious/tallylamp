@@ -59,6 +59,8 @@
     player.pull = 0;
     const sized = new ResizeObserver(soon);
     sized.observe(slot);
+    // What stands beside it moves it too: the small player's words, once there is a second line of them.
+    if (slot.nextElementSibling) sized.observe(slot.nextElementSibling);
     sized.observe(document.documentElement);
     addEventListener('scroll', soon, { passive: true, capture: true });
     // Dragged somewhere else, or on its way there.

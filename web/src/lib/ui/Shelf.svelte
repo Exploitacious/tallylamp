@@ -48,7 +48,7 @@
   }));
   let scroller = $state<HTMLElement>();
   let at = $state<number>(kept?.at ?? 0);
-  let px = $state(rem());
+  const px = $derived(rem());
   /** Whether there is more to either side. Not known until the row has been on screen, and its buttons are not needed before. */
   let edges = $state.raw<{ start: boolean; end: boolean }>();
   // svelte-ignore state_referenced_locally
@@ -83,10 +83,6 @@
   $effect.pre(() => {
     void items;
     if (scroller?.contains(document.activeElement)) void tick().then(recover);
-  });
-  $effect(() => {
-    void look.frame;
-    void tick().then(() => (px = rem()));
   });
   $effect(() => {
     if (near && scroller && kept?.left) scroller.scrollLeft = kept.left;

@@ -65,7 +65,7 @@ Size / line height, width, weight. TV app in sp, web in CSS px.
 | cell | guide cells, statistics, channel numbers | 14.5/18 90 520 | 14/18 92 520 | 13.5/17 92 520 |
 | digits, digits small | a channel being typed, a pairing code, a time wheel | 42/46 112 640, 32/36 110 620 | as display | as display |
 
-Width 100 for everything that is read: names, values, descriptions, buttons, menus. Wide only for display, title and digits, slightly wide for headings, condensed only in the guide's cells, the statistics table and channel numbers. Nothing under 13 px on the web or 13.5 sp on the TV, except letters drawn inside a logo or an avatar. The TV app's "Text size" scales every role (small 0.94, large 1.12), and rows grow with it. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
+Width 100 for everything that is read: names, values, descriptions, buttons, menus. Wide only for display, title and digits, slightly wide for headings, condensed only in the guide's cells, the statistics table and channel numbers. Nothing under 13 px on the web or 13.5 sp on the TV, except letters drawn inside a logo or an avatar. The TV app's "Text size" scales every role (small 0.94, large 1.12), and rows grow with it. On the web, display is 25/29 on a phone narrower than 12 em, which is one of 320 to 384 px at twice the text size, so that a long word of a title keeps to one line. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
 
 **Web in TV mode** is read from the same sofa as the TV app, so its text has the TV app's sizes: 2 px for each sp on a screen 1920 wide, scaling with the window. Spacing grows by itself; fewer things fit, and layouts adapt.
 

@@ -319,6 +319,14 @@
   --row: 3.75rem;
 }
 
+/* The narrowest phones at twice the text size: a title's longest word has one line. */
+@media (max-width: 12rem) {
+  :root:not([data-tv]) {
+    --t-display: 1.5625rem;
+    --t-display-l: 1.8125rem;
+  }
+}
+
 /* A finger needs 44 px whatever spacing was chosen. */
 @media (pointer: coarse) {
   :root:not([data-tv]) {

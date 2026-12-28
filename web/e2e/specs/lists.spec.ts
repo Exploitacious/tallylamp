@@ -110,7 +110,7 @@ test('a program that is the best answer is saved for later there, and from its m
   // On a TV the rows have no buttons of their own, so the menu has to offer it.
   await page.unrouteAll({ behavior: 'wait' });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/search?q=${encodeURIComponent(c.ahead.t)}`);
   const row = page.locator('#results a[data-item][href*="?at="]').first();
   await expect(row).toBeVisible();
@@ -198,7 +198,7 @@ test('on a phone the history still offers to watch a program again', async ({ ap
 test('a remote alone sets the time of a weekly schedule', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 960, height: 540 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/library/recordings`);
   await page.getByRole('button', { name: 'Set a weekly schedule' }).first().press('Enter');
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);

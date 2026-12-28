@@ -52,7 +52,7 @@
   let at = $state<number>(kept?.at ?? 0);
   let el = $state<HTMLElement>();
   let wide = $state(0);
-  let px = $state(rem());
+  const px = $derived(rem());
 
   // Two at least. A phone has one only where large text leaves no two narrowest columns: half its width cuts the names.
   // With text near twice its size a column is also wider, or a name's first dozen letters do not fit in its line.
@@ -92,7 +92,6 @@
   function measure(next: number) {
     const before = { cols, rowH };
     const { start } = span.view();
-    px = rem();
     if (next === wide) return;
     const had = wide > 0;
     flushSync(() => (wide = next));
@@ -114,7 +113,6 @@
   // Known before the first paint, so Back finds a page of the right height.
   const size = (node: HTMLElement) => {
     wide = node.clientWidth;
-    px = rem();
   };
 
   function go(i: number): boolean {

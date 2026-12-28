@@ -861,7 +861,7 @@ func (v *view) booked(channel string, p model.Program) (kept *api.Recording, par
 		if r.Channel != channel || !open(r) {
 			continue
 		}
-		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)); {
+		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title), strings.EqualFold(r.Card.Title, p.Title)); {
 		case cover == model.CoversPart:
 			parts = append(parts, r)
 		case cover > best:
@@ -883,7 +883,7 @@ func (v *view) cancels(r api.Recording, p model.Program) api.Action {
 	if running {
 		a.Label = "Stop recording"
 	}
-	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)) == model.CoversOwn {
+	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title), strings.EqualFold(r.Card.Title, p.Title)) == model.CoversOwn {
 		return a
 	}
 	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, r.Stop)

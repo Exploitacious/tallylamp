@@ -19,7 +19,7 @@ import { begun } from '../../lib/record';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later, laterData } from '../../lib/api/later';
-import { readHere } from '../../lib/holds.svelte';
+import { read } from '../../lib/holds.svelte';
 import { remove as takeAway } from '../../lib/api/turns';
 
 export { idOf, isGone } from './batches.svelte';
@@ -40,10 +40,12 @@ export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
  */
 /** What a person can change of a recording: a removal that waits is not carried out over that. */
 const asChosen = (r: Recording) => [r.start, r.stop, !!r.must, !!r.keep, r.goAfter ?? 0].join();
+/** The list that says so, which the page itself need not have read: the library brings its rows along. */
+const anew = () => data.recordings().refresh();
 /** While a removal of these waits (`Removal.moved`): `gone` they are, or one was changed, and then `left` is said. */
 function movedOf(list: Recording[], left: string): () => string | undefined {
   return () =>
-    readHere(data.recordings(), (all) => {
+    read(data.recordings(), (all) => {
       const now = list.map((r) => all.find((x) => x.id === r.id));
       if (now.some((x, i) => x && asChosen(x) !== asChosen(list[i]!))) return left;
       return now.every((x) => !x) ? '' : undefined;
@@ -72,6 +74,7 @@ export async function remove(r: Recording): Promise<void> {
         : `Deleting the recording of ${what}.`,
     send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
+    anew,
     moved: movedOf(
       [r],
       `${what.charAt(0).toUpperCase()}${what.slice(1)} was changed meanwhile, so it was not deleted.`,
@@ -95,6 +98,7 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
         });
     },
     stale: STALE,
+    anew,
     moved: movedOf(list, `An episode of ${what} was changed meanwhile, so none of them was deleted.`),
   });
 }
@@ -115,8 +119,9 @@ export async function endSeries(s: Series): Promise<boolean> {
     say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
     send: (o) => later.endSeries(s.id, o),
     stale: STALE,
+    anew: () => laterData.series().refresh(),
     moved: () =>
-      readHere(laterData.series(), (all) => {
+      read(laterData.series(), (all) => {
         const now = all.find((x) => x.id === s.id);
         if (!now) return '';
         const same = JSON.stringify(now.rule) === JSON.stringify(s.rule);

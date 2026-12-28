@@ -153,7 +153,7 @@ async function screen(other: (n: string, k?: string, p?: string) => Promise<App>
   const it = await other(`${who} ${size}`, size === 'phone' ? 'phone' : 'desktop', who);
   if (size === 'tv') {
     await it.page.setViewportSize({ width: 1920, height: 1080 });
-    await it.page.evaluate(() =>
+    await it.page.addInitScript(() =>
       localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', density: 'auto', tv: true })),
     );
     await open(it);
@@ -315,7 +315,7 @@ test('a restored backup says so, a child is not told to search for a PIN, and a 
 
   // TV mode: the list of keys is only read and taller than the window.
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() =>
+  await page.addInitScript(() =>
     localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', density: 'auto', tv: true })),
   );
   await app.visit('settings/about?at=keys');

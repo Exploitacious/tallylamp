@@ -27,7 +27,9 @@ export function covers(r: Recording, p: Stretch): Cover | undefined {
   // Asked for as this very program, by its name and its end: also when it began late. Hours that somebody chose and
   // called after it are not (the server says which).
   if (r.ofProgram && r.card.title === p.t && r.start >= p.s - off && Math.abs(r.stop - p.e) <= off) return 'own';
-  if (missing <= off) return extra <= off ? 'own' : 'all';
+  // Of the same hours it is still somebody's own booking where it goes by another name: what cancels it says which.
+  const same = r.ofProgram || r.card.title === p.t || r.card.lock === 'shut';
+  if (missing <= off) return extra <= off && same ? 'own' : 'all';
   // It sticks out over one end by what a guide is off by: that is its neighbor.
   return extra > 0 && both <= off ? undefined : 'part';
 }

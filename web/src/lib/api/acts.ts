@@ -1,4 +1,4 @@
-import { readHere } from '../holds.svelte';
+import { read } from '../holds.svelte';
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
@@ -126,8 +126,9 @@ export function removeList(list: T.Scope): void {
     say: `Deleting the list ${list.name}.`,
     send: (o) => later.removeList(list.id, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
+    anew: () => data.library().refresh(),
     moved: () =>
-      readHere(data.library(), (all) => {
+      read(data.library(), (all) => {
         const now = all.lists.find((l) => l.id === list.id);
         if (!now) return '';
         const same = now.name === list.name && (!list.keys || `${now.keys}` === `${list.keys}`);

@@ -315,6 +315,71 @@ test('the mini player keeps the name and both buttons on a narrow phone', async 
   }
 });
 
+test("the mini player's picture stays in its place when the page is loaded again", async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  for (const text of [24, 32]) {
+    await inShape(shaped(browser, app, { ...phone, text }, mistakes), async (page) => {
+      await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+      await waitForPicture(page);
+      await page.getByRole('button', { name: 'Minimize player' }).click();
+      await page.goto(`${app.url}/library`);
+      const mini = page.getByRole('region', { name: words.frame.smallPlayer });
+      await expect(mini.locator('.words > span')).toHaveCount(2);
+      const off = () =>
+        page.evaluate(() => {
+          const [a, b] = ['[aria-label="Return to player"]', '.host.slot'].map((q) =>
+            document.querySelector(q)?.getBoundingClientRect(),
+          );
+          return a && b ? Math.round(Math.abs(a.top - b.top) + Math.abs(a.left - b.left)) : -1;
+        });
+      await expect.poll(off, `text ${text}`).toBe(0);
+      // And when the second line goes and comes, as between two programs.
+      const line = mini.locator('.words > span').nth(1);
+      await line.evaluate((el) => ((el as HTMLElement).style.display = 'none'));
+      await expect.poll(off, `text ${text}, one line`).toBe(0);
+      await line.evaluate((el) => ((el as HTMLElement).style.display = ''));
+      await expect.poll(off, `text ${text}, two again`).toBe(0);
+      await mini.getByRole('button', { name: words.frame.stop, exact: true }).click();
+    });
+  }
+});
+
+test('the guide follows a text size that is changed while it is open', async ({ app, browser, mistakes }) => {
+  for (const [shape, sizes] of [
+    [{ width: 390, height: 844, touch: true }, [16, 24, 32]],
+    [{ width: 900, height: 720 }, [16, 24]],
+    [{ width: 1440, height: 900 }, [16, 24]],
+  ] as [Shape, number[]][]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const chrome = await page.context().newCDPSession(page);
+      await chrome.send('Page.enable');
+      await page.goto(`${app.url}/guide`);
+      const rows = page.locator('main .cell[data-index], main .rows [role=row]');
+      await expect(rows.nth(3)).toBeVisible();
+      for (const text of sizes) {
+        await chrome.send('Page.setFontSizes', { fontSizes: { standard: text, fixed: 13 } });
+        // Each row begins where the one before it ends, and what is in it is no taller.
+        const wrong = () =>
+          page.evaluate(() => {
+            const all = [...document.querySelectorAll<HTMLElement>('main .cell[data-index], main .rows [role=row]')]
+              .map((el) => ({ el, box: el.getBoundingClientRect() }))
+              .filter(({ box }) => box.height > 0 && box.width > innerWidth / 3)
+              .sort((a, b) => a.box.top - b.box.top);
+            return all.flatMap(({ el, box }, i) => {
+              const next = all[i + 1];
+              const inside = Math.max(0, ...[...el.children].map((c) => c.getBoundingClientRect().bottom)) - box.bottom;
+              return (next && next.box.top < box.bottom - 1) || inside > 1 ? [el.textContent!.trim().slice(0, 40)] : [];
+            });
+          });
+        await expect.poll(wrong, `at ${shape.width}, text changed to ${text}`).toEqual([]);
+      }
+    });
+  }
+});
+
 test('the small picture on a computer does not grow with the text over the page', async ({
   app,
   browser,

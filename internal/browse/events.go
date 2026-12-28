@@ -214,7 +214,7 @@ func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 				return false // asked for another game that is on the same channel around then, or nobody knows the hour
 			}
 			return (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
-				model.Covers(r.Start, r.Stop, c.Begins, c.Ends, madeOf(r, e.Title)) >= model.CoversAll
+				model.Covers(r.Start, r.Stop, c.Begins, c.Ends, madeOf(r, e.Title), false) >= model.CoversAll
 		})
 	}
 	if at >= 0 {

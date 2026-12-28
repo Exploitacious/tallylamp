@@ -44,9 +44,3 @@ export const read = <T, R>(list: { confirmed: boolean; data: T | undefined }, lo
   const { data } = list;
   return list.confirmed && data !== undefined ? look(data) : undefined;
 };
-
-/** The same of a list a removal was pressed on: one that was never read here is not fetched for a removal that waits. */
-export const readHere = <T, R>(
-  list: { confirmed: boolean; data: T | undefined; peek(): T | undefined },
-  look: (now: T) => R,
-): R | undefined => (list.peek() === undefined ? undefined : read(list, look));

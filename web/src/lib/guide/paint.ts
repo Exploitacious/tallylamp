@@ -100,6 +100,8 @@ interface RowView {
   /** In the order they stand in; the last ones may be empty. */
   boxes: BoxView[];
   index: number;
+  /** Where it was put, in px: the same row stands elsewhere once the rows have another height. */
+  top: number;
   row: Row | undefined;
   stamp: number;
   /** The hours it is drawn for, and where on the canvas they are. */
@@ -283,6 +285,7 @@ export class Painter {
       starred: false,
       boxes: [],
       index: -1,
+      top: NaN,
       row: undefined,
       stamp: -1,
       t0: NaN,
@@ -402,10 +405,11 @@ export class Painter {
       return;
     }
     const row = s.row(i);
+    const top = i * this.metrics.row;
+    if (v.top !== top) v.el.style.top = v.head.style.top = `${(v.top = top)}px`;
     if (v.index !== i) {
       if (v.index === -1) v.el.hidden = v.head.hidden = false;
       v.index = i;
-      v.el.style.top = v.head.style.top = `${i * this.metrics.row}px`;
       v.el.setAttribute('aria-rowindex', String(i + 1));
     } else if (
       !turn &&

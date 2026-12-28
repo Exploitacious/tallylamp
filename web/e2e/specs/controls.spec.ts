@@ -86,7 +86,7 @@ test('TV mode keeps the usual layout in a window narrower than a television, and
   const { page } = app;
   await page.setViewportSize({ width: 390, height: 844 });
   // Said after the window has changed: the app writes what it holds back when that happens.
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   // Every value the attribute has from the first paint on: a layout drawn and then taken back would jump.
   await page.addInitScript(() => {
     const drawn: boolean[] = [];
@@ -123,7 +123,7 @@ test('TV mode keeps the usual layout in a window narrower than a television, and
 test("TV mode on a phone: the switch says on, and arrows come to the places at the phone's foot", async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/settings/screen`);
   await expect(page.locator('[data-setting="tv"] button')).toContainText('On');
   await expect(page.locator('html[data-tv]')).toHaveCount(0);
@@ -150,7 +150,7 @@ test('TV mode just under a television wide: arrows come to the far end of a line
 }) => {
   const { page } = app;
   await page.setViewportSize({ width: 959, height: 900 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   // A button alone at the other end of its line, with more of the page below: Right is for the line.
   await page.goto(`${app.url}/settings`);
   await page.locator('header button').first().focus();
@@ -172,7 +172,7 @@ test('TV mode just under a television wide: arrows come to the far end of a line
 test('TV mode on a phone held upright: up and down in the player move among its buttons', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/watch/${encodeURIComponent(await channel(app))}`);
   await waitForPicture(page);
   const watching = page.url();
@@ -208,7 +208,7 @@ test('long team names are read in full on the events board, on a computer and on
     [1920, 1080, true],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await page.evaluate((on) => localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', tv: on })), tv);
+    await page.addInitScript((on) => localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', tv: on })), tv);
     await page.goto(`${app.url}/events/week`);
     const names = page.locator('[data-item] .who > span:not(.small)');
     await expect(names.filter({ hasText: 'Terriers' }).first()).toBeVisible();
@@ -410,7 +410,7 @@ test('the buttons above the recordings can be come to with a remote', async ({ a
     fromReel: false,
   });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/library/recordings`);
   await page.locator('main [data-fk^="r:"]').first().focus();
   await page.keyboard.press('ArrowUp');
@@ -420,7 +420,7 @@ test('the buttons above the recordings can be come to with a remote', async ({ a
 test('on a television, the top and the bottom of the Library rail are where the arrows stop', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/library`);
   const rail = page.locator('main nav a');
   await expect(rail.first()).toBeVisible();
@@ -436,7 +436,7 @@ test('on a television, the top and the bottom of the Library rail are where the 
 test('a remote comes to every result, also where a list is several across', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/search?q=the`);
   const results = page.locator('#results a[data-item]');
   await expect(results.first()).toBeVisible();
@@ -472,8 +472,8 @@ test('above the guide in TV mode the words keep their room, also in a window tha
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
-    // Said after the window has changed: the app writes what it holds back when that happens.
-    await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+    // Before the page begins: the app writes what it holds back when the window changes.
+    await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
     await page.goto(`${app.url}/guide`);
     const words = page.locator('main .top .what');
     await expect(words.locator('p').nth(1)).toBeVisible();
@@ -497,7 +497,7 @@ test('above the guide in TV mode the words keep their room, also in a window tha
 test('what is only read is found in TV mode with its heading in sight', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   for (const at of ['keys', 'licenses']) {
     await page.goto(`${app.url}/settings/about?at=${at}`);
     const heading = page.locator(`[data-setting="${at}"] h2`);
@@ -545,7 +545,7 @@ test('TV mode: the highlight goes on to a neighbor when what was pressed is gone
     ['Attic Hour', start + 3600],
   ] as const)
     await app.api('POST', 'recordings', { channel: channel.channels[0]!.key, start: at, stop: at + 1800, title });
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   const onSomething = () =>
     expect
       .poll(() => page.evaluate(() => document.activeElement?.tagName), 'nothing is highlighted')
@@ -579,7 +579,7 @@ test('TV mode: the highlight goes on to a neighbor when what was pressed is gone
 
 test('TV mode: Back from a program’s details lands on the program the menu was opened from', async ({ app }) => {
   const { page } = app;
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/channel/${encodeURIComponent(await channel(app))}`);
   const program = page.getByRole('region', { name: 'Schedule' }).locator('[data-fk^="p:"]').nth(2);
   await program.focus();
@@ -593,7 +593,7 @@ test('TV mode: Back from a program’s details lands on the program the menu was
 
 test('TV mode: closing the channel list over live TV leaves OK with something to press', async ({ app }) => {
   const { page } = app;
-  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.addInitScript(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
   await page.goto(`${app.url}/watch/${encodeURIComponent(await channel(app))}`);
   await waitForPicture(page, 30_000);
   const list = page.getByRole('button', { name: 'Channel list', exact: true });

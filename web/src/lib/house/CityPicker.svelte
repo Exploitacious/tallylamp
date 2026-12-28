@@ -1,7 +1,7 @@
 <script lang="ts">
   import { session } from '../api';
   import { count } from '../format/words';
-  import { Field, Icon, VirtualRows } from '../ui';
+  import { Field, Icon, rem, VirtualRows } from '../ui';
   import { houseSettings as house } from './settings.svelte';
 
   /** The cities found in the names of the local channels. Choosing one puts its stations into the lineup. */
@@ -19,7 +19,9 @@
   const narrow = matchMedia('(max-width: 18rem)');
   let two = $state(narrow.matches);
   $effect(() => {
+    void rem();
     const read = () => (two = narrow.matches);
+    read();
     narrow.addEventListener('change', read);
     return () => narrow.removeEventListener('change', read);
   });

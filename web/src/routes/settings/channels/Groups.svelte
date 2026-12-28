@@ -7,6 +7,7 @@
   import { read, standsWhile } from '../../../lib/holds.svelte';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
+  import Unread from '../Unread.svelte';
 
   /** The household's groups, how the provider's are named, and the order of all of them. */
   const page = laterData.groups();
@@ -61,6 +62,7 @@
         say: `Deleting ${g.name}.`,
         send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
         stale: [],
+        anew: () => page.refresh(),
         moved: () =>
           read(page, (all) => {
             const now = all.groups.find((x) => x.id === g.id);
@@ -153,6 +155,9 @@
   }
 </script>
 
+{#if !page.data && page.error}
+  <Unread title="Couldn't load the groups" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
+{/if}
 {#snippet line(g: Group)}
   <li>
     {#if renaming === g.id}
