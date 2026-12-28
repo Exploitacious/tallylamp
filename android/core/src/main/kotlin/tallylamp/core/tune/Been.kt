@@ -66,6 +66,13 @@ internal class Been(private val desk: Desk, private val settings: () -> TuneSett
     /** Channels of which one may be in a list, for somebody who is somewhere else: the last first. */
     val all get() = (listOfNotNull(last) + trail + recents).distinctBy { it.key }
 
+    /** Everything that is remembered of a channel, said anew by [how]. */
+    fun veil(how: (Card) -> Card) {
+        trail = trail.map(how)
+        recents = recents.map(how)
+        last = last?.let(how)
+    }
+
     fun forget(key: String) {
         recents = recents.filter { it.key != key }
         changed()

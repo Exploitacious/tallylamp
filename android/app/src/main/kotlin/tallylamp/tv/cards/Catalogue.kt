@@ -31,6 +31,7 @@ import tallylamp.core.wire.Events
 import tallylamp.core.wire.Home
 import tallylamp.core.wire.Row
 import tallylamp.core.wire.TitlePage
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.SmallFile
 import tallylamp.tv.box.Tv
@@ -117,6 +118,13 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
 
     /** Which answers a change makes old. As the web app has it (web/src/lib/api/stores.svelte.ts, STALE). */
     private fun changed(what: String) {
+        if (what == SHUT) {
+            home.forgetsOpened()
+            library.forgetsOpened()
+            events.values.forEach { it.forgetsOpened(all = true) } // a game does not say that its channel is locked
+            history?.forgetsOpened()
+            return
+        }
         Of.entries.firstOrNull { it.what == what }?.let(marks::yields)
         if (what.startsWith("title:")) {
             titles[what.removePrefix("title:")]?.stale()

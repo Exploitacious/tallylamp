@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tallylamp.core.wire.LockOpen
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -53,6 +54,16 @@ class Asked<T : Any>(private val scope: CoroutineScope, private val ask: suspend
     }
 
     fun stale() = turns.update { it + 1 }
+
+    /**
+     * What a PIN had opened has shut: an answer that named any of it is not shown any more, not for a moment, and is asked for anew. By the words of the answer, which a data class writes out with every
+     * card's lock in them: a title that reads like it only costs one more question. [all]: the answer does not say which of it was locked.
+     */
+    fun forgetsOpened(all: Boolean = false) {
+        if (!all && last.value?.toString()?.contains("lock=$LockOpen") != true) return
+        last.value = null
+        stale()
+    }
 
     /** The answer came another way. */
     fun came(value: T) {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import tallylamp.core.wire.LockOpen
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseClient
@@ -83,6 +84,17 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
             if (before == 0L) answers++
             version++
         }
+    }
+
+    /** What a PIN had opened has shut: the list is not shown as it was read while it was open, and begins anew. */
+    fun forgetsOpened() {
+        if (items.none { it.card.lock == LockOpen }) return
+        items = emptyList()
+        job?.cancel()
+        asked = false
+        anew = true
+        version++
+        ask(0)
     }
 
     fun remove(acts: Acts, item: HistoryItem) {

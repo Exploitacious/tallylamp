@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 import tallylamp.core.words.Say
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.look.Look
@@ -286,6 +288,8 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
 
 @Composable
 internal fun ProgramsPanel(desk: GuideDesk, texts: Texts, words: Say, settings: Settings, modifier: Modifier) {
+    // The programs of a channel that has shut since are not for anybody to read.
+    LaunchedEffect(desk) { desk.room.hub.changed.collect { if (it == SHUT && desk.programs.of?.lock == ChannelRow.OPEN) desk.programs.gone() } }
     if (desk.programs.of == null || desk.on != On.PROGRAMS && !(desk.form == Form.LIST && settings[All.Banner.listPrograms])) return
     val density = LocalDensity.current
     val drawnWith = look

@@ -63,6 +63,12 @@ class Finder(private val scope: CoroutineScope, private val house: FinderHouse, 
         if (!same) ask()
     }
 
+    /** What was found may name something that has shut since: it goes from the screen, and is asked for again. */
+    fun forgets() {
+        now.update { it.copy(answers = null, to = "") }
+        ask()
+    }
+
     fun everything() {
         now.update { it.copy(all = true) }
         ask()

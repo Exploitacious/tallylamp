@@ -68,6 +68,7 @@ import tallylamp.tv.cards.ReminderSet
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.iconOf
 import tallylamp.tv.cards.nameOf
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
@@ -122,6 +123,7 @@ private fun TheSearch(page: Page.Search) {
     }
     var words by rememberFor("words/${page.words}") { page.words }
     LaunchedEffect(words) { finder.type(words) }
+    LaunchedEffect(finder) { hub.changed.collect { if (it == SHUT) finder.forgets() } }
     val found by finder.state.collectAsState()
     var only by rememberFor("only/${page.words}") { Answers.Only.ALL }
     val remembers = chosen(All.Searching.history)

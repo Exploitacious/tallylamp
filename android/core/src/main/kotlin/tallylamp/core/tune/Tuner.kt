@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import tallylamp.core.locks.shut
+import tallylamp.core.wire.LockOpen
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -442,6 +444,30 @@ class Tuner(
             val target = o.target ?: f?.resume?.target ?: return@act
             open(Want(target, f?.resume?.card?.takeIf { it.key == target.key }, choice = o.id, private = settings.private || f?.resume?.private == true, since = clock.now))
         }
+    }
+
+    /**
+     * What a PIN had opened here has shut again: the screen went on from the one channel it was for, or its time is over. Nothing that is remembered says what was on it from here on. What still plays goes
+     * on, and is still named.
+     */
+    fun shuts() = act(person = false) {
+        val plays = on?.takeUnless { it.over }?.card?.key
+        fun gone(c: Card) = if (c.key == plays) c else c.shut()
+        fun gone(w: Want) = w.copy(card = w.card?.let(::gone))
+        fun gone(l: Left) = l.copy(card = gone(l.card))
+        been.veil(::gone)
+        passing = passing?.let(::gone)
+        seat.near = seat.near?.let(::gone)
+        left = left?.let(::gone)
+        question = question?.let { it.copy(card = it.card?.let(::gone)) }
+        asked = asked?.let(::gone)
+        shut = shut?.let { (s, w) -> s.copy(card = s.card?.let(::gone)) to gone(w) }
+        lost?.let { it.want = gone(it.want) }
+        failure = failure?.let { f ->
+            val trouble = f.trouble.copy(resume = f.trouble.resume?.let(::gone), free = f.trouble.free.map(::gone))
+            Failure(trouble, f.resume?.let(::gone), f.back?.let(::gone))
+        }
+        remember()
     }
 
     /** Somebody gave the PIN for what was locked: the same is asked for once more, whether they had pressed for it or stood before it in passing. */
@@ -908,7 +934,9 @@ class Tuner(
      * The house has locked it. Whoever pressed for it is asked for a PIN, and has lost nothing when they leave that be: what was on goes on under it. In passing it is a stop like any other, and there the
      * last channel does not play on behind a closed lock. What comes back by itself only says that it is locked.
      */
-    private fun locked(want: Want, why: Failed.Refused) {
+    private fun locked(asked: Want, why: Failed.Refused) {
+        // Whatever this TV was told of it while it was open is not said over the pad. A channel's card that says nothing of what is on has nothing to lose.
+        val want = asked.copy(card = asked.card?.let { if (it.kind == "channel" && it.on == null) it else it.copy(lock = LockOpen).shut() })
         val o = on
         val pressed = want.by != By.PASSING && (!want.again || want.renews && !want.quietly)
         if (!pressed || o == null || o.over || want.renews) fail(Trouble(Failed.LOCKED, why.say, resume = want.card, key = why.key), want, never = true) else endLoss()

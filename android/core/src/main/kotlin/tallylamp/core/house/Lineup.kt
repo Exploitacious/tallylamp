@@ -5,6 +5,8 @@ import tallylamp.core.wire.Card
 import tallylamp.core.wire.GuideChannel
 import tallylamp.core.wire.GuideSync
 import tallylamp.core.wire.GuideWindow
+import tallylamp.core.wire.LockOpen
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.OnAir
 import tallylamp.core.wire.Program
 import tallylamp.core.wire.Target
@@ -38,6 +40,10 @@ class Lineup private constructor(
 
     /** Fewer than [by] channels are here in one direction from [key], or it is not here at all: time to ask for the part around it. Never of a whole list. */
     fun ends(key: String, by: Int): Boolean = !whole && (at[key]?.let { it < by || it >= size - by } ?: true)
+
+    /** What a PIN had opened has shut again: the channels stay, and nothing says what is on those until the list has been read anew. */
+    fun shut(): Lineup = if (channels.none { it.lock == LockOpen }) this
+    else Lineup(scope, "", until, channels.map { if (it.lock == LockOpen) it.copy(lock = LockShut) else it }, channels.indices.map { i -> if (channels[i].lock == LockOpen) emptyList() else rows.getOrNull(i).orEmpty() }, whole, now)
 
     private fun card(i: Int): Card {
         val moment = now()

@@ -175,15 +175,18 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             }
         }
         scope.launch { tuner.state.map { at() }.distinctUntilChanged().collectLatest { it?.let { key -> goesAlong(key) } } }
-        // A locked channel names what is on for as long as somebody watches it here. When they have gone on it says nothing any more.
+        // Where a PIN is asked every time, a channel names what is on for as long as it plays here. With something else on it says nothing from that moment, also before the house has been asked.
         scope.launch {
-            var had: String? = null
-            tuner.state.map { it.session?.key }.distinctUntilChanged().collect { key ->
-                if (had != null && key != had && lists.value?.get(had!!)?.lock == LockOpen && booted.value?.locks?.let { it.asks && !it.open } == true && closes?.isActive != true) {
+            var had: Card? = null
+            tuner.state.map { it.session?.card }.distinctUntilChanged { a, b -> a?.key == b?.key }.collect { card ->
+                if (card == null) return@collect // nothing else plays: the house keeps the one channel open until then
+                val left = had?.takeIf { it.key != card.key && (it.lock == LockOpen || lists.value?.get(it.key)?.lock == LockOpen) }
+                had = card
+                if (left != null && booted.value?.locks?.let { it.asks && !it.open } == true) {
+                    forgetsOpened()
                     delay(1.seconds) // until the house has heard that it is over
                     stale()
                 }
-                had = key
             }
         }
         scope.launch { tuner.state.map { it.said }.distinctUntilChangedBy { it?.id }.drop(1).collect { s -> s?.let { say(it.say, it.kind) } } }
@@ -430,6 +433,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** What is remembered of it stands before the settings and before the app until the house answers the next time. */
     private fun locksAre(l: Locks) {
+        holds(l)
         tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin, opened = l.asks && l.open && l.until == 0L))
         openUntil?.cancel()
         // By the clock of the house: that of a box may be hours off.
@@ -445,6 +449,27 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** The time of a PIN is over when it is over: what it opened shuts here, and the house is asked afterwards. Without this the settings stand open for as long as its answer takes, or for good while it cannot be reached. */
     private fun shuts() {
         booted.value = booted.value?.let { b -> b.copy(locks = b.locks?.at(seconds() + ahead)) }
+        booted.value?.locks?.let(::holds)
+    }
+
+    /** A PIN holds channels open here, all of them or one. */
+    private var held = false
+
+    /** Shut by the house or by the clock: what was told while it was open goes. */
+    private fun holds(l: Locks) {
+        val now = l.open || l.keyUntil > 0
+        if (held && l.asks && !now) forgetsOpened()
+        held = now
+    }
+
+    /** What a PIN had opened has shut: whatever this TV was told of it is put away at once, and asked for again without it. */
+    private fun forgetsOpened() {
+        tuner.shuts()
+        lists.value?.shut()?.let {
+            lists.value = it
+            tuner.ring = it
+        }
+        news.tryEmit(SHUT)
     }
 
     /** A PIN was given here. For one thing at a time nothing else on the screen has changed; otherwise all that is locked is open now, and says what is on. */
@@ -698,3 +723,6 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }) { client.unfavoriteUndoable(card.key) }
     }
 }
+
+/** What [Hub.changed] says when something a PIN had opened has shut: whoever holds answers that named it lets go of them. */
+internal const val SHUT = "shut"

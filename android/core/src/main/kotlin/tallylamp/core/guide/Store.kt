@@ -377,6 +377,23 @@ class GuideStore(
         plan()
     }
 
+    /** What a PIN had opened has shut again: those channels stay where they are and lose what was told of them, at once. Everything is asked anew. */
+    fun shut() {
+        var had = false
+        for (g in groups) {
+            val pages = g?.pages ?: continue
+            for (p in pages) {
+                if (p.channels.none { it.lock == ChannelRow.OPEN }) continue
+                p.programs = p.channels.indices.map { i -> if (p.channels[i].lock == ChannelRow.OPEN) emptyList() else p.programs.getOrNull(i).orEmpty() }
+                p.channels = p.channels.map { if (it.lock == ChannelRow.OPEN) it.copy(lock = ChannelRow.SHUT) else it }
+                had = true
+            }
+            g.build()
+        }
+        expire()
+        if (had) changed()
+    }
+
     /** What is here is old (the server said the guide changed): it stays, and what is in sight is asked again. */
     fun expire() {
         for (g in groups) g?.pages?.forEach { it.stale = true }

@@ -50,6 +50,7 @@ import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
 import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.SmallFile
 import tallylamp.tv.box.Standing
 import tallylamp.tv.box.TAG
@@ -293,6 +294,11 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
             hub.changed.collect { what ->
                 when (what) {
                     "recordings", "series", "reminders" -> details.clear() // what can be done with a program has changed with it
+                    SHUT -> {
+                        stores.values.forEach { it.shut() }
+                        details.clear()
+                        refresh()
+                    }
                     "favorites", "lists", "hidden", "catalog", "channels", "prefs", "all" -> {
                         if (what == "all") {
                             logos = null

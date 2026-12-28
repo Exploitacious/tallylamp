@@ -32,6 +32,7 @@ import tallylamp.core.keep.isOpen
 import tallylamp.core.keep.keepingAll
 import tallylamp.core.keep.movedOf
 import tallylamp.core.keep.stillBooked
+import tallylamp.core.locks.shut
 import tallylamp.core.keep.partsOf
 import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.recordHere
@@ -55,6 +56,7 @@ import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.Tv
 import tallylamp.tv.kit.Answer as Press
 import tallylamp.tv.kit.Icon
@@ -144,8 +146,13 @@ class Keeping(private val tv: Tv) {
                     launch { hub.boot.map { it?.prefs?.clock24 to it?.zone }.distinctUntilChanged().drop(1).collect { knows(hub); if (series.isNotEmpty()) asks(hub) } }
                     launch {
                         hub.changed.collect {
-                            if (it in setOf("recordings", "series", "reminders", "seen", "progress", "all")) knows(hub)
-                            if (ended.isNotEmpty() && it in setOf("recordings", "series", "all")) asks(hub)
+                            // What was read of an opened channel is not said again, also while the house is being asked.
+                            if (it == SHUT) {
+                                all = all?.map { r -> r.copy(card = r.card.shut()) }
+                                series = series.map { s -> s.copy(card = s.card.shut()) }
+                            }
+                            if (it in setOf("recordings", "series", "reminders", "seen", "progress", "all", SHUT)) knows(hub)
+                            if (ended.isNotEmpty() && it in setOf("recordings", "series", "all") || it == SHUT && series.isNotEmpty()) asks(hub)
                         }
                     }
                 }

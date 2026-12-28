@@ -33,6 +33,9 @@ data class ChannelRow(
 
     companion object {
         const val SHUT = "shut"
+
+        /** The house locked it, and a PIN has opened it here for now. */
+        const val OPEN = "open"
     }
 }
 

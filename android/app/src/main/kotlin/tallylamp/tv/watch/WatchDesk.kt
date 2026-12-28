@@ -17,6 +17,7 @@ import tallylamp.core.keep.Cover
 import tallylamp.core.keep.Span
 import tallylamp.core.keep.cancelOf
 import tallylamp.core.keep.covers
+import tallylamp.core.locks.shut
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseEvent
@@ -55,6 +56,7 @@ import tallylamp.core.wire.Command
 import tallylamp.core.wire.CopyLine
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -184,9 +186,11 @@ class WatchDesk(private val tv: Tv) {
                 launch { hub.catalogue.marks.all.collect { said = it } }
                 launch {
                     hub.changed.collect {
-                        if (it != "all") return@collect
+                        if (it != "all" && it != SHUT) return@collect
                         fresh.clear() // what was on a channel that is locked by now is nobody's business
                         plots.clear()
+                        looks = looks?.shut()
+                        slept = slept?.shut()
                     }
                 }
                 launch {

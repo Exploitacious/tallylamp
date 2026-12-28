@@ -85,6 +85,24 @@ class StoreTest {
     }
 
     @Test
+    fun `what was read of an opened channel is gone from the guide the moment it shuts`() = runTest {
+        val inner = FakeSource(90)
+        val source = GuideSource { inner.page(it).let { p -> p.copy(channels = p.channels.map { c -> if (c.key == "c:1") c.copy(lock = "open") else c }) } }
+        val store = GuideStore("all", source, backgroundScope, { at("20:00") }, WallClock(java.util.TimeZone.getTimeZone("UTC")))
+        store.look(0, 5, at("20:00"), at("22:00"))
+        runCurrent()
+        val cell = Cell()
+        store.cellAt(1, at("20:00"), cell)
+        assertTrue(cell.program != null)
+        store.shut()
+        store.cellAt(1, at("20:00"), cell)
+        assertEquals(null, cell.program)
+        assertEquals("shut", store.channel(1)?.lock)
+        store.cellAt(0, at("20:00"), cell)
+        assertTrue("another channel keeps what it had", cell.program != null)
+    }
+
+    @Test
     fun `a request left behind is cancelled and a page is not asked twice while it is coming`() = runTest {
         val source = FakeSource(9286)
         val store = store(source)

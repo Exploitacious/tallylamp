@@ -37,6 +37,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Notice
 import tallylamp.core.words.Say
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.InFront
 import tallylamp.tv.box.TAG
@@ -92,7 +93,7 @@ class RemindDesk(private val tv: Tv) {
     private suspend fun follow(hub: Hub) {
         tv.scope.launch { hub.boot.collect { if (it?.profile != null) asks(hub) } }.let { boot ->
             try {
-                hub.changed.collect { if (it == "reminders" || it == "all") asks(hub) }
+                hub.changed.collect { if (it == "reminders" || it == "all" || it == SHUT) asks(hub) }
             } finally {
                 boot.cancel()
             }

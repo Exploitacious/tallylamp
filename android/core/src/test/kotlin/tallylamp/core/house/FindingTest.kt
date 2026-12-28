@@ -118,6 +118,15 @@ class FindingTest {
     // ---- the list the arrows go through ----
 
     @Test
+    fun `a list that was read while a channel was open says nothing of it once that has shut`() {
+        val read = WireJson.decodeFromString(GuideSync.serializer(), golden("guide-sync"))
+        val copy = read.copy(channels = read.channels.map { if (it.key == "c:us:harbor-news") it.copy(lock = "open") else it })
+        val list = Lineup(copy) { copy.from }.shut()
+        assertEquals("shut" to null, list["c:us:harbor-news"]!!.let { it.lock to it.on })
+        assertEquals("the arrows still go by it", "c:us:harbor-news", list.beside("c:us:otter-kids", 1)?.key)
+    }
+
+    @Test
     fun `a list goes round, and knows what is on without asking`() {
         val copy = WireJson.decodeFromString(GuideSync.serializer(), golden("guide-sync"))
         var now = copy.from

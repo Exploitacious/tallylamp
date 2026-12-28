@@ -158,4 +158,50 @@ class LockedTest {
         assertEquals("c:us:2", memory.now!!.last?.key)
         assertFalse(memory.now.toString(), "Secret" in memory.now.toString())
     }
+
+    /** A channel as a PIN has opened it: it says what is on. */
+    private fun opened(n: Int) = channel(n).copy(lock = "open", on = tallylamp.core.wire.OnAir("Secret Evening", start = 1, stop = 9_999_999_999))
+
+    @Test
+    fun `once it has shut nothing that is remembered says what was on it`() = evening {
+        tuner.play(opened(2))
+        settle()
+        gives(live(opened(2)))
+        pass(1.minutes)
+        tuner.play(channel(3))
+        settle()
+        gives(live(channel(3)))
+        assertEquals("until the house or the clock shuts it", "Secret Evening", state.previous?.on?.title)
+        tuner.shuts()
+        settle()
+        for (kept in listOfNotNull(state.previous, state.last, state.card) + state.recents) assertFalse(kept.toString(), "Secret" in kept.toString())
+        assertEquals("the channel is still there", "c:us:2" to "shut", state.previous?.let { it.key to it.lock })
+    }
+
+    @Test
+    fun `what still plays is still named`() = evening {
+        tuner.play(opened(2))
+        settle()
+        gives(live(opened(2)))
+        tuner.shuts()
+        settle()
+        assertEquals("Secret Evening", state.card?.on?.title)
+    }
+
+    @Test
+    fun `asked for again with what an old list said of it, the pad stands over no name of it`() = evening {
+        watching(1)
+        tuner.play(opened(2))
+        settle()
+        locks()
+        assertFalse(state.shut.toString(), "Secret" in state.shut.toString())
+        tuner.dismiss()
+        tuner.zap(1)
+        settle()
+        tuner.zap(1)
+        tuner.play(opened(2))
+        settle()
+        locks()
+        assertFalse("${state.card} ${state.shut} ${state.trouble}", "Secret" in "${state.card} ${state.shut} ${state.trouble}")
+    }
 }
