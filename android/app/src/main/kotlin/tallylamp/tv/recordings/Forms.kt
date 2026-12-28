@@ -163,12 +163,12 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
 private fun early(n: Int?) = when (n) {
     null -> "Default"
     0 -> "None"
-    else -> Say.many(n, "minute")
+    else -> Say.length(n)
 }
 
 /** Under "Default" in the list: what the household's setting comes to now. */
 private fun sharedSays(chosen: Int?, shared: Int?): String =
-    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}"
+    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.length(shared)}"
 
 /** The same under "End late", in the list: what starts late in the evening and repeats gets ten minutes whatever the household has. */
 internal fun afterSays(chosen: Int?, shared: Int?, late: Boolean): String = sharedSays(chosen, shared).let { if (it.isEmpty() || !late) it else "$it. $LATE_ABOUT" }

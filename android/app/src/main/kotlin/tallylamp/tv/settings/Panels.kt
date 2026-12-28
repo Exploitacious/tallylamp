@@ -328,7 +328,7 @@ internal fun asksGrownUp(tv: Tv) = tv.notices.say("Switch to an adult profile to
 
 // ---- recordings, channels, about ----
 
-private fun minutesSay(n: Int) = if (n == 0) "None" else Say.many(n, "minute")
+private fun minutesSay(n: Int) = if (n == 0) "None" else Say.length(n) // "1 hour", as a length is said everywhere
 private fun daysSay(n: Int) = if (n == 0) "Never" else "After ${Say.many(n, "day")}"
 
 @Composable

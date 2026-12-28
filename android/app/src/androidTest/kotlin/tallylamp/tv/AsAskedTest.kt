@@ -3218,6 +3218,7 @@ class AsAskedTest {
             ok()
             SystemClock.sleep(1000)
             pic("end-late-choices")
+            expect("an hour is said as one: ${Hands.words.takeLast(200)}", "1 hour" in Hands.words && "60 minutes" !in Hands.words)
             back()
         }
         part("versions") {
