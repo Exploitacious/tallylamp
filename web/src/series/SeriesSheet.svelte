@@ -7,9 +7,10 @@
       value,
       label: duration(value),
     }));
-  function timeToday(at: string): number {
+  /** A time of day to be written out, on a day whose clock does not change. */
+  function timeOfDay(at: string): number {
     const [h, m] = at.split(':').map(Number);
-    return Math.floor(new Date().setHours(h ?? 0, m ?? 0, 0, 0) / 1000);
+    return new Date(2026, 0, 1, h, m).getTime() / 1000;
   }
 </script>
 
@@ -140,7 +141,7 @@
 
   // ---- what it would do ----
   /** The time in the field, by this person's clock: the browser writes its field by its own language. */
-  const chosen = $derived(at ? clockTime(timeToday(at), h24) : '');
+  const chosen = $derived(at ? clockTime(timeOfDay(at), h24) : '');
   /** What the recordings are called when nobody says. */
   const usual = $derived(channel && at ? `${channel.title} at ${chosen}` : 'Optional');
   const rule = $derived<SeriesRule | undefined>(
@@ -387,7 +388,7 @@
               <span class="what">
                 <span class="t-label cut">{s.title}</span>
                 <span class="t-small ink-2 cut num">
-                  {s.channel.title}{s.at ? `, about ${clockTime(timeToday(s.at), h24)}` : ''}{s.series
+                  {s.channel.title}{s.at ? `, about ${clockTime(timeOfDay(s.at), h24)}` : ''}{s.series
                     ? '. Already recording'
                     : ''}
                 </span>
