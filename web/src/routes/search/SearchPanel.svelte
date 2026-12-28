@@ -15,6 +15,7 @@
   import { overLine } from './over';
   import Commands from './Commands.svelte';
   import RowTools from './RowTools.svelte';
+  import { answerMenu } from './saved.svelte';
   import Start from './Start.svelte';
   import TopAnswer from './TopAnswer.svelte';
 
@@ -249,7 +250,11 @@
                 </h2>
                 <div class="rows" data-nav="grid">
                   {#each paged ? paged.cards : s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
-                    <RowCard {card} sub={overLine(card, clock.minute, session.prefs.clock24)}>
+                    <RowCard
+                      {card}
+                      sub={overLine(card, clock.minute, session.prefs.clock24)}
+                      menu={() => answerMenu(card)}
+                    >
                       {#snippet trailing()}<RowTools {card} />{/snippet}
                     </RowCard>
                   {/each}
