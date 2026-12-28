@@ -172,9 +172,21 @@
     }
   }
   /* Large text on a phone: the picture would leave the name a few letters, and the name is what it stands for. */
-  @media (max-width: 16rem) {
+  @media (max-width: 18rem) {
     .art-box {
       display: none;
+    }
+    /* Nor does the air around the words, or a button that grows as the text does. */
+    .hit {
+      gap: var(--s8);
+      padding-inline: var(--s4);
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+    /* A word longer than the column breaks, and the letters after it are read too. */
+    .words > .cut {
+      overflow-wrap: anywhere;
     }
   }
   @media (hover: hover) {

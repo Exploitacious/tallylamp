@@ -285,6 +285,7 @@
   }
   .now .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1 1 20rem;
     gap: var(--s8);
     min-width: 0;
@@ -307,6 +308,7 @@
   }
   .rail {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.625rem;
     color: var(--ink-2);
@@ -357,6 +359,7 @@
     margin-top: var(--s8);
   }
   .shows li {
+    flex-wrap: wrap;
     padding: var(--s12);
     border-radius: var(--tube);
     corner-shape: squircle;
@@ -365,7 +368,7 @@
   .show {
     display: flex;
     align-items: center;
-    flex: 1;
+    flex: 1 1 8rem;
     gap: var(--s16);
     min-width: 0;
     min-height: 4.5rem;
@@ -406,6 +409,15 @@
     }
     .now {
       padding: var(--s16);
+    }
+  }
+  /* Large text on a phone: the logo would leave the series' name a few letters. */
+  @media (max-width: 18rem) {
+    .show > :global(.plate) {
+      display: none;
+    }
+    .state > .cut {
+      white-space: normal;
     }
   }
 </style>

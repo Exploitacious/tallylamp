@@ -340,4 +340,24 @@
       padding-inline: var(--gutter);
     }
   }
+  /*
+   * Large text on a phone: fixed to the foot, this would cover the channels it is about. It stands above them and goes with
+   * the page, and what does not fit beside each other takes another line.
+   */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .bar {
+      position: static;
+      display: flex;
+      margin-bottom: var(--s12);
+      padding: var(--s12) var(--s8);
+      border-radius: var(--round);
+    }
+    .bar > .cut {
+      white-space: normal;
+    }
+    .acts,
+    .end {
+      flex-wrap: wrap;
+    }
+  }
 </style>

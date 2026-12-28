@@ -132,6 +132,15 @@
   .more:focus-within {
     opacity: 1;
   }
+  /* Large text on a phone: the button stops growing, and stays in the room the words leave it. */
+  @media (max-width: 18rem) {
+    .more {
+      right: 0;
+    }
+    .more > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
   @media (hover: hover) {
     :global(:root:not([data-tv])) .card:hover :is(.go, .more) {
       opacity: 1;

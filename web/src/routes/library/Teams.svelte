@@ -66,6 +66,17 @@
     flex: 1;
     min-width: 0;
   }
+  /* Large text on a phone: the name has a line of its own, under the initials and the star. */
+  @media (max-width: 18rem) {
+    .who {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    h2 {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
   .none {
     display: grid;
     align-items: center;
