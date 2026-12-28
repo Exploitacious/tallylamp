@@ -252,7 +252,7 @@ adults too; they are reached by their own group in the guide or `genre=adult`.
 2. `play` resolves the target to a source. For channels: what was measured, then the label. For films and episodes `copies.Order` decides, the same function that
    orders the copies on the title page, so what the page promises is what plays.
 3. If the bytes are already in the house (the reel of the channel that is on, a fetched film, a recording) it plays at once
-   and the line is not involved.
+   and the line is not involved. A film whose first copy is elsewhere asks for the line; when that is taken, a copy that is in the house plays.
 4. Otherwise it asks `line` for a grant. Granted: ingest starts. Not granted: the answer is `409` with a `Conflict`, whose
    words and options the server wrote.
 5. The answer carries a media URL under `/m/<token>/`. The first playlist request waits on the server until the first
@@ -342,8 +342,8 @@ provider. A label is only shown as one, and only while nothing better is known.
 Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
 episodes with one answer. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
 
-`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
-and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
+`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then a file known to have the subtitles they want, then what this screen shows as it is, then the picture, HDR and sound, then what is here
+and what the provider is fast enough for. Subtitles come before conversion so that a film keeps them from one play to the next, once the house has looked into its other copies. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
 in the first one's language or without a language are tried after it; the others are offered on the sheet (`internal/play/others.go`). When nobody can say in advance what a copy speaks, its header does as it is opened: one that is
 in a language the person doesn't understand is closed before the browser hears of it, which gives the line back, and the next one is opened. That costs the usual film nothing: the header has to be read anyway.
 
@@ -395,7 +395,8 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 - `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.
 - `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
   disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
-- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`).
+- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`). They go by the number
+  of their recording, which is only good within one house: what no recording in the list is of (an imported file leaves it out, or gives its number to another one) is put in `keep/aside`, not deleted (`internal/app/playback_aside.go`).
 
 ## Security
 

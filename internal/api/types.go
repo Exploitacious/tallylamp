@@ -794,6 +794,9 @@ type EventCard struct {
 	Follow      bool   `json:"follow,omitempty"` // a side is followed
 	Reminder    bool   `json:"reminder,omitempty"`
 	Record      bool   `json:"record,omitempty"`
+	// RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
+	// its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
+	RecordState string `json:"recordState,omitempty"`
 }
 
 // ---- library ----
@@ -1051,19 +1054,21 @@ type Recording struct {
 	Card    Card   `json:"card"`
 	Channel string `json:"channel"`               // its key
 	Name    string `json:"channelName,omitempty"` // and what it is called
-	Start   int64  `json:"start"`
-	Stop    int64  `json:"stop"`
-	State   string `json:"state"`          // "scheduled", "recording", "waiting", "done", "partial", "missed"
-	Note    string `json:"note,omitempty"` // why it is partial or missed; what it is waiting for
-	Bytes   int64  `json:"bytes,omitempty"`
-	Clash   string `json:"clash,omitempty"`
-	Must    bool   `json:"must,omitempty"`   // wins over whoever is watching here
-	Series  int64  `json:"series,omitempty"` // the rule that scheduled it
-	Code    string `json:"code,omitempty"`   // "S4 E66", when the guide numbers episodes
-	Aired   string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
-	About   string `json:"about,omitempty"`  // what the guide said about it
-	Keep    bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
-	Goes    string `json:"goes,omitempty"`   // when it goes by itself: "Deletes on January 9"
+	// Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
+	Event  string `json:"event,omitempty"`
+	Start  int64  `json:"start"`
+	Stop   int64  `json:"stop"`
+	State  string `json:"state"`          // "scheduled", "recording", "waiting", "done", "partial", "missed"
+	Note   string `json:"note,omitempty"` // why it is partial or missed; what it is waiting for
+	Bytes  int64  `json:"bytes,omitempty"`
+	Clash  string `json:"clash,omitempty"`
+	Must   bool   `json:"must,omitempty"`   // wins over whoever is watching here
+	Series int64  `json:"series,omitempty"` // the rule that scheduled it
+	Code   string `json:"code,omitempty"`   // "S4 E66", when the guide numbers episodes
+	Aired  string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
+	About  string `json:"about,omitempty"`  // what the guide said about it
+	Keep   bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
+	Goes   string `json:"goes,omitempty"`   // when it goes by itself: "Deletes on January 9"
 	// GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
 	// (House.recordDays), -1 until somebody deletes it.
 	GoAfter int    `json:"goAfter,omitempty"`
@@ -1624,7 +1629,7 @@ type PromptOption struct {
 // event: hello    data: Hello       (first on every connection; the web app resyncs after a reconnect)
 // event: ping     data: {}          (every 20 s; silence for 45 s means the connection is dead)
 // event: line     data: Line
-// event: screens  data: []Screen    (someone came, left or plays something else)
+// event: screens  data: []Screen    (not sent: each screen may read another list, so it is "changed" with "screens")
 // event: stage    data: Stage       (this screen's session)
 // event: prompt   data: Prompt
 // event: unprompt data: Gone        (answered elsewhere, or no longer needed)

@@ -3,9 +3,10 @@ import { play } from '../actions';
 import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
 import { setFollow } from '../api/acts';
 import { later, laterData } from '../api/later';
+import { queue } from '../api/turns';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { toldRecording } from '../record';
+import { gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
@@ -29,42 +30,58 @@ class Games {
   records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
   recordingOf(e: EventCard): Recording | undefined {
     const feeds = new Set(e.feeds.map((f) => f.channel));
-    return data
+    const open = data
       .recordings()
-      .data?.find(
-        (r) =>
-          (r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting') &&
-          (r.card.title === e.title || feeds.has(r.channel)) &&
-          Math.abs(r.start - e.begins) < 3600,
-      );
+      .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
+    return (
+      open?.find((r) => r.event === e.key) ??
+      open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
+    );
+  }
+  /** What its mark shows and says: from the list of recordings, else as the games came with it. */
+  recordState(e: EventCard): RecordState | undefined {
+    const asked = this.#over.get(e.key);
+    if (asked === false) return undefined;
+    const r = this.recordingOf(e);
+    if (r) return stateOfRecording(r);
+    // Just pressed, it is as asked until the server has said what it will do.
+    return (e.recordState as RecordState | undefined) ?? (asked ? 'scheduled' : undefined);
   }
   async record(e: EventCard, on: boolean): Promise<void> {
     this.#over.set(e.key, on);
-    try {
-      if (on) {
-        const start = e.begins || clock.now();
-        const r = await later.record({
-          channel: e.feeds[0]?.channel ?? e.key,
-          start,
-          stop: e.ends || start + 3 * 3600,
-          title: e.title,
-          padStart: 2,
-          padStop: 30, // games run over
-          fromReel: start < clock.now(),
-          event: e.key,
-        });
-        data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
-        toldRecording(r, () => void this.record(e, false));
-      } else {
+    // What is known of the recordings is changed before its turn ends: the press that waits behind it looks there.
+    const turn = queue(gameKey(e.key), async () => {
+      if (!on) {
         const r = this.recordingOf(e);
-        if (r) {
-          await later.removeRecording(r.id);
-          data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
-        }
+        if (!r) return;
+        await later.removeRecording(r.id);
+        data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
+        return;
       }
+      const start = e.begins || clock.now();
+      const r = await later.record({
+        channel: e.feeds[0]?.channel ?? e.key,
+        start,
+        stop: e.ends || start + 3 * 3600,
+        title: e.title,
+        padStart: 2,
+        padStop: 30, // games run over
+        fromReel: start < clock.now(),
+        event: e.key,
+      });
+      data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
+      return r;
+    });
+    try {
+      const r = await turn.done;
       invalidate('recordings', 'library', 'events');
+      if (r && turn.latest()) {
+        // The list has it now: what is done with it elsewhere is to show here too.
+        if (data.recordings().peek()) this.#over.delete(e.key);
+        toldRecording(r, () => void this.record(e, false));
+      }
     } catch (err) {
-      this.#over.delete(e.key);
+      if (turn.latest()) this.#over.delete(e.key);
       notices.fail(err);
     }
   }

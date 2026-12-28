@@ -1,0 +1,245 @@
+import { invalidate } from './cache.svelte';
+import { api, ApiError, page } from './client';
+import { marks, notices, session, type Mark, type Said, type Under } from './stores.svelte';
+
+/**
+ * Writes about the same thing go out one after another, never side by side: sent together, the older of two can arrive last and
+ * win. What a write is about is a name with slashes, and a name meets everything under it: `seen/<show>` and
+ * `seen/<show>/2/4`, `history` and `history/3`. Writes about different things do not wait for each other. A page that is left
+ * sends what still waits at once.
+ */
+interface Write {
+  about: string[];
+  /** What it sets, where that is all it does: one that has not left yet is then not sent once another sets it anew. */
+  value: unknown;
+  /** Setting it also replaces what is under it: a whole show's "watched" and its episodes'. */
+  wide: boolean;
+  going: boolean;
+  overtaken: boolean;
+  done: Promise<unknown>;
+  go: () => void;
+  /** It is never sent. */
+  skip: () => void;
+}
+/** Not answered yet, oldest first. */
+const line: Write[] = [];
+/** What the server just took, while more about it waits: it is not told the same again, and the press gets the same answer. */
+const took = new Map<string, { value: unknown; answer: unknown }>();
+
+const under = (name: string, above: string) => name.startsWith(`${above}/`);
+const meets = (a: string[], b: string[]) => a.some((x) => b.some((y) => x === y || under(x, y) || under(y, x)));
+/** `a` leaves nothing of what `b` set. */
+const covers = (a: Write, b: Write) => b.about.every((y) => a.about.some((x) => x === y || (a.wide && under(y, x))));
+
+function pump(): void {
+  for (const w of [...line])
+    if (!w.going && (page.leaving || !line.slice(0, line.indexOf(w)).some((x) => meets(x.about, w.about)))) w.go();
+}
+function out(w: Write): void {
+  const i = line.indexOf(w);
+  if (i >= 0) line.splice(i, 1);
+  // Kept only as long as something waits on the same: after that the server is told again, whatever another device did meanwhile.
+  for (const k of [...took.keys()]) if (!line.some((x) => meets([k], x.about))) took.delete(k);
+}
+
+export interface Turn<R> {
+  done: Promise<R>;
+  /** It was overtaken before it left, and was never sent: the newer one speaks. */
+  skipped: () => boolean;
+  /** Nothing newer has been said about the same. */
+  latest: () => boolean;
+}
+
+export function queue<R>(
+  about: string | string[],
+  send: () => Promise<R>,
+  { value, wide = false }: { value?: unknown; wide?: boolean } = {},
+): Turn<R> {
+  // It waits its turn as this person's: the server would give it to whoever is here by then.
+  const who = session.profile?.id;
+  let skipped = false;
+  let yes!: (answer: R) => void;
+  let no!: (err: unknown) => void;
+  const done = new Promise<R>((resolve, reject) => {
+    yes = resolve;
+    no = reject;
+  });
+  const w: Write = {
+    about: [about].flat(),
+    value,
+    wide,
+    going: false,
+    overtaken: false,
+    done,
+    skip() {
+      skipped = true;
+      out(w);
+      yes(undefined as R);
+    },
+    go() {
+      w.going = true;
+      const one = value !== undefined && w.about.length === 1 ? w.about[0] : undefined;
+      const had = one === undefined ? undefined : took.get(one);
+      const answered = (answer: R) => {
+        if (one !== undefined) took.set(one, { value, answer });
+        out(w);
+        yes(answer);
+        pump();
+      };
+      const refused = (err: unknown) => {
+        out(w);
+        no(err);
+        pump();
+      };
+      if (session.profile?.id !== who)
+        return refused(new ApiError(0, 'profile', "Your change wasn't saved, because the profile changed."));
+      if (had && had.value === value) return answered(had.answer as R);
+      for (const k of [...took.keys()]) if (meets([k], w.about)) took.delete(k);
+      // Called here and now: a page that is being left has no later.
+      new Promise<R>((resolve) => resolve(send())).then(answered, refused);
+    },
+  };
+  for (const x of [...line]) {
+    if (!covers(w, x)) continue;
+    x.overtaken = true;
+    if (!x.going && value !== undefined && x.value !== undefined) x.skip();
+  }
+  line.push(w);
+  pump();
+  return { done, skipped: () => skipped, latest: () => !w.overtaken };
+}
+
+/** A write that only has to keep its turn. */
+export const inTurn = <R>(about: string | string[], send: () => Promise<R>): Promise<R> => queue(about, send).done;
+
+/** Every write is answered: asked for before somebody else is put on this device. */
+export async function written(): Promise<void> {
+  while (line.length) await Promise.allSettled(line.map((w) => w.done));
+}
+
+// Before the others that hear of it: what they send then must not wait either.
+addEventListener(
+  'pagehide',
+  () => {
+    page.leaving = true;
+    pump();
+  },
+  { capture: true },
+);
+addEventListener('pageshow', () => (page.leaving = false));
+
+// ---- marks ----
+
+/** What is shown: what the server has, and the presses still on their way laid over it, oldest first. */
+function redraw(over: Said, { had, on }: Under): void {
+  const want = new Map(had);
+  for (const change of on) change(want);
+  for (const k of [...over.keys()]) if (!want.has(k)) over.delete(k);
+  for (const [k, v] of want) over.set(k, v);
+}
+
+/** The rest of `marks.set`, which has shown the change already. */
+export async function press(
+  state: Under,
+  change: Under['on'][number],
+  send: () => Promise<unknown>,
+  about: string[],
+  on: boolean | string,
+  stale: string[],
+  got?: (answer: unknown) => void,
+): Promise<boolean | undefined> {
+  const value = about.length === 1 ? on : undefined;
+  const turn = queue(about, send, { value, wide: about[0]?.startsWith('seen/') });
+  let answer: unknown;
+  let refusal: { err: unknown } | undefined;
+  try {
+    answer = await turn.done;
+  } catch (err) {
+    refusal = { err };
+  }
+  // Otherwise another person is here by now, and what is shown is not this one's any more.
+  const here = marks.under === state;
+  if (here) {
+    state.on.splice(state.on.indexOf(change), 1);
+    if (!refusal && !turn.skipped()) change(state.had);
+    redraw(marks.over, state);
+    if (!state.on.length) marks.under = undefined;
+  }
+  if (turn.skipped()) return undefined;
+  if (refusal) {
+    notices.fail(refusal.err);
+    return false;
+  }
+  invalidate(...stale);
+  got?.(answer);
+  return (here && turn.latest()) || undefined;
+}
+
+/**
+ * Gives back what one press wrote over, in its turn, in one step and as the server had it. `back`: what is known to stand again
+ * (a star, a team followed); of anything else what was said here is forgotten and the next answer is believed. False when the
+ * server did not do it, which has then been said.
+ */
+export async function takeBack(
+  id: string,
+  keys: { mark: Mark; key: string; back?: boolean }[],
+  stale: string[],
+): Promise<boolean> {
+  const about = keys.map(({ mark, key }) => `${mark}/${key}`);
+  try {
+    await inTurn(about, () => api.undo(id));
+  } catch (err) {
+    notices.fail(err);
+    return false;
+  }
+  const change: Under['on'][number] = (m) => {
+    for (const { mark, key, back } of keys) {
+      const k = `${mark}/${key}`;
+      for (const u of [...m.keys()]) if (under(u, k)) m.delete(u);
+      if (back === undefined) m.delete(k);
+      else m.set(k, back);
+    }
+  };
+  if (marks.under) {
+    change(marks.under.had);
+    redraw(marks.over, marks.under);
+  } else change(marks.over);
+  invalidate(...stale);
+  return true;
+}
+
+// ---- taking away ----
+
+/** Something taken away: gone from the screen now, from the server when the chance to undo has passed. */
+export interface Removal {
+  /** One name for it, such as `recording/12`. Read back with `marks.gone(id)`. */
+  id: string;
+  /** The sentence beside Undo. */
+  say: string;
+  send: (o: { keepalive: boolean }) => Promise<void>;
+  /** What is old once it is gone. */
+  stale: string[];
+}
+
+/** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
+export function remove(removal: Removal): void {
+  const { id } = removal;
+  marks.keep(id); // one that was waiting already starts over
+  marks.taken.set(id, true);
+  const note = notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => marks.keep(id) } });
+  const send = async (leaving: boolean) => {
+    clearTimeout(timer);
+    marks.unsent.delete(id);
+    // A notice that was being read is still there: its Undo could take nothing back from here on.
+    notices.close(note);
+    try {
+      await removal.send({ keepalive: leaving });
+      if (!leaving) invalidate(...removal.stale);
+    } catch (err) {
+      marks.taken.delete(id);
+      notices.fail(err);
+    }
+  };
+  const timer = setTimeout(() => void send(false), 6200);
+  marks.unsent.set(id, { timer, send });
+}

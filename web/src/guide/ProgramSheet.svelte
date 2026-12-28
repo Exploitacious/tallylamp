@@ -6,6 +6,7 @@
   import { around, dateOf, left, through } from '../lib/format/time';
   import { actsOf, flagOf, phaseOf, programs, whenOf, type On } from '../lib/guide/programs.svelte';
   import { recordingWords } from '../lib/record';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { Art, Button, Plate, Progress, RowCard, Sheet } from '../lib/ui';
   import { router } from '../router';
 
@@ -33,16 +34,8 @@
       : '',
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
-  const set = $derived(
-    acts
-      .filter((a) => a.on && (a.id === 'record' || a.id === 'remind'))
-      .map((a) =>
-        a.id === 'remind'
-          ? 'Reminder set'
-          : recordingWords(of && programs().recordingOf(of.on.key, of.p.s, of.p.e), phase === 'on'),
-      )
-      .join(', '),
-  );
+  const planned = $derived(of && programs().recordState(of.on.key, of.p.s, of.p.e));
+  const told = $derived(acts.some((a) => a.on && a.id === 'remind'));
   /** These answer on the button itself; the others lead away. */
   const stays = (id: string) => /^(?:record|remind|save)/.test(id);
   const channelCard = $derived<Card | undefined>(
@@ -63,7 +56,10 @@
           </p>
           {#if facts}<p class="t-small ink-2 num">{facts}</p>{/if}
           <!-- The buttons say what a press does; what is already set is said here. -->
-          {#if set}<p class="t-label" role="status">{set}</p>{/if}
+          {#if told || planned}<p class="t-label" role="status">
+              {told ? `Reminder set${planned ? ', ' : ''}` : ''}{#if planned}<RecordMark state={planned} said />
+                {recordingWords(planned)}{/if}
+            </p>{/if}
         </div>
         {#if about?.art}<div class="art"><Art id={about.art} width={160} fit="cover" /></div>{/if}
       </div>

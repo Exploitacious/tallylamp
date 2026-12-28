@@ -152,6 +152,23 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
 - Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
 
+- In TV mode the guide keeps the words about a program beside its picture in a window that is not as wide as a TV, where they were cut or gone, and a taller window shows more channels.
+- The recording of a game with no start time is marked on its tile and can be canceled there after a reload and on every other device too. A recording says which game it was asked for (`event`).
+- The bar under the guide has a space between "Will be recorded," and the channel, and room for two rows of buttons. In TV mode Keyboard shortcuts and Open-source licenses are found with their headings in sight, and a page with tabs opens on its own tab.
+- In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
+- In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
+- In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.
+- A movie that resumes in the middle no longer asks the provider for the beginning once more while its index is being read, which could cost it a second.
+- Where the web app asks for a time, the sheet says it back by your clock (12 or 24 hours), which the browser's own time field may not follow. Schedule a recording says from when to when.
+- Restoring a backup no longer turns notifications off or revokes API keys for the profiles the file still has, and wrong PINs stay counted.
+- In the web app two quick presses on the same thing leave the second one: Watchlist, favorites, ratings, watched marks, recordings and settings are sent one after another, where the first could arrive last and undo the second.
+- A planned recording is marked the same everywhere, in the words "Will be recorded", "Recording", "Waiting to record" and "Recording conflict": a game on the board no longer promises one that lost its time. A game's answer says which (`recordState`), and a locked recording still says that it overlaps another one.
+- In the web app Settings, Channels shows a new name, number and order at once, keeping the filter and the place. Older pages of History, the walls of movies and shows, and the list of channels over the picture no longer show what has changed since they were read.
+- In the web app a restored backup says so, a child's search of the settings no longer suggests "PIN", and in TV mode a long page that the search leads to starts at its top.
+- A movie or episode keeps the subtitles you asked for: a version whose file is known to have them now plays also where it has to be converted. A later play could pick another version that plays as it is and had none.
+- While somebody else has the provider connection, a movie or episode saved on the server plays from there, also where another version would come first. It asked for the connection instead, and a screen that comes first took it.
+- With Data saver, or with 720p or 480p chosen, a channel converted for your device takes no more than the channel itself sends. Before, a format your device cannot play could come out at up to 9 Mbps.
+- On a device that asks for a PIN at household settings, a result of "Find a setting" lands on its setting once the PIN is typed; the focus went back to the result.
 - In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
 - On a phone, buttons under a sheet that do not fit beside each other take a second row, where each was squeezed until its words stood on three lines.
 - In the web app a long notice, such as a recording conflict, has its words across its width and Undo under them; on a phone they stood in a narrow column.
@@ -174,13 +191,21 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A value that is past an end of a stepper stays as it is when the button that is off is pressed.
 - The design notes say where the playback statistics stand on an upright screen and how the events board treats long names.
 - The browser test of the playback statistics says what lies over the title within seconds, where it ran into its time limit.
-- TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.
+- In the web app TV mode in a window narrower than 960 px, such as a phone's, keeps the usual narrow layout. Before, columns lay over each other there and controls were out of reach. The arrows of a remote still come to everything, the tabs at the foot included, and the layout follows the window as it turns or is resized.
+- On a television 960 px wide the words on a drawn poster, such as its year, stay at 13 px; they shrank to under 10.
 - Events: a long team name takes a second line on the board instead of being cut, and a TV with long names among those shown has wider columns and fewer of them.
 - On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
 - Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.
 - A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
 - With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.
 - The web app's tests of the PIN pad and of Home no longer ask anything of localhost:3000.
+- Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+- With the 24-hour clock on, the download schedule reads "02:00" where it read "02", and the recording and scheduling hints and the question of who gets the connection say their times the same way.
+- Importing favorites puts each choice beside its name, without a second heading and line. Settings, Storage and recording keeps what is used with its limit, "Show all" is as wide as its words, and Trakt's Save waits until something changed.
+- Names are the same in every place: "Start early" and "End late", "Use device theme", "Sign out of this device", "TV app username", and in first run "Languages and regions", "Default languages" and "Channel regions".
+- Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
+- Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
+
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.
@@ -216,6 +241,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
 - In the web app a preference is saved in the order it was chosen, the newest choice wins, and it is not lost when the page is reloaded or another profile is chosen right after the press. A change the server refuses goes back and says why.
 - The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
+- Web: when something stops what plays while you are on another page (the sleep timer, somebody else), a channel or film that was still opening is given up too. The server could open it all the same and hold the line for it for half a minute or more.
+- Who is watching is up to date at once, in the web app and in the TV app: the server now says when a screen joins what is already on, leaves it or goes on to something else.
+- "Replace everything" counts at once. The recordings and series of the file are there without a restart, recording padding and the other settings are the file's, and nothing of the household before is written over them. What plays ends, a press that is still being answered (somebody is being asked to switch) starts nothing afterwards, and a
+  file is refused, with a sentence, while something is being recorded. A browser that goes away while the file is being brought in changes nothing about that. What was recorded of a recording that
+  the file does not have is put aside in `media/keep/aside`, not deleted, and a folder that can't be moved stops neither the file nor the next start of the server. A file that is refused no longer counts against what is being fetched from
+  the archive, which gave up after six of them.
 - A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
 - A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
 - The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.

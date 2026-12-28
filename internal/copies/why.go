@@ -22,7 +22,12 @@ func why(at int, first, second *Choice, n int, w Wish, s Screen) string {
 		return "Another version recently failed to play."
 	case 4:
 		return "Another version was recorded in a movie theater."
-	case 5:
+	case 5: // their subtitles, unless the next one does not play at all
+		if second.Way.Mode != "" {
+			return whyText(first, w)
+		}
+		fallthrough
+	case 6:
 		switch {
 		case second.Way.Mode != "" && first.Way.Convert == second.Way.Convert: // the next one is SD
 			return whyPicture(first, second, w, s)
@@ -36,9 +41,9 @@ func why(at int, first, second *Choice, n int, w Wish, s Screen) string {
 			return "The video plays without conversion."
 		}
 		return "Plays without conversion."
-	case 6:
-		return whyPicture(first, second, w, s)
 	case 7:
+		return whyPicture(first, second, w, s)
+	case 8:
 		switch {
 		case f.HDR():
 			return "Your device supports this version's HDR format."
@@ -48,28 +53,34 @@ func why(at int, first, second *Choice, n int, w Wish, s Screen) string {
 			return "This version is made for screens without HDR, like yours."
 		}
 		return "Your screen can't show the other version's HDR."
-	case 8:
-		return "Includes surround audio."
 	case 9:
-		seen := AsSeen(f, first.Way) // pictures are subtitles to a screen that shows them
-		if burned(f, w.Languages) != "" && (w.Text == "" || has(seen, first.Tags, w.Text) != 0) {
-			return "Subtitles in a preferred language are built into the video."
-		}
-		return [...]string{"Includes your preferred subtitles.", "The provider lists multiple subtitle languages.", "Your preferred subtitles may be available.", "Your preferred subtitles are available only as images."}[has(seen, first.Tags, w.Text)]
+		return "Includes surround audio."
 	case 10:
-		return "Already saved on the server."
+		return whyText(first, w)
 	case 11:
+		return "Already saved on the server."
+	case 12:
 		if f != nil && f.Kbps > 0 {
 			return "The provider sends this version fast enough."
 		}
 		return "The provider is too slow for another version."
-	case 12:
+	case 13:
 		if f != nil && len(f.Audio) > 0 && !first.Way.Convert {
 			return "Audio plays without conversion."
 		}
 		return "Another version requires audio conversion."
 	}
 	return "Best match based on available information."
+}
+
+// whyText says what the first one has of subtitles, where that put it there.
+func whyText(first *Choice, w Wish) string {
+	f := first.Facts
+	seen := AsSeen(f, first.Way) // pictures are subtitles to a screen that shows them
+	if burned(f, w.Languages) != "" && (w.Text == "" || has(seen, first.Tags, w.Text) != 0) {
+		return "Subtitles in a preferred language are built into the video."
+	}
+	return [...]string{"Includes your preferred subtitles.", "The provider lists multiple subtitle languages.", "Your preferred subtitles may be available.", "Your preferred subtitles are available only as images.", "Best match based on available information."}[has(seen, first.Tags, w.Text)]
 }
 
 func whyLanguage(first, second *Choice, n int, w Wish) string {

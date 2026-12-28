@@ -106,11 +106,11 @@
     color: var(--on-ink);
     box-shadow: 0 0 0 2px var(--glass-0);
   }
-  :global([data-tv]) button:focus {
+  :global([data-remote]) button:focus {
     outline: none;
   }
   button:focus-visible .shot,
-  :global([data-tv]) button:focus .shot {
+  :global([data-remote]) button:focus .shot {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
   }

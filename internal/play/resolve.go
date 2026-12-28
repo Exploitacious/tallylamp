@@ -188,6 +188,7 @@ type try struct {
 	rawName string
 	days    int            // of catch-up
 	choice  *copies.Choice // films: all that is known about the copy
+	spare   bool           // and another copy that would play is all on the server
 }
 
 func (it *item) channel() string {

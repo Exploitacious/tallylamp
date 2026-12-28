@@ -43,6 +43,7 @@ Names in *italics* are filled in.
 | A movie is coming in for someone, they have 5 minutes or more ahead | Fetch pauses, you start | You: none. Them: nothing unless they reach the end of what is here |
 | A movie is coming in, little ahead | Sheet | "*Dune* is still saving to the server for *Mila*, about 3 minutes left" **Start after saving** · **Start now** ("Mila's movie may pause") |
 | Someone reaches the end of what is here while the line is busy | Their picture holds | "The rest of *Dune* is waiting for *ESPN* to finish." **Ask to switch** · **Remind me** |
+| A movie or an episode is saved on the server in one version, another one would play first (it has your subtitles, or the better picture), and the line is somebody else's | The saved one plays, also on a screen that comes first. Not past a version the person picked: that one is asked for | none |
 | You start a movie while your own live channel is on | Plays; the reel keeps what you had | none |
 | You start a movie while someone else watches live | Sheet with the honest cost | "*Dune* needs about 4 minutes to save to the server." **Save to server later** · **Start now** ("Pauses *ESPN* for *Mila*") |
 | A recording is due in 10 minutes, the line is in use on something else, by a browser | Prompt to that screen | "*Jeopardy* records at 7:00 PM on *ABC*. You're watching *ESPN*." **Switch to ABC at 7:00 PM** · **Skip the recording**. No answer by the start: the person wins, unless the recording was marked *must have* |

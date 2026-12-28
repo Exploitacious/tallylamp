@@ -5,6 +5,7 @@ import { later } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
+import { remove, takeBack, written } from './turns';
 import type * as T from './types';
 
 /**
@@ -26,59 +27,43 @@ export function setHidden(key: string, on: boolean, name?: string): void {
  * knows all of that, so Undo asks it to give back what this press wrote over.
  */
 export function setSeen(key: string, on: boolean, name?: string): void {
-  const under = [...marks.over].filter(([k]) => k.startsWith(`seen/${key}/`));
-  for (const [k] of under) marks.over.delete(k);
   let press = '';
-  const send = async () => {
-    try {
-      press = (await later.setSeen(key, on)).undo;
-    } catch (err) {
-      for (const [k, v] of under) marks.over.set(k, v);
-      throw err;
-    }
-  };
-  void marks.set('seen', key, on, send, STALE['seen']!).then((ok) => {
-    if (!ok || !name) return;
-    const say = on ? `${name} is marked as watched.` : `${name} is marked as not watched.`;
-    marks.undo(say, () => void marks.takeBack(press, [{ mark: 'seen', key }], STALE['seen']!));
-  });
+  const send = async () => (await later.setSeen(key, on)).undo;
+  void marks
+    .set('seen', key, on, send, STALE['seen']!, (id) => (press = id as string))
+    .then((ok) => {
+      if (!ok || !name) return;
+      const say = on ? `${name} is marked as watched.` : `${name} is marked as not watched.`;
+      marks.undo(say, () => void takeBack(press, [{ mark: 'seen', key }], STALE['seen']!));
+    });
 }
 /** Many episodes at once, in one press: Undo gives all of them back as they were. */
 export async function setSeenAll(keys: string[], on: boolean, say?: string): Promise<void> {
   if (!keys.length) return;
-  const before = keys.map((k) => marks.over.get(`seen/${k}`) as boolean | undefined);
-  for (const k of keys) marks.over.set(`seen/${k}`, on);
-  try {
-    const { undo } = await later.setSeenAll(keys, on);
-    invalidate(...STALE['seen']!);
-    const marked = keys.map((key) => ({ mark: 'seen' as const, key }));
-    if (say) marks.undo(say, () => void marks.takeBack(undo, marked, STALE['seen']!));
-  } catch (err) {
-    keys.forEach((k, i) => {
-      if (before[i] === undefined) marks.over.delete(`seen/${k}`);
-      else marks.over.set(`seen/${k}`, before[i]);
-    });
-    notices.fail(err);
-  }
+  let press = '';
+  const send = async () => (await later.setSeenAll(keys, on)).undo;
+  const ok = await marks.set('seen', keys, on, send, STALE['seen']!, (id) => (press = id as string));
+  if (!ok || !say) return;
+  const marked = keys.map((key) => ({ mark: 'seen' as const, key }));
+  marks.undo(say, () => void takeBack(press, marked, STALE['seen']!));
 }
 export function setFollow(team: string, on: boolean, name?: string): void {
   let press = '';
-  const send = async () => {
-    if (on) await later.setFollow(team, true);
-    else press = (await later.unfollow(team)).undo;
-  };
-  void marks.set('followed', team, on, send, STALE['follows']!).then((ok) => {
-    if (!ok || !name) return;
-    if (on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
-    else {
-      const back = () => void marks.takeBack(press, [{ mark: 'followed', key: team, back: true }], STALE['follows']!);
-      marks.undo(`You're not following ${name} anymore.`, back);
-    }
-  });
+  const send = async () => (on ? await later.setFollow(team, true) : (await later.unfollow(team)).undo);
+  void marks
+    .set('followed', team, on, send, STALE['follows']!, (id) => (press = id as string))
+    .then((ok) => {
+      if (!ok || !name) return;
+      if (on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
+      else {
+        const back = () => void takeBack(press, [{ mark: 'followed', key: team, back: true }], STALE['follows']!);
+        marks.undo(`You're not following ${name} anymore.`, back);
+      }
+    });
 }
 /** Takes something out of Continue watching. */
 export function removeProgress(key: string, name: string): void {
-  marks.remove({
+  remove({
     id: `progress/${key}`,
     say: `Removing ${name} from Continue watching.`,
     send: (o) => later.forgetProgress(key, o),
@@ -114,7 +99,7 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
   }
 }
 export function removeList(list: T.Scope): void {
-  marks.remove({
+  remove({
     id: `list/${list.id}`,
     say: `Deleting the list ${list.name}.`,
     send: (o) => later.removeList(list.id, o),
@@ -170,7 +155,9 @@ export function setPrefs(change: Partial<T.Prefs>, server?: T.Prefs): Promise<bo
     watchLeaving();
     q.done = drain(who, q);
   }
-  return q.done;
+  // An older save that was refused says nothing about this one: what it chose may well be the server's by now.
+  const stands = () => Object.entries(change).every(([k, v]) => session.prefs[k as keyof T.Prefs] === v);
+  return q.done.then((all) => all || stands());
 }
 
 function show(prefs: T.Prefs): void {
@@ -260,12 +247,12 @@ function watchLeaving(): void {
 
 export async function chooseProfile(id: string, pin?: string): Promise<void> {
   // What still waits is this person's: the server has it before the next one is there.
-  await Promise.all([marks.flush(), prefsSaved()]);
+  await Promise.all([marks.flush(), prefsSaved(), written()]);
   const boot = await later.chooseProfile(pin === undefined ? { id } : { id, pin });
   session.apply(boot);
 }
 export async function signOut(): Promise<void> {
-  await Promise.all([marks.flush(), prefsSaved()]);
+  await Promise.all([marks.flush(), prefsSaved(), written()]);
   try {
     await later.signOut();
   } catch (err) {

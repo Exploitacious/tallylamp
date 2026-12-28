@@ -885,6 +885,11 @@ export interface EventCard extends model.Event {
   follow?: boolean; // a side is followed
   reminder?: boolean;
   record?: boolean;
+  /**
+   * RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
+   * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
+   */
+  recordState?: string;
 }
 /**
  * Browse is GET /api/browse/{films|shows}?sort&genre&decade&rating&lang&uhd&hdr&surround&subs&unseen&house&collection&q&offset&limit.
@@ -1178,6 +1183,10 @@ export interface Recording {
   card: Card;
   channel: string; // its key
   channelName?: string; // and what it is called
+  /**
+   * Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
+   */
+  event?: string;
   start: number /* int64 */;
   stop: number /* int64 */;
   state: string; // "scheduled", "recording", "waiting", "done", "partial", "missed"

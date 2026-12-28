@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +51,36 @@ func TestExportComesBackAndJunkChangesNothing(t *testing.T) {
 	// The same browser is still signed in and asks who is watching.
 	if b := decode[Boot](t, w.do("GET", "/api/boot", tok, nil)); b.State != "pick-profile" || len(b.Profiles) != 2 {
 		t.Fatalf("boot after import: %+v", b)
+	}
+}
+
+// The file is read whole before anything is held still. From then on a browser that goes away changes nothing about how
+// it ends: the file is taken in, and every part is told so.
+func TestAnImportDoesNotHangOnTheBrowser(t *testing.T) {
+	var leave context.CancelFunc
+	var told []bool
+	w := newWorld(t, false, func(c *Config, _ *auth.Options) {
+		c.Parts.Importing = func(context.Context) (func(context.Context, bool) error, error) {
+			leave()
+			return func(ctx context.Context, replaced bool) error {
+				told = append(told, replaced)
+				return ctx.Err()
+			}, nil
+		}
+	})
+	tok, _ := w.screen(w.sam.ID)
+	file := w.do("GET", "/api/export", tok, nil).Body.String()
+	want(t, w.do("PUT", "/api/favorites/c:us:toons", tok, nil), 204, "") // after the file, so not in it
+
+	req := w.request("POST", "/api/import", tok, file)
+	here, cancel := context.WithCancel(req.Context())
+	leave = cancel
+	want(t, w.send(req.WithContext(here)), 204, "")
+	if !slices.Equal(told, []bool{true}) {
+		t.Errorf("the parts were told %v", told)
+	}
+	if list, err := w.st.Favorites(ctx, w.sam.ID); err != nil || len(list) != 0 {
+		t.Errorf("after the file: %d favorites, %v", len(list), err)
 	}
 }
 

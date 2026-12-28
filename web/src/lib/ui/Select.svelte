@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string | number">
   import Icon from './Icon.svelte';
   import { menu } from './menu.svelte';
+  import { pressed } from './pressed';
   import Row from './Row.svelte';
 
   interface Option {
@@ -41,11 +42,12 @@
   const uid = $props.id();
   const now = $derived(options.find((o) => o.value === value));
 
+  const send = pressed<V>();
   async function choose(to: V) {
     const was = value;
     value = to; // shown at once
     onchange?.(to);
-    if (save && !(await save(to)) && value === to) value = was;
+    if (save) await send(was, to, save, (had) => value === to && (value = had));
   }
 
   function open() {
@@ -73,7 +75,7 @@
     {disabled}
     onclick={open}
     onkeydown={(e) => {
-      if (e.key === 'ArrowDown' && !document.documentElement.hasAttribute('data-tv')) {
+      if (e.key === 'ArrowDown' && !document.documentElement.hasAttribute('data-remote')) {
         e.preventDefault();
         open();
       }

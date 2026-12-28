@@ -43,3 +43,33 @@ describe('Schedule a recording', () => {
       expect(document.body.textContent).toContain(`Times before ${five} count toward the previous day.`);
     });
 });
+
+describe('The time in the field', () => {
+  // The browser writes its field by its own language, so the sheet has to say the time by the person's clock.
+  for (const [clock24, chosen] of [
+    [false, '6:15 PM'],
+    [true, '18:15'],
+  ] as const)
+    for (const clock of [true, false])
+      it(`is said by a ${clock24 ? '24' : '12'}-hour clock ${clock ? 'by day and time' : 'for a series'}`, async () => {
+        session.prefs = { ...DEFAULT_PREFS, clock24 };
+        const sheet = mount(SeriesSheet, {
+          target: document.querySelector('main')!,
+          props: {
+            seed: {
+              clock,
+              title: 'Harbor News',
+              start: new Date(2026, 0, 2, 18, 15).getTime() / 1000,
+              channel: { key: 'c:us:beacon', title: 'Beacon' },
+            },
+            onclose: () => undefined,
+          },
+        });
+        close = () => void unmount(sheet);
+        flushSync();
+        await tick();
+        expect(document.body.textContent).toContain(
+          clock ? `Starts at ${chosen}.` : `Includes airings up to 1 hour before or 90 minutes after ${chosen}.`,
+        );
+      });
+});

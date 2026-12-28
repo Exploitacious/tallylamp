@@ -15,6 +15,7 @@
   import { overLine } from './over';
   import Commands from './Commands.svelte';
   import RowTools from './RowTools.svelte';
+  import { answerMenu } from './saved.svelte';
   import Start from './Start.svelte';
   import TopAnswer from './TopAnswer.svelte';
 
@@ -173,7 +174,14 @@
   const fromRest = {
     move(dir: Dir, from: HTMLElement) {
       const col = from.closest('.col');
-      if (dir === 'right') return !col?.nextElementSibling; // nothing further out: stay
+      if (dir === 'right') {
+        // Nothing further out: stay. A column that has the page to itself is several answers across.
+        const edge = from.getBoundingClientRect().right;
+        const beside = [...(col?.querySelectorAll('[data-item]') ?? [])].some(
+          (el) => el.getBoundingClientRect().left >= edge,
+        );
+        return !beside && !col?.nextElementSibling;
+      }
       if (dir !== 'up' || col?.querySelector('[data-item]') !== from) return false;
       const top = panel?.querySelector<HTMLElement>('.best [data-autofocus]');
       if (top) focus(top);
@@ -242,7 +250,11 @@
                 </h2>
                 <div class="rows" data-nav="grid">
                   {#each paged ? paged.cards : s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
-                    <RowCard {card} sub={overLine(card, clock.minute, session.prefs.clock24)}>
+                    <RowCard
+                      {card}
+                      sub={overLine(card, clock.minute, session.prefs.clock24)}
+                      menu={() => answerMenu(card)}
+                    >
                       {#snippet trailing()}<RowTools {card} />{/snippet}
                     </RowCard>
                   {/each}

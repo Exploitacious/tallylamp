@@ -2,6 +2,7 @@
   import { session, type Recording, type Series } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { clockRange, dayName } from '../../lib/format/time';
+  import { recordingWords, stateOfRecording } from '../../lib/record';
   import { contextMenu, Icon, IconButton, menu } from '../../lib/ui';
   import { channelOf, recordingMenu, remove } from './recordings';
 
@@ -50,7 +51,9 @@
           <span class="t-label cut">{name(r)}</span>
           <span class="t-small ink-2 cut-2">{about(r)}</span>
           {#if r.clash}<span class="clash t-small">
-              <Icon name="warn" size={0.9375} /><span>{r.clash}. {r.plan}</span>
+              <Icon name="warn" size={0.9375} /><span>
+                {stateOfRecording(r) === 'conflict' ? `${recordingWords('conflict')}. ` : ''}{r.clash}. {r.plan}
+              </span>
             </span>
           {:else if r.later}<span class="t-small ink-2">{r.plan}</span>{/if}
         </span>

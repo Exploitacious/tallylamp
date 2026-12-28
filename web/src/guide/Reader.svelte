@@ -2,9 +2,11 @@
   import { data } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { left } from '../lib/format/time';
-  import { actsOf, flagOf, phaseOf, watch, whenOf } from '../lib/guide/programs.svelte';
+  import { actsOf, flagOf, phaseOf, programs, watch, whenOf } from '../lib/guide/programs.svelte';
   import { session } from '../lib/api';
   import { player } from '../lib/player';
+  import { recordingWords } from '../lib/record';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { Button, IconButton, menu, type MenuItems } from '../lib/ui';
   import PictureTools from '../frame/PictureTools.svelte';
   import type { Pointed } from './Grid.svelte';
@@ -38,6 +40,7 @@
   );
   const acts = $derived(p && program ? actsOf(p.channel, program, now, about?.actions) : []);
   const shown = $derived(acts.filter((a) => a.id !== 'record-series').slice(0, 3));
+  const planned = $derived(p && program ? programs().recordState(p.channel.key, program.s, program.e) : undefined);
   const facts = $derived.by(() => {
     if (!p) return '';
     if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
@@ -56,7 +59,10 @@
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
       <p class="t-small ink-2 num cut">
-        {facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
+        {#if planned}<RecordMark state={planned} said />
+          {`${recordingWords(planned)}, `}{/if}{facts}{#if program && flagOf(program)}, <span class="flag">
+            {flagOf(program)}
+          </span>{/if}
       </p>
     </div>
     <p class="desc t-small ink-2">
@@ -100,7 +106,7 @@
     grid-template-columns: minmax(15rem, 0.9fr) minmax(8rem, 1fr) 24rem;
     align-items: center;
     gap: var(--s24);
-    height: 4.5rem;
+    height: 5rem; /* two rows of buttons */
     padding: 0 calc(var(--gutter) - var(--s8)) 0 var(--gutter);
     background: var(--glass-1);
     border-top: 1px solid var(--line-1);

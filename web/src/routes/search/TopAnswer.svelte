@@ -1,12 +1,12 @@
 <script lang="ts">
   import { cardHref, cardPress } from '../../lib/actions';
-  import { cardMenu } from '../../lib/menus';
   import { marks, session, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { firstDo, secondDo, type Do } from '../../lib/does';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
   import { over } from './over';
+  import { answerMenu, canSave, isSaved, saveLabel, toggleSaved } from './saved.svelte';
   import { teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import {
@@ -76,7 +76,7 @@
         ? 'wide'
         : 'poster',
   );
-  const items = () => cardMenu(card);
+  const items = () => answerMenu(card);
   function act(it: Do) {
     if (it.opens) return onopen(card);
     it.run();
@@ -140,6 +140,13 @@
         label={kept ? 'Remove from watchlist' : 'Add to watchlist'}
         pressed={kept}
         onclick={() => marks.setListed(card.key, !kept, card.title)}
+      />
+    {:else if canSave(card)}
+      <IconButton
+        icon={isSaved(card) ? 'check' : 'plus'}
+        label={saveLabel(card)}
+        pressed={isSaved(card)}
+        onclick={() => toggleSaved(card)}
       />
     {/if}
     <IconButton

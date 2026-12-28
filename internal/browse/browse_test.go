@@ -564,3 +564,70 @@ func TestVerdictsAndGenresLeftOut(t *testing.T) {
 		t.Error("dramas are left out and there is a shelf of them")
 	}
 }
+
+// A game's mark says what became of its recording: one that lost its time to another is not promised.
+func TestAGameSaysWhatBecameOfItsRecording(t *testing.T) {
+	w := newWorld(t)
+	game := func() api.EventCard {
+		e, err := w.b.Events(ctx, w.sam, "today", "hockey", "")
+		w.ok(err)
+		for _, x := range e.Events {
+			if strings.Contains(x.Key, "bruins-sabres") {
+				return x
+			}
+		}
+		t.Fatalf("no game: %+v", e.Events)
+		return api.EventCard{}
+	}
+	if g := game(); g.Record || g.RecordState != "" {
+		t.Fatalf("nothing is recorded: %v %q", g.Record, g.RecordState)
+	}
+	begins := game().Begins
+	for _, c := range []struct {
+		state, clash string
+		since        int64
+		want         string
+	}{
+		{state: "scheduled", want: "scheduled"},
+		{state: "scheduled", clash: "Overlaps Late Watch at 8:30 PM", want: "conflict"},
+		{state: "waiting", want: "waiting"},
+		{state: "recording", want: "waiting"}, // nothing of it is coming in yet
+		{state: "recording", since: begins, want: "recording"},
+	} {
+		title := game().Title
+		w.h.recs = []api.Recording{{Card: api.Card{Title: title}, Start: begins, Stop: begins + 3600, State: c.state, Clash: c.clash, Since: c.since}}
+		if g := game(); !g.Record || g.RecordState != c.want {
+			t.Errorf("%s %q %d: %v %q, want %q", c.state, c.clash, c.since, g.Record, g.RecordState, c.want)
+		}
+	}
+}
+
+// Nothing but the game itself says that the recording of one without a time is its own: the hours are those of whoever asked.
+func TestAGameWithNoTimeKnowsItsRecording(t *testing.T) {
+	w := newWorld(t, func(e *catalogtest.Engine) {
+		e.Channel("USA | ESPN PLUS", "US - ESPN+ 005 : HOCKEY – OTTERS @ HERONS", 0)
+	})
+	game := func() api.EventCard {
+		e, err := w.b.Events(ctx, w.sam, "undated", "", "")
+		w.ok(err)
+		for _, x := range e.Events {
+			if strings.Contains(x.Key, "otters") {
+				return x
+			}
+		}
+		t.Fatalf("no game: %+v", e.Events)
+		return api.EventCard{}
+	}
+	g, now := game(), w.at.Unix()
+	if g.Begins != 0 || g.Record {
+		t.Fatalf("%+v", g)
+	}
+	w.h.recs = []api.Recording{{Event: "e:another", Channel: g.Feeds[0].Channel, Card: api.Card{Title: g.Title}, Start: now, Stop: now + 3600, State: "scheduled"}}
+	if game().Record {
+		t.Error("marked by the recording of another game")
+	}
+	w.h.recs[0].Event = g.Key
+	if x := game(); !x.Record || x.RecordState != "scheduled" {
+		t.Errorf("its own recording: %v %q", x.Record, x.RecordState)
+	}
+}

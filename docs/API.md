@@ -135,7 +135,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/bring/match` S | BringRequest | BringMatch: what the favorites of another app are here; nothing is saved |
 | PUT `/api/bring` S | Brought | 204; adds them to what somebody has |
 | GET `/api/export` S | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
-| POST `/api/import` S | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
+| POST `/api/import` S | such a file | 204; replaces people and everything they saved, and leaves this server's logins, keys and devices alone (the API keys, push subscriptions and wrong PINs of a profile that the file still has stay, the wrong PINs only while its PIN is the same), but for the settings their apps keep, when the file has any. It counts at once: what plays ends without writing its place, a `/api/play` that is still being answered ends in 410 `superseded`, and every screen asks who is watching. 409 `recording` while something is being recorded, and nothing changed ([INSTALL.md](INSTALL.md), "Restoring a backup") |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
 | GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
@@ -284,6 +284,9 @@ Browsing, in detail:
   a sentence that says when there is something for them.
 - `/api/tune`: the exact number first, then the household's own stations known by it ("7" is WSVN 7), then numbers that begin with the digits.
 - `/api/events`: a day ends at five in the morning. Followed teams come first, then what is on, then by the half hour. Studio shows are the sport `shows`.
+- A game with `record` has `recordState` too: `scheduled`, `recording`, `waiting` (nothing of it is being recorded yet) or `conflict` (it lost its time to another recording). A screen, the TV app too, marks the game from
+  `recordState` and not from `record` alone, in the words "Will be recorded", "Recording", "Waiting to record" and "Recording conflict". A `Recording` is read the same way: `state` `waiting`, or `recording` without `since`, is
+  waiting; else one with `clash` is a conflict.
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
 - `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what
@@ -502,6 +505,8 @@ that gives no name, is connected as after `DELETE /api/trakt`.
 - `ping` every 20 s. After 45 s of silence the app closes the connection and opens another.
 - `line`, and every `prompt` that is still open, are sent again right after `hello`.
 - `stage` belongs to a session id. The app keeps the ones for the session it is opening and drops the rest.
+- `changed` with `what: "screens"` goes to every screen when the list of screens is another one: somebody joined what was on or left it, stopped or plays something else, or a screen was renamed or signed out. It names nobody;
+  read `GET /api/screens` again. A screen that watches privately is in no list and nothing is said of it.
 
 ## App paths
 

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** What a switch or a choice shows is its own until what it is bound to changes, and a refused write changes nothing there. */
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { menu } from './menu.svelte';
 import Select from './Select.svelte';
 import Switch from './Switch.svelte';
@@ -11,6 +11,8 @@ afterEach(() => {
   close();
   document.body.innerHTML = '';
 });
+// A closed menu gives up its history entry a moment later: not after the test's page is gone.
+afterAll(() => new Promise((done) => setTimeout(done, 100)));
 async function settle() {
   flushSync();
   await tick();
@@ -33,6 +35,25 @@ describe('a write that is refused', () => {
       await settle();
       expect(button.getAttribute('aria-checked')).toBe(String(taken));
     });
+
+  it('shows what the server has when a switch pressed twice is refused twice', async () => {
+    const answers: ((taken: boolean) => void)[] = [];
+    const made = mount(Switch, {
+      target: document.body,
+      props: { checked: false, label: 'Always first', save: () => new Promise<boolean>((done) => answers.push(done)) },
+    });
+    close = () => void unmount(made);
+    const button = document.querySelector<HTMLButtonElement>('[role=switch]')!;
+    button.click();
+    flushSync();
+    button.click();
+    flushSync();
+    for (const answer of answers) {
+      answer(false);
+      await settle();
+    }
+    expect(button.getAttribute('aria-checked')).toBe('false');
+  });
 
   it('brings the old choice of a list back', async () => {
     const options = [

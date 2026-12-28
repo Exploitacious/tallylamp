@@ -256,4 +256,52 @@ test('household settings ask for the PIN before they are shown', async ({ app })
     .click()
     .catch(() => undefined);
   expect((await saved).suggestedFilename()).toMatch(/^tallylamp-\d{4}-\d{2}-\d{2}\.json$/);
+
+  // A hit of the settings search on a locked page lands on its setting once the PIN is in, not back on the hit.
+  await app.api('DELETE', 'unlock');
+  await app.visit('settings/screen');
+  await app.page.getByPlaceholder('Find a setting').fill('password');
+  await app.page.locator('a.hit', { hasText: 'Household password' }).click();
+  await expect(pad).toBeVisible();
+  for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
+  await pad
+    .getByRole('button', { name: /^(OK|Unlock)$/ })
+    .click()
+    .catch(() => undefined);
+  await expect(pad).toHaveCount(0);
+  const onIt = () => app.page.evaluate(() => !!document.activeElement?.closest('[data-found]'));
+  await expect.poll(onIt, { message: 'the focus is on the setting', timeout: 5_000 }).toBe(true);
+});
+
+test('two presses on Watchlist leave the second, also when the first is slow to arrive', async ({ app }) => {
+  const { page } = app;
+  const films = await app.api<{ cards: { key: string; title: string }[] }>('GET', 'browse/films?limit=1');
+  const film = films.cards[0]!;
+  await app.open(film.title);
+  const listed = page.getByRole('main').getByRole('button', { name: 'Watchlist', exact: true });
+  await expect(listed).toHaveAttribute('aria-pressed', 'false');
+
+  // The first write is held up on its way to the server; whatever is sent after it is not.
+  let held = false;
+  await page.route(api('watchlist/.+'), async (route) => {
+    if (!held) {
+      held = true;
+      await new Promise((done) => setTimeout(done, 980));
+    }
+    await route.continue();
+  });
+  const answered: string[] = [];
+  page.on('response', (r) => {
+    if (r.url().includes('/api/watchlist/')) answered.push(r.request().method());
+  });
+  await listed.click();
+  await expect(listed).toHaveAttribute('aria-pressed', 'true');
+  await listed.click();
+
+  await expect.poll(() => answered.length).toBe(2);
+  await expect(app.says(/^Removed .* from your watchlist\.$/)).toBeVisible();
+  await expect(app.says(/^Added .* to your watchlist\.$/)).toHaveCount(0);
+  await page.reload();
+  await expect(listed).toHaveAttribute('aria-pressed', 'false');
+  expect((await app.api<{ watchlist: { key: string }[] }>('GET', 'library')).watchlist).toEqual([]);
 });

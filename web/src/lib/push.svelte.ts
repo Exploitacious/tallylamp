@@ -1,5 +1,6 @@
-import { notices } from './api';
+import { notices, session } from './api';
 import { later } from './api/later';
+import { inTurn } from './api/turns';
 
 /**
  * Being told things while Tallylamp is closed on this screen: reminders, and "tell me when it's free". Nothing is asked of the
@@ -18,6 +19,10 @@ class Push {
   /** Looking failed, so there is no answer to wait for. */
   lost = $state(false);
   #key = '';
+  /** The latest press. The browser takes as long as the person does, and only the press that still stands counts. */
+  #press = 0;
+  /** The subscription the browser is giving back. */
+  #dropping: Promise<unknown> = Promise.resolve();
 
   /** Where things stand. Asks nobody for anything. */
   async look(): Promise<Told> {
@@ -46,10 +51,17 @@ class Push {
     return s.on && sub && Notification.permission === 'granted' ? 'on' : 'off';
   }
 
-  /** Only from a press: the browser asks the person, and wants to see one. */
+  /**
+   * Only from a press: the browser asks the person, and wants to see one. Only what the server is told keeps its turn
+   * (turns.ts), so that turning off does not reach it before the turning on it takes back. The browser's question waits in
+   * no queue: it may never be answered, and signing out must not wait for it.
+   */
   turnOn = async (): Promise<boolean> => {
+    const mine = ++this.#press;
+    const who = session.profile?.id;
     try {
       if ((await Notification.requestPermission()) !== 'granted') {
+        if (mine !== this.#press) return false;
         await this.look();
         notices.say("Notifications are blocked. Allow them for this site in the browser's settings.", {
           kind: 'warn',
@@ -58,14 +70,24 @@ class Push {
         return false;
       }
       const reg = await navigator.serviceWorker.ready;
+      await this.#dropping;
       const had = await reg.pushManager.getSubscription();
       const sub = had ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.#key }));
+      if (mine !== this.#press) return false;
+      // The server would give it to whoever is here by now.
+      if (session.profile?.id !== who) {
+        notices.say("Your change wasn't saved, because the profile changed.", { kind: 'warn' });
+        return false;
+      }
       const { endpoint, keys } = sub.toJSON();
-      await later.savePush({ endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' });
+      const body = { endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' };
+      await inTurn('push', () => later.savePush(body));
       this.state = 'on';
-      notices.say('This device now gets notifications, also when Tallylamp is closed.', { kind: 'good' });
+      if (mine === this.#press)
+        notices.say('This device now gets notifications, also when Tallylamp is closed.', { kind: 'good' });
       return true;
     } catch (err) {
+      if (mine !== this.#press) return false;
       if (err instanceof DOMException)
         notices.say("The browser couldn't set up notifications. Try again in a moment.", { kind: 'warn' });
       else notices.fail(err);
@@ -74,10 +96,16 @@ class Push {
   };
 
   turnOff = async (): Promise<boolean> => {
+    const mine = ++this.#press;
     try {
-      await later.dropPush();
+      await inTurn('push', () => later.dropPush());
       const reg = await navigator.serviceWorker.getRegistration();
-      await (await reg?.pushManager.getSubscription())?.unsubscribe();
+      const sub = await reg?.pushManager.getSubscription();
+      // Turned on again meanwhile: the subscription is that press's now.
+      if (mine !== this.#press) return true;
+      const gone = Promise.resolve(sub?.unsubscribe());
+      this.#dropping = gone.catch(() => undefined); // said below, to whoever turned it off
+      await gone;
       this.state = 'off';
       return true;
     } catch (err) {

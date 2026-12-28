@@ -96,11 +96,11 @@ svg {
 [data-unasked]:focus-visible {
   outline: none;
 }
-[data-tv] *:focus {
+[data-remote] *:focus {
   outline: var(--focus) solid var(--ink-1);
   outline-offset: var(--focus-gap);
 }
-[data-tv] main:focus {
+[data-remote] main:focus {
   outline: none;
 }
 

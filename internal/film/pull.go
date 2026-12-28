@@ -21,7 +21,8 @@ const (
 	flushEvery  = 5 * time.Second
 	askSoon     = 2 * time.Second // between requests for the line while someone waits
 	askLater    = 15 * time.Second
-	freeReturns = 2 // going back more often than this within calmAfter takes a run of minRun first
+	askWhere    = 20 * time.Millisecond // between looks whether somebody knows where they start; being asked for bytes ends it
+	freeReturns = 2                     // going back more often than this within calmAfter takes a run of minRun first
 	calmAfter   = 10 * time.Second
 	minRun      = 1500 * time.Millisecond
 	sameStream  = 16 << 20 // this far beyond where a run stopped is a return to it
@@ -136,6 +137,10 @@ func (p *puller) run() {
 		}
 		if err := p.claim(urgent); err != nil {
 			p.pause("line", err, urgent)
+			continue
+		}
+		if p.finding() {
+			p.sleep(askWhere)
 			continue
 		}
 		got, err := p.read(at)
@@ -434,6 +439,15 @@ func (p *puller) pick() *wait {
 		}
 	}
 	return best
+}
+
+// finding says that somebody who starts in the middle has all they asked for so far, and is working out from
+// the index where the middle is. Whatever is opened now would be the wrong place, and closed again for theirs.
+func (p *puller) finding() bool {
+	f := p.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.total > 0 && len(f.readers) == 1 && !f.wanted() && f.readers[0].m == nil && f.readers[0].place > 0
 }
 
 // near says whether reading on from pos reaches off sooner than a new open would.

@@ -25,13 +25,19 @@ function land(node: HTMLElement, at: string): void {
   let over = false;
   let watch: MutationObserver | undefined;
   const stand = (to: HTMLElement) => {
-    // What is small is centered whole, so that its name is in sight with it; of what is tall, the control.
-    (node.offsetHeight < innerHeight / 2 ? node : to).scrollIntoView({ block: 'center', behavior: 'instant' });
+    // What is small is centered whole, so that its name is in sight with it; of what is tall, the control. What is only read and
+    // taller than the window has none: it starts at its heading, under the bar.
+    const read =
+      to === node && node.offsetHeight > innerHeight - 2 * parseFloat(getComputedStyle(node).scrollMarginTop || '0');
+    (node.offsetHeight < innerHeight / 2 ? node : to).scrollIntoView({
+      block: read ? 'start' : 'center',
+      behavior: 'instant',
+    });
     to.focus({ preventScroll: true });
   };
   node.dataset.found = at;
   node.dataset.lit = '';
-  void tick().then(() => {
+  const arrive = () => {
     if (over || !node.isConnected) return;
     const to = control(node);
     if (to) return stand(to);
@@ -48,6 +54,13 @@ function land(node: HTMLElement, at: string): void {
       stand(late);
     });
     watch.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
+  };
+  void tick().then(() => {
+    // The pad for a PIN that opened this page may still be on its way out: nothing behind it can take the focus, and it
+    // hands the focus back to the hit as it goes. So come once it is gone.
+    const sheet = document.querySelector('dialog[open]');
+    if (sheet && !sheet.contains(node)) sheet.addEventListener('close', () => setTimeout(arrive), { once: true });
+    else arrive();
   });
   const timer = setTimeout(() => {
     watch?.disconnect();

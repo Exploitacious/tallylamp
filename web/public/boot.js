@@ -1,5 +1,5 @@
-// Runs before the first paint: the theme, density and TV mode this screen used last, so nothing flashes.
-// Kept outside the page so a strict content security policy needs no exception. See src/lib/look.svelte.ts.
+// Runs before the first paint, so that nothing flashes or jumps: the theme and TV mode this screen used last, as
+// src/lib/look.svelte.ts will have them. Apart from the page, so a strict content security policy needs no exception.
 (function () {
   var root = document.documentElement;
   var look = {};
@@ -9,10 +9,9 @@
     look = {};
   }
   var tv = look.tv;
-  var ua = navigator.userAgent;
-  var tvBrowser = /\b(?:smart-?tv|tizen|web0s|webos|netcast|bravia|vidaa|hbbtv|googletv|google tv|android tv|crkey|roku)/i.test(ua);
-  if (/[?&]tv=1/.test(location.search)) tv = true;
-  if (/[?&]tv=0/.test(location.search)) tv = false;
+  var tvBrowser = /\b(?:smart-?tv|tizen|web0s|webos|netcast|bravia|vidaa|hbbtv|googletv|google tv|android tv|crkey|aft[a-z]{1,2}\b|roku|philipstv)/i.test(navigator.userAgent);
+  var asked = /[?&]tv=([01])/.exec(location.search);
+  if (asked) tv = asked[1] === '1';
   if (tv !== look.tv) {
     look.tv = tv;
     try {
@@ -25,6 +24,9 @@
   var theme = look.theme || 'dark';
   if (theme === 'auto') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   root.dataset.theme = theme;
-  if (tv) root.setAttribute('data-tv', '');
-  if (look.lean || tvBrowser || (navigator.hardwareConcurrency || 8) <= 2) root.setAttribute('data-lean', '');
+  if (tv) {
+    root.setAttribute('data-remote', '');
+    if (matchMedia('(min-width: 960px)').matches) root.setAttribute('data-tv', '');
+  }
+  if (look.lean ?? (tvBrowser || navigator.hardwareConcurrency <= 2)) root.setAttribute('data-lean', '');
 })();

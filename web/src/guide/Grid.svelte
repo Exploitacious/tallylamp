@@ -30,6 +30,7 @@
   import { cellAt, floorHalf, HALF, homeAt, HOUR } from '../lib/guide/axis';
   import { Painter, type Metrics } from '../lib/guide/paint';
   import { flagOf, programs, whenOf } from '../lib/guide/programs.svelte';
+  import { recordingWords } from '../lib/record';
   import type { GuideSource } from '../lib/guide/source.svelte';
   import { marks, session } from '../lib/api';
   import { look } from '../lib/look.svelte';
@@ -112,7 +113,8 @@
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
     if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
-    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when]
+    const planned = recordingWords(programs().recordState(p.channel.key, c.p.s, c.p.e));
+    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when, planned]
       .filter(Boolean)
       .join(', ');
   }
@@ -251,7 +253,7 @@
     } else {
       const on = p.cell.s <= now && now < p.cell.e;
       // Before what is on now there is nothing to watch unless the channel can be played back.
-      const back = !look.tv && !!p.channel.catchup;
+      const back = !look.remote && !!p.channel.catchup;
       if (p.cell.bare || p.cell.s <= source.extent.from || (on && !back))
         to(at.row, time(), { head: true, live: at.live });
       else to(at.row, p.cell.s - 1);
@@ -318,12 +320,12 @@
   const ALONE = /^[bfhnrtvi]$/;
   let typed: { key: string; timer: ReturnType<typeof setTimeout> } | undefined;
   function keydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' && !look.tv && !e.shiftKey) {
+    if (e.key === 'Enter' && !look.remote && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) press();
       return;
     }
-    if (!ontype || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
+    if (!ontype || look.remote || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
     e.preventDefault();
     const key = e.key.toLowerCase();
     if (typed) {
@@ -517,7 +519,7 @@
       { scroller: scroller!, canvas: canvas!, ruler: ruler!, heads: heads!, rows: rows!, line: line!, tag: tag! },
       {
         star: (c) => marks.fav(c),
-        record: (c, s, e) => programs().records(c, s, e),
+        record: (c, s, e) => programs().recordState(c, s, e),
         bell: (c, s) => programs().reminded(c, s),
         say: () => {
           const c = here();
@@ -649,6 +651,9 @@
         painter.tick(clock.now());
       }
       if (box.h) draw();
+      // The box the ring is on may stand where it stood: what is said of it is said anew.
+      const p = here();
+      if (p) painter.active?.setAttribute('aria-label', describe(p));
     });
   });
 
@@ -1011,6 +1016,16 @@
       border-radius: 50%;
       background: var(--lamp);
     }
+    /* To come: a ring. Lost its time: the sign of something to decide. */
+    .due .title::before {
+      background: none;
+      box-shadow: inset 0 0 0 2px var(--lamp);
+    }
+    .clash .title::before {
+      border-radius: 0;
+      background: var(--warn);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
     .bellOn {
       display: none;
       width: 0.875rem;
@@ -1058,7 +1073,7 @@
 
   /* The ring is on the box, not around the whole grid. */
   .grid:focus-visible :global(.at),
-  :global([data-tv]) .grid:focus :global(.at) {
+  :global([data-remote]) .grid:focus :global(.at) {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: calc(-1 * var(--focus));
   }

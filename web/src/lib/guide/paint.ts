@@ -1,6 +1,7 @@
 import { imageFor } from '../api/client';
 import { glassOf, lookAt } from '../ui/glass';
 import type { GuideChannel } from '../api/types';
+import type { RecordState } from '../record';
 import { clockTime, weekday } from '../format/time';
 import { shortName } from '../format/words';
 import { ICONS } from '../ui/icons';
@@ -36,7 +37,7 @@ export interface Metrics {
 }
 export interface Marks {
   star(channel: GuideChannel): boolean;
-  record(channel: string, start: number, stop: number): boolean;
+  record(channel: string, start: number, stop: number): RecordState | undefined;
   bell(channel: string, start: number): boolean;
   /** The box the keyboard is on, for a screen reader. Asked when it is drawn, which may be after a scroll. */
   say(): string;
@@ -562,7 +563,8 @@ export class Painter {
       if (on) name += ' on';
       else if (past && !back) name += ' past';
       else if (p.h && p.h !== 'general') name += ' kind';
-      if (this.#marks.record(channel.key, p.s, p.e)) name += ' keeps';
+      const planned = this.#marks.record(channel.key, p.s, p.e);
+      if (planned) name += planned === 'recording' ? ' keeps' : planned === 'conflict' ? ' keeps clash' : ' keeps due';
       if (this.#marks.bell(channel.key, p.s)) {
         name += ' told';
         if (!b.bell) b.in.prepend((b.bell = icon('bellOn')));

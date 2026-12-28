@@ -120,8 +120,8 @@
 
 {#if shows('keys')}
   <section>
-    <h2 class="t-head">Keyboard shortcuts</h2>
     <Item id="keys" read>
+      <h2 class="t-head">Keyboard shortcuts</h2>
       <div class="keys">
         {#each groups as [name, list] (name)}
           <div class="set">
@@ -146,8 +146,8 @@
 {/if}
 
 <section>
-  <h2 class="t-head">Open-source licenses</h2>
   <Item id="licenses" read>
+    <h2 class="t-head">Open-source licenses</h2>
     <ul class="licenses">
       {#each LICENSES as l (l.name)}
         <li><span class="t-label">{l.name}</span><span class="t-small ink-2">{l.by}. {l.license}.</span></li>

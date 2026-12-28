@@ -30,7 +30,7 @@
     ['Drag away from the timeline', 'Seek slowly and precisely'],
     ['Mini player: swipe up or sideways', 'Expand it, or close it'],
   ] as const;
-  const fingers = $derived(open && look.touch && !look.tv && keys.active('player'));
+  const fingers = $derived(open && look.touch && !look.remote && keys.active('player'));
   const shown = (b: Binding) =>
     b.id === 'digit'
       ? ['0', '9']
@@ -41,7 +41,7 @@
 
 <Sheet
   bind:open
-  title={fingers ? 'Gestures and shortcuts' : look.tv ? 'Remote buttons' : 'Keyboard shortcuts'}
+  title={fingers ? 'Gestures and shortcuts' : look.remote ? 'Remote buttons' : 'Keyboard shortcuts'}
   size={groups.length > 2 ? 'l' : 'm'}
 >
   <div class="cols">

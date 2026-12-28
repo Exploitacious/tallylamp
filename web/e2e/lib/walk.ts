@@ -181,12 +181,15 @@ export async function openScreen(
   size: Size,
   who: string,
   theme: 'dark' | 'light',
+  /** TV mode switched on in a window of another width. */
+  tvAt?: number,
 ): Promise<Screen> {
-  const { viewport, kind, ...touch } = SIZES[size];
+  const { viewport: usual, kind, ...touch } = SIZES[size];
+  const viewport = tvAt ? { width: tvAt, height: usual.height } : usual;
   const context: BrowserContext = await browser.newContext({ viewport, ...touch });
   await context.addInitScript(remember);
   // TV mode belongs to the screen, not to a person: what a TV's browser would be taken for.
-  if (size === 'tv')
+  if (size === 'tv' || tvAt)
     await context.addInitScript(() => {
       const had = JSON.parse(localStorage.getItem('tl-look') ?? '{"theme":"dark","density":"auto"}') as object;
       localStorage.setItem('tl-look', JSON.stringify({ ...had, tv: true }));
@@ -407,11 +410,8 @@ export class Watch {
 function measure(width: number): [string, string][] {
   const out: [string, string][] = [];
   const root = document.documentElement;
-  // TV mode switched on from a phone is a TV's page on a screen it was not drawn for: it only has to stay readable, so that
-  // it can be switched off again, and nothing is said of how it is laid out.
-  const borrowed = root.hasAttribute('data-tv') && width < 960;
   const wide = Math.max(root.scrollWidth, root.clientWidth);
-  if (!borrowed && (root.scrollWidth > root.clientWidth + 1 || root.clientWidth > width + 1))
+  if (root.scrollWidth > root.clientWidth + 1 || root.clientWidth > width + 1)
     out.push(['wide', `the page is ${wide} px wide in a window of ${width}`]);
 
   const called = (el: Element) => {
@@ -428,11 +428,12 @@ function measure(width: number): [string, string][] {
   };
 
   // What an action says is all there is to know about it: none of its words may be cut off, not even with an ellipsis to own
-  // up to it, none may stick out of it, and none may be broken in two. Sheets and menus too.
+  // up to it, none may stick out of it, and none may be broken in two. Sheets and menus too. The lamp in the bar is no action
+  // but a report: a long program name may end early there, its tooltip and its spoken name have the whole of it.
   const ACTION =
-    'button.button,a.button,.chip,[role=tab],.tabs a,[role^=menuitem],dialog footer button,button.t-label,a.t-label';
+    'button.button,a.button,.chip,[role=tab],.tabs a,[role^=menuitem],dialog footer button,button.t-label:not(.lamp),a.t-label';
   for (const action of document.querySelectorAll(ACTION)) {
-    if (borrowed || !shown(action)) continue;
+    if (!shown(action)) continue;
     const box = action.getBoundingClientRect();
     const inside = document.createTreeWalker(action, NodeFilter.SHOW_TEXT);
     const word = document.createRange();
@@ -469,19 +470,13 @@ function measure(width: number): [string, string][] {
     if (!n.textContent?.trim() || !parent || parent.closest('svg,script,style,option,textarea') || !shown(parent))
       continue;
     const size = parseFloat(getComputedStyle(parent).fontSize);
-    // A channel without a logo has its name drawn to fit the plate, as a logo would be: any larger and it would be cut off.
-    if (size < 11.95 && !parent.closest('.plate')) out.push(['small', `${size} px: ${called(parent)}`]);
+    // Letters drawn to fit their box, a channel's name on its plate and a person's initial in their avatar, are no words to read.
+    if (size < 11.95 && !parent.closest('.plate,.face')) out.push(['small', `${size} px: ${called(parent)}`]);
     let box: Element = parent;
     while (box.parentElement && /^(inline|contents)$/.test(getComputedStyle(box).display)) box = box.parentElement;
     const s = getComputedStyle(box);
     const cuts = (v: string) => v === 'hidden' || v === 'clip';
-    if (
-      borrowed ||
-      (!cuts(s.overflowX) && !cuts(s.overflowY)) ||
-      box.closest('[title]') ||
-      s.webkitLineClamp !== 'none'
-    )
-      continue;
+    if ((!cuts(s.overflowX) && !cuts(s.overflowY)) || box.closest('[title]') || s.webkitLineClamp !== 'none') continue;
     const b = box.getBoundingClientRect();
     if (b.width < 4 || b.height < 4) continue; // folded away
     range.selectNodeContents(n);
@@ -511,7 +506,7 @@ function measure(width: number): [string, string][] {
     floats: boolean;
   }
   const boxes: Box[] = [];
-  for (const el of borrowed ? [] : scope.querySelectorAll(CONTROL)) {
+  for (const el of scope.querySelectorAll(CONTROL)) {
     if (!shown(el) || getComputedStyle(el).pointerEvents === 'none' || el.closest('[inert]')) continue;
     const r = el.getBoundingClientRect();
     const box = { el, l: r.left, t: r.top, r: r.right, b: r.bottom, floats: false };
@@ -636,12 +631,15 @@ async function arrows(): Promise<[string, string][]> {
     seen.add(up);
     queue.unshift(up);
   }
-  const end = Date.now() + 40_000;
+  // A slow machine needs its time; a walk that was cut short says so, and not that the rest is out of reach.
+  const end = Date.now() + 120_000;
   for (let n = 0; n < queue.length && Date.now() < end && targets.some((t) => t.isConnected && !seen.has(t)); n++) {
     const at = queue[n]!;
     for (const key of ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowUp']) {
       at.focus();
       if (document.activeElement !== at) break; // drawn anew since: what stands there now is found from its neighbors
+      // As an arrow would have left it, wholly in sight: a row that goes sideways keeps a half-hidden one half hidden.
+      at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       await press(key);
       // A grid that keeps the focus itself moves within itself: the same key again, until it lets go.
       for (let i = 0; i < 60 && here() === at && !at.matches('a,button,input,select,textarea'); i++) await press(key);
@@ -658,8 +656,10 @@ async function arrows(): Promise<[string, string][]> {
       }
     }
   }
-  for (const t of targets.filter((t) => !seen.has(t) && t.isConnected && rendered(t)).slice(0, 5))
-    out.push(['unreached', `the arrows do not come to ${what(t)}`]);
+  const left = targets.filter((t) => !seen.has(t) && t.isConnected && rendered(t));
+  if (left.length && Date.now() >= end)
+    out.push(['unreached', `not finished in two minutes: ${seen.size} controls visited, ${left.length} to go`]);
+  else for (const t of left.slice(0, 5)) out.push(['unreached', `the arrows do not come to ${what(t)}`]);
   return out;
 }
 

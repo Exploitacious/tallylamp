@@ -7,6 +7,7 @@
   import { midnight } from '../lib/guide/axis';
   import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
   import { look } from '../lib/look.svelte';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
 
   /**
@@ -97,6 +98,7 @@
 {#snippet line(p: Program)}
   {const phase = $derived(phaseOf(p, now))}
   {const records = $derived(programs().records(on.key, p.s, p.e))}
+  {const planned = $derived(programs().recordState(on.key, p.s, p.e))}
   {const told = $derived(programs().reminded(on.key, p.s))}
   <li
     class={['line', phase, { came: p.s === at }]}
@@ -118,7 +120,7 @@
       <span class="time t-label num">{clockTime(p.s, h24)}</span>
       <span class="words">
         <span class="t-label name">
-          {#if records}<span class="lamp"></span>{/if}
+          {#if planned}<RecordMark state={planned} />{/if}
           {#if told}<Icon name="bellOn" size={0.9375} />{/if}
           <span class="cut">{p.t}</span>
         </span>
@@ -220,13 +222,6 @@
     align-items: center;
     gap: 0.375rem;
     min-width: 0;
-  }
-  .lamp {
-    flex: none;
-    width: 0.5625rem;
-    height: 0.5625rem;
-    border-radius: 50%;
-    background: var(--lamp);
   }
   .bar {
     max-width: 14rem;

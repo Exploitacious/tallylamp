@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test } from '../lib/test.ts';
 import { beacon, waitForPicture } from '../lib/picture.ts';
 import { film, literal, nightly } from '../lib/catalog.ts';
+import { frame } from '../lib/words.ts';
 import type { App } from '../lib/app.ts';
 
 /** Pictures of the pages, when somebody asks for them by naming a folder (E2E_SHOTS), as in second.spec.ts. */
@@ -47,11 +48,12 @@ test('a program is saved for later, played from the list, taken off and brought 
   await expect(app.sheet.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // One that has been on, found by the search in its own group.
+  // One that has been on, found by the search: in its own group, or as the best answer when it was on only once.
   await page.goto(`${app.url}/search?q=${encodeURIComponent(c.past.t)}`);
-  const already = page.getByRole('region', { name: /^Earlier/ });
-  await expect(already).toBeVisible({ timeout: 30_000 });
-  const found = already.locator('.row').first();
+  const best = page.getByRole('region', { name: frame.bestAnswer });
+  await expect(best).toBeVisible({ timeout: 30_000 });
+  const earlier = page.getByRole('region', { name: /^Earlier/ }).locator('.row');
+  const found = (await earlier.count()) ? earlier.first() : best;
   await found.hover();
   await found.getByRole('button', { name: 'Add to watchlist' }).click();
   await expect(found.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
@@ -81,6 +83,41 @@ test('a program is saved for later, played from the list, taken off and brought 
   await expect(programs).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(programs).toContainText(c.ahead.t);
+});
+
+test('a program that is the best answer is saved for later there, and from its menu on a TV', async ({ app }) => {
+  const { page } = app;
+  const c = await aChannel(app);
+  // At some hours a program that has been on is the best answer, at others it is one of a group: here it is the best.
+  await page.route(/\/api\/search\?/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { top?: { kind: string }; groups: { id: string; cards: { kind: string }[] }[] };
+    const past = body.groups.find((g) => g.id === 'past')?.cards[0];
+    if (past) {
+      body.top = past;
+      body.groups = body.groups.filter((g) => g.id !== 'past');
+    }
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto(`${app.url}/search?q=${encodeURIComponent(c.past.t)}`);
+  const best = page.getByRole('region', { name: frame.bestAnswer });
+  await best.getByRole('button', { name: 'Add to watchlist' }).click();
+  await expect(best.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
+  // Undo is told to the button too.
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(best.getByRole('button', { name: 'Add to watchlist' })).toBeVisible();
+
+  // On a TV the rows have no buttons of their own, so the menu has to offer it.
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/search?q=${encodeURIComponent(c.ahead.t)}`);
+  const row = page.locator('#results a[data-item][href*="?at="]').first();
+  await expect(row).toBeVisible();
+  await row.focus();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Add to watchlist' }).click();
+  await expect(page.getByText(/^Added .* to your watchlist\.$/)).toBeVisible();
 });
 
 test('the history leaves out what can no longer be played', async ({ app, panel }) => {

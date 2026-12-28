@@ -112,4 +112,17 @@ func TestExtraGuides(t *testing.T) {
 	if set := h.app.Catalog.Extra(); set == nil || len(set.Matches) != 2 {
 		t.Errorf("what a restart begins with: %+v", set)
 	}
+	// A choice is part of what an export has, and an import has the guides matched with the file's choices at once.
+	saved := h.do("GET", "/api/export", "sam", "").Body.String()
+	if rec := h.do("DELETE", "/api/channels/"+news+"/guide", "sam", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("forgetting the choice: %d %s", rec.Code, rec.Body)
+	}
+	h.until("the choice is gone", func() bool { return strings.Join(rows("sam")[news], ",") != "Elsewhere" })
+	if rec := h.do("POST", "/api/import", "sam", saved); rec.Code != http.StatusNoContent {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body)
+	}
+	if rec := h.do("POST", "/api/profile", "sam", `{"id":"`+h.ids["sam"]+`","pin":"1234"}`); rec.Code != http.StatusOK { // everybody is new
+		t.Fatalf("who is watching: %d %s", rec.Code, rec.Body)
+	}
+	h.until("the file's choice is in use", func() bool { return strings.Join(rows("sam")[news], ",") == "Elsewhere" })
 }

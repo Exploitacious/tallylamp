@@ -13,12 +13,13 @@ import {
   type Reminder,
 } from '../api';
 import { later, laterData } from '../api/later';
+import { queue } from '../api/turns';
 import type { Program } from '../api/model';
 import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { saveProgram, toldRecording } from '../record';
+import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -32,7 +33,7 @@ export type On = Pick<GuideChannel, 'key' | 'name'> & Partial<Omit<GuideChannel,
 export const reminderKey = (channel: string, start: number) => `${channel}@${start}`;
 
 class Programs {
-  /** What was asked for or taken back here, until the server's list says the same. */
+  /** Recordings asked for or canceled here, until the server's list says the same. */
   #over = new SvelteMap<string, boolean>();
   /*
    * Worked out when an answer changes, by hand and not with $derived: a derived that belongs to no component does not wake the
@@ -74,19 +75,20 @@ class Programs {
   }
   /** On their list, as the library says it or as it was just pressed. */
   saved(channel: string, s: number): boolean {
-    const key = `save ${reminderKey(channel, s)}`;
-    return (
-      this.#over.get(key) ?? data.library().data?.programs.some((p) => p.channel === channel && p.start === s) ?? false
-    );
+    const listed = data.library().data?.programs.some((p) => p.channel === channel && p.start === s) ?? false;
+    return marks.listed({ key: reminderKey(channel, s), listed });
   }
-  async save(on: On, p: Program, yes: boolean): Promise<void> {
-    const key = `save ${reminderKey(on.key, p.s)}`;
-    this.#over.set(key, yes);
-    const undone = (saved: boolean) => void this.#over.set(key, saved);
-    if (!(await saveProgram(on.key, p.s, p.t, yes, undone))) this.#over.delete(key);
+  save(on: On, p: Program, yes: boolean): void {
+    void saveProgram(on.key, p.s, p.t, yes);
   }
   records(channel: string, s: number, e: number): boolean {
     return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
+  }
+  /** What its mark shows and says. Just pressed, it is as asked until the server has said what it will do. */
+  recordState(channel: string, s: number, e: number): RecordState | undefined {
+    if (!this.records(channel, s, e)) return undefined;
+    const r = this.recordingOf(channel, s, e);
+    return r ? stateOfRecording(r) : 'scheduled';
   }
   reminded(channel: string, s: number): boolean {
     const key = reminderKey(channel, s);
@@ -94,7 +96,9 @@ class Programs {
   }
   /** Every mark there is, in a word: read it to be drawn again when that changes, and not when an answer brought the same ones. */
   get marks(): string {
-    const kept = [...this.#byChannel().values()].flat().map((r) => `${r.channel}@${r.start}-${r.stop}`);
+    const kept = [...this.#byChannel().values()]
+      .flat()
+      .map((r) => `${r.channel}@${r.start}-${r.stop} ${stateOfRecording(r)}`);
     return [...kept, '', ...this.#told(), '', ...this.#over.entries()].join();
   }
 
@@ -108,7 +112,7 @@ class Programs {
   async record(on: On, p: Program): Promise<boolean> {
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, true);
-    try {
+    const turn = queue(recordKey(on.key, p.s), async () => {
       const r = await later.record({
         channel: on.key,
         start: p.s,
@@ -116,9 +120,16 @@ class Programs {
         title: p.t,
         fromReel: p.s < clock.now(),
       });
+      // Before its turn ends: a cancel that waits behind it looks for it here.
       data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
-      this.#over.delete(key);
+      return r;
+    });
+    try {
+      const r = await turn.done;
       invalidate('recordings', 'library', 'program');
+      // Canceled again while it was on its way: what is shown and said is that press's.
+      if (!turn.latest()) return true;
+      this.#over.delete(key);
       toldRecording(r, () => void this.unrecord(on, p, r));
       // A channel without catch-up: when the TV is streaming at that hour, somebody has to say what goes first. Asked of what is
       // known here and not of the server's sentence, which may be worded anew.
@@ -126,25 +137,32 @@ class Programs {
         offerClosed('If another TV app is streaming then, you are asked here while Tallylamp is open.');
       return true;
     } catch (err) {
-      this.#over.delete(key);
+      if (turn.latest()) this.#over.delete(key);
       notices.fail(err);
       return false;
     }
   }
 
   async unrecord(on: On, p: Program, given?: Recording): Promise<void> {
-    const r = given ?? this.recordingOf(on.key, p.s, p.e);
-    if (!r) return;
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, false);
+    let r = given;
+    // Looked for in its turn: the press that asks for it may still be on its way.
+    const turn = queue(recordKey(on.key, p.s), async () => {
+      r ??= this.recordingOf(on.key, p.s, p.e);
+      if (!r) return;
+      const { id } = r;
+      await later.removeRecording(id);
+      data.recordings().patch((all) => all.filter((x) => x.id !== id));
+    });
     try {
-      await later.removeRecording(r.id);
-      data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
-      this.#over.delete(key);
+      await turn.done;
       invalidate('recordings', 'series', 'library', 'program');
-      if (!given) notices.say(`Canceled the recording of ${p.t}.`);
-    } catch (err) {
+      if (!turn.latest()) return;
       this.#over.delete(key);
+      if (r && !given) notices.say(`Canceled the recording of ${p.t}.`);
+    } catch (err) {
+      if (turn.latest()) this.#over.delete(key);
       notices.fail(err);
     }
   }

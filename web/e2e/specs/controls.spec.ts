@@ -80,34 +80,115 @@ test('the player steps the subtitle size as Settings does, from a size that was 
   await expect(more).toBeFocused();
 });
 
-test('TV mode in a window as narrow as a phone keeps its top bar within the window', async ({ app }) => {
+test('TV mode keeps the usual layout in a window narrower than a television, and follows the window', async ({
+  app,
+}) => {
   const { page } = app;
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    // Said after the window has changed: the app writes what it holds back when that happens.
-    await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
-    await page.goto(app.url);
-    await expect(page.locator('html[data-tv]')).toHaveCount(1);
-    const bar = page.locator('header[data-fixed]');
-    const places = bar.getByRole('navigation');
-    await expect(places).toBeVisible();
-    // The name, the buttons and the line of places each lie within the window, and within the bar's own height.
-    const out = await bar.evaluate((header) => {
-      const room = header.getBoundingClientRect();
-      return [...header.querySelectorAll(':scope > a, :scope > nav, :scope > div > button')]
-        .map((e) => ({ is: e.getAttribute('aria-label') ?? e.tagName, r: e.getBoundingClientRect() }))
-        .filter(
-          ({ r }) => r.left < -1 || r.right > innerWidth + 1 || r.top < room.top - 1 || r.bottom > room.bottom + 1,
-        )
-        .map(({ is }) => is);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Said after the window has changed: the app writes what it holds back when that happens.
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  // Every value the attribute has from the first paint on: a layout drawn and then taken back would jump.
+  await page.addInitScript(() => {
+    const drawn: boolean[] = [];
+    Object.assign(window, { __drawn: drawn });
+    new MutationObserver(() => drawn.push(document.documentElement.hasAttribute('data-tv'))).observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['data-tv', 'data-remote'],
     });
-    expect(out, `${width} wide`).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} wide`).toBeLessThanOrEqual(width);
-    // What the line of places does not show at once is still come to.
-    const last = places.getByRole('link').last();
-    await last.focus();
-    await expect(last).toBeInViewport({ ratio: 0.9 });
+  });
+  const drawn = () => page.evaluate(() => [...new Set((window as unknown as { __drawn: boolean[] }).__drawn)]);
+  const tabs = page.locator('nav[data-fixed]');
+  const tv = page.locator('html[data-tv]');
+  for (const [width, across] of [
+    [390, false],
+    [959, false],
+    [960, true],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(app.url);
+    await expect(tabs).toHaveCount(across ? 0 : 1);
+    expect(await drawn(), `${width} wide`).toEqual([across]);
+    await expect(page.locator('html[data-remote]')).toHaveCount(1);
   }
+  // Turned or resized, it changes where it stands.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(tv).toHaveCount(0);
+  await expect(tabs).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(tv).toHaveCount(1);
+  await expect(tabs).toHaveCount(0);
+});
+
+test("TV mode on a phone: the switch says on, and arrows come to the places at the phone's foot", async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/settings/screen`);
+  await expect(page.locator('[data-setting="tv"] button')).toContainText('On');
+  await expect(page.locator('html[data-tv]')).toHaveCount(0);
+  const at = (where: string) => page.evaluate((w) => !!document.activeElement?.closest(w), where);
+  // Down, past the last thing of the page, and back up into it.
+  await expect.poll(() => at('main')).toBe(true);
+  for (let i = 0; i < 60 && !(await at('nav[data-fixed]')); i++) await page.keyboard.press('ArrowDown');
+  expect(await at('nav[data-fixed]')).toBe(true);
+  // Along the places, and no further than the last one.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('nav[data-fixed] a').last()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  expect(await at('main')).toBe(true);
+  // A line of tabs that goes sideways: what the arrows come to in it stands wholly in the window, ring and all.
+  await page.goto(`${app.url}/library/recordings`);
+  await expect.poll(() => at('main [role=navigation]')).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().left))
+    .toBeGreaterThanOrEqual(8);
+});
+
+test('TV mode just under a television wide: arrows come to the far end of a line, and from the guide to the places', async ({
+  app,
+}) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 959, height: 900 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  // A button alone at the other end of its line, with more of the page below: Right is for the line.
+  await page.goto(`${app.url}/settings`);
+  await page.locator('header button').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('header .right button').first()).toBeFocused();
+  await page.goto(`${app.url}/movies/all`);
+  const line = page.locator('main .bar');
+  await line.getByRole('button').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(line.getByRole('button').last()).toBeFocused();
+  // The guide keeps Down to itself: the places at the foot are one more Up from the bar.
+  await page.goto(`${app.url}/guide`);
+  const at = (where: string) => page.evaluate((w) => !!document.activeElement?.closest(w), where);
+  await expect.poll(() => at('main')).toBe(true);
+  for (let i = 0; i < 8 && !(await at('nav[data-fixed]')); i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('nav[data-fixed] [aria-current]')).toBeFocused();
+});
+
+test('TV mode on a phone held upright: up and down in the player move among its buttons', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/watch/${encodeURIComponent(await channel(app))}`);
+  await waitForPicture(page);
+  const watching = page.url();
+  // Down the whole page to the last buttons, on the same channel all the way.
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  for (let i = 0; i < 8 && !(await more.evaluate((e) => e === document.activeElement)); i++) {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(more).toBeFocused();
+  expect(page.url()).toBe(watching);
+  // Nothing lies over the picture here, so Back has nothing to put away first: one press leaves.
+  await page.keyboard.press('Escape');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 });
 
 test('long team names are read in full on the events board, on a computer and on a TV', async ({ app }) => {
@@ -336,21 +417,109 @@ test('the buttons above the recordings can be come to with a remote', async ({ a
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main .part header'))).toBe(true);
 });
 
-test('TV mode on a phone stays readable, so that it can be switched off again', async ({ app }) => {
+test('on a television, the top and the bottom of the Library rail are where the arrows stop', async ({ app }) => {
   const { page } = app;
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
-  await page.goto(`${app.url}/settings/screen`);
-  await expect(page.locator('html[data-tv]')).toHaveCount(1);
-  const row = page.locator('[data-setting="tv"] *');
-  await expect(row.first()).toBeVisible();
-  const sizes = await row.evaluateAll((all) =>
-    all
-      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
-      .map((e) => parseFloat(getComputedStyle(e).fontSize)),
-  );
-  expect(sizes.length).toBeGreaterThan(0);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+  await page.goto(`${app.url}/library`);
+  const rail = page.locator('main nav a');
+  await expect(rail.first()).toBeVisible();
+  const above = page.locator('header').getByRole('link', { name: 'Library' });
+  await above.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(above).toBeFocused();
+  await rail.last().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rail.last()).toBeFocused();
+});
+
+test('a remote comes to every result, also where a list is several across', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/search?q=the`);
+  const results = page.locator('#results a[data-item]');
+  await expect(results.first()).toBeVisible();
+  // One kind of thing has the whole width to itself.
+  await page.locator('#results').getByRole('radio').nth(1).click();
+  const across = () =>
+    results.evaluateAll((all) => new Set(all.map((a) => Math.round(a.getBoundingClientRect().left))).size);
+  await expect.poll(across).toBeGreaterThan(1);
+  const row = await across();
+  const at = () => results.evaluateAll((all) => all.indexOf(document.activeElement as HTMLElement));
+  await results.first().focus();
+  for (let i = 1; i < row; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(at).toBe(i);
+  }
+  // Past the last one there is nothing, and the focus stays.
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  expect(await at()).toBe(row - 1);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(at).toBe(row - 2);
+});
+
+test('above the guide in TV mode the words keep their room, also in a window that is not as wide as a TV', async ({
+  app,
+}) => {
+  const { page } = app;
+  for (const [width, height] of [
+    [960, 900],
+    [960, 720],
+    [960, 540],
+    [1280, 900],
+    [1920, 1080],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Said after the window has changed: the app writes what it holds back when that happens.
+    await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+    await page.goto(`${app.url}/guide`);
+    const words = page.locator('main .top .what');
+    await expect(words.locator('p').nth(1)).toBeVisible();
+    const box = await page.locator('main .top').evaluate((top) => {
+      const [what, set] = [...top.children].map((e) => e.getBoundingClientRect());
+      const facts = top.querySelector('.facts')!;
+      return {
+        what: what!.width,
+        right: set!.right,
+        shape: set!.width / set!.height,
+        cut: facts.scrollWidth - what!.width,
+      };
+    });
+    const at = `${width} by ${height}: ${JSON.stringify(box)}`;
+    expect(box.what, at).toBeGreaterThan(width * 0.4);
+    expect(box.right, at).toBeLessThanOrEqual(width);
+    expect(box.shape, at).toBeCloseTo(16 / 9, 1);
+  }
+});
+
+test('what is only read is found in TV mode with its heading in sight', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  for (const at of ['keys', 'licenses']) {
+    await page.goto(`${app.url}/settings/about?at=${at}`);
+    const heading = page.locator(`[data-setting="${at}"] h2`);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const under = () =>
+      heading.evaluate(
+        (h) =>
+          h.getBoundingClientRect().top - document.querySelector('header[data-fixed]')!.getBoundingClientRect().bottom,
+      );
+    await expect.poll(under, at).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('the bar under the guide sets the state of a recording apart from the channel', async ({ app }) => {
+  const { page } = app;
+  const on = page.locator('main .reader .what');
+  await page.goto(`${app.url}/guide`);
+  await page.locator('main [role=gridcell], main [role=row] [data-s]').first().waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.locator('main .reader').getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(on).toContainText(/(Recording|recorded|to record|conflict), \S/);
 });
 
 test('the smallest subtitles on a phone can still be read', async ({ app }) => {

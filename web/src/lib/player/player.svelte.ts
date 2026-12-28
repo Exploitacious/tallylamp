@@ -677,6 +677,7 @@ class Player {
       if (!gone && this.session && !this.#gone) this.#say(true);
       this.#gone = gone;
       this.#run++;
+      this.#asking?.abort(); // its answer would be thrown away, and the server would hold the line for it
       this.#clear();
       notices.say(say, {
         stay: 14_000,

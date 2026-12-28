@@ -17,7 +17,7 @@
     // One person and no PIN is no question.
     const [only] = people;
     if (only && people.length === 1 && !only.hasPin && session.state !== 'closed') void who.pick(only);
-    if (look.tv) focusFirst(document);
+    if (look.remote) focusFirst(document);
     const off = [
       keys.start(),
       keys.bind('global', {
@@ -33,7 +33,7 @@
   // The pad comes and goes: focus follows, so a remote and a keyboard never lose their place.
   $effect(() => {
     void who.asking;
-    if (look.tv && main) void tick().then(() => main && focusFirst(main));
+    if (look.remote && main) void tick().then(() => main && focusFirst(main));
   });
 </script>
 
@@ -107,7 +107,7 @@
   .people button:active {
     transform: scale(0.97);
   }
-  :global([data-tv]) .people button:focus {
+  :global([data-remote]) .people button:focus {
     transform: scale(var(--lift));
   }
   .people [aria-busy] {

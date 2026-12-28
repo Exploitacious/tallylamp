@@ -68,6 +68,9 @@ const (
 // open: there is still something to record.
 func (r Rec) open() bool { return r.State == Scheduled || r.State == Recording || r.State == Waiting }
 
+// ToCome: there is still something of it to record.
+func (r Rec) ToCome(now time.Time) bool { return r.open() && r.Stop.Add(r.PadStop).After(now) }
+
 // has: something of it is here, or will be.
 func (r Rec) has() bool {
 	return r.State == Recording || r.State == Waiting || r.State == Done || r.State == Partial
@@ -111,6 +114,11 @@ type Reel interface {
 	OpenKept(ctx context.Context, id int64) (model.LiveReader, error)
 	// Room is how many bytes recordings may still take.
 	Room() (int64, error)
+	// Belong is told which recordings there are. Numbers are only good within one house, and a file can bring another
+	// one's: what is held under a number for none of these is put aside, not deleted, and comes back with a list that
+	// has it. same says whether two keys are one channel. Trouble with one recording is the reel's to report and no
+	// reason to stop: what it cannot sort out it does not serve under that number.
+	Belong(ctx context.Context, recs []Rec, same func(a, b string) bool)
 }
 
 // Guide answers from the current snapshot. Keys go through the aliases.

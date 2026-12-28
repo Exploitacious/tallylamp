@@ -25,10 +25,9 @@ class HouseSettings {
     this.saving = true;
     try {
       const saved = await later.saveHouse(change);
-      if (turn === this.#turn) {
-        this.answer.patch(() => saved);
-        this.#over = {};
-      }
+      // Saved in the order they were pressed (turns.ts): a later one that is refused goes back to this.
+      this.answer.patch(() => saved);
+      if (turn === this.#turn) this.#over = {};
       return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;

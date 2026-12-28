@@ -9,7 +9,7 @@
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
   import { router } from '../router';
   import { find, SECTIONS, unsettled, type Section } from './settings';
-  import { facts } from './settings/facts.svelte';
+  import { facts, locked } from './settings/facts.svelte';
 
   /**
    * Settings: places on the left and one of them open, or the places alone on a phone. One field searches every setting and
@@ -33,9 +33,8 @@
    * Where this device asks for an adult PIN for the household's settings and none is open, a page of them is neither shown nor
    * read: whoever turned that on means the whole of it, also the pages that only list who and what is here.
    */
-  const locks = $derived(session.boot?.locks);
-  const until = $derived(locks?.doorUntil);
-  const shut = $derived(!!locks?.settings && (!locks.door || (!!until && until <= clock.now())));
+  const until = $derived(session.boot?.locks?.doorUntil);
+  const shut = $derived(locked());
   const gated = $derived(open?.group === 'house' && shut);
   // The time of a PIN that was typed runs out while a page is open.
   $effect(() => {
@@ -126,7 +125,7 @@
     // Side by side the places are tabs of one page: Back leaves Settings. On a phone they are pages.
     router.go(href, { replace: !phone });
     // A hit of the search says where the focus goes itself (landing.ts).
-    if (look.tv && !new URL(href, document.baseURI).searchParams.has('at'))
+    if (look.remote && !new URL(href, document.baseURI).searchParams.has('at'))
       void tick().then(() => setTimeout(() => content && focusFirst(content), 60));
   }
 </script>
@@ -145,7 +144,9 @@
           {:else}<EmptyState
               small
               title="No matching settings"
-              say="Try a shorter word, such as theme, subtitles or PIN."
+              say={adult
+                ? 'Try a shorter word, such as theme, subtitles or PIN.'
+                : 'Try a shorter word, such as theme or subtitles.'}
             />{/if}
         </li>
       {/each}
@@ -261,19 +262,6 @@
     overflow: auto;
     scrollbar-width: thin;
   }
-  /*
-   * TV mode switched on in a window narrower than a TV reports (tokens.css): beside the sections there is no room left for the
-   * settings, the one that turns it off again among them. So one stands over the other.
-   */
-  @media (max-width: 959px) {
-    :global([data-tv]) .split {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    :global([data-tv]) aside {
-      position: static;
-      max-height: none;
-    }
-  }
   aside h1 {
     margin-bottom: var(--s12);
   }
@@ -352,6 +340,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
+  }
+  /* What a hit of the search brings to the top stands under the bar, not behind it. */
+  .page :global([data-found]) {
+    scroll-margin-top: calc(var(--bar) + var(--s16));
   }
   /* A button on its own keeps its own width. */
   .page :global(section > .button) {

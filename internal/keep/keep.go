@@ -60,8 +60,9 @@ type Keeper struct {
 	wg      sync.WaitGroup
 	started time.Time // wall and monotonic time together, for age.go
 
-	saving    sync.Mutex // held while a recording or a rule is changed and stored
-	following sync.Mutex // held while a series is laid over the guide; taken before saving
+	world     sync.RWMutex // held for reading by whatever changes the schedule, and alone while a file replaces it; taken first
+	saving    sync.Mutex   // held while a recording or a rule is changed and stored
+	following sync.Mutex   // held while a series is laid over the guide; taken before saving
 
 	mu    sync.Mutex
 	recs  map[int64]Rec
@@ -72,6 +73,7 @@ type Keeper struct {
 	goes  map[int64]stay      // what will become of the episodes that do not stay for good
 	hunts map[int64]hunt      // how fetching from the archive is going
 	begun map[int64]time.Time // since when a running recording has a picture
+	epoch int                 // how often a file has replaced the schedule (replace.go)
 
 	followed time.Time // when the series were last laid over the guide
 	tidied   time.Time
@@ -131,19 +133,8 @@ func New(ctx context.Context, d Deps, o Options) (*Keeper, error) {
 		recs: map[int64]Rec{}, rules: map[int64]Rule{}, jobs: map[int64]*job{}, asked: map[int64]*question{}, tried: map[int64]bool{}, begun: map[int64]time.Time{},
 		goes: map[int64]stay{}, hunts: map[int64]hunt{},
 	}
-	recs, err := d.Store.Recordings(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("keep: reading recordings: %w", err)
-	}
-	rules, err := d.Store.Rules(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("keep: reading series: %w", err)
-	}
-	for _, r := range recs {
-		k.recs[r.ID] = r
-	}
-	for _, r := range rules {
-		k.rules[r.ID] = r
+	if err := k.read(ctx); err != nil {
+		return nil, err
 	}
 	return k, nil
 }
@@ -180,11 +171,13 @@ func (k *Keeper) nudge() {
 
 // tend starts what is due and returns how long until the next thing is.
 func (k *Keeper) tend(ctx context.Context, now time.Time) time.Duration {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.mu.Lock()
 	follow, tidy := now.Sub(k.followed) >= followEvery, now.Sub(k.tidied) >= tidyEvery
 	k.mu.Unlock()
 	if follow {
-		k.GuideChanged(ctx)
+		k.guideChanged(ctx)
 	}
 	if tidy {
 		k.tidy(ctx, now)
@@ -391,6 +384,8 @@ func (k *Keeper) fromHere(channel string, now time.Time) time.Time {
 // with FromReel or a start in the past, something that has already been on. Without a
 // start it is what a screen shows at this moment.
 func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	now := time.Now()
 	r := Rec{
 		Channel: q.Channel, Event: q.Event, Title: strings.TrimSpace(q.Title), Start: time.Unix(q.Start, 0), Stop: time.Unix(q.Stop, 0),
@@ -471,7 +466,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 				k.mark(ctx, o.ID, func(o *Rec) { o.Series = r.Series })
 			}
 			if q.Series {
-				k.GuideChanged(ctx)
+				k.guideChanged(ctx)
 			}
 			return k.told(who, o.ID, true, q.Series)
 		}
@@ -495,7 +490,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		}
 	}
 	if q.Series {
-		k.GuideChanged(ctx)
+		k.guideChanged(ctx)
 	}
 	k.nudge()
 	return k.told(who, r.ID, false, q.Series)
@@ -543,6 +538,8 @@ func (k *Keeper) pin(ctx context.Context, r Rec) error {
 // Update answers PUT /api/recordings/{id}: other times, padding or weight. One
 // that is running can end later or earlier.
 func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.RecordRequest) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -588,6 +585,8 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 // and what is here is kept. A recording nothing of which has come in leaves nothing
 // behind; the answer says so with the state "missed" and Secs 0.
 func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -645,6 +644,8 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 // Remove answers DELETE /api/recordings/{id}: it cancels what has not been
 // recorded and deletes what has.
 func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, err := k.find(id)
 	if err != nil {
 		return err
@@ -815,9 +816,14 @@ func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
 // veiled is a recording of a locked channel: that there is one, of which channel and when, and not
 // what it is.
 func veiled(r api.Recording) api.Recording {
+	// That it lost its time to another one is no secret of what it is, and without it a screen would promise it.
+	clash, plan := "", ""
+	if r.Clash != "" {
+		clash, plan = "Overlaps another recording", "Only one can be recorded, and the other one has priority."
+	}
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
-	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", "", ""
+	r.Event, r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", clash, plan, ""
 	return r
 }
 
@@ -858,7 +864,7 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		note = written(note, h24, k.o.Zone())
 	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
+		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
 		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}

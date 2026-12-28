@@ -4,6 +4,7 @@
  */
 import { data, house, marks, session, type Card, type House } from '../../lib/api';
 import { laterData } from '../../lib/api/later';
+import { clock } from '../../lib/clock.svelte';
 import { houseSettings } from '../../lib/house/settings.svelte';
 import { look } from '../../lib/look.svelte';
 import { push } from '../../lib/push.svelte';
@@ -15,11 +16,16 @@ import type { Facts } from './entries';
 const from = <T>(r: { data: T | undefined; error: unknown }, is: (d: T) => boolean): boolean | undefined =>
   r.data !== undefined ? is(r.data) : r.error ? true : undefined;
 
+/** Whether this device asks for an adult PIN before the household's settings, and none is open or its time is up. */
+export function locked(): boolean {
+  const locks = session.boot?.locks;
+  return !!locks?.settings && (!locks.door || (!!locks.doorUntil && locks.doorUntil <= clock.now()));
+}
+
 /** The household's settings. A locked device asks for the PIN when they are read: typing in the search is no reason to ask. */
 function household(is: (h: House) => boolean): boolean | undefined {
   if (session.kid) return false;
-  const locks = session.boot?.locks;
-  if (locks?.settings && !locks.door) return true;
+  if (locked()) return true;
   const now = houseSettings.now;
   return now ? is(now) : data.house().error ? true : undefined;
 }
@@ -33,7 +39,7 @@ export const facts: Facts = {
     return !session.kid;
   },
   get keyboard() {
-    return !look.touch || look.tv;
+    return !look.touch || look.remote;
   },
   get ownScreen() {
     return (house.screens.find((s) => s.this) ?? session.screen)?.trust !== 'kid';

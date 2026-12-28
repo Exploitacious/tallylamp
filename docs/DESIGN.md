@@ -44,6 +44,8 @@ cells and tiles without artwork. General's wash is glass-2. Text on a wash is in
 
 The lamp is never color alone: free is a hollow ring, on is a filled disc, asking is a half disc. The words sit beside it.
 
+A planned recording is marked the same way everywhere: a disc while it records, a ring while it is to come or waits, and the warning sign in `--warn` when it lost its time to another one. The words are "Recording", "Will be recorded", "Waiting to record" and "Recording conflict", beside the mark or read out with it.
+
 ## Type
 
 Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and Latin Extended subset, tabular figures wherever a number can change or align. Text takes one of these roles: no size, width or weight outside them, in either app. No multipliers, no one-off copies of a style.
@@ -90,6 +92,7 @@ On the web a role is a class (`.t-display`, `.t-title`, `.t-head`, `.t-label`, `
 **Phone**: top bar 52 px (name, lamp, search, profile), bottom tabs 58 px plus the safe area: Home, Guide, Events, Browse, Library. Browse opens on a Movies or Shows switch at the top. The mini player docks above the tabs.
 
 **TV mode** (TV browsers, or chosen): same places in a top bar with large type. Everything works with arrows, OK and Back. Focus is the ring plus a 1.04 scale on tiles. Moving up from content reaches the bar; coming back restores the last focused item.
+Its two sides part in a narrow window. The layout across the room takes a television's width, and no television's browser is narrower than 960 px: below that the usual narrow layouts, sizes and frame are drawn (`data-tv` off, following the window as it turns or is resized). Moving with a remote works at any width (`data-remote`): arrows come to everything, the tabs at the foot by Down past the last thing of a page or by Up from the top bar.
 
 **The lamp button** says what the line is doing in five words or fewer: nothing when free ("Nothing is streaming" on hover), "Living room: ESPN", "Saving Dune to server, 4 minutes", "Recording Jeopardy". Pressing it opens the *Activity sheet*: what is on and where, join or stop, what is coming into the house, the next recording, and other screens (with "Play here" and "Control").
 A half disc means that somebody is asked for the line, or that a TV waits for one that was taken from it: "Living room TV is waiting", with "Give it back" in the Activity sheet, on Home and among the
@@ -179,7 +182,7 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 - **Set a weekly schedule** (beside "Record a series"): the same form "By day and time": name, channel, days, from, for how long. It repeats, and says so before anything is entered; one date and time is "Schedule a recording" under More on a channel's page. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
 Nothing is deleted at once: it leaves the screen, says what is about to happen ("Deleting the recording of …") with Undo for six seconds, and only then goes. Clearing the whole history asks first.
-A change is shown the moment it is pressed, and said to be done, with its Undo, only when the server has taken it: a refused one goes back and only why is said. Undo gives back exactly what was there ([API.md](API.md), "Undo").
+A change is shown the moment it is pressed, and said to be done, with its Undo, only when the server has taken it: a refused one goes back and only why is said. Changes to the same thing are sent one after another, so the last press is the one that stays; one that was replaced before it left is not sent. Undo gives back exactly what was there ([API.md](API.md), "Undo").
 On a TV the first Down after such a notice goes to Undo.
 Undo leads to how it was, and not to the opposite of the press: what was hidden, or in the group, before many were changed at once is so afterwards.
 

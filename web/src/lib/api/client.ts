@@ -45,6 +45,8 @@ export interface CallOptions {
 type Values = Record<string, string | number | boolean | undefined | null>;
 
 export const BASE = new URL('.', document.baseURI).pathname;
+/** Set while the page is being left (turns.ts): what is sent then, the browser finishes without it. */
+export const page = { leaving: false };
 const DEADLINE = 15_000;
 
 function url(path: string, query?: Values): string {
@@ -106,7 +108,7 @@ async function send<R>(
       method,
       signal: stop.signal,
       credentials: 'same-origin',
-      keepalive: opts.keepalive ?? false,
+      keepalive: opts.keepalive ?? page.leaving,
       headers: { Accept: 'application/json', ...headers },
     };
     if (body !== undefined) {

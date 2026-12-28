@@ -156,7 +156,7 @@
     move(dir: Dir, from: HTMLElement) {
       const i = Number(from.closest<HTMLElement>('[data-index]')?.dataset.index ?? NaN);
       if (Number.isNaN(i)) return false;
-      if (dir === 'left') return i % cols > 0 ? go(i - 1) : !look.tv;
+      if (dir === 'left') return i % cols > 0 ? go(i - 1) : !look.remote;
       if (dir === 'right') return i % cols < cols - 1 && i + 1 < total ? go(i + 1) : !beside;
       if (dir === 'up') return i - cols >= 0 ? go(i - cols) : false;
       if (i + cols < total) return go(i + cols);

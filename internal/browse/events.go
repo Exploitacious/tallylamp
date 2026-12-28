@@ -206,10 +206,24 @@ func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 		c.Reminder = c.Reminder || r.Key == e.Key && !r.Fired
 	}
 	for _, r := range planned {
-		c.Record = c.Record || (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
-			r.Start < c.Ends && r.Stop > c.Begins
+		if r.Event == e.Key || (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
+			r.Start < c.Ends && r.Stop > c.Begins {
+			c.Record, c.RecordState = true, recordState(r)
+			break
+		}
 	}
 	return c
+}
+
+// recordState is what a mark says of one that is still to be made, as the web app reads it from a recording (lib/record.ts).
+func recordState(r api.Recording) string {
+	switch {
+	case r.State == "waiting", r.State == "recording" && r.Since == 0: // nothing of it is coming in yet
+		return "waiting"
+	case r.Clash != "":
+		return "conflict"
+	}
+	return r.State
 }
 
 // open reports a recording that is still to be made.

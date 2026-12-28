@@ -2,6 +2,7 @@
   import { marks, notices, ApiError } from '../../lib/api';
   import { textFile } from '../../lib/api/file';
   import { later, laterData, logUrl } from '../../lib/api/later';
+  import { remove as takeAway } from '../../lib/api/turns';
   import type { ScreenLog } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
@@ -31,7 +32,7 @@
     }
   }
   const remove = (l: ScreenLog) =>
-    marks.remove({
+    takeAway({
       id: `log/${l.id}`,
       say: `Deleting the log from ${l.name}.`,
       send: (o) => later.removeLog(l.id, o),

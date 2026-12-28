@@ -264,21 +264,10 @@ export const session = new Session();
 export const offerClosed = (say?: string) =>
   void import('../push.svelte').then((m) => m.push.offer(say)).catch(() => undefined); // it is only an offer
 
-type Mark = 'fav' | 'listed' | 'seen' | 'followed' | 'reminded' | 'hidden' | 'taste';
-
-/** Something taken away: gone from the screen now, from the server when the chance to undo has passed. */
-export interface Removal {
-  /** One name for it, such as `recording/12`. Read back with `marks.gone(id)`. */
-  id: string;
-  /** The sentence beside Undo. */
-  say: string;
-  send: (o: { keepalive: boolean }) => Promise<void>;
-  /** What is old once it is gone. */
-  stale: string[];
-}
+export type Mark = 'fav' | 'listed' | 'seen' | 'followed' | 'reminded' | 'hidden' | 'taste';
 
 /** What was said here, before the server agreed. `favs` rises with every star, for what draws many at once and cannot follow each. */
-class Said extends SvelteMap<string, boolean | string> {
+export class Said extends SvelteMap<string, boolean | string> {
   favs = $state(0);
   #count(key: string): void {
     if (key.startsWith('fav/')) this.favs++;
@@ -297,13 +286,18 @@ class Said extends SvelteMap<string, boolean | string> {
   }
 }
 
-class Marks {
-  /** What was said here. Read and written by this class and acts.ts. */
+/** While presses are on their way: what the server has of what is shown, and those presses, oldest first. */
+export interface Under {
+  had: Map<string, boolean | string>;
+  on: ((marks: Map<string, boolean | string>) => void)[];
+}
+
+export class Marks {
+  /** What was said here. Read and written by this class and turns.ts. */
   readonly over = new Said();
-  /** For each mark with a write on its way: the latest press, and what the server has, which a refusal goes back to. */
-  #pending = new Map<string, { turn: number; open: number; had: boolean | string | undefined }>();
+  under: Under | undefined;
   /** Things taken away, until the server's next answer leaves them out. */
-  #gone = new SvelteMap<string, true>();
+  readonly taken = new SvelteMap<string, true>();
 
   #is(mark: Mark, key: string, given: boolean | undefined): boolean {
     return (this.over.get(`${mark}/${key}`) as boolean | undefined) ?? given ?? false;
@@ -332,68 +326,39 @@ class Marks {
     const k = `taste/${c.key.split('/')[0]}`;
     return this.gone(k) ? 'less' : ((this.over.get(k) as string | undefined) ?? c.taste ?? '');
   };
-  gone = (id: string) => this.#gone.has(id);
+  gone = (id: string) => this.taken.has(id);
   removed = (key: string) => this.gone(`progress/${key}`);
 
   /**
-   * Shows a change at once, sends it, and takes it back with a sentence if it did not stick: false. True when the server has it
-   * and it is still what was pressed last: only then is there something to say about it, and something to offer to undo. Nothing
-   * when something else was pressed meanwhile.
+   * Shows a change at once, sends it in its turn (turns.ts), and takes it back with a sentence if it did not stick: false. True
+   * when the server has it and it is still what was pressed last: only then is there something to say about it, and something to
+   * offer to undo. Nothing when something else was pressed meanwhile. `got` hears the server's answer. A show's "watched"
+   * replaces what is said about its episodes.
    */
   async set(
     mark: Mark,
-    key: string,
+    key: string | string[],
     on: boolean | string,
-    send: () => Promise<void>,
+    send: () => Promise<unknown>,
     stale: string[],
+    got?: (answer: unknown) => void,
   ): Promise<boolean | undefined> {
-    const k = `${mark}/${key}`;
-    const p = this.#pending.get(k) ?? { turn: 0, open: 0, had: this.over.get(k) };
-    this.#pending.set(k, p);
-    const turn = ++p.turn;
-    p.open++;
-    this.over.set(k, on);
-    try {
-      await send();
-      p.had = on;
-      invalidate(...stale);
-      return p.turn === turn || undefined;
-    } catch (err) {
-      if (p.turn === turn) {
-        if (p.had === undefined) this.over.delete(k);
-        else this.over.set(k, p.had);
+    const about = [key].flat().map((k) => `${mark}/${k}`);
+    const change = (m: Map<string, boolean | string>) => {
+      for (const k of about) {
+        if (mark === 'seen') for (const u of [...m.keys()]) if (u.startsWith(`${k}/`)) m.delete(u);
+        m.set(k, on);
       }
-      notices.fail(err);
-      return false;
-    } finally {
-      if (!--p.open) this.#pending.delete(k);
-    }
-  }
-
-  /**
-   * Gives back what one press wrote over, in one step and as the server had it. `back`: what is known to stand again (a star, a
-   * team followed); of anything else what was said here is forgotten and the next answer is believed. False when the server
-   * did not do it, which has then been said.
-   */
-  async takeBack(
-    press: string,
-    keys: { mark: Mark; key: string; back?: boolean }[],
-    stale: string[],
-  ): Promise<boolean> {
+    };
+    const state = (this.under ??= { had: new Map(this.over), on: [] });
+    state.on.push(change);
+    change(this.over);
     try {
-      await api.undo(press);
+      return await (await import('./turns')).press(state, change, send, about, on, stale, got);
     } catch (err) {
-      notices.fail(err);
+      notices.fail(err); // what sends it could not be loaded
       return false;
     }
-    for (const { mark, key, back } of keys) {
-      const k = `${mark}/${key}`;
-      for (const under of [...this.over.keys()]) if (under.startsWith(`${k}/`)) this.over.delete(under);
-      if (back === undefined) this.over.delete(k);
-      else this.over.set(k, back);
-    }
-    invalidate(...stale);
-    return true;
   }
 
   /**
@@ -402,17 +367,18 @@ class Marks {
    */
   async unmark(mark: 'fav' | 'listed', key: string): Promise<string | undefined> {
     let press: string | undefined;
-    const send = async () => void (press = (await (mark === 'fav' ? api.unfavorite(key) : api.unlist(key))).undo);
-    return (await this.set(mark, key, false, send, STALE[mark === 'fav' ? 'favorites' : 'watchlist']!))
-      ? press
-      : undefined;
+    const send = async () => (await (mark === 'fav' ? api.unfavorite(key) : api.unlist(key))).undo;
+    const got = (id: unknown) => (press = id as string);
+    const ok = await this.set(mark, key, false, send, STALE[mark === 'fav' ? 'favorites' : 'watchlist']!, got);
+    return ok ? press : undefined;
   }
 
   #mark(mark: 'fav' | 'listed', key: string, on: boolean, say: string | undefined): void {
     const stale = STALE[mark === 'fav' ? 'favorites' : 'watchlist']!;
     if (!on) {
       void this.unmark(mark, key).then((press) => {
-        if (press && say) this.undo(say, () => void this.takeBack(press, [{ mark, key, back: true }], stale));
+        const back = () => import('./turns').then((t) => t.takeBack(press!, [{ mark, key, back: true }], stale));
+        if (press && say) this.undo(say, () => void back());
       });
       return;
     }
@@ -449,49 +415,28 @@ class Marks {
     });
   }
 
-  /** Taken away on screen, not yet on the server: it still can be undone. */
-  #unsent = new Map<string, { removal: Removal; note: number; timer: ReturnType<typeof setTimeout> }>();
-
-  /** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
-  remove(removal: Removal): void {
-    const { id } = removal;
-    clearTimeout(this.#unsent.get(id)?.timer);
-    this.#gone.set(id, true);
-    const note = notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => this.keep(id) } });
-    this.#unsent.set(id, { removal, note, timer: setTimeout(() => void this.#sendRemoval(id, false), 6200) });
-  }
+  /** Taken away on screen, not yet on the server (`remove` in turns.ts): it still can be undone. `send` tells the server now. */
+  readonly unsent = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; send: (leaving: boolean) => Promise<void> }
+  >();
   /** It stays after all: what was waiting to be taken away is not sent. */
   keep(id: string): void {
-    clearTimeout(this.#unsent.get(id)?.timer);
-    this.#unsent.delete(id);
-    this.#gone.delete(id);
+    clearTimeout(this.unsent.get(id)?.timer);
+    this.unsent.delete(id);
+    this.taken.delete(id);
   }
   /** It is being watched again: it belongs in Continue watching whatever was done before. */
   resumed(key: string): void {
     const id = `progress/${key}`;
-    for (const k of [...this.#gone.keys()]) {
+    for (const k of [...this.taken.keys()]) {
       if (k !== id && !k.startsWith(`${id}/`)) continue; // a show stands for its episodes
       this.keep(k);
     }
   }
-  async #sendRemoval(id: string, leaving: boolean): Promise<void> {
-    const it = this.#unsent.get(id);
-    if (!it) return;
-    clearTimeout(it.timer);
-    this.#unsent.delete(id);
-    // A notice that was being read is still there: its Undo could take nothing back from here on.
-    notices.close(it.note);
-    try {
-      await it.removal.send({ keepalive: leaving });
-      if (!leaving) invalidate(...it.removal.stale);
-    } catch (err) {
-      this.#gone.delete(id);
-      notices.fail(err);
-    }
-  }
   /** The page or the person is going away: nothing may be left unsaid. Settles when the server has heard it all. */
   async flush(): Promise<void> {
-    await Promise.all([...this.#unsent.keys()].map((id) => this.#sendRemoval(id, true)));
+    await Promise.all([...this.unsent.values()].map((u) => u.send(true)));
   }
 
   /** A sentence with its way back. */
@@ -514,15 +459,17 @@ class Marks {
       } as const
     )[what as 'seen'] as Mark | undefined;
     const gone = `${what}/${key}`;
-    if ((what === 'progress' || what === 'taste') && key && !this.#unsent.has(gone)) this.#gone.delete(gone);
+    if ((what === 'progress' || what === 'taste') && key && !this.unsent.has(gone)) this.taken.delete(gone);
     if (!mark) return;
-    if (key) this.over.delete(`${mark}/${key}`);
-    else for (const k of [...this.over.keys()]) if (k.startsWith(`${mark}/`)) this.over.delete(k);
+    for (const m of [this.over, this.under?.had])
+      if (key) m?.delete(`${mark}/${key}`);
+      else for (const k of [...(m?.keys() ?? [])]) if (k.startsWith(`${mark}/`)) m?.delete(k);
   }
 
   clear(): void {
+    this.under = undefined;
     this.over.clear();
-    this.#gone.clear();
+    this.taken.clear();
   }
 }
 export const marks = new Marks();
@@ -541,7 +488,7 @@ export const STALE: Record<string, string[]> = {
   follows: ['library', 'home', 'events'],
   reminders: ['library', 'events', 'program', 'reminders'],
   hidden: ['library', 'home', 'guide', 'scopes'],
-  recordings: ['recordings', 'series', 'library', 'home', 'program'],
+  recordings: ['recordings', 'series', 'library', 'home', 'program', 'events'],
   lists: ['lists', 'scopes', 'library'],
   history: ['history', 'library', 'home'],
   taste: ['taste', 'home', 'shelves', 'title', 'browse'],

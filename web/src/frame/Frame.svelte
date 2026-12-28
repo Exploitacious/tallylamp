@@ -116,7 +116,7 @@
       },
       goGuide: () => router.go(router.href('guide')),
       back: () => {
-        if (leftTheField(document.activeElement, router.layers, look.tv)) return;
+        if (leftTheField(document.activeElement, router.layers, look.remote)) return;
         if (router.layers === 0 && (router.going ?? router.match?.name) === 'home') return false;
         router.back();
       },
@@ -159,7 +159,7 @@
   });
 </script>
 
-{#if !look.tv}<a
+{#if !look.remote}<a
     class="skip t-label"
     href="#main"
     onclick={(e) => (e.preventDefault(), document.querySelector('main')?.focus())}

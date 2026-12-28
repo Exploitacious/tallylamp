@@ -39,7 +39,7 @@ export function tip(text: () => string, key?: string) {
       tips.show(el, text(), key, false);
     };
     const focused = () => {
-      if (el.matches(':focus-visible') && !document.documentElement.hasAttribute('data-tv'))
+      if (el.matches(':focus-visible') && !document.documentElement.hasAttribute('data-remote'))
         tips.show(el, text(), key, true);
     };
     const hide = () => tips.hide();

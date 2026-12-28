@@ -121,7 +121,7 @@ test('a recording is given days, by its own choice and by the house, and keeps t
   const goes = (await one()).goes!;
   expect(goes).toBeTruthy(); // the server says when, and the row shows it
   await app.page.reload();
-  await expect(app.page.getByRole('main')).toContainText(goes);
+  await expect(app.page.getByRole('main')).toContainText(goes, { ignoreCase: true }); // it stands inside a line
 
   const broken = await breaks(app.page, 'PUT', api('recordings/\\d+/goes'));
   await choose(words.recordings.never);

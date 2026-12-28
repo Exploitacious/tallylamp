@@ -1,6 +1,7 @@
 /**
  * A robot walks the app. It opens every route and every page of Settings on a desk, a phone, a tablet and a TV, as a grown-up and as a
- * child, in both themes; then it presses around at random. lib/walk.ts has what it looks for.
+ * child, in both themes, and some of them in TV mode at a phone's width and at 960; then it presses around at random. lib/walk.ts has
+ * what it looks for.
  *
  *   WALK_SEED=3,4 WALK_SECONDS=120 npx playwright test specs/walk.spec.ts -g random
  *
@@ -187,6 +188,46 @@ for (const size of Object.keys(SIZES) as Size[])
       }
       expect(problems).toEqual([]);
     });
+
+// TV mode in other widths than the TV's own: a phone's window, where it keeps the phone's layout, and the narrowest
+// television. A few addresses, those with the most beside each other. The names say which part of CI walks each.
+for (const [on, size, width] of [
+  ['a phone', 'phone', 390],
+  ['a tv', 'tv', 960],
+] as const)
+  test(`TV mode on ${on}, ${width} wide`, async ({ browser, house }) => {
+    test.setTimeout(600_000);
+    const screen = await openScreen(browser, house, size, accounts.profile, 'dark', width);
+    const k = encodeURIComponent;
+    const some = [
+      '/',
+      '/guide',
+      '/events',
+      '/movies',
+      `/title/${k(house.show)}`,
+      `/channel/${k(house.channel)}`,
+      `/search?q=${house.word}`,
+      '/library',
+      '/library/recordings',
+      '/library/history',
+      '/settings/screen',
+    ];
+    try {
+      for (const to of some) {
+        await look(screen, `${house.server.url}${to}`);
+        await screen.page.goto(`${house.server.url}${to}`);
+        await screen.watch.settle();
+        await reach(screen);
+        await screen.watch.errors();
+      }
+      expect([...screen.watch.problems]).toEqual([]);
+      // What was walked was TV mode, in the layout that goes with the width.
+      await expect(screen.page.locator('html[data-remote]')).toHaveCount(1);
+      await expect(screen.page.locator('html[data-tv]')).toHaveCount(width < 960 ? 0 : 1);
+    } finally {
+      await screen.close();
+    }
+  });
 
 // The player with its statistics open is at no address of its own, so the walk above never measures it.
 for (const size of ['phone', 'tablet'] as const)

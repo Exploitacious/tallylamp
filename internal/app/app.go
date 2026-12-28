@@ -132,6 +132,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	parts := a.Playback.Parts()
 	a.Catalog.Parts(&parts)
 	a.Catalog.Meet(a.Playback, parts.Line)
+	parts.Importing = a.importing
 	parts.Push = a.push
 	parts.Secrets = func() []string { // what a screen's log must not repeat, beside what the store holds
 		p := cfg.Provider
@@ -186,6 +187,26 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		}
 	}
 	return a, nil
+}
+
+// importing holds still everything that keeps a part of what people decided in memory, while a file replaces it, and
+// then has it read again (api.Parts.Importing). The catalog's own part is api.Parts.Imported and Regrouped.
+func (a *App) importing(ctx context.Context) (func(context.Context, bool) error, error) {
+	a.saving.Lock() // a page of settings that is being saved would write what it read of the household before
+	playback, err := a.Playback.importing(ctx)
+	if err != nil {
+		a.saving.Unlock()
+		return nil, err
+	}
+	return func(ctx context.Context, replaced bool) error {
+		defer a.saving.Unlock()
+		err := playback(ctx, replaced)
+		if replaced {
+			err = errors.Join(err, a.homes.imported(ctx))
+			a.guides.Rematch() // the guides and the choices of them are the file's
+		}
+		return err
+	}, nil
 }
 
 // adopt connects to the saved engine with what the environment says laid over it. That is

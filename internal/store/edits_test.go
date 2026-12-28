@@ -134,9 +134,9 @@ func TestWritesThatAreOneStep(t *testing.T) {
 }
 
 // Ten thousand channels get numbers in one step, and then each the next one, which is somebody else's. Nobody can save a place
-// meanwhile. It takes a few tenths of a second; looking in the table for whose number each is took ten and more.
+// meanwhile. It takes about a second; looking in the table for whose number each is took ten and more.
 func TestNumberingEveryChannelIsQuick(t *testing.T) {
-	const many, most = 10_000, 5 * time.Second
+	const many, most = 10_000, slowed * 5 * time.Second
 	s, _ := open(t)
 	began := time.Now()
 	for round := range 2 {

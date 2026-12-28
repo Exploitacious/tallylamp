@@ -16,6 +16,7 @@ import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later } from '../../lib/api/later';
+import { remove as takeAway } from '../../lib/api/turns';
 
 export { idOf, isGone } from './batches.svelte';
 
@@ -43,7 +44,7 @@ const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channe
 export async function remove(r: Recording): Promise<void> {
   if (!(await opened(r))) return;
   const what = named(r);
-  marks.remove({
+  takeAway({
     id: idOf(r),
     say:
       r.state === 'scheduled' || r.state === 'waiting'
@@ -61,7 +62,7 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
   if (shut && !(await opened(shut))) return;
   const id = list.map(idOf).join(' ');
   batches.add(id);
-  marks.remove({
+  takeAway({
     id,
     say: `Deleting ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
     send: async (o) => {
@@ -82,7 +83,7 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
 /** Whether it was ended: a locked one needs the PIN. */
 export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
-  marks.remove({
+  takeAway({
     id: `series/${s.id}`,
     say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
     send: (o) => later.endSeries(s.id, o),

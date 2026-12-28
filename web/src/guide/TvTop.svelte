@@ -5,6 +5,7 @@
   import { canReplay, flagOf, phaseOf, programs, whenOf } from '../lib/guide/programs.svelte';
   import { player } from '../lib/player';
   import { recordingWords } from '../lib/record';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { Icon, Plate, Progress } from '../lib/ui';
   import type { Pointed } from './Grid.svelte';
 
@@ -25,7 +26,7 @@
   const detail = $derived(settled?.cell?.p ? data.program(settled.channel.key, settled.cell.p.s) : undefined);
   const about = $derived(detail?.data?.program.s === program?.s ? detail?.data : undefined);
   const phase = $derived(program && phaseOf(program, now));
-  const records = $derived(!!p && !!program && programs().records(p.channel.key, program.s, program.e));
+  const planned = $derived(p && program ? programs().recordState(p.channel.key, program.s, program.e) : undefined);
   const told = $derived(!!p && !!program && programs().reminded(p.channel.key, program.s));
   const picture = $derived(player.view !== 'none');
   const does = $derived(
@@ -49,10 +50,7 @@
       </p>
       <p class="t-title name">{program?.t ?? p.channel.name}</p>
       <p class="t-label facts num">
-        {#if records && p && program}<span class="lamp"></span>{recordingWords(
-            programs().recordingOf(p.channel.key, program.s, program.e),
-            phase === 'on',
-          )}{/if}
+        {#if planned}<span><RecordMark state={planned} said /> {recordingWords(planned)}</span>{/if}
         {#if told}<Icon name="bellOn" size={1} />{/if}
         {#if program}
           <span>{whenOf(program, now, session.prefs.clock24)}</span>
@@ -120,13 +118,6 @@
     min-width: 0;
     white-space: nowrap;
   }
-  .lamp {
-    width: 0.625rem;
-    height: 0.625rem;
-    margin-right: -0.375rem;
-    border-radius: 50%;
-    background: var(--lamp);
-  }
   .bar {
     width: 18rem;
     margin-top: 0.5rem;
@@ -143,10 +134,11 @@
   .hint {
     margin-top: auto;
   }
+  /* As tall as the room that Guide.svelte leaves above the rows, but the words keep the larger half where a window is not as wide as a TV. */
   .set {
-    height: 100%;
+    width: min(42vw, (100vh - var(--above) - 24.25rem) * 16 / 9);
     aspect-ratio: 16 / 9;
-    min-height: 0;
+    align-self: start;
   }
   .art {
     display: grid;

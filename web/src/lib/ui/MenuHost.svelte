@@ -34,7 +34,7 @@
         el.querySelector<HTMLElement>('[aria-checked=true]') ??
         el.querySelector<HTMLElement>('button[role^=menuitem], [data-item]');
       // With a finger, or with nothing to press, the menu itself has the focus, so that its keys still arrive.
-      if ((look.touch && !look.tv) || !to) el.querySelector<HTMLElement>('[role=menu]')?.focus();
+      if ((look.touch && !look.remote) || !to) el.querySelector<HTMLElement>('[role=menu]')?.focus();
       else to.focus();
     });
   });
@@ -115,8 +115,8 @@
             class="item t-label"
             role="menuitem"
             aria-disabled="true"
-            tabindex={look.tv ? -1 : undefined}
-            data-item={look.tv ? '' : undefined}
+            tabindex={look.remote ? -1 : undefined}
+            data-item={look.remote ? '' : undefined}
           >
             {@render inside(item)}
           </div>

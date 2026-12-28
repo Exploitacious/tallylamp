@@ -31,8 +31,8 @@ func (p *Player) tune(s *session) {
 	if it.way == wayFilm {
 		other = sayOtherSource
 	}
-	var err, cannot error
-	var quiet []model.SourceID // gave nothing in their time, which may be the engine's doing
+	var err, cannot, taken error // taken: the connection was, and what is saved was tried instead
+	var quiet []model.SourceID   // gave nothing in their time, which may be the engine's doing
 	joinedInstead, once := false, false
 	for i := 0; i < len(it.tries) && s.ctx.Err() == nil; i++ {
 		left := time.Until(deadline)
@@ -56,7 +56,9 @@ func (p *Player) tune(s *session) {
 		p.mu.Lock()
 		s.item, s.took = &now, ""
 		p.mu.Unlock()
-		if err = p.attempt(s, &now, now.tries[i], usual, patience, left); err == nil {
+		x := now.tries[i]
+		x.spare = p.saved(&now, i) >= 0
+		if err = p.attempt(s, &now, x, usual, patience, left); err == nil {
 			p.gave(slices.DeleteFunc(quiet, func(q model.SourceID) bool { return q == src }))
 			p.settled(s, now.tries[i], nil, nil)
 			return
@@ -80,6 +82,10 @@ func (p *Player) tune(s *session) {
 		}
 		if it.here != nil && s.ctx.Err() == nil && (inUse || last) {
 			it, i = *it.here, -1 // the rest cannot be had, but some of it is in the house
+			continue
+		}
+		if j := p.saved(&it, i); inUse && j >= 0 && s.ctx.Err() == nil {
+			taken, i = err, j-1 // nor this copy, but another one is all here
 			continue
 		}
 		if b, busy := errors.AsType[*model.Busy](err); inUse {
@@ -130,6 +136,9 @@ func (p *Player) tune(s *session) {
 	if len(quiet) > 0 {
 		p.learn(it.way, pace.silent)
 	}
+	if taken != nil {
+		err = taken // what is saved did not play either, and the connection is what can be had
+	}
 	// A second picture never gets the sheet: that would offer to take the line from somebody.
 	p.mu.Lock()
 	guest := s.guest
@@ -144,6 +153,21 @@ func (p *Player) tune(s *session) {
 		}
 	}
 	p.settled(s, try{}, p.troubleFor(s.ctx, s.who, &it, err), nil)
+}
+
+// saved is the first copy of a film or an episode behind the ith that is all on the server and that this screen
+// can play, -1 for none. It plays when the one ahead of it cannot come in because the connection is taken:
+// subtitles or a better picture are no reason to ask anybody for it. One the person picked is asked for.
+func (p *Player) saved(it *item, i int) int {
+	if it.way != wayFilm || it.tries[i].choice.Picked {
+		return -1
+	}
+	for j := i + 1; j < len(it.tries); j++ {
+		if it.tries[j].choice.Way.Mode != "" && p.d.Films.Status(it.tries[j].src).Complete {
+			return j
+		}
+	}
+	return -1
 }
 
 // down: nobody could be reached, which says nothing about this source.
@@ -193,7 +217,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		}
 		return err
 	}
-	asked := false
+	var asked atomic.Bool // written where the line is given, which can be another goroutine
 	won := func() error {
 		if !over.CompareAndSwap(false, true) {
 			return fail(errSlow) // the picture and the end of our patience crossed
@@ -202,7 +226,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		took := s.took
 		p.mu.Unlock()
 		// How quick the engine was, when it was asked for this and had nobody to stop first.
-		if st := p.d.Line.Status(); asked && took == "" && st.Grant != "" && st.Use.Source == x.src && !st.Asked.IsZero() && !st.Bytes.IsZero() {
+		if st := p.d.Line.Status(); asked.Load() && took == "" && st.Grant != "" && st.Use.Source == x.src && !st.Asked.IsZero() && !st.Bytes.IsZero() {
 			p.learn(it.way, func(c pace) pace { return c.answered(st.Bytes.Sub(st.Asked)) })
 		}
 		return nil
@@ -214,7 +238,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 	p.mu.Unlock()
 	grant := func(pri model.Priority) (model.Grant, error) {
-		asked = true
+		asked.Store(true)
 		return p.claim(ctx, s, it, x, pri)
 	}
 
@@ -234,7 +258,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 			return fail(err)
 		}
 		p.mu.Lock()
-		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked
+		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked.Load()
 		if info.Seconds > 0 {
 			s.run.dur, it.dur = info.Seconds, info.Seconds
 		}
@@ -267,7 +291,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	view.Wish, view.Safe = it.wish, p.careful(s.who.Screen, x.src, view.Safe)
 	fitted := p.d.Live.Fit(r, view)
 	p.mu.Lock()
-	s.reader, s.joined = fitted, !asked
+	s.reader, s.joined = fitted, !asked.Load()
 	p.mu.Unlock()
 	s.gotOnce.Do(func() { close(s.got) })
 	// What is on the disk already says before anything is made of it.
@@ -397,7 +421,9 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	if beside {
 		instead = p.instead(s, before)
 	}
-	first := s.who.First && s.there && !s.gave && pri == model.PriPerson && !beside
+	// A screen that comes first takes nothing to fetch what is saved in another copy. One that is running on
+	// this copy and needs the rest of it is another matter.
+	first := s.who.First && s.there && !s.gave && pri == model.PriPerson && !beside && (s.open || !x.spare)
 	if first && !s.same && it.way == wayLive && !it.explicit && before.Grant != "" && before.Use.Use == model.UseLive &&
 		before.Use.Channel == x.channel && before.Use.Source != x.src {
 		// Somebody has just come on with the very channel this one wants, in another feed. That is
