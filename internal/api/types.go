@@ -307,7 +307,7 @@ type ScreenEdit struct {
 
 // ---- cards: the one shape every shelf, grid and result uses ----
 
-// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+// What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
 const (
 	LockShut = "shut" // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
 	LockOpen = "open" // the house locked it, and it is open here now
@@ -342,7 +342,7 @@ type Card struct {
 	Speech   string    `json:"speech,omitempty"` // films and shows: "Korean" when that is what is spoken and not theirs
 	Taste    string    `json:"taste,omitempty"`  // what they said about it: "more", "less"
 	Why      string    `json:"why,omitempty"`    // on a shelf of picks: "Like The Godfather"
-	Lock     string    `json:"lock,omitempty"`   // channels and recordings: LockShut or LockOpen
+	Lock     string    `json:"lock,omitempty"`   // LockShut or LockOpen, on whatever is of a locked channel
 }
 
 // OnAir is what a channel shows now and next.
@@ -571,6 +571,7 @@ type Locks struct {
 	Asks      bool  `json:"asks"`                // what is locked needs a PIN here
 	Open      bool  `json:"open,omitempty"`      // and one has opened it
 	Until     int64 `json:"until,omitempty"`     // until then; left out while it is open until the app starts again
+	KeyUntil  int64 `json:"keyUntil,omitempty"`  // "always ask": the one thing that was opened shuts again then
 	Door      bool  `json:"door,omitempty"`      // the settings are open
 	DoorUntil int64 `json:"doorUntil,omitempty"` // and until then; left out where no lock holds them, or until the app starts again
 	PIN       bool  `json:"pin"`                 // a grown-up of the house has a PIN; without one nothing can be locked
@@ -793,6 +794,7 @@ type EventCard struct {
 	// RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
 	// its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
 	RecordState string `json:"recordState,omitempty"`
+	Lock        string `json:"lock,omitempty"` // LockOpen: it is on locked channels alone, and open here now
 }
 
 // ---- library ----
@@ -1660,7 +1662,7 @@ type Stopped struct {
 
 type Changed struct {
 	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "house": the household's settings; "channels": the
 	// house changed something about its channels or groups, so names, numbers, logos, locks and
 	// lists are to be read again; "locks": what needs a PIN on this screen; "config":
 	// somebody else wrote this screen's settings; "all" after events were missed: refetch

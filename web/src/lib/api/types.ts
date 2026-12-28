@@ -355,11 +355,11 @@ export interface ScreenEdit {
   first?: boolean; // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockShut = "shut"; // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockOpen = "open"; // the house locked it, and it is open here now
 /**
@@ -393,7 +393,7 @@ export interface Card {
   speech?: string; // films and shows: "Korean" when that is what is spoken and not theirs
   taste?: string; // what they said about it: "more", "less"
   why?: string; // on a shelf of picks: "Like The Godfather"
-  lock?: string; // channels and recordings: LockShut or LockOpen
+  lock?: string; // LockShut or LockOpen, on whatever is of a locked channel
 }
 /**
  * OnAir is what a channel shows now and next.
@@ -643,6 +643,7 @@ export interface Locks extends LockRules {
   asks: boolean; // what is locked needs a PIN here
   open?: boolean; // and one has opened it
   until?: number /* int64 */; // until then; left out while it is open until the app starts again
+  keyUntil?: number /* int64 */; // "always ask": the one thing that was opened shuts again then
   door?: boolean; // the settings are open
   doorUntil?: number /* int64 */; // and until then; left out where no lock holds them, or until the app starts again
   pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked
@@ -884,6 +885,7 @@ export interface EventCard extends model.Event {
    * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
    */
   recordState?: string;
+  lock?: string; // LockOpen: it is on locked channels alone, and open here now
 }
 /**
  * Browse is GET /api/browse/{films|shows}?sort&genre&decade&rating&lang&uhd&hdr&surround&subs&unseen&house&collection&q&offset&limit.
@@ -1901,7 +1903,7 @@ export interface Stopped {
 export interface Changed {
   /**
    * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "house": the household's settings; "channels": the
    * house changed something about its channels or groups, so names, numbers, logos, locks and
    * lists are to be read again; "locks": what needs a PIN on this screen; "config":
    * somebody else wrote this screen's settings; "all" after events were missed: refetch

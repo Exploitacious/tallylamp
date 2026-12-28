@@ -9,7 +9,9 @@ class Recent {
 
   get list(): string[] {
     const who = session.profile?.id ?? '';
-    return who === this.#who ? this.#list : this.#read(who);
+    // Read in both cases: whoever draws it must hear of the first change too.
+    const kept = this.#list;
+    return who === this.#who ? kept : this.#read(who);
   }
   /** Another person may have taken over since the last time. */
   #turn(): void {
@@ -42,6 +44,11 @@ class Recent {
   remove(words: string): void {
     this.#turn();
     this.#keep(this.#list.filter((w) => w !== words));
+  }
+  /** The list as it was, for an Undo; what was looked for since stays in front. */
+  restore(was: readonly string[]): void {
+    this.#turn();
+    this.#keep([...this.#list.filter((w) => !was.includes(w)), ...was].slice(0, MOST));
   }
   clear(): void {
     this.#turn();

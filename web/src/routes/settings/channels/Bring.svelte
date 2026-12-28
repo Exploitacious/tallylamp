@@ -108,7 +108,9 @@
       Add {many(brings ? amount(brings) : 0, 'item')}
     </Button>
     <Button kind="quiet" onclick={() => (found = undefined)}>Choose another list</Button>
-    {#if left}<span class="t-small ink-2" role="status">{left} still to match. They are left out.</span>{/if}
+    {#if left}<span class="t-small ink-2" role="status">
+        {left} still to match. {left === 1 ? 'It is' : 'They are'} left out.
+      </span>{/if}
   </div>
 {/if}
 

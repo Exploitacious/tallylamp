@@ -24,7 +24,7 @@
       <li data-hue={t.next?.hue ?? 'sport'}>
         <div class="who">
           <Plate name={teamCode(t.name)} hue={t.next?.hue ?? 'sport'} width={3.25} />
-          <h2 class="t-head cut">{t.name}</h2>
+          <h2 class="t-head cut-2">{t.name}</h2>
           <IconButton
             icon="starOn"
             label="Stop following {t.name}"
@@ -50,8 +50,10 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
     gap: var(--s32) var(--s24);
   }
+  /* A column that may be narrower than its longest line, or a long name makes the page wider than the phone. */
   li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
     min-width: 0;
   }
@@ -62,6 +64,7 @@
   }
   h2 {
     flex: 1;
+    min-width: 0;
   }
   .none {
     display: grid;

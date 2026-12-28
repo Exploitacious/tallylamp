@@ -31,6 +31,10 @@ export class Pages<T> {
     this.#load = load;
     this.size = size;
   }
+  /** How many there are has been heard: until then a total of 0 says nothing. */
+  get known(): boolean {
+    return this.#pages.size > 0;
+  }
   /** Puts a page in that came another way: the first one, from the cache. */
   put(offset: number, total: number, items: T[]): void {
     this.total = total;
@@ -66,7 +70,7 @@ export class Pages<T> {
     return keepsItself(
       name,
       () => this.renew(),
-      () => this.stop(),
+      (only) => only || this.stop(), // no channel is in a wall of titles
     );
   }
 

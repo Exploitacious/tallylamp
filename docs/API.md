@@ -382,7 +382,8 @@ Locks and the PIN, in detail:
   a rule of its own and the stronger one: a PIN does not widen it.
 - **What a locked channel says.** `lock: "shut"` on cards, `GuideChannel` and `Scope`: name, number and logo are there, `on`, its row and its schedule are empty, it is in no answer that is about programs, and a game that is on
   locked channels alone is in none at all. Recordings and series of it are there as "Locked". The line, other screens and the house log say that something is on, and not what. `POST /api/play`, `/program`, recording and the like answer
-  403 `locked`. With `lock: "open"` it is locked and open here now.
+  403 `locked`. With `lock: "open"` it is locked and open here now: cards, `EventCard` and `GuideChannel` carry it for whatever is of a
+  locked channel, so that a screen knows what to take away when the PIN's time is over.
 - **A lock outlives the lists.** A channel that is in no list for a day is as locked as before, and so are its recordings, its series and what of it was watched, yesterday's games among them. Two channels that the provider makes one keep what either
   had, and of one that becomes several each part is locked.
 - **What else wants the hour of a recording** has no name for somebody who may not hear of it: `clash` is "Overlaps another recording". A question about a recording on a locked channel says "A recording starts at 8:00 PM" on every screen where that is
@@ -390,7 +391,7 @@ Locks and the PIN, in detail:
 - **`POST /api/unlock`** with a grown-up's PIN opens it, for as long as the screen says (`LockRules.minutes`): 10 to 120 minutes, until the app starts again (-1), or for `key` alone for two minutes, long enough to begin (0,
   "always ask"), and no longer than until the screen plays something else that is not beside it: then `changed` says "locks" to it. **What to give as `key`** is in the refusal: `{"error": {"code": "locked", "message": "...", "key": "r:12"}}`. With that the very same request is let through, whatever it was: playing, a program's page, recording, changing, keeping, stopping or
   deleting a recording, and everything about a series. It is the channel, game or recording that was pressed, and the channel for a series; the key of the channel is good for all of its recordings too. What plays goes on when the time is over: a jump
-  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
+  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed, and `Locks.keyUntil`, which says the same of the one thing that was opened where the screen asks every time. Shut it by the clock first: the server may be slow to answer.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
 - **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. `Boot.locks.until` says when the channels a PIN opened lock again and `doorUntil` when the settings do: each has its own time, and an app shows it beside Lock now. The same answer comes on every screen where locked things are shut, for what
@@ -499,6 +500,7 @@ that gives no name, is connected as after `DELETE /api/trakt`.
 - `ping` every 20 s. After 45 s of silence the app closes the connection and opens another.
 - `line`, and every `prompt` that is still open, are sent again right after `hello`.
 - `stage` belongs to a session id. The app keeps the ones for the session it is opening and drops the rest.
+- `changed` with `what: "house"` goes to the adults' screens when the household's settings or a device name were saved, the screen that saved them too: a page that shows `GET /api/house` reads it again.
 - `changed` with `what: "screens"` goes to every screen when the list of screens is another one: somebody joined what was on or left it, stopped or plays something else, or a screen was renamed or signed out. It names nobody;
   read `GET /api/screens` again. A screen that watches privately is in no list and nothing is said of it.
 

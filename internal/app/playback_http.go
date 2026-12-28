@@ -263,6 +263,7 @@ func (p *Playback) nameDevice(w http.ResponseWriter, r *http.Request, _ api.Who)
 		return err
 	}
 	p.nameDevices(r.Context())
+	p.c.Hub.ToAdults("changed", api.Changed{What: "house"}) // the settings list the names
 	look, cancel := context.WithTimeout(r.Context(), lookAfterName)
 	defer cancel()
 	p.line.Look(look) // so that the lamp says it at once

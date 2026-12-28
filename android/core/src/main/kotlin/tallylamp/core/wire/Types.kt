@@ -403,7 +403,7 @@ data class ScreenEdit(
     val first: Boolean? = null,
 )
 
-// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+// What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
 /** it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on */
 const val LockShut: String = "shut"
 /** the house locked it, and it is open here now */
@@ -453,7 +453,7 @@ data class Card(
     val taste: String = "",
     /** on a shelf of picks: "Like The Godfather" */
     val why: String = "",
-    /** channels and recordings: LockShut or LockOpen */
+    /** LockShut or LockOpen, on whatever is of a locked channel */
     val lock: String = "",
 )
 
@@ -776,6 +776,8 @@ data class Locks(
     val open: Boolean = false,
     /** until then; left out while it is open until the app starts again */
     val until: Long = 0L,
+    /** "always ask": the one thing that was opened shuts again then */
+    val keyUntil: Long = 0L,
     /** the settings are open */
     val door: Boolean = false,
     /** and until then; left out where no lock holds them, or until the app starts again */
@@ -1112,6 +1114,8 @@ data class EventCard(
      * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
      */
     val recordState: String = "",
+    /** LockOpen: it is on locked channels alone, and open here now */
+    val lock: String = "",
 )
 
 /**
@@ -2320,7 +2324,7 @@ data class Stopped(
 data class Changed(
     /**
      * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-     * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+     * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "house": the household's settings; "channels": the
      * house changed something about its channels or groups, so names, numbers, logos, locks and
      * lists are to be read again; "locks": what needs a PIN on this screen; "config":
      * somebody else wrote this screen's settings; "all" after events were missed: refetch

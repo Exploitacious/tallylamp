@@ -29,7 +29,11 @@
       </span>
     {:else if c.problem}
       <p class="t-label problem"><Lamp state="unknown" />{c.problem}</p>
-    {:else}
+    {:else if c.state === 'stale'}
+      <p class="t-label">
+        Last refreshed {ago(c.updated, clock.minute).toLowerCase()}. Newer channels and movies may be missing.
+      </p>
+    {:else if c.state === 'ready'}
       <p class="t-label">Up to date{c.updated ? `, refreshed ${ago(c.updated, clock.minute).toLowerCase()}` : ''}</p>
     {/if}
     {#if counts.length}<p class="t-small ink-2 num">{counts.join(', ')}{loading ? ' so far' : ''}</p>{/if}

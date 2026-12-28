@@ -87,7 +87,7 @@ func (v *view) savedProgram(x *store.SavedProgram) (api.SavedProgram, bool) {
 	card := api.Card{Key: key, Kind: "program", Title: x.Title, Sub: x.Snap.Sub, Logo: x.Snap.Logo, Hue: x.Snap.Hue, Starts: x.Start, Ends: x.Stop, Listed: true}
 	if listed {
 		c := &v.s.Live.Channels[i]
-		card.Sub, card.Number, card.Fav = c.Name, c.Number, v.p.fav[c.Key]
+		card.Sub, card.Number, card.Fav, card.Lock = c.Name, c.Number, v.p.fav[c.Key], v.lock(i)
 		v.logo(&card, c)
 	}
 	out := api.SavedProgram{Key: savedKey(x.Channel, x.Start), Channel: key, Start: x.Start, Stop: x.Stop, State: lost}
