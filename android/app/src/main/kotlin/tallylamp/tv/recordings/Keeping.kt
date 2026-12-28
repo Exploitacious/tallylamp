@@ -2,6 +2,7 @@ package tallylamp.tv.recordings
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import tallylamp.core.browse.Board
 import tallylamp.core.browse.Entry
 import tallylamp.core.browse.Menus
 import tallylamp.core.guide.Marks
@@ -26,6 +28,9 @@ import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RecordWrite
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Span
+import tallylamp.core.keep.Take
+import tallylamp.core.keep.span
+import tallylamp.core.keep.takeOf
 import tallylamp.core.keep.canceledSaid
 import tallylamp.core.keep.covers
 import tallylamp.core.keep.isOpen
@@ -91,6 +96,13 @@ class Keeping(private val tv: Tv) {
     var noSeries by mutableStateOf<Failed?>(null)
         private set
 
+    /**
+     * Moves on with what is done about bookings and reminders on this screen: a button that holds its words while the ring is on it ([tallylamp.tv.kit.heldWhile]) shows what its own press did all the
+     * same.
+     */
+    var acted by mutableIntStateOf(0)
+        private set
+
     /** Taken away, and the house is told in a moment. */
     private val gone = mutableStateListOf<Long>()
     private val ended = mutableStateListOf<Long>()
@@ -124,11 +136,14 @@ class Keeping(private val tv: Tv) {
 
     fun partsOf(e: EventCard): List<Recording> = if (of(e) != null) emptyList() else here.partsOf(e)
 
-    /** Where a program's card would have "Record" and all of it is booked already: the line that takes that away. */
+    /** Where the card of a program or a game would have "Record" and all of it is booked already: the line that takes that away. */
     fun booked(c: Card): Entry? {
-        if (c.kind != "program") return null
-        val r = marks.recording(c.key, c.starts, c.ends, c.title) ?: return null
-        return Menus.unrecord(r, Span(c.starts, c.ends, c.title), says, whole = true)
+        val (r, span) = when (c.kind) {
+            "program" -> marks.recording(c.key, c.starts, c.ends, c.title) to Span(c.starts, c.ends, c.title)
+            "event" -> Board.game(c).let { of(it) to it.span }
+            else -> return null
+        }
+        return r?.let { Menus.unrecord(it, span, says, whole = true) }
     }
 
     /** By the key of the reminder: "<channel>@<start>" of a program (Menus.reminder), or that of a game. */
@@ -292,6 +307,7 @@ class Keeping(private val tv: Tv) {
     private fun knows(answer: Recording, everyEpisode: Boolean = false) {
         val r = answer.here()
         all = all.orEmpty().filter { it.id != r.id } + r
+        acted++
         val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
         // The sentence speaks of this booking: taken off, changed or ended by somebody else, it goes.
         val still: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { now -> if (stillBooked(answer, now)) null else "" } }
@@ -362,6 +378,7 @@ class Keeping(private val tv: Tv) {
         val hub = hub ?: return
         val had = told.firstOrNull { it.key == id }
         told = told.filter { it.key != id } + Reminder(id, channel, start, title, before)
+        acted++
         tv.notices.say("Saving reminder\u2026")
         tv.scope.launch {
             when (val it = hub.client.remind(id, ReminderRequest(channel, start, title, before))) {
@@ -384,6 +401,7 @@ class Keeping(private val tv: Tv) {
         val hub = hub ?: return
         val one = told.firstOrNull { it.key == id } ?: return
         told = told - one
+        acted++
         tv.scope.launch {
             when (val it = hub.client.forgetReminder(id)) {
                 // Undo brings back this one, and only while nothing stands under its name: a newer one, from here or elsewhere, is not written over.
@@ -444,13 +462,21 @@ class Keeping(private val tv: Tv) {
     fun unrecord(r: Recording, of: Span? = null) = if (r.state == "recording") stops(r) else remove(listOf(r), of = of)
 
     /**
-     * A line of a menu takes away the booking it was drawn for, and no other: one that is gone by now takes nothing with it. The program's own that runs is stopped, and what there is of it stays; another
-     * booking goes by its name, "Stop and delete".
+     * A line of a menu takes away the booking it was drawn for, as it was drawn, and no other (takeOf). The program's own that runs is stopped, and what there is of it stays; another booking goes by its
+     * name, "Stop and delete". [of]: the program or game the line stood on.
      */
-    fun takes(id: Long, of: Span) {
-        val r = here.firstOrNull { it.id == id } ?: return
-        if (r.state == "recording" && covers(r, of) == Cover.OWN) stops(r) else remove(listOf(r), of = of)
+    fun takes(drawn: Recording, of: Span) {
+        acted++
+        when (val it = takeOf(drawn, here, of)) {
+            is Take.Stop -> stops(it.r)
+            is Take.Remove -> remove(listOf(it.r), of = of)
+            Take.Changed -> tv.notices.say(changedSaid(drawn), Notices.Kind.WARN)
+            Take.Gone -> Unit
+        }
     }
+
+    /** A booking that is not what somebody pressed to take away any more. A locked one keeps its name to itself. */
+    private fun changedSaid(r: Recording) = "${if (r.card.lock == LockShut) "Something on ${r.channelName}" else r.card.title} was changed meanwhile, so it was not deleted."
 
     /** It asks first, because what comes after a stop is not recorded any more. */
     fun stops(r: Recording) = tv.sheets.show("stops") { StopQuestion(r, { stop(r) }) { tv.sheets.close("stops") } }
@@ -475,6 +501,7 @@ class Keeping(private val tv: Tv) {
     private fun removes(which: List<Recording>, words: String?) {
         val ids = which.map { it.id }
         gone += ids
+        acted++
         val r = which.singleOrNull()
         // The house has not been asked, and Undo means that it never is: so this says what is about to happen, and not that it has.
         val say = words ?: when {
@@ -484,17 +511,21 @@ class Keeping(private val tv: Tv) {
             else -> "Deleting the recording of ${r.card.title}."
         }
         val changed = when {
-            r != null -> "${if (r.card.lock == LockShut) "Something on ${r.channelName}" else r.card.title} was changed meanwhile, so it was not deleted."
+            r != null -> changedSaid(r)
             which.distinctBy { it.card.title }.size == 1 -> "An episode of ${which[0].card.title} was changed meanwhile, so none of them was deleted."
             else -> "A recording was changed meanwhile, so none of them was deleted."
         }
         val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { movedOf(which, it, changed) } }
         // Somebody else changed them or was quicker: they are shown as they are, and nothing of them is deleted.
-        fun leaves(why: String) {
+        fun back() {
             gone -= ids.toSet()
+            acted++
+        }
+        fun leaves(why: String) {
+            back()
             if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
         }
-        tv.notices.undo(say, back = { gone -= ids.toSet() }, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
+        tv.notices.undo(say, back = ::back, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
             does { hub ->
                 hub.client.inOneGo {
                     // What is there now is what counts, not what was there at the press. Where that cannot be read, nothing is deleted.

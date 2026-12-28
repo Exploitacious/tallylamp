@@ -151,6 +151,36 @@ fun movedOf(was: List<Recording>, now: List<Recording>, changed: String): String
     return if (there.all { it == null }) "" else null
 }
 
+/** What a press does on a line that takes a booking away, by what the house has at that moment. */
+sealed interface Take {
+    data class Stop(val r: Recording) : Take
+    data class Remove(val r: Recording) : Take
+
+    /** It is not what the line was drawn for any more, or another booking stands in its place: nothing is taken, and that is said. */
+    data object Changed : Take
+
+    /** It is gone and nothing stands in its place: what was asked for has happened. */
+    data object Gone : Take
+}
+
+/**
+ * [drawn]: the booking as the line was drawn for it. A menu stands as it was opened, so by the press that one may be gone or be another thing: then nothing else is taken in its place. [of]: the program
+ * or game the line stood on.
+ */
+fun takeOf(drawn: Recording, now: List<Recording>, of: Span): Take {
+    val r = now.firstOrNull { it.id == drawn.id }
+    if (r == null) {
+        val another = now.any { it.isOpen && covers(it, of) != null && (it.channel == drawn.channel || of.event.isNotEmpty() && it.event == of.event) }
+        return if (another) Take.Changed else Take.Gone
+    }
+    return when {
+        // It asks before it stops anything, so it is asked also where the line was drawn before it began.
+        r.state == "recording" && r.isOpen && covers(r, of) == Cover.OWN -> Take.Stop(r)
+        !r.isOpen || r.begun != drawn.begun || r.asChosen() != drawn.asChosen() -> Take.Changed
+        else -> Take.Remove(r)
+    }
+}
+
 /** The same of a booking that a sentence has just promised: gone, ended, changed in its hours, or with its hour lost since. */
 fun stillBooked(made: Recording, now: List<Recording>): Boolean {
     val r = now.firstOrNull { it.id == made.id } ?: return false

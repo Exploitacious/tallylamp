@@ -143,6 +143,24 @@ class ShelfTest {
     }
 
     @Test
+    fun `a line of a menu takes the booking it was drawn for, as it was drawn, and nothing in its place`() {
+        val program = Span(3600, 7200, "The Late Lamp")
+        fun booked(id: Long, from: Long = 3600, to: Long = 7200, state: String = "scheduled") = rec(id, from, state = state) { it.copy(stop = to, since = if (state == "recording") from else 0) }
+        val drawn = booked(1)
+        assertEquals(Take.Remove(drawn), takeOf(drawn, listOf(drawn), program))
+        assertEquals("the program's own that has begun meanwhile is stopped, which asks first", Take.Stop(booked(1, state = "recording")), takeOf(drawn, listOf(booked(1, state = "recording")), program))
+        assertEquals("another one stands where it stood", Take.Changed, takeOf(drawn, listOf(booked(2)), program))
+        assertEquals("nothing does", Take.Gone, takeOf(drawn, listOf(booked(3, 20_000, 30_000)), program))
+        assertEquals("other hours than the line said", Take.Changed, takeOf(drawn, listOf(booked(1, to = 9000)), program))
+        assertEquals("over by now, so there is something to lose", Take.Changed, takeOf(drawn, listOf(booked(1, state = "done")), program))
+        val stretch = booked(4, 6300, 7200)
+        assertEquals(Take.Remove(stretch), takeOf(stretch, listOf(stretch), program))
+        assertEquals("the line said Cancel, and now there is something to delete", Take.Changed, takeOf(stretch, listOf(booked(4, 6300, 7200, "recording")), program))
+        val game = Span(3600, 7200, "Comets at Vipers", "e:1")
+        assertEquals("a game is booked anew on another feed", Take.Changed, takeOf(drawn, listOf(booked(5).copy(channel = "c:b", event = "e:1")), game))
+    }
+
+    @Test
     fun `the button finds what runs on a channel`() {
         val all = listOf(rec(1, 10, state = "done"), rec(2, 20, state = "recording"), rec(3, 900, state = "scheduled"))
         assertEquals(2L, all.runningOn("c:a")!!.id)

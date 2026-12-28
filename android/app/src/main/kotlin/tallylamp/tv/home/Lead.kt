@@ -16,9 +16,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -55,6 +59,7 @@ import tallylamp.tv.kit.Passed
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.heldWhile
 import tallylamp.tv.kit.toneOf
 import tallylamp.tv.look.look
 
@@ -136,7 +141,9 @@ private fun Doing(lead: Lead, live: Boolean) {
     val marked = LocalMarked.current
     val now = LocalNow.current
     val c = lead.card
-    val told = tv.keeping.isTold(Menus.reminder(c))
+    // Neither button turns into a cancel under the ring because another device has booked or asked to be reminded.
+    var ringed by remember { mutableStateOf(false) }
+    val (told, booked) = heldWhile(ringed, c.key, c.starts, tv.keeping.all != null, tv.keeping.acted) { tv.keeping.isTold(Menus.reminder(c)) to tv.keeping.booked(c) }
     val playing = hub.onAir().value.let { it.phase != Phase.IDLE && it.card?.key == (c.play?.key ?: c.key) }
     val rest = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) } ?: lead.left
     val first = when {
@@ -144,8 +151,8 @@ private fun Doing(lead: Lead, live: Boolean) {
         c.kind == "event" && !live -> Menus.first(c, marked, now, told)
         else -> Entry(Do.PLAY, if (lead.action == "Resume" && rest.isNotEmpty()) "Resume, $rest" else lead.action)
     }
-    val second = Menus.second(c, marked, now, acts.may, first?.does, told, tv.keeping.booked(c))
-    Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
+    val second = Menus.second(c, marked, now, acts.may, first?.does, told, booked)
+    Row(Modifier.padding(top = look.space.s8).onFocusChanged { ringed = it.hasFocus }, Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
         if (first == null) LocalHub.current.onAir().value.paused.let { paused -> Button(if (paused) "Resume" else "Full screen", tv::goOn, Modifier.focusName("lead", begins = true), Weight.PRIMARY, if (paused) Icon.PLAY else Icon.FULL, onHold = { acts.menu(c) }) }
         else Button(first.label, { acts.does(first, c) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
         // The name of a booking may be long: this one takes what the others leave.

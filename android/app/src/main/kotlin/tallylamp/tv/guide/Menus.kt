@@ -52,6 +52,7 @@ import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Order
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.ProgramDetail
+import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.ScopeChoice
 import tallylamp.core.wire.Target
@@ -106,14 +107,30 @@ internal fun Where.keeps(c: ChannelRow, p: Program, d: ProgramDetail?): Boolean 
 
 private fun Where.isOn(c: ChannelRow) = room.glass?.let { it.channel == c.key && it.start == 0L } == true
 
+/** What other devices change about a program: what is booked of it, and whether somebody here is reminded. */
+internal class Booked(val whole: Recording?, val parts: List<Recording>, val told: Boolean)
+
+private fun Where.bookedNow(c: ChannelRow, p: Program) =
+    Booked(room.marks.recording(c.key, p.start, p.stop, p.title), room.marks.parts(c.key, p.start, p.stop, p.title), tv.keeping.isTold(Marks.key(c.key, p.start)))
+
+/**
+ * The same as it was when a menu or a sheet was opened, which is what its lines go by for as long as it is open: a line that changes its words under a thumb is pressed for the wrong thing, and here
+ * "Record" would turn into the cancel of what somebody else has booked a moment ago.
+ */
+@Composable
+internal fun Where.asOpened(c: ChannelRow, p: Program?): Booked? {
+    val read = tv.keeping.all != null // opened before the list has come, it is taken once that is here
+    return remember(c.key, p?.start, read) { p?.let { bookedNow(c, it) } }
+}
+
 /**
  * What can be done with a program. It is there at once from what the box knows; what only the house knows (a program that is still on the reel, a film that is in the library) comes with [d].
  */
-internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, about: Boolean = true): List<Entry> = Menus.program(
+internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, booked: Booked, about: Boolean = true): List<Entry> = Menus.program(
     ProgramNow(
-        p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop, p.title), d?.title, tv.settings.now[All.Recordings.before],
+        p.title, p.start, p.stop, keeps(c, p, d), isOn(c), booked.told, booked.whole, d?.title, tv.settings.now[All.Recordings.before],
         saved = Saved.key(c.key, p.start).let { key -> m.has(Of.LISTED, key, d?.saved == true || Saved.has(room.hub.catalogue.library.value.value, key)) }, savable = d?.savable == true || d?.saved == true,
-        parts = room.marks.parts(c.key, p.start, p.stop, p.title), says = tv.keeping.says,
+        parts = booked.parts, says = tv.keeping.says,
     ),
     m, room.clock.now(), may.with(this, playOf(c, p)), inGuide, about,
 )
@@ -143,7 +160,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.RESTART -> closing { deeds.replay(c, p!!, full = true) }
         Do.REMIND -> closing { Acts(tv, room.hub).remind(Marks.key(c.key, p!!.start), c.key, p.title, p.start, !e.on) }
         Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else tv.keeping.record(c.key, p.start, p.stop, p.title) }
-        Do.UNRECORD -> closing { tv.keeping.takes(e.arg.toLong(), Span(p!!.start, p.stop, p.title)) }
+        Do.UNRECORD -> closing { tv.keeping.takes(e.of!!, Span(p!!.start, p.stop, p.title)) }
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
         Do.SAVE -> closing { Acts(tv, room.hub).save(Saved.key(c.key, p!!.start), p.title, !e.on) }
@@ -238,13 +255,14 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val d = detailOf(at, c, p)
     val m = at.marked()
     val words = at.room.words
+    val booked = at.asOpened(c, p)
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No program information") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
         val star = Menus.star(at.nowOf(c, m).favorite, if (p != null) c.name else "")
-        val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } + Menus.other(at.may.with(at, c.card())) }
+        val first = remember(d, booked) { if (p != null) at.entriesOf(c, p, d, m, booked!!) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } + Menus.other(at.may.with(at, c.card())) }
         // Right behind what OK does itself: whoever holds OK on a channel mostly wants its star.
         val plays = first.takeWhile { it.does == Do.PLAY || it.does == Do.RESTART }.ifEmpty { first.take(1) }
-        Entries(remember(d) { plays + star + first.drop(plays.size) }, begins = true) { at.does(it, c, p, d) }
+        Entries(remember(d, booked) { plays + star + first.drop(plays.size) }, begins = true) { at.does(it, c, p, d) }
         if (taste != null) Entries(remember { Menus.taste(taste, m) }) { e -> at.closing { Acts(at.tv, at.room.hub).does(e, taste) } }
         // The first part is what a press is mostly for. The others are further down, and there a frame later.
         var rest by remember { mutableStateOf(false) }
@@ -279,9 +297,10 @@ fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, Say.many(g.count, "channe
 fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
     val d = detailOf(at, c, p)
     val m = at.marked()
+    val booked = at.asOpened(c, p)!!
     SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") {
         BookedSays(at, c, p)
-        Entries(remember(d) { at.entriesOf(c, p, d, m) }, begins = true) { at.does(it, c, p, d) }
+        Entries(remember(d, booked) { at.entriesOf(c, p, d, m, booked) }, begins = true) { at.does(it, c, p, d) }
     }
 }
 

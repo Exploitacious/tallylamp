@@ -53,6 +53,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.recordings.RecordingMenu
 import tallylamp.tv.look.look
@@ -144,14 +145,39 @@ class Acts(val tv: Tv, val hub: Hub) {
                 val m = LocalMarked.current
                 val say = LocalSay.current
                 val at = LocalNow.current
-                // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
-                val entries = remember(c) { if (c.kind == "channel") listOf(Entry(Do.PLAY, if (more.any { it.first.does == Do.RESTART }) "Watch live" else "Watch")) else Menus.of(c, m, at, mayOf(c), tv.keeping.isTold(Menus.reminder(c))) }
+                // A game by its card, until the board has said which feeds it has: by those a stretch booked by hand on one of them is known as a part of it.
+                val card = remember(c) { if (c.kind == "event") Board.game(c) else null }
+                val board = rememberRead(c.key) { if (card == null || !may.record) null else client.games(if (c.starts > 0) "week" else "undated", "", c.title) }
+                val game = card?.let { board.value?.events?.firstOrNull { e -> e.key == it.key } ?: it }
+                // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing. What only the board knows comes in under "Record".
+                val read = tv.keeping.all != null
+                val told = remember(c) { tv.keeping.isTold(Menus.reminder(c)) }
+                val opened = remember(c, read) { card?.let { tv.keeping.of(it) to tv.keeping.partsOf(it) } }
+                val whole = opened?.first
+                val parts = remember(c, read, game) {
+                    if (game == null || whole != null) emptyList() else (opened?.second.orEmpty() + listOfNotNull(tv.keeping.of(game)) + tv.keeping.partsOf(game)).distinctBy { it.id }
+                }
+                val entries = remember(c, whole, parts) {
+                    if (c.kind == "channel") listOf(Entry(Do.PLAY, if (more.any { it.first.does == Do.RESTART }) "Watch live" else "Watch"))
+                    else Menus.of(c, m, at, mayOf(c), told, whole, parts, tv.keeping.says)
+                }
                 SideSheet(nameOf(c), factsOf(c, m, say, at).joinToString(", ")) {
+                    game?.let { GameSaid(it) }
                     Parts(entries) { does(it, c) }
                     if (more.isNotEmpty()) Box(Modifier.height(look.space.s8))
                     for ((e, act) in more) EntryRow(e, false) { tv.sheets.close("card"); act() }
                 }
             }
+        }
+    }
+
+    /** Which part of a game is booked and by which booking, or by which hours another booking keeps all of it. */
+    @Composable
+    private fun GameSaid(e: EventCard) {
+        val span = e.span
+        val says = tv.keeping.says
+        for (said in tv.keeping.of(e)?.let { listOfNotNull(otherSaid(it, span, says)) } ?: tv.keeping.partsOf(e).map { partSaid(it, span, says) }) {
+            Words(Say.together(said), Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink1, lines = 5)
         }
     }
 
@@ -178,7 +204,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.RESTART -> tv.watch(c.copy(play = (c.play ?: Target(c.key)).copy(at = 0.0)))
             Do.OPEN, Do.EPISODES -> open(c)
             Do.RECORD -> if (c.kind == "event") recordGame(c.key, c.title, c.starts, c.ends) else OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
-            Do.UNRECORD -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
+            Do.UNRECORD -> if (c.kind == "event") tv.keeping.takes(e.of!!, Board.game(c).span) else OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
             Do.REMIND -> remind(Menus.reminder(c), c.key, c.title, c.starts, !e.on)
             Do.ANYWAY -> tv.watch(c.copy(play = c.play ?: Target(c.key)))
             Do.LIST -> list(c)
@@ -203,22 +229,20 @@ class Acts(val tv: Tv, val hub: Hub) {
             val say = LocalSay.current
             val at = LocalNow.current
             val teams = catalogue.library.now()?.teams.orEmpty()
-            val rec = tv.keeping.of(e)
-            val parts = tv.keeping.partsOf(e)
-            val entries = remember(e, teams.size) { Menus.game(e, m, at, mayOf(Board.card(e, now)), tv.keeping.isTold(e.key), rec, parts, tv.keeping.says) { key -> teams.any { it.key == key } } }
+            // The lines as they were when it was opened; the words above them go on telling how things stand.
+            val read = tv.keeping.all != null
+            val opened = remember(e, read) { Triple(tv.keeping.of(e), tv.keeping.partsOf(e), tv.keeping.isTold(e.key)) }
+            val entries = remember(e, teams.size, opened) { Menus.game(e, m, at, mayOf(Board.card(e, now)), opened.third, opened.first, opened.second, tv.keeping.says) { key -> teams.any { it.key == key } } }
             val when_ = if (Board.isLive(e, at)) "${Say.span(at - e.begins)} in" else if (e.begins > 0) say.around(e.begins, at) else ""
-            SideSheet(e.title, listOf(Board.league(e), when_, e.note, rec?.word(at).orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")) {
-                val span = e.span
-                for (said in rec?.let { listOfNotNull(otherSaid(it, span, tv.keeping.says)) } ?: parts.map { partSaid(it, span, tv.keeping.says) }) {
-                    Words(Say.together(said), Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink1, lines = 5)
-                }
+            SideSheet(e.title, listOf(Board.league(e), when_, e.note, tv.keeping.of(e)?.word(at).orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")) {
+                GameSaid(e)
                 Parts(entries) {
                     when (it.does) {
                         Do.PLAY, Do.ANYWAY -> playGame(e, among)
                         Do.FEED -> playGame(e, among, it.arg)
                         Do.REMIND -> remind(e.key, e.key, e.title, e.begins, !it.on)
                         Do.RECORD -> recordGame(e.key, e.title, e.begins, e.ends, e.feeds.firstOrNull()?.channel)
-                        Do.UNRECORD -> tv.keeping.takes(it.arg.toLong(), e.span)
+                        Do.UNRECORD -> tv.keeping.takes(it.of!!, e.span)
                         Do.BESIDE, Do.ELSEWHERE -> does(it, Board.card(e, now))
                         Do.FOLLOW -> follow(it.arg, listOfNotNull(e.away, e.home).first { s -> s.key == it.arg }.name, !it.on)
                         else -> Unit

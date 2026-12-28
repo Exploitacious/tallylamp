@@ -106,6 +106,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
         }
     }.value
     val m = at.marked()
+    val booked = at.asOpened(c, p)
     val words = at.room.words
     val now = LocalNow.current // the minutes left are counted down while somebody reads
     if (p == null) return AboutPane("", "", c.name, "", "", "No program information for this channel.") { ListRow("Close", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
@@ -120,7 +121,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     ) {
         val on = at.room.glass?.let { it.channel == c.key && it.start == 0L } == true
         // What is on already needs no button to put it on, where the picture is all there is under this.
-        val entries = remember(d, at.room.marks) { at.entriesOf(c, p, d, m, about = false).filterNot { it.does == Do.PLAY && on && !at.inGuide } }
+        val entries = remember(d, booked) { at.entriesOf(c, p, d, m, booked!!, about = false).filterNot { it.does == Do.PLAY && on && !at.inGuide } }
         Entries(entries, begins = true) { at.does(it, c, p, d) }
         if (d == null && no != null) ListRow("Try again", { again++ }, Modifier.focusName("again", begins = entries.isEmpty()), icon = Icon.REFRESH)
         val also = d?.also.orEmpty()

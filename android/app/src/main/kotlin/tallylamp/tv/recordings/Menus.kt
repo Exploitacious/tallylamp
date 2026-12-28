@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -130,9 +131,11 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
     }
     val on = p == null || p.s <= now
     val span = p?.let { Span(it.s, it.e, it.t) }
-    // What keeps all of it is stopped or canceled here, and so is what keeps a stretch of it, each by its name: "Record" beside those books the whole program.
-    val whole = keeping.target(channel, p)
-    val booked = listOfNotNull(whole) + p?.let { keeping.marks.parts(channel.key, it.s, it.e, it.t) }.orEmpty()
+    // What keeps all of it is stopped or canceled here, and so is what keeps a stretch of it, each by its name: "Record" beside those books the whole program. As it was when the sheet was opened:
+    // a row that another device has just booked for would turn into its cancel under the ring.
+    val read = keeping.all != null
+    val whole = remember(channel.key, p?.s, read) { keeping.target(channel, p) }
+    val booked = remember(channel.key, p?.s, read) { listOfNotNull(whole) + p?.let { keeping.marks.parts(channel.key, it.s, it.e, it.t) }.orEmpty() }
     SideSheet("Record", channel.title) {
         if (p != null && whole == null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "Already ended. Saves what is still available." else if (on) "Until ${keeping.says.on(p.e, now)}, including what is in the live TV buffer" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
         if (keeping.grown) booked.forEachIndexed { i, r ->
@@ -142,7 +145,8 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
                 r.state == "recording" -> Cancel("Stop recording \u201c${r.card.title}\u201d", keeping.says.range(r.start, r.stop))
                 else -> cancelOf(r, span, keeping.says)
             }
-            ListRow(words.label, act { if (r.state == "recording") keeping.stops(r) else keeping.remove(listOf(r), of = span) }, Modifier.focusName("record/booked/${r.id}", begins = whole != null && i == 0), words.note, icon = if (r.state == "recording") Icon.STOP else Icon.CLOSE, subLines = 2)
+            // Stopping asks first and keeps what there is; a booking that has not begun goes by what it was when its row was drawn.
+            ListRow(words.label, act { if (r.state == "recording" || span == null) keeping.stops(r) else keeping.takes(r, span) }, Modifier.focusName("record/booked/${r.id}", begins = whole != null && i == 0), words.note, icon = if (r.state == "recording") Icon.STOP else Icon.CLOSE, subLines = 2)
         }
         if (p != null && keeping.grown && whole == null) ListRow("Record series", act { keeping.record(channel.key, p.s, p.e, p.t, everyEpisode = true) }, Modifier.focusName("record/all"), "New episodes at about this time", icon = Icon.LOOP)
         if (on) ListRow("Next 2 hours", act { keeping.twoHours(channel, p?.t ?: channel.title) }, Modifier.focusName("record/two", begins = booked.isEmpty() && p == null), "Or until you stop it", icon = Icon.CLOCK)

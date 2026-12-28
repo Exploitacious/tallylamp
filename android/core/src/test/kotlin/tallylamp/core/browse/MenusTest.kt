@@ -16,6 +16,7 @@ import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Side
 import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
+import tallylamp.core.keep.span
 
 class MenusTest {
     private val now = 1000L
@@ -111,10 +112,10 @@ class MenusTest {
         val part = of(program.copy(parts = listOf(last)))
         assertEquals("Record books the whole program", listOf("Remind me", "Record", "Cancel “Last fifteen minutes”", "Record series"), part.take(4).map { it.label })
         assertFalse(part[1].on)
-        assertEquals(Entry(Do.UNRECORD, "Cancel “Last fifteen minutes”", says.range(8100, 9000), arg = "7"), part[2])
+        assertEquals("the line holds the booking it was drawn for", Entry(Do.UNRECORD, "Cancel “Last fifteen minutes”", says.range(8100, 9000), arg = "7", of = last), part[2])
         val whole = of(program.copy(recording = booked(8, "All night", 0, 20_000)))
         assertEquals("another booking that keeps all of it", listOf("Remind me", "Cancel “All night”", "Program details"), whole.map { it.label })
-        assertEquals(Entry(Do.UNRECORD, "Cancel “All night”", says.range(0, 20_000), on = true, arg = "8"), whole[1])
+        assertEquals(Entry(Do.UNRECORD, "Cancel “All night”", says.range(0, 20_000), on = true, arg = "8", of = booked(8, "All night", 0, 20_000)), whole[1])
         assertEquals("and the program's own says what it always has", "Cancel recording", of(program.copy(recording = booked(9, "A Cellar", 3600, 9000)))[1].label)
         val running = ProgramNow("A Cellar", 900, 9000, says = says, parts = listOf(booked(7, "Last fifteen minutes", 950, 1100, "recording")))
         assertEquals(listOf("Watch", "Record", "Stop and delete “Last fifteen minutes”"), of(running).take(3).map { it.label })
@@ -129,6 +130,23 @@ class MenusTest {
         assertEquals(listOf("Record", "Cancel “The end”"), menu(parts = listOf(booked(3, "The end", 8000, 9000))))
         assertEquals(listOf("Cancel recording"), menu(booked(4, "Comets at Vipers", 4000, 11_000) { it.copy(event = "e:1") }))
         assertEquals("a child changes nothing", emptyList<String>(), menu(booked(4, "Comets at Vipers", 4000, 11_000), may = May(record = false)))
+    }
+
+    @Test
+    fun aGameOnItsCardAloneKnowsWhatIsBookedOfItToo() {
+        val says = Say(zone = java.time.ZoneOffset.UTC)
+        val card = Card("e:1", "event", "Comets at Vipers", starts = 5000, ends = 9000, play = Target("e:1"))
+        fun menu(booked: Recording? = null, parts: List<Recording> = emptyList(), may: May = May()) = Menus.of(card, Marked(), now, may, booked = booked, parts = parts, says = says).map { it.label }
+        val whole = booked(4, "Comets at Vipers", 4000, 11_000) { it.copy(event = "e:1") }
+        val end = booked(3, "The end", 8000, 9000)
+        assertEquals(listOf("Remind me", "Record", "Try channel"), menu())
+        assertEquals("booked already: no second Record", listOf("Remind me", "Cancel recording", "Try channel"), menu(whole))
+        assertEquals(listOf("Remind me", "Record", "Cancel “The end”", "Try channel"), menu(parts = listOf(end)))
+        assertEquals(listOf("Remind me", "Try channel"), menu(whole, may = May(record = false)))
+        val cancel = Menus.unrecord(whole, Board.game(card).span, says, whole = true)
+        assertEquals("the second button of Home and of a search takes it away", cancel, Menus.second(card, Marked(), now, May(), Do.REMIND, booked = cancel))
+        assertEquals("Record", Menus.second(card, Marked(), now, May(), Do.REMIND)!!.label)
+        assertEquals("a child is offered neither", null, Menus.second(card, Marked(), now, May(record = false), Do.REMIND, booked = cancel))
     }
 
     @Test

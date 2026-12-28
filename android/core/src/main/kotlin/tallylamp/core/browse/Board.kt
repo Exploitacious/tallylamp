@@ -86,6 +86,9 @@ object Board {
         on = if (isLive(e, now)) OnAir(e.title, e.begins, e.ends) else null,
     )
 
+    /** A game as its card alone says it, where the board is not at hand: without its feeds. */
+    fun game(c: Card) = EventCard(key = c.key, title = c.title, start = "", stop = "", hue = c.hue, state = "", begins = c.starts, ends = c.ends)
+
     /** The two sides of a game by its title, for a tile that knows no more than that. The visitors come first, as they are said. */
     fun sides(title: String): Pair<String, String>? = title.split(Regex(" (?:at|vs\\.?|v) ", RegexOption.IGNORE_CASE), 2).takeIf { it.size == 2 && it.all { s -> s.isNotBlank() } }?.let { it[0] to it[1] }
 }

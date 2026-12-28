@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -95,6 +96,7 @@ import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.heldWhile
 import tallylamp.tv.look.look
 
 /**
@@ -430,9 +432,12 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
     val marked = LocalMarked.current
     val now = LocalNow.current
     val space = look.space
-    val told = acts.tv.keeping.isTold(Menus.reminder(c))
+    // Neither button turns into a cancel under the ring because another device has booked or asked to be reminded.
+    var ringed by remember { mutableStateOf(false) }
+    val keeping = acts.tv.keeping
+    val (told, booked) = heldWhile(ringed, c.key, c.starts, keeping.all != null, keeping.acted) { keeping.isTold(Menus.reminder(c)) to keeping.booked(c) }
     val first = Menus.first(c, marked, now, told)
-    val second = Menus.second(c, marked, now, acts.may, first.does, told, acts.tv.keeping.booked(c))
+    val second = Menus.second(c, marked, now, acts.may, first.does, told, booked)
     Row(
         Modifier.padding(start = space.s12, end = space.gutterX).fillMaxWidth().background(look.tones.bar(c.hue).wash, RoundedCornerShape(space.tubeLarge)).padding(space.s12),
         Arrangement.spacedBy(space.s16), Alignment.CenterVertically,
@@ -446,7 +451,7 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
                 Facts(c)
                 if (told && first.does == Do.REMIND) ReminderSet()
             }
-            Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8)) {
+            Row(Modifier.padding(top = space.s4).onFocusChanged { ringed = it.hasFocus }, Arrangement.spacedBy(space.s8)) {
                 Button(first.label, { if (first.does == Do.PLAY && c.kind in LIVE) press(c) else { used(); acts.does(first, c) } }, Modifier.focusName("top"), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
                 if (second != null) Button(second.label, { used(); acts.does(second, c) }, Modifier.weight(1f, fill = false).focusName("top/2"), icon = iconOf(second), onHold = { acts.menu(c) })
             }
