@@ -122,4 +122,19 @@
     flex-direction: column-reverse;
     justify-content: flex-end;
   }
+  /* Large text on a narrow phone: a value stands under its name, and the two buttons over the list. */
+  @media (max-width: 19rem) {
+    aside {
+      flex-direction: column;
+    }
+    dl > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .do {
+      order: -1;
+      flex-direction: row;
+      justify-content: flex-end;
+    }
+  }
 </style>

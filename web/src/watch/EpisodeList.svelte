@@ -126,4 +126,10 @@
       background: var(--glass-2);
     }
   }
+  /* Large text on a narrow phone: the picture would leave the episode's name a few letters. */
+  @media (max-width: 19rem) {
+    .still {
+      display: none;
+    }
+  }
 </style>

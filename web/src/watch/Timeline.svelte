@@ -89,6 +89,18 @@
     padding-left: var(--s12);
     color: var(--over-ink-2);
   }
+  /* Large text on a narrow phone: where the buffer starts goes under the two ends. */
+  @media (max-width: 19rem) {
+    .ends {
+      flex-wrap: wrap;
+      column-gap: var(--s8);
+    }
+    .from {
+      order: 1;
+      flex-basis: 100%;
+      padding-left: 0;
+    }
+  }
   .at {
     flex: none;
     min-width: 3.25rem;
