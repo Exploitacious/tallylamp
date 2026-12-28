@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the list of versions of a movie that has only one no longer says so twice.
 - In the TV app, after changing all remote buttons at once it says so in a sentence, not just with the name of the choice.
 - Fixed in the TV app: two-row captions in large letters no longer lie on each other.
 - Fixed in the TV app: closing a sheet with Back after a while no longer takes the player controls away with it.

@@ -1810,7 +1810,7 @@ class AsAskedTest {
         }
 
         /** Rewind during playback: the sheet, with the ring in it. */
-        fun rewind(tag: String, expected: String) {
+        fun rewind(tag: String, expected: String, also: () -> Unit = {}) {
             c_alone()
             press(KEYCODE_MEDIA_REWIND)
             c_until("$tag: a sheet opens") { tv.sheets.any }
@@ -1818,6 +1818,7 @@ class AsAskedTest {
             pic("$tag-pressed")
             expect("$tag: the ring is on '$expected': '${Hands.ringOn}'", expected in Hands.ringOn)
             note("$tag words: ${Hands.words.take(500)}")
+            also()
             back()
             c_until("$tag: Back closes it") { !tv.sheets.any }
             SystemClock.sleep(600)
@@ -1957,7 +1958,7 @@ class AsAskedTest {
             on(several)
             rewind("feeds-several", "")
             on(theater)
-            rewind("feeds-theater", "")
+            rewind("feeds-theater", "") { expect("the only version is said to be the only one once", "Only version available" !in Hands.words) }
         }
     }
 
