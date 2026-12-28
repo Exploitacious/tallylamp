@@ -143,7 +143,7 @@
       newest.patch(() => ({ items: [], more: false }));
       unfiltered.patch(() => ({ items: [], more: false }));
       invalidate('history', 'home');
-      notices.say('History cleared.', { kind: 'good' });
+      notices.say('History cleared.', { kind: 'good', about: ['history'] });
     } catch (err) {
       notices.fail(err);
     }

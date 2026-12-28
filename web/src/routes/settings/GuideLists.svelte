@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { invalidate, marks, notices, session, type Prefs } from '../../lib/api';
+  import { invalidate, notices, session, type Prefs } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
+  import { tell } from '../../lib/api/turns';
   import { clock } from '../../lib/clock.svelte';
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
@@ -15,7 +16,7 @@
   async function count() {
     const before = session.prefs.watchedFrom ?? 0;
     if (await setPrefs({ watchedFrom: Math.floor(clock.now()) }))
-      marks.undo('Channel watch time reset.', () => set({ watchedFrom: before }));
+      tell('Channel watch time reset.', () => set({ watchedFrom: before }), []);
   }
   async function back(key: string, name: string) {
     try {

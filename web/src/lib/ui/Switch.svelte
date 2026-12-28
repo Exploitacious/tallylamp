@@ -11,20 +11,27 @@
     disabled?: boolean;
     onchange?: (on: boolean) => void;
     /**
-     * For a change that writes to the server and can be refused: false, and the switch goes back. What a switch shows is its
-     * own until what it is bound to changes, and a refused change changes nothing there.
+     * For a change that writes to the server and can be refused. Answers once `checked` says what the server has since:
+     * until then the switch shows what was pressed, and from then on `checked` again.
      */
     save?: (on: boolean) => Promise<boolean>;
   }
   let { checked = $bindable(), label, note, disabled = false, onchange, save }: Props = $props();
 
-  const send = pressed<boolean>();
+  const send = pressed();
+  let mine = $state<boolean>();
+  const shown = $derived(mine ?? checked);
   async function flip() {
-    const on = !checked;
-    checked = on; // shown at once
+    const on = !shown;
+    // Shown at once either way.
+    if (save) mine = on;
+    else checked = on;
     onchange?.(on);
-    // Not over what it was bound to anew meanwhile.
-    if (save) await send(!on, on, save, (had) => checked === on && (checked = had));
+    if (save)
+      await send(
+        () => save(on),
+        () => (mine = undefined),
+      );
   }
 </script>
 
@@ -36,7 +43,7 @@
   {label}
   {note}
   beside
-  aria-checked={checked}
+  aria-checked={shown}
   {disabled}
   onclick={() => void flip()}
 >

@@ -135,6 +135,11 @@ func saySwitched(name, what string) string {
 	return name + " switched to " + what + ". " + sayPlaceHeld
 }
 
+// sayOtherTab is for what another tab of the same browser took the place of: to the server both are one screen.
+func sayOtherTab(what string) string {
+	return "This device switched to " + what + " in another tab. " + sayPlaceHeld
+}
+
 // sayYouSwitched is for somebody's own other screen.
 func sayYouSwitched(what, where string) string {
 	return "You switched to " + what + " on " + where + ". " + sayPlaceHeld
@@ -251,6 +256,22 @@ func sayStops(who model.Viewer, use model.LineUse) string {
 		return s + "; their place is kept"
 	}
 	return s + "; their places are kept"
+}
+
+// sayEnds is what stopping the stream from the lamp ends: what sayStops names, and what goes on with nobody on it. A
+// recording and a save to the server end with it, and nobody is "someone" where there is only that.
+func sayEnds(who model.Viewer, use model.LineUse, what string) string {
+	also := "recording " + what + "; what is recorded so far is kept"
+	switch {
+	case use.Use == model.UseFetch:
+		also = "saving " + what + " to the server; what has arrived stays"
+	case use.Use != model.UseRecording:
+		return sayStops(who, use)
+	}
+	if len(use.Viewers) == 0 {
+		return "Stops " + also
+	}
+	return strings.TrimSuffix(sayStops(who, use), ".") + ". Also stops " + also
 }
 
 // sayStopNow is on the button that a second press makes final, so that nobody ends what

@@ -27,7 +27,9 @@
     asked = source ?? null;
     try {
       await later.setFirst(c.card.key, source);
-      invalidate(`channel/${c.card.key}`);
+      await invalidate(`channel/${c.card.key}`);
+      // Read again: from now on the channel says it, also what another device chooses.
+      if (mine === turn) asked = undefined;
     } catch (err) {
       if (mine === turn) {
         asked = undefined; // the channel as the server has it
@@ -43,6 +45,7 @@
       await later.regroup('channels', { source: v.source, verb: 'apart' });
       invalidate('channel', 'guide', 'scopes', 'home', 'search');
       notices.say(`${v.rawName} is now a separate channel.`, {
+        about: [`regroup/${c.card.key}`],
         action: {
           label: 'Undo',
           run: () =>

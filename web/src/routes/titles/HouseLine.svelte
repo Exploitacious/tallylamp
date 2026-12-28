@@ -15,12 +15,13 @@
     name: string;
     here: boolean;
     source?: string | undefined;
-    status?: model.FilmStatus | undefined;
+    /** What the page says of it: null when nothing is coming in, left out where a page cannot say. */
+    status?: model.FilmStatus | null | undefined;
   }
   let { key, title, name, here, source, status }: Props = $props();
 
   const live = $derived(house.line.fetch?.card.key === key ? house.line.fetch : undefined);
-  /** What the last answer said, until the line itself says better. */
+  /** What the answer to the press said, until the page has been read again or the line itself says better. */
   let asked = $state.raw<model.FilmStatus>();
   const known = $derived(asked ?? status);
   const coming = $derived(
@@ -49,7 +50,12 @@
   async function bring() {
     busy = true;
     try {
-      asked = await later.fetchTitle(key, source);
+      const answer = await later.fetchTitle(key, source);
+      asked = answer;
+      // A film's page says how far it is, also once another device has stopped it. Of a show's episode it says nothing.
+      void invalidate(`title/${title}`).then(() => {
+        if (status !== undefined && asked === answer) asked = undefined;
+      });
     } catch (err) {
       notices.fail(err);
     } finally {

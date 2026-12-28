@@ -254,6 +254,43 @@ func giveBack(ctx context.Context, tx *sql.Tx, profile string, a area, before, a
 	return nil
 }
 
+// added is undoable for a press that puts something there. The id is "" when it was there already, so that there is
+// nothing of this press to take back and no Undo can take away what an earlier one put there. A column names what of it
+// a press can change: then saying something else about it is a press of its own.
+func (s *Store) added(ctx context.Context, profile string, parts []undoPart, column string, do func(context.Context) error) (string, error) {
+	id, err := s.undoable(ctx, profile, parts, do)
+	if err != nil {
+		return "", err
+	}
+	p := &parts[0]
+	was, is := p.before[0].byName[p.root], p.after[0].byName[p.root]
+	if at := slices.Index(p.before[0].columns, column); was != nil && (at < 0 || was[at] == is[at]) {
+		s.taken(profile, id)
+		return "", nil
+	}
+	return id, nil
+}
+
+// PutUndoable runs do, which puts key into a set of the profile's: "favorites", "watchlist", "hidden", "reminders" or
+// "taste". The id takes that back; it is "" when the press changed nothing.
+func (s *Store) PutUndoable(ctx context.Context, profile, set, key string, do func(context.Context) error) (string, error) {
+	column := ""
+	switch set {
+	case "favorites", "watchlist", "hidden", "reminders":
+	case "taste":
+		column = "verdict"
+	default:
+		return "", fmt.Errorf("store: undo: nothing is put into %q", set)
+	}
+	return s.added(ctx, profile, one(set, []string{"key"}, "key = ?", s.Resolve(key)), column, do)
+}
+
+// SaveProgramUndoable is SaveProgram with a way back; the id is "" when the program was on the list.
+func (s *Store) SaveProgramUndoable(ctx context.Context, p SavedProgram) (string, error) {
+	parts := one("saved_programs", []string{"channel", "start"}, "channel = ? AND start = ?", s.Resolve(p.Channel), p.Start)
+	return s.added(ctx, p.Profile, parts, "", func(ctx context.Context) error { return s.SaveProgram(ctx, p) })
+}
+
 // ---- what can be taken back ----
 
 // MarkSeenUndoable is MarkSeen for several keys in one step, all of them or none, with a way back to the marks and places of

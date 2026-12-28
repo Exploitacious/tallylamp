@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { data } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
+  import '../lib/focus/hand-on';
   import { outrun } from '../lib/format/onair';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Icon, Skeleton, Tabs } from '../lib/ui';

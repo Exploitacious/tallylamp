@@ -117,7 +117,7 @@
         {
           label: 'Hide this channel',
           icon: 'close',
-          run: () => setHidden(c.card.key, true, c.card.title),
+          run: () => setHidden(c.card.key, c.card.title),
         },
       ],
       { at: e.currentTarget as Element, title: c.card.title },

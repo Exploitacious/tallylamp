@@ -534,3 +534,83 @@ test('the smallest subtitles on a phone can still be read', async ({ app }) => {
   await expect(line).toBeVisible({ timeout: 40_000 });
   expect(await line.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
 });
+
+test('TV mode: the highlight goes on to a neighbor when what was pressed is gone', async ({ app }) => {
+  const { page } = app;
+  const channel = await app.api<{ channels: { key: string; name: string }[] }>('GET', 'guide?scope=mine&limit=2');
+  for (const c of channel.channels) await app.api('PUT', `favorites/${encodeURIComponent(c.key)}`);
+  const start = Math.floor(Date.now() / 1000) + 3 * 3600;
+  for (const [title, at] of [
+    ['Porch Hour', start],
+    ['Attic Hour', start + 3600],
+  ] as const)
+    await app.api('POST', 'recordings', { channel: channel.channels[0]!.key, start: at, stop: at + 1800, title });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  const onSomething = () =>
+    expect
+      .poll(() => page.evaluate(() => document.activeElement?.tagName), 'nothing is highlighted')
+      .toMatch(/^(A|BUTTON|INPUT)$/);
+
+  // A button that another takes the place of.
+  await page.goto(`${app.url}/library/favorites`);
+  await page.getByRole('button', { name: 'Select multiple' }).press('Enter');
+  await onSomething();
+  await page.getByRole('button', { name: 'Done' }).press('Enter');
+  await onSomething();
+
+  // A row that goes, taken off from its menu.
+  await page.goto(`${app.url}/library/recordings`);
+  const row = page.getByRole('button').filter({ hasText: 'Porch Hour' });
+  await row.focus();
+  await app.key('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Cancel recording' }).press('Enter');
+  await expect(row).toBeHidden();
+  await onSomething();
+
+  // A choice in a sheet, which the form takes the place of.
+  await page.getByRole('button', { name: 'Set a weekly schedule' }).first().press('Enter');
+  await app.sheet.getByPlaceholder('Search channels').fill(channel.channels[0]!.name);
+  await app.sheet.getByRole('button', { name: channel.channels[0]!.name, exact: true }).press('Enter');
+  await expect(app.sheet.getByText('Days', { exact: true }).first()).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => !!document.activeElement?.closest('dialog button, dialog input')))
+    .toBe(true);
+});
+
+test('TV mode: Back from a program’s details lands on the program the menu was opened from', async ({ app }) => {
+  const { page } = app;
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/channel/${encodeURIComponent(await channel(app))}`);
+  const program = page.getByRole('region', { name: 'Schedule' }).locator('[data-fk^="p:"]').nth(2);
+  await program.focus();
+  await app.key('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Program details' }).press('Enter');
+  await expect(app.sheet).toBeVisible();
+  await app.key('Escape');
+  await expect(app.sheet).toHaveCount(0);
+  await expect(program).toBeFocused();
+});
+
+test('TV mode: closing the channel list over live TV leaves OK with something to press', async ({ app }) => {
+  const { page } = app;
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/watch/${encodeURIComponent(await channel(app))}`);
+  await waitForPicture(page, 30_000);
+  const list = page.getByRole('button', { name: 'Channel list', exact: true });
+  await app.key('Enter');
+  await list.press('Enter');
+  await expect(page.getByRole('region', { name: 'Channels' })).toBeVisible();
+  await app.key('Escape');
+  await expect(list).toBeFocused();
+});
+
+test('signed-in devices that can’t be loaded are said so, with a way to try again', async ({ app }) => {
+  const { page } = app;
+  await refuse(page, 'GET', '**/api/screens');
+  await page.goto(`${app.url}/settings/screens`);
+  const devices = page.locator('[data-setting="screens"]');
+  await expect(devices).toContainText(NO);
+  await page.unroute('**/api/screens');
+  await devices.getByRole('button', { name: 'Try again' }).click();
+  await expect(devices).toContainText('This device');
+});

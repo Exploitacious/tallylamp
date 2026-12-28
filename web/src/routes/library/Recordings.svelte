@@ -137,7 +137,9 @@
         <div class="do" data-nav="row">
           <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from beginning</Button>
           <Button icon="tv" onclick={() => play({ key: r.channel })}>Watch live</Button>
-          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>Stop and keep</Button>{/if}
+          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>
+              {r.since ? 'Stop and keep' : 'Cancel recording'}
+            </Button>{/if}
           <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
         </div>
       </section>

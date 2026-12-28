@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distance, recover, watchFocus } from './engine';
+import './hand-on';
 import { KEYMAP } from './keymap';
 import { nameOf } from './keys';
 
@@ -71,5 +72,43 @@ describe('something in focus that is taken away', () => {
     expect(recover()).toBe(true);
     expect(document.activeElement?.id).toBe('next');
     stop();
+  });
+});
+
+describe('with a remote, what was pressed and is gone', () => {
+  const button = (into: Element, name: string, y: number) => {
+    const b = document.createElement('button');
+    b.id = name;
+    const r = box(100, y);
+    b.getBoundingClientRect = () => r;
+    b.getClientRects = () => [r] as unknown as DOMRectList;
+    into.append(b);
+    return b;
+  };
+  const frame = () => new Promise((done) => setTimeout(done, 40));
+
+  it('hands the focus on by itself, on the page and in a sheet', async () => {
+    document.body.innerHTML = '<main></main>';
+    document.documentElement.setAttribute('data-remote', '');
+    const stop = watchFocus();
+    const main = document.querySelector('main')!;
+    const first = button(main, 'first', 0);
+    button(main, 'second', 100);
+    first.focus();
+    first.remove(); // nobody is asked to do anything about it
+    await frame();
+    expect(document.activeElement?.id).toBe('second');
+
+    const sheet = document.createElement('div');
+    sheet.setAttribute('data-layer', '');
+    document.body.append(sheet);
+    const picked = button(sheet, 'picked', 0);
+    button(sheet, 'change', 100);
+    picked.focus();
+    picked.remove();
+    await frame();
+    expect(document.activeElement?.id, 'within the sheet, not on the page under it').toBe('change');
+    stop();
+    document.documentElement.removeAttribute('data-remote');
   });
 });

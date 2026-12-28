@@ -195,6 +195,32 @@ test('on a phone the history still offers to watch a program again', async ({ ap
   await shot(page, 'history-phone', { fullPage: true });
 });
 
+test('a remote alone sets the time of a weekly schedule', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/library/recordings`);
+  await page.getByRole('button', { name: 'Set a weekly schedule' }).first().press('Enter');
+  await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
+  await app.sheet.getByRole('button', { name: nightly.name, exact: true }).press('Enter');
+
+  // Down to the hour, and OK: from here on nothing but what a remote has.
+  const here = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  for (let i = 0; i < 30 && !(await here()).endsWith('Start time, hour'); i++) await app.key('ArrowDown');
+  if ((await here()).startsWith('Less')) await app.key('ArrowRight');
+  await expect(app.sheet.getByRole('button', { name: 'More: Start time, hour' })).toBeFocused();
+  await app.key('Enter'); // from nothing to the hour it is
+  await app.key('Enter'); // and one on
+  const hour = (new Date().getHours() + 1) % 24;
+  await expect(app.sheet.getByRole('button', { name: 'More: Start time, hour' })).toBeFocused();
+  await expect(app.sheet.getByText(/every day from .* on Marigold/)).toBeVisible();
+  await shot(page, 'by-the-clock-tv');
+  await app.sheet.getByRole('button', { name: 'Save schedule' }).press('Enter');
+  await expect
+    .poll(async () => (await app.api<{ rule: { at?: string } }[]>('GET', 'series'))[0]?.rule.at)
+    .toBe(`${String(hour === 0 ? 23 : hour).padStart(2, '0')}:00`);
+});
+
 test('a time is recorded every day, and a single recording is given days', async ({ app }) => {
   const { page } = app;
   await app.nav('Library').click();
@@ -288,4 +314,37 @@ test('a screen leaves its log, the connections are said, and the search lists al
   await shelf.getByRole('button', { name: new RegExp(`^All [\\d,]+ ${what}$`) }).click();
   await expect.poll(async () => shelf.locator('.row').count()).toBeGreaterThan(13);
   await shot(page, 'search-all');
+});
+
+test('Undo on a channel list puts back the channels its press took off, and nothing else', async ({ app }) => {
+  const { page } = app;
+  const { channels } = await app.api<Window>('GET', 'guide?scope=mine&limit=4');
+  const [one, two, three] = channels as [Window['channels'][0], Window['channels'][0], Window['channels'][0]];
+  const list = await app.api<{ id: string }>('POST', 'lists', { name: 'Nightly', keys: [one.key, two.key] });
+  const now = async () =>
+    (await app.api<{ id: string; name: string; keys: string[] }[]>('GET', 'lists')).find((l) => l.id === list.id)!;
+  await page.goto(`${app.url}/library/favorites?list=${encodeURIComponent(list.id)}`);
+  const takeOff = async (name: string) => {
+    await page.getByRole('main').getByRole('link').filter({ hasText: name }).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /^Remove from / }).click();
+  };
+  const undo = page.getByRole('button', { name: 'Undo' });
+
+  // Two presses: each has its own Undo, and both are good.
+  await takeOff(one.name);
+  await expect(undo).toHaveCount(1);
+  await takeOff(two.name);
+  await expect(undo).toHaveCount(2);
+  await undo.first().click();
+  await expect.poll(async () => (await now()).keys).toEqual([one.key]);
+  await undo.click();
+  await expect.poll(async () => (await now()).keys).toEqual([one.key, two.key]);
+
+  // Another device renames the list and adds a channel before the press is taken back.
+  await takeOff(one.name);
+  await expect(undo).toHaveCount(1);
+  await app.api('PUT', `lists/${list.id}`, { name: 'Weekend', keys: [two.key, three.key] });
+  await undo.click();
+  await expect.poll(async () => (await now()).keys).toEqual([one.key, two.key, three.key]);
+  expect((await now()).name).toBe('Weekend');
 });

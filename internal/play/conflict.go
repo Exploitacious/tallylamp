@@ -528,7 +528,7 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 		l.Watching = capital(list(once(here, apps...)))
 	}
 	if who.Adult {
-		l.Stops = sayStops(model.Viewer{Profile: who.Profile}, use)
+		l.Stops = sayEnds(model.Viewer{Profile: who.Profile}, use, h.what)
 	}
 	where := anotherApp
 	if len(use.Viewers) > 0 {

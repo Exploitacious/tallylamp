@@ -1,7 +1,10 @@
 package api
 
 import (
+	"context"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
@@ -93,4 +96,65 @@ func TestAPressCanBeTakenBackByItsName(t *testing.T) {
 	other, _ := w.screen(w.mila.ID)
 	press = decode[Undoable](t, w.do("PUT", "/api/seen/"+show+"/1/6?undo=1", tok, nil)).Undo
 	want(t, w.do("POST", "/api/undo/"+press, other, nil), 410, "gone")
+}
+
+// Putting something there can be taken back too, and only what that press did: what was there already answers with no
+// name, so that no Undo takes away what an earlier press, or another device, put there.
+func TestAPressThatPutsSomethingThereSaysWhetherItDid(t *testing.T) {
+	w := newWorld(t, false)
+	tok, _ := w.screen(w.sam.ID)
+	phone, _ := w.screen(w.sam.ID)
+	put := func(tok, path, body string) string {
+		t.Helper()
+		return decode[Undoable](t, w.do("PUT", path+"?undo=1", tok, body)).Undo
+	}
+	soon := time.Now().Add(time.Hour).Unix()
+	count := func(n int, err error) int {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	items := func(read func(context.Context, string) ([]store.Item, error)) func() int {
+		return func() int { list, err := read(ctx, w.sam.ID); return count(len(list), err) }
+	}
+	for path, set := range map[string]struct {
+		body string
+		rows func() int
+	}{
+		"/api/favorites/c:us:toons": {"", items(w.st.Favorites)},
+		"/api/watchlist/m:one":      {"", items(w.st.Watchlist)},
+		"/api/hidden/c:us:toons":    {"", items(w.st.Hidden)},
+		"/api/taste/m:one":          {`{"verdict":"more"}`, func() int { list, err := w.st.Verdicts(ctx, w.sam.ID); return count(len(list), err) }},
+		"/api/reminders/c:us:toons@" + strconv.FormatInt(soon, 10): {
+			`{"channel":"c:us:toons","start":` + strconv.FormatInt(soon, 10) + `,"title":"Mirror","before":5}`,
+			func() int { list, err := w.st.Reminders(ctx, w.sam.ID); return count(len(list), err) }},
+	} {
+		rows := set.rows
+		first := put(tok, path, set.body)
+		if first == "" || rows() != 1 {
+			t.Errorf("%s: added with the name %q, %d rows", path, first, rows())
+			continue
+		}
+		// The phone, which did not know, adds it again: there is nothing of that press to take back.
+		if again := put(phone, path, set.body); again != "" {
+			t.Errorf("%s: a press that added nothing can be taken back as %q", path, again)
+		}
+		want(t, w.do("POST", "/api/undo/"+first, tok, nil), 204, "")
+		if rows() != 0 {
+			t.Errorf("%s: not taken back", path)
+		}
+	}
+	// Another verdict is something this press did, and its Undo gives the first one back.
+	put(tok, "/api/taste/m:one", `{"verdict":"more"}`)
+	other := put(tok, "/api/taste/m:one", `{"verdict":"less"}`)
+	if other == "" {
+		t.Fatal("another verdict cannot be taken back")
+	}
+	want(t, w.do("POST", "/api/undo/"+other, tok, nil), 204, "")
+	got, err := w.st.Verdicts(ctx, w.sam.ID)
+	if err != nil || len(got) != 1 || got[0].Less {
+		t.Errorf("after undo: %+v %v", got, err)
+	}
 }

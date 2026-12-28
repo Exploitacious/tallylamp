@@ -1,6 +1,6 @@
 import { data, invalidate, notices, session, type Recording, type RecordRequest } from '../lib/api';
 import { later } from '../lib/api/later';
-import { toldRecording } from '../lib/record';
+import { gameKey, toldRecording } from '../lib/record';
 import { clockTime, span as length } from '../lib/format/time';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
@@ -26,7 +26,7 @@ function send(r: RecordRequest): void {
       // It can be stopped from this moment on, not from when the list has been read again.
       data.recordings().patch((all) => [rec, ...all.filter((x) => x.id !== rec.id)]);
       invalidate('recordings', 'library');
-      toldRecording(rec);
+      toldRecording(rec, undefined, r.event ? gameKey(r.event) : undefined);
     },
     (err: unknown) => notices.fail(err),
   );
@@ -71,7 +71,7 @@ export function recordMenu(now: Recording | undefined): MenuItems {
   return [
     now
       ? !session.kid && {
-          label: `Stop recording ${now.card.title}`,
+          label: `${now.since ? 'Stop' : 'Cancel'} recording ${now.card.title}`,
           icon: 'stop',
           note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
           run: () => stopRecording(now),

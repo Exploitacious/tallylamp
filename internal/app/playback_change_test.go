@@ -391,3 +391,32 @@ func TestABareQuestionLooksAfresh(t *testing.T) {
 		t.Errorf("the TV is off, and it says %q", s)
 	}
 }
+
+// A recording that somebody stops from Activity leaves our stream held by nobody for a moment before it is let go. That
+// is the end of the recording's entry and no stretch of its own.
+func TestAStoppedRecordingIsOneEntryInTheLog(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	r := sam.record("Porch Hour", h.cat.plain(t, 1, nil)[0].Key, 0)
+	h.until(20*time.Second, "something to be recorded", func() bool {
+		one, err := h.p.keep.Recording(context.Background(), r.ID)
+		return err == nil && one.Since != 0
+	})
+	time.Sleep(1100 * time.Millisecond) // long enough to be an entry with a length
+	var line api.Line
+	sam.do(http.MethodGet, "/api/line", nil, &line, http.StatusOK)
+	if line.Stops != "Stops recording Porch Hour; what is recorded so far is kept" {
+		t.Errorf("stopping it %q", line.Stops)
+	}
+	sam.do(http.MethodPost, "/api/line/stop", api.LineStop{Holder: line.Holder}, nil, http.StatusNoContent)
+	var log api.LineLog
+	h.until(20*time.Second, "the entry to be ended", func() bool {
+		log = api.LineLog{}
+		sam.do(http.MethodGet, "/api/line/log", nil, &log, http.StatusOK)
+		return h.p.Calm() && len(log.Entries) > 0 && !slices.ContainsFunc(log.Entries, func(e api.LineEntry) bool { return e.Until == 0 })
+	})
+	if len(log.Entries) != 1 || log.Entries[0].Who != "Recording" || log.Entries[0].Why != "Sam turned it off" {
+		t.Errorf("the log has %+v", log.Entries)
+	}
+}

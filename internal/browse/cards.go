@@ -41,7 +41,7 @@ func (v *view) card(ctx context.Context, key string) (api.Card, bool) {
 			return v.channel(i), true
 		}
 		if c, ok := v.s.Channel(key); ok { // a divider
-			return api.Card{Key: c.Key, Kind: "channel", Title: c.Name, Hue: c.Hue, Play: &api.Target{Key: c.Key}}, true
+			return api.Card{Key: c.Key, Kind: "channel", Title: c.Name, Hue: c.Hue, Fav: v.p.fav[c.Key], Play: &api.Target{Key: c.Key}}, true
 		}
 	case strings.HasPrefix(key, "e:"):
 		if i, ok := v.s.EventAt(key); ok {
@@ -249,13 +249,7 @@ func (v *view) title(i int) api.Card { return v.titleCard(&v.s.Titles.All[i]) }
 
 func (v *view) titleCard(t *model.Title) api.Card {
 	card := api.Card{Key: t.Key, Kind: string(t.Kind), Title: t.Name, Year: t.Year, Rating: rating(t), Poster: t.PosterID, Wide: t.BackdropID,
-		Tone: v.tone(t.PosterID, t.BackdropID), Hue: titleHue(t.Genres), Badges: v.badges(t), Listed: v.p.listed[t.Key], Seen: v.p.marks[t.Key].Seen}
-	if less, said := v.p.verdicts[t.Key]; said {
-		card.Taste = "more"
-		if less {
-			card.Taste = "less"
-		}
-	}
+		Tone: v.tone(t.PosterID, t.BackdropID), Hue: titleHue(t.Genres), Badges: v.badges(t), Listed: v.p.listed[t.Key], Seen: v.p.marks[t.Key].Seen, Taste: v.said(t.Key)}
 	if s := v.speech(t, nil); s.Foreign() {
 		card.Speech = catalog.LanguageName(s.Lang)
 	}
@@ -307,12 +301,12 @@ func (v *view) badges(t *model.Title) []string {
 func (v *view) episode(show model.Title, e *model.Episode) api.Card {
 	return api.Card{Key: e.Key, Kind: "episode", Title: show.Name, Sub: e.Name, Wide: first(e.StillID, show.BackdropID), Poster: show.PosterID,
 		Tone: v.tone(e.StillID, show.BackdropID, show.PosterID), Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(e.Key, e.Added),
-		InHouse: v.inHouse(e.Key), Play: &api.Target{Key: e.Key}}
+		Taste: v.said(show.Key), InHouse: v.inHouse(e.Key), Play: &api.Target{Key: e.Key}}
 }
 
 func (v *view) bareEpisode(show model.Title, key string) api.Card {
 	return api.Card{Key: key, Kind: "episode", Title: show.Name, Wide: show.BackdropID, Poster: show.PosterID, Tone: v.tone(show.BackdropID, show.PosterID),
-		Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(key, time.Time{}), InHouse: v.inHouse(key), Play: &api.Target{Key: key}}
+		Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(key, time.Time{}), Taste: v.said(show.Key), InHouse: v.inHouse(key), Play: &api.Target{Key: key}}
 }
 
 func first(of ...string) string {
@@ -355,12 +349,21 @@ func (v *view) recording(r api.Recording) api.Card {
 
 // places fills in how far this person is in each card, with one read.
 func (v *view) places(ctx context.Context, cards ...[]api.Card) error {
-	var keys []string
+	var all []*api.Card
 	for _, list := range cards {
 		for i := range list {
-			if hasPlace(&list[i]) {
-				keys = append(keys, list[i].Key)
-			}
+			all = append(all, &list[i])
+		}
+	}
+	return v.placed(ctx, all)
+}
+
+// placed is places for cards that lie apart. One that has a place already keeps it.
+func (v *view) placed(ctx context.Context, cards []*api.Card) error {
+	var keys []string
+	for _, c := range cards {
+		if hasPlace(c) && c.Progress == nil {
+			keys = append(keys, c.Key)
 		}
 	}
 	if len(keys) == 0 {
@@ -370,11 +373,9 @@ func (v *view) places(ctx context.Context, cards ...[]api.Card) error {
 	if err != nil {
 		return fmt.Errorf("browse: reading places: %w", err)
 	}
-	for _, list := range cards {
-		for i := range list {
-			if p, ok := at[list[i].Key]; ok && hasPlace(&list[i]) {
-				list[i].Progress = place(p)
-			}
+	for _, c := range cards {
+		if p, ok := at[c.Key]; ok && hasPlace(c) && c.Progress == nil {
+			c.Progress = place(p)
 		}
 	}
 	return nil

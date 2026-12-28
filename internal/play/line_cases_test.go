@@ -524,7 +524,7 @@ func TestFilmWhileYouWatchLive(t *testing.T) {
 	inHome(t, func(h *home) {
 		s := h.play(sam, espn)
 		h.watch(sam, s, 0, 10*time.Second)
-		if f := h.play(sam, dune); f.Mode != "file" {
+		if f := h.play(sam, dune, replace(s)); f.Mode != "file" { // a screen names what it opens something in place of
 			t.Errorf("%+v", f)
 		}
 		if st := stopped(t, h, "desk"); st != nil {
@@ -564,6 +564,8 @@ func TestRecordingIsRunning(t *testing.T) {
 		}
 		if l := h.p.LineFor(sam); l.Say != "Recording Jeopardy" {
 			t.Errorf("the lamp says %q", l.Say)
+		} else if l.Stops != "Stops recording Jeopardy; what is recorded so far is kept" {
+			t.Errorf("stopping it %q", l.Stops)
 		}
 		// Watching it, then leaving, does not stop it.
 		s := h.play(sam, abc)

@@ -8,6 +8,8 @@
     "**/*.css?*",
     "src/main.ts",
     "src/sw.ts",
+    "src/lib/api/tabs.ts",
+    "src/lib/focus/hand-on.ts",
     "mock/**"
   ],
   "engines": {

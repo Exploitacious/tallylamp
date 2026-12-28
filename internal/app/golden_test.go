@@ -536,6 +536,11 @@ func TestGoldenPlaying(t *testing.T) {
 	}
 	now := func() float64 { return float64(time.Now().Unix()) }
 
+	// As the app asks for something in place of what it has on: it names it.
+	instead := func(of pressed) func(*api.PlayRequest) {
+		return func(r *api.PlayRequest) { r.Replace = of.Session.ID }
+	}
+
 	ch := h.cat.plain(t, 3, nil)
 	for _, c := range ch { // what sentences may name, for as long as this takes
 		for _, p := range h.cat.Programs(c.Key, time.Now().Add(-time.Minute), time.Now().Add(20*time.Minute)) {
@@ -555,7 +560,7 @@ func TestGoldenPlaying(t *testing.T) {
 	h.until(10*time.Second, "what the channel sends", func() bool {
 		return tv.beat(first.Session.ID, api.Beat{Pos: now(), State: "playing", Played: 1}).Live.Comes != nil
 	})
-	again := tv.play(ch[0].Key, box)
+	again := tv.play(ch[0].Key, box, instead(first))
 	tv.toFirst(again)
 	g.keep("play-live", []byte(again.body))
 	beat(tv, "beat-live", again.Session.ID, now())
@@ -588,7 +593,7 @@ func TestGoldenPlaying(t *testing.T) {
 		return c != nil && len(c.Audio) > 1 && c.Rate > 0
 	})
 	beat(tv, "beat-live-tracks", whole.Session.ID, now())
-	whole = tv.play(tv.find(catalog.StudioFields), saysAll)
+	whole = tv.play(tv.find(catalog.StudioFields), saysAll, instead(whole))
 	tv.toFirst(whole)
 	g.keep("play-live-tracks", []byte(whole.body))
 	tv.stop(whole.Session.ID)
@@ -644,7 +649,7 @@ func TestGoldenPlaying(t *testing.T) {
 		st := h.p.FilmStatus(f.Session.Source)
 		return st.Complete && !st.Fetching
 	})
-	f = tv.play(film, box)
+	f = tv.play(film, box, instead(f))
 	tv.toFirst(f)
 	g.keep("play-film", []byte(f.body))
 	beat(tv, "beat-film", f.Session.ID, 10)

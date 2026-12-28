@@ -975,9 +975,10 @@ type SeenRequest struct {
 	Seen bool     `json:"seen"`
 }
 
-// Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, and
-// DELETE on a favorite, a watchlist entry, a verdict or a followed team. POST /api/undo/{undo} gives back what was there.
-// Without ?undo=1 they answer 204.
+// Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, PUT
+// and DELETE on a favorite, a watchlist entry or a verdict, PUT on something hidden or a reminder, and DELETE on a
+// followed team. POST /api/undo/{undo} gives back what was there. A PUT that changed nothing, because it was there
+// already, answers with an empty Undo: there is nothing to offer. Without ?undo=1 they answer 204.
 type Undoable struct {
 	Undo string `json:"undo"`
 }

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { events, invalidate, session, type Command } from '../lib/api';
+  import '../lib/api/tabs'; // a tab that only shows things hears of the others' writes too
   import { play, playerLoaded } from '../lib/actions';
   import { keys } from '../lib/focus';
+  import '../lib/focus/hand-on';
   import { look } from '../lib/look.svelte';
   import * as playing from '../lib/player';
   import { takeLeft } from '../lib/player/memory';

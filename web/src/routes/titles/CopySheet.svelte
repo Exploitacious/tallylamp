@@ -76,13 +76,16 @@
   const correct = (run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) =>
     pending.track(regrouped(run, say, back));
   async function regrouped(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
-    const old = () => invalidate('title', 'browse', 'shelves', 'search', 'home');
+    const old = () => void invalidate('title', 'browse', 'shelves', 'search', 'home');
+    const about = [`regroup/${key}`];
+    notices.withdraw(about);
     busy = true;
     try {
       await run();
       old();
       notices.say(say, {
         kind: 'good',
+        about,
         action: { label: 'Undo', run: () => void back().then(old, (e: unknown) => notices.fail(e)) },
       });
       return true;

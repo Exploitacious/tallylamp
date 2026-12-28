@@ -1,17 +1,15 @@
 /**
- * What a switch or a choice shows when one of its writes is refused. Its writes are answered in the order they were pressed, so
- * only the last one's refusal moves it, back to what the server last took.
+ * A switch or a choice shows what was pressed while its writes are on their way. With the answer to the last of them,
+ * `answered`, what it is bound to counts again: the server's, refused or taken, and whatever another device did since.
  */
-export function pressed<V>() {
-  let turn = 0;
+export function pressed() {
   let open = 0;
-  let had: V;
-  return async (was: V, to: V, save: (v: V) => Promise<boolean>, back: (had: V) => unknown): Promise<void> => {
-    if (!open++) had = was;
-    const mine = ++turn;
-    const taken = await save(to);
-    open--;
-    if (taken) had = to;
-    else if (mine === turn) back(had);
+  return async (save: () => Promise<boolean>, answered: () => unknown): Promise<void> => {
+    open++;
+    try {
+      await save();
+    } finally {
+      if (!--open) answered();
+    }
   };
 }

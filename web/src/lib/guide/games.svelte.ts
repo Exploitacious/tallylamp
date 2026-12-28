@@ -6,13 +6,14 @@ import { later, laterData } from '../api/later';
 import { queue } from '../api/turns';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
+import { begun, gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
-  #over = new SvelteMap<string, boolean>();
+  /** Asked for here, until the server has answered and what it says has been read again. */
+  #over = new SvelteMap<string, { on: boolean }>();
 
   follows = (e: EventCard): boolean => {
     const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
@@ -27,7 +28,7 @@ class Games {
   followed = (team: string | undefined): boolean =>
     !!team && marks.followed(team, !!data.library().data?.teams.some((t) => t.key === team));
 
-  records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
+  records = (e: EventCard): boolean => this.#over.get(e.key)?.on ?? (!!e.record || !!this.recordingOf(e));
   recordingOf(e: EventCard): Recording | undefined {
     const feeds = new Set(e.feeds.map((f) => f.channel));
     const open = data
@@ -38,9 +39,14 @@ class Games {
       open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
     );
   }
+  /** Something of it is kept: from the list of recordings, else as the games came with it. */
+  begun = (e: EventCard): boolean => {
+    const r = this.recordingOf(e);
+    return r ? begun(r) : e.recordState === 'recording';
+  };
   /** What its mark shows and says: from the list of recordings, else as the games came with it. */
   recordState(e: EventCard): RecordState | undefined {
-    const asked = this.#over.get(e.key);
+    const asked = this.#over.get(e.key)?.on;
     if (asked === false) return undefined;
     const r = this.recordingOf(e);
     if (r) return stateOfRecording(r);
@@ -48,7 +54,10 @@ class Games {
     return (e.recordState as RecordState | undefined) ?? (asked ? 'scheduled' : undefined);
   }
   async record(e: EventCard, on: boolean): Promise<void> {
-    this.#over.set(e.key, on);
+    const mine = { on };
+    this.#over.set(e.key, mine);
+    // Not over a later press.
+    const giveWay = () => void (this.#over.get(e.key) === mine && this.#over.delete(e.key));
     // What is known of the recordings is changed before its turn ends: the press that waits behind it looks there.
     const turn = queue(gameKey(e.key), async () => {
       if (!on) {
@@ -74,14 +83,12 @@ class Games {
     });
     try {
       const r = await turn.done;
-      invalidate('recordings', 'library', 'events');
-      if (r && turn.latest()) {
-        // The list has it now: what is done with it elsewhere is to show here too.
-        if (data.recordings().peek()) this.#over.delete(e.key);
-        toldRecording(r, () => void this.record(e, false));
-      }
+      invalidate('library');
+      // Once read again the server says it, also what another device books or cancels from now on.
+      void invalidate('recordings', 'events').then(giveWay);
+      if (r && turn.latest()) toldRecording(r, () => void this.record(e, false), gameKey(e.key));
     } catch (err) {
-      if (turn.latest()) this.#over.delete(e.key);
+      giveWay();
       notices.fail(err);
     }
   }
@@ -128,7 +135,7 @@ export function gameMenu(e: EventCard, among: readonly EventCard[], about: () =>
       },
     session.features?.recording !== false &&
       !(records && session.kid) && {
-        label: records ? (live ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
+        label: records ? (games.begun(e) ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
         icon: 'record',
         run: () => void games.record(e, !records),
       },

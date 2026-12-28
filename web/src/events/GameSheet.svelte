@@ -88,7 +88,7 @@
             disabled={records && session.kid}
             onclick={() => void games.record(e, !records)}
           >
-            {records ? (live ? 'Stop and delete' : 'Cancel recording') : 'Record'}
+            {records ? (games.begun(e) ? 'Stop and delete' : 'Cancel recording') : 'Record'}
           </Button>
         {/if}
         {#if !live && !game?.parts}

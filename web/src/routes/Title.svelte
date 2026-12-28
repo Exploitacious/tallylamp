@@ -182,7 +182,7 @@
           name={show ? `Save ${code} to server` : 'Save to server'}
           {here}
           source={show ? undefined : copy?.source}
-          status={show ? undefined : t.fetch}
+          status={show ? undefined : (t.fetch ?? null)}
         />
       {/if}
     </div>

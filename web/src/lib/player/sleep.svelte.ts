@@ -2,6 +2,8 @@
  * The sleep timer. It says so a minute before, turns the sound down over the last twenty seconds, and stops the way a person
  * would: the place is saved and the line is free.
  */
+import { notices } from '../api';
+
 export type SleepChoice = 'off' | 'end' | number;
 
 const WARN = 60;
@@ -29,6 +31,7 @@ export class Sleep {
   }
 
   set(choice: SleepChoice, now = Date.now()): void {
+    notices.withdraw(['sleep']); // what was said of the timer before is no longer so
     this.choice = choice;
     this.#warned = false;
     this.#until = typeof choice === 'number' ? now + choice * 60_000 : 0;

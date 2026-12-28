@@ -6,6 +6,7 @@
   import { clockTime, dayName, left, span, through } from '../lib/format/time';
   import { midnight } from '../lib/guide/axis';
   import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
+  import { begun } from '../lib/record';
   import { look } from '../lib/look.svelte';
   import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
@@ -138,7 +139,11 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records ? (phase === 'on' ? 'Stop and delete recording' : 'Cancel recording') : 'Record'}
+          label={records
+            ? begun(programs().recordingOf(on.key, p.s, p.e))
+              ? 'Stop and delete recording'
+              : 'Cancel recording'
+            : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}

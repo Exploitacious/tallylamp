@@ -136,7 +136,11 @@ func (s *Server) recent(ctx context.Context, who Who) ([]Card, error) {
 			out = append(out, item.Card)
 		}
 	}
-	return out, nil
+	cards := make([]*Card, len(out))
+	for i := range out {
+		cards[i] = &out[i]
+	}
+	return out, s.markCards(ctx, who, cards)
 }
 
 func (s *Server) writeBoot(w http.ResponseWriter, r *http.Request, who Who, withHome bool) error {

@@ -61,6 +61,23 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 		}
 		out = append(out, v)
 	}
+	// The card of what a screen plays was made for whoever is on that screen. Its place stays theirs; the marks
+	// are those of whoever asks.
+	var cards []*Card
+	var places []*Progress
+	for i := range out {
+		if out[i].Playing != nil {
+			c := *out[i].Playing
+			out[i].Playing = &c
+			cards, places = append(cards, &c), append(places, c.Progress)
+		}
+	}
+	if err := s.markCards(ctx, who, cards); err != nil {
+		return nil, err
+	}
+	for i, c := range cards {
+		c.Progress = places[i]
+	}
 	return out, nil
 }
 
@@ -95,6 +112,7 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	}
 	if d.Profile == "" {
 		s.hub.SetProfile(d.ID, "", false)
+		s.hub.ToScreen(d.ID, "changed", Changed{What: "locks"}) // nobody is on it now: it has to ask who is
 	}
 	s.hub.Broadcast("changed", Changed{What: "screens"})
 	return s.writeScreens(w, r, who)

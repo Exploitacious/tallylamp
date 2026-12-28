@@ -24,7 +24,7 @@
     alone?: boolean;
     disabled?: boolean;
     onchange?: (value: V) => void;
-    /** For a choice that writes to the server and can be refused: false, and the old one comes back, as with a switch. */
+    /** For a choice that writes to the server and can be refused. As with a switch, it answers once `value` is read again. */
     save?: (value: V) => Promise<boolean>;
   }
   let {
@@ -40,14 +40,20 @@
   }: Props = $props();
   let button = $state<HTMLElement>();
   const uid = $props.id();
-  const now = $derived(options.find((o) => o.value === value));
-
-  const send = pressed<V>();
+  const send = pressed();
+  let mine = $state<V>();
+  const shown = $derived(mine ?? value);
+  const now = $derived(options.find((o) => o.value === shown));
   async function choose(to: V) {
-    const was = value;
-    value = to; // shown at once
+    // Shown at once either way.
+    if (save) mine = to;
+    else value = to;
     onchange?.(to);
-    if (save) await send(was, to, save, (had) => value === to && (value = had));
+    if (save)
+      await send(
+        () => save(to),
+        () => (mine = undefined),
+      );
   }
 
   function open() {
@@ -56,7 +62,7 @@
       options.map((o) => ({
         label: o.label,
         note: o.note,
-        checked: o.value === value,
+        checked: o.value === shown,
         run: () => void choose(o.value),
       })),
       { at: button, title: label, match: true },

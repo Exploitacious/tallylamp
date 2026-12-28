@@ -150,11 +150,24 @@ func (s *Server) save(what string, put saver, kinds ...string) Handler {
 		if err != nil {
 			return err
 		}
-		if err := put(r.Context(), who.Profile.ID, key, snap); err != nil {
+		return s.put(w, r, who, what, key, func(ctx context.Context) error { return put(ctx, who.Profile.ID, key, snap) })
+	}
+}
+
+// put runs a press that puts key into one of a person's sets. Asked with ?undo=1 it answers with the id that takes it
+// back, which is empty when the press changed nothing.
+func (s *Server) put(w http.ResponseWriter, r *http.Request, who Who, what, key string, do func(context.Context) error) error {
+	if !undoWanted(r) {
+		if err := do(r.Context()); err != nil {
 			return err
 		}
 		return s.done(w, who, what, key)
 	}
+	id, err := s.st.PutUndoable(r.Context(), who.Profile.ID, what, key, do)
+	if err != nil {
+		return err
+	}
+	return s.doneUndoable(w, r, who, what, key, id)
 }
 
 func (s *Server) unsave(what string, remove unsaver) Handler {
@@ -260,10 +273,9 @@ func (s *Server) judge(w http.ResponseWriter, r *http.Request, who Who) error {
 	if err != nil {
 		return err
 	}
-	if err := s.st.Judge(r.Context(), who.Profile.ID, key, in.Verdict == "less", snap); err != nil {
-		return err
-	}
-	return s.done(w, who, "taste", key)
+	return s.put(w, r, who, "taste", key, func(ctx context.Context) error {
+		return s.st.Judge(ctx, who.Profile.ID, key, in.Verdict == "less", snap)
+	})
 }
 
 func (s *Server) forgetVerdicts(w http.ResponseWriter, r *http.Request, who Who) error {
@@ -432,12 +444,10 @@ func (s *Server) putReminder(w http.ResponseWriter, r *http.Request, who Who) er
 	if err != nil {
 		return err
 	}
-	err = s.st.SetReminder(r.Context(), store.Reminder{Profile: who.Profile.ID, Key: key, Channel: in.Channel,
-		Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap})
-	if err != nil {
-		return err
-	}
-	return s.done(w, who, "reminders", key)
+	return s.put(w, r, who, "reminders", key, func(ctx context.Context) error {
+		return s.st.SetReminder(ctx, store.Reminder{Profile: who.Profile.ID, Key: key, Channel: in.Channel,
+			Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap})
+	})
 }
 
 // ---- lists ----
@@ -543,6 +553,13 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, who Who) error 
 	}
 	out, err := s.historyFrom(r.Context(), who, before, only)
 	if err != nil {
+		return err
+	}
+	cards := make([]*Card, len(out.Items))
+	for i := range out.Items {
+		cards[i] = &out.Items[i].Card
+	}
+	if err := s.markCards(r.Context(), who, cards); err != nil {
 		return err
 	}
 	return WriteJSON(w, r, http.StatusOK, out)
