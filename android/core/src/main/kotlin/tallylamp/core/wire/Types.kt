@@ -235,9 +235,10 @@ data class Prefs(
 /** ProfileRequest is the body of POST and PUT /api/profiles. */
 @Serializable
 data class ProfileRequest(
-    val name: String,
+    /** empty keeps it, as with kind; a new profile needs both */
+    val name: String = "",
     /** "adult", "kid" */
-    val kind: String,
+    val kind: String = "",
     /** a model.Hue name; empty keeps or picks one */
     val color: String = "",
     /** 4 to 8 digits; absent keeps it, "" removes it */
@@ -2846,7 +2847,8 @@ data class TraktHouse(
 /** TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out. */
 @Serializable
 data class TraktHouseEdit(
-    val clientId: String,
+    /** left out with a secret: the app there is */
+    val clientId: String = "",
     /** left out: kept */
     val clientSecret: String? = null,
 )

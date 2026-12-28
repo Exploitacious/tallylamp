@@ -22,7 +22,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/pair/{secret}` | | PairState; sets the cookie when approved |
 | POST `/api/pair/approve` A | PairApprove; `first` when the new screen is to come first always | 204 |
 | POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right. A PIN that is sent is checked, also where none is needed and for who is there already: that is how an app asks for one by itself |
-| POST, PUT, DELETE `/api/profiles[/{id}]` S | Profile plus optional pin | Profile |
+| POST, PUT, DELETE `/api/profiles[/{id}]` S | ProfileRequest; a PUT takes any part of it, what is left out stays | Profile |
 | POST `/api/unlock` | Unlock | Locks; 403 `wrong_pin`, 429 `pin_locked`, counted like the tries at a profile; 409 `no_pin` when no grown-up has one |
 | DELETE `/api/unlock` | | Locks; what a PIN had opened here is closed again |
 | GET, PUT `/api/prefs` P | Prefs: on PUT any part of it, laid over what is kept; `press` if you like, a number that only grows on a device | Prefs; a field that a later `press` of the same screen set within the last minute is left as that one set it, whichever of the two arrived first |
@@ -61,7 +61,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | PUT, DELETE `/api/subtitles/{id}` A | SubtitleEdit | Subtitle; 204 |
 | GET `/api/services` S | | Services: OpenSubtitles and Trakt, without any secret |
 | PUT, DELETE `/api/services/opensubtitles` S | SubtitleServiceEdit | Services; a new key or login is tried at once and `problem` says what the service said |
-| PUT, DELETE `/api/services/trakt` S | TraktHouseEdit | Services; another client ID, or DELETE, signs everybody out |
+| PUT, DELETE `/api/services/trakt` S | TraktHouseEdit; a secret without a client ID is for the app there is | Services; another client ID, or DELETE, signs everybody out |
 | GET `/api/trakt` A | | Trakt: the account of whoever is on the screen |
 | PUT `/api/trakt` A; DELETE `/api/trakt` A | TraktEdit | Trakt; TraktGone: the token is taken back, both sides stay as they are |
 | POST `/api/trakt/connect` A; DELETE `/api/trakt/connect` A | | Trakt with `code` to type at `code.url`; DELETE stops waiting |

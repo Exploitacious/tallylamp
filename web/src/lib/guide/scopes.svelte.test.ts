@@ -9,10 +9,10 @@ afterEach(() => vi.restoreAllMocks());
 describe('a channel list', () => {
   it('keeps showing the second channel when the save of the first is refused', async () => {
     let refuse!: () => void;
-    vi.spyOn(later, 'saveList').mockImplementationOnce(
+    vi.spyOn(later, 'editList').mockImplementationOnce(
       () => new Promise((_, no) => (refuse = () => no(new ApiError(409, 'no', 'Not saved.')))),
     );
-    vi.spyOn(later, 'saveList').mockImplementationOnce(() => new Promise(() => undefined));
+    vi.spyOn(later, 'editList').mockImplementationOnce(() => new Promise(() => undefined));
     const list = { id: 'list:1', name: 'Night', keys: [] as string[] } as Scope;
     data.lists().put([list]);
     const shown = () => data.lists().peek()![0]!;

@@ -505,7 +505,7 @@ func (s *Server) opens(ctx context.Context, id string, in ProfileRequest) (bool,
 	if errors.Is(err, store.ErrNotFound) {
 		return false, nil // SaveProfile has the words for it
 	}
-	return err == nil && (in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
+	return err == nil && (in.Kind != "" && in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
 }
 
 func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) error {

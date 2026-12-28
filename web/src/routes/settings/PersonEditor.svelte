@@ -91,16 +91,20 @@
     }
   }
   async function save() {
-    const e: ProfileRequest = {
+    const form: ProfileRequest = {
       name: name.trim(),
       kind,
       color,
       ...(pin !== undefined ? { pin } : {}),
       ...(kind === 'kid' ? { sees } : {}),
     };
+    // Of somebody who is there, only what was changed here: the rest may have been changed elsewhere since this opened.
+    const e: ProfileRequest = person
+      ? Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== person[k as keyof Profile]))
+      : form;
     if (await run(() => (person ? later.saveProfile(person.id, e) : later.addProfile(e)))) {
       invalidate('home', 'guide', 'browse', 'shelves', 'search');
-      notices.say(person ? `Saved ${e.name}'s profile.` : `Added ${e.name}'s profile.`, { kind: 'good' });
+      notices.say(person ? `Saved ${form.name}'s profile.` : `Added ${form.name}'s profile.`, { kind: 'good' });
       open = false;
     }
   }
@@ -112,8 +116,7 @@
     }
     const who = setting;
     if (!who) return undefined;
-    if (!(await run(() => later.saveProfile(who.id, { name: who.name, kind: who.kind, color: who.color, pin: p }))))
-      return wrong;
+    if (!(await run(() => later.saveProfile(who.id, { pin: p })))) return wrong;
     setting = undefined;
     return undefined;
   }

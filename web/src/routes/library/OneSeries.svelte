@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { playCard } from '../../lib/actions';
-  import { invalidate, notices, session, type Recording } from '../../lib/api';
+  import { invalidate, notices, session, type Recording, type Series } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { focusFirst } from '../../lib/focus';
   import { clockTime, dayName, left } from '../../lib/format/time';
@@ -57,6 +57,12 @@
     return () => clearTimeout(t);
   });
 
+  /** A locked one is unlocked and read before the form is drawn: it would show, and could save, "Locked". */
+  function edit(s: Series) {
+    if (s.card.lock !== 'shut') return openSeries({ series: s });
+    ask.now(s.id).then((series) => openSeries({ series }), notices.fail);
+  }
+
   let asking = $state<number>();
   async function anyway(start: number) {
     if (!s) return;
@@ -105,7 +111,7 @@
       </p>{/if}
     <div class="do" data-nav="row" bind:this={buttons}>
       {#if next}<Button kind="primary" icon="play" onclick={() => playCard(next.card)}>{verb(next)}</Button>{/if}
-      {#if grown && s}<Button onclick={() => openSeries({ series: s })}>Edit rule</Button>{/if}
+      {#if grown && s}<Button onclick={() => edit(s)}>Edit rule</Button>{/if}
       {#if grown && (s || done.length)}<IconButton icon="more" label="More for {group.title}" onclick={more} />{/if}
     </div>
   </div>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { data, marks, notices, type Scope } from '../lib/api';
   import { many } from '../lib/format/words';
-  import { createList, editList, saveList } from '../lib/api/acts';
+  import { createList, editList } from '../lib/api/acts';
   import { lists } from '../lib/lists.svelte';
   import { Button, Field, Icon, Pending, Sheet } from '../lib/ui';
 
@@ -16,14 +16,21 @@
 
   const has = (l: Scope) => (adding?.keys ?? []).filter((k) => l.keys?.includes(k)).length;
   const mark = (l: Scope) => (has(l) === 0 ? 'false' : has(l) === adding?.keys.length ? 'true' : 'mixed');
+  /** Put on or taken off the list as it is by then: the sheet may show one from before somebody else's change. */
   function toggle(l: Scope) {
     if (!adding) return;
-    const keys = l.keys ?? [];
-    const out = has(l) === adding.keys.length;
-    const next = out
-      ? keys.filter((k) => !adding.keys.includes(k))
-      : [...keys, ...adding.keys.filter((k) => !keys.includes(k))];
-    void pending.track(saveList(l, next));
+    const mine = adding.keys;
+    const out = has(l) === mine.length;
+    const edit = ({ keys = [] }: Scope) => ({
+      keys: out ? keys.filter((k) => !mine.includes(k)) : [...keys, ...mine.filter((k) => !keys.includes(k))],
+    });
+    void pending.track(
+      editList(
+        l,
+        edit,
+        mine.map((k) => `list/${l.id}/${k}`),
+      ),
+    );
   }
   const pending = new Pending();
   async function create(e: SubmitEvent) {

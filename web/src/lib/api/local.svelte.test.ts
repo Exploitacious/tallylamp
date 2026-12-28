@@ -308,8 +308,9 @@ describe('what was pressed here gives way to what another device did since', () 
     await listen();
     let server: T.Scope[] = [{ id: 'list:1', name: 'Kitchen', kind: 'personal', count: 0, keys: [] }];
     vi.spyOn(api, 'lists').mockImplementation(async () => structuredClone(server));
-    vi.spyOn(later, 'saveList').mockImplementation(async (_, name, keys) => {
-      server = [{ id: 'list:1', name, kind: 'personal', count: keys.length, keys }];
+    vi.spyOn(later, 'editList').mockImplementation(async (_, edit) => {
+      const keys = edit(server[0]!).keys!;
+      server = [{ ...server[0]!, count: keys.length, keys }];
       return server[0]!;
     });
     watch(() => data.lists().data);

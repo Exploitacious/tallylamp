@@ -183,8 +183,8 @@ type Prefs struct {
 
 // ProfileRequest is the body of POST and PUT /api/profiles.
 type ProfileRequest struct {
-	Name  string  `json:"name"`
-	Kind  string  `json:"kind"`            // "adult", "kid"
+	Name  string  `json:"name,omitempty"`  // empty keeps it, as with kind; a new profile needs both
+	Kind  string  `json:"kind,omitempty"`  // "adult", "kid"
 	Color string  `json:"color,omitempty"` // a model.Hue name; empty keeps or picks one
 	PIN   *string `json:"pin,omitempty"`   // 4 to 8 digits; absent keeps it, "" removes it
 	Sees  string  `json:"sees,omitempty"`  // as on Profile; empty keeps it, or "kids" on a new kid
@@ -2052,7 +2052,7 @@ type TraktHouse struct {
 
 // TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
 type TraktHouseEdit struct {
-	ClientID     string  `json:"clientId"`
+	ClientID     string  `json:"clientId,omitempty"`     // left out with a secret: the app there is
 	ClientSecret *string `json:"clientSecret,omitempty"` // left out: kept
 }
 

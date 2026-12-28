@@ -219,8 +219,8 @@ export interface Prefs {
  * ProfileRequest is the body of POST and PUT /api/profiles.
  */
 export interface ProfileRequest {
-  name: string;
-  kind: string; // "adult", "kid"
+  name?: string; // empty keeps it, as with kind; a new profile needs both
+  kind?: string; // "adult", "kid"
   color?: string; // a model.Hue name; empty keeps or picks one
   pin?: string; // 4 to 8 digits; absent keeps it, "" removes it
   sees?: string; // as on Profile; empty keeps it, or "kids" on a new kid
@@ -2343,7 +2343,7 @@ export interface TraktHouse {
  * TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
  */
 export interface TraktHouseEdit {
-  clientId: string;
+  clientId?: string; // left out with a secret: the app there is
   clientSecret?: string; // left out: kept
 }
 /**

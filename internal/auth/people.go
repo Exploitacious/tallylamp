@@ -64,15 +64,17 @@ func profileName(n string) (string, error) {
 }
 
 func (s *Service) apply(ctx context.Context, p *store.Profile, e ProfileEdit, others []store.Profile) error {
-	name, err := profileName(e.Name)
+	// A name or kind left out of a change stays; a new profile has neither, so it needs both.
+	name, err := profileName(cmp.Or(e.Name, p.Name))
 	if err != nil {
 		return err
 	}
 	p.Name = name
-	if e.Kind != store.Adult && e.Kind != store.Kid {
+	kind := cmp.Or(e.Kind, p.Kind)
+	if kind != store.Adult && kind != store.Kid {
 		return refuse(http.StatusBadRequest, "bad_kind", "Choose Adult or Child.")
 	}
-	p.Kind = e.Kind
+	p.Kind = kind
 	switch {
 	case p.Kind == store.Adult:
 		p.Sees = ""
