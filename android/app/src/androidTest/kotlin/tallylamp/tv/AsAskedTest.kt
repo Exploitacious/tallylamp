@@ -1258,6 +1258,8 @@ class AsAskedTest {
             sees("Recording now", 40_000)
             b_find("Running Test")
             pic("running-selected")
+            val ends = phone { recordings() }.first { it.id == r.id }.let { says.clock(it.stop + it.padStop * 60L) }
+            expect("the row and the words beside it give one end, $ends: ${Hands.words}", "Until $ends" in Hands.words && Regex("to ${Regex.escape(ends)}").containsMatchIn(Hands.words))
             held()
             b_find("Stop and keep")
             pic("menu-stop-selected")
