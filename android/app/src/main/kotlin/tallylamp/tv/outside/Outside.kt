@@ -170,23 +170,24 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
         val mine = settings.apart(All.Picture.elsewhere, key)
         val goes = mine ?: if (of.wants(card, target)) Elsewhere.ALWAYS else Elsewhere.NEVER
         val usual = if (of.wants(card, target)) "another app" else "Tallylamp"
-        ChoiceRow("Player for $whose", if (mine == null) "Default: $usual" else playerSays(goes), {
+        ChoiceRow("Player for $whose", if (mine == null) "Default: $usual" else goes.label, {
             tv.sheets.show("player-for") {
                 val now by tv.settings.state.collectAsState()
                 val chosen = now.apart(All.Picture.elsewhere, key)
                 SideSheet("Player for $whose", "Choose which player to use for this title or channel.") {
-                    ChoiceList(listOf(null, Elsewhere.NEVER, Elsewhere.ALWAYS), chosen, { if (it == null) "Same as other videos" else playerSays(it) }) { to ->
+                    ChoiceList(listOf(null, Elsewhere.NEVER, Elsewhere.ALWAYS), chosen, { it?.label ?: "Same as other videos" }) { to ->
                         tv.sheets.close("player-for")
                         tv.settings.change { if (to == null) it.without(All.Picture.elsewhere, key) else it.with(All.Picture.elsewhere, to, key, said = true) }
                     }
                 }
             }
         }, Modifier.focusName("player-for"))
-        ChoiceRow("Default player for other videos", playerSays(settings[All.Picture.elsewhere]), {
+        // The same setting as in Settings, under its name there.
+        ChoiceRow(All.Picture.elsewhere.label, settings[All.Picture.elsewhere].label, {
             tv.sheets.show("player-all") {
                 val now by tv.settings.state.collectAsState()
-                SideSheet("Default player for other videos") {
-                    ChoiceList(Elsewhere.entries, now[All.Picture.elsewhere], ::playerSays) { to ->
+                SideSheet(All.Picture.elsewhere.label) {
+                    ChoiceList(Elsewhere.entries, now[All.Picture.elsewhere], Elsewhere::label) { to ->
                         tv.sheets.close("player-all")
                         tv.settings.choose(All.Picture.elsewhere, to)
                     }
@@ -194,10 +195,4 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
             }
         }, Modifier.focusName("which"))
     }
-}
-
-private fun playerSays(it: Elsewhere) = when (it) {
-    Elsewhere.NEVER -> "Tallylamp"
-    Elsewhere.TITLES -> "Another app for movies and shows"
-    Elsewhere.ALWAYS -> "Another app"
 }

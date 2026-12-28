@@ -77,8 +77,8 @@ object All {
         val memory = add("picture.memory", "Playback buffer", Memory.NORMAL, One(Memory.entries), "How much video is kept ready. Large rides out a weak network but starts a little later. Small suits a device with little memory.")
         val software = add("picture.software", "Use software decoding", false, Switch, "Try this when a channel stutters or won't play. It uses the processor instead of the video chip.", Apart.CHANNEL)
         val elsewhere = add(
-            "play.elsewhere", "Play in another app", Elsewhere.NEVER, One(Elsewhere.entries),
-            "Opens video in a player such as VLC. Tallylamp can't save your place, play the next episode or show alerts there.", Apart.GROUP,
+            "play.elsewhere", "Default player", Elsewhere.NEVER, One(Elsewhere.entries),
+            "What plays video. In another app, such as VLC, Tallylamp can't save your place, play the next episode or show alerts.", Apart.GROUP,
         )
         val elsewhereApp = add("play.elsewhere-app", "Chosen app", "", Kind.Text)
         val besideAt = add("beside.corner", "Picture in picture position", Corner.TOP_RIGHT, One(listOf(Corner.TOP_LEFT, Corner.TOP_RIGHT, Corner.BOTTOM_LEFT, Corner.BOTTOM_RIGHT)), "Where the small video sits. While it is highlighted, the arrows move it too.")

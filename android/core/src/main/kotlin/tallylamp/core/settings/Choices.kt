@@ -44,9 +44,9 @@ enum class Memory(override val id: String, override val label: String) : Named {
 }
 
 enum class Elsewhere(override val id: String, override val label: String) : Named {
-    NEVER("never", "Never"),
-    TITLES("titles", "For movies and shows"),
-    ALWAYS("always", "Always"),
+    NEVER("never", "Tallylamp"),
+    TITLES("titles", "Another app for movies and shows"),
+    ALWAYS("always", "Another app"),
 }
 
 /** Which of several pictures is heard. */
