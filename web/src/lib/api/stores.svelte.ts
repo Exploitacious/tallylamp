@@ -326,7 +326,8 @@ export class Marks {
   get stars(): number {
     return this.over.favs;
   }
-  listed = (c: { key: string; listed?: boolean }) => this.#is('listed', c.key, c.listed);
+  /** An episode speaks for its show, which is what a watchlist holds. */
+  listed = (c: { key: string; listed?: boolean }) => this.#is('listed', c.key.split('/')[0]!, c.listed);
   /** The narrowest thing said here wins: an episode, else its season, else its show, else what the server said. */
   seen = (c: { key: string; seen?: boolean }): boolean => {
     for (let k = c.key; ; k = k.slice(0, k.lastIndexOf('/'))) {

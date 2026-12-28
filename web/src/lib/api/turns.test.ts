@@ -194,6 +194,17 @@ describe('a show and one of its episodes', () => {
   });
 });
 
+describe('a show saved while one of its episodes plays', () => {
+  it('shows on the episode, which the server described before', async () => {
+    const playing = { key: 's:a/1/2', listed: false };
+    marks.setListed('s:a', true);
+    expect(marks.listed(playing)).toBe(true);
+    await arrive();
+    expect(marks.listed(playing)).toBe(true);
+    expect(marks.listed({ key: 's:b/1/2', listed: true }), 'what the server said of another').toBe(true);
+  });
+});
+
 describe('a press that still waits', () => {
   const boot = (id: string) => ({ profile: { id, name: id, kind: 'adult' } }) as unknown as T.Boot;
 

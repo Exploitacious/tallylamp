@@ -229,6 +229,12 @@ func TestHomeShowsNothingTwice(t *testing.T) {
 	if got := row(h, "continue"); !slices.Equal(got, []string{"s:harbor-lights-2020/1/2", "s:ninth-floor-2020/1/1"}) {
 		t.Errorf("continue: %v", got)
 	}
+	// An episode says whether its show is on the watchlist: the player's button is about the show.
+	for _, c := range shelf(h, "continue").Cards {
+		if want := strings.HasPrefix(c.Key, "s:ninth-floor-2020/"); c.Listed != want {
+			t.Errorf("%s is on the watchlist: %v", c.Key, c.Listed)
+		}
+	}
 	if got := row(h, "in-house"); len(got) != 1 {
 		t.Errorf("in the house: %v", got)
 	}
