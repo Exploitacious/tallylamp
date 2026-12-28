@@ -470,6 +470,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             lists.value = it
             tuner.ring = it
         }
+        scope.launch { list(tv.known.list, anew = false) } // and an answer that was asked for before this is not taken
         news.tryEmit(SHUT)
     }
 
@@ -560,7 +561,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private fun favsOf(scope: String) = tv.settings.now.favsOf(scope)
     private var sorted = ""
 
+    /** Only the answer to the last question counts: one that was asked earlier may come later, and would name what has shut since. */
+    private var asking = 0
+
     private suspend fun list(name: String, anew: Boolean) {
+        val round = ++asking
         val had = lists.value?.takeUnless { anew }
         // Whoever has favorites goes through those. A new person has none, and goes through the lineup of the house.
         for (it in if (name.isEmpty()) listOf("fav", "mine") else listOf(name)) {
@@ -571,7 +576,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 (answer as? Failed.Refused)?.code == "too_large" -> part(it, sort, at() ?: "")
                 else -> null
             } ?: continue
-            if (name != tv.known.list) continue
+            if (name != tv.known.list || round != asking) return
             sorted = sort + favsOf(it)
             lists.value = made
             tuner.ring = made
