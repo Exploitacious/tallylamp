@@ -16,7 +16,7 @@
   const MAX = 48;
   interface Place {
     corner: string;
-    /** Width in rem. */
+    /** Width in rem at the usual text size: a picture has no reason to grow with the text (`.corner`). */
     wide: number;
   }
   let at = $state<Place>(read());
@@ -76,19 +76,21 @@
       e.preventDefault();
     }
   };
-  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const limit = (w: number) => Math.min(MAX, Math.max(MIN, Math.min(w, (innerWidth * 0.6) / rem())));
+  /** Pixels to one of that width, as it is drawn now. */
+  let per = 16;
+  const limit = (w: number) => Math.min(MAX, Math.max(MIN, Math.min(w, (innerWidth * 0.6) / per)));
   function grab(e: PointerEvent) {
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     sizing = at.wide;
+    per = (e.currentTarget as Element).parentElement!.clientWidth / at.wide;
     from = { x: e.clientX, y: e.clientY, id: -1, t: 0 };
   }
   function size(e: PointerEvent) {
     if (sizing === undefined) return;
     const x = (e.clientX - from.x) * (at.corner[1] === 'r' ? -1 : 1);
     const y = (e.clientY - from.y) * (at.corner[0] === 'b' ? -1 : 1);
-    at = { ...at, wide: limit(sizing + Math.max(x, y * (16 / 9)) / rem()) };
+    at = { ...at, wide: limit(sizing + Math.max(x, y * (16 / 9)) / per) };
   }
   function sized() {
     if (sizing === undefined) return;
@@ -170,7 +172,7 @@
       aria-label="Mini player"
       class={['corner', at.corner, look.frame, { drag, sizing: sizing !== undefined }]}
       style:transform={drag ? `translate(${drag.x}px, ${drag.y}px)` : null}
-      style:--wide={look.tv ? null : `${at.wide}rem`}
+      style:--wide={look.tv ? null : at.wide}
       onpointerdown={down}
       onpointermove={move}
       onpointerup={up}
@@ -208,7 +210,8 @@
   .corner {
     position: fixed;
     z-index: 42;
-    width: var(--wide, 22.5rem);
+    /* At large text its name and buttons get a third of the window and not more: the page under it is there to be read. */
+    width: calc(var(--wide) * min(1rem, max(16px, 1.42vw)));
     padding: 0;
     border-radius: var(--tube);
     pointer-events: none;

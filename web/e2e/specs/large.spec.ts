@@ -286,6 +286,61 @@ test('the mini player keeps the name and both buttons on a narrow phone', async 
   }
 });
 
+test('the small picture on a computer does not grow with the text over the page', async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  for (const shape of [
+    { width: 1440, height: 900 },
+    { width: 1440, height: 900, text: 32 },
+    { width: 1280, height: 720, text: 32 },
+  ]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+      await waitForPicture(page);
+      await page.mouse.move(400, 300); // the controls come
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: /^(Back|Minimize player)$/ })
+        .click();
+      const mini = page.getByRole('region', { name: words.frame.smallPlayer });
+      const box = async () => (await mini.boundingBox())!;
+      if (!shape.text) expect((await box()).width, at).toBe(360);
+      else expect((await box()).width, at).toBeLessThan(shape.width * 0.34);
+      expect(await cut(mini.getByText(other.name, { exact: true })), at).toEqual([]);
+      // Pulled larger, its corner stays under the pointer.
+      const was = await box();
+      await page.mouse.move(was.x + 4, was.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(was.x - 156, was.y + 4, { steps: 4 });
+      await page.mouse.up();
+      expect(Math.abs((await box()).width - was.width - 160), at).toBeLessThan(12);
+      await page.evaluate(() => localStorage.removeItem('tl-corner'));
+      await mini.hover();
+      await mini.getByRole('button', { name: words.frame.stop, exact: true }).click();
+    });
+  }
+});
+
+test('both times of a recording by hand can be read in full on a phone', async ({ app, browser, mistakes }) => {
+  for (const shape of [small, phone, { width: 320, height: 640, touch: true }]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      await page.goto(`${app.url}/channel/${encodeURIComponent(channelKey(other.name))}`);
+      await page.getByRole('main').getByRole('button', { name: /^More/ }).first().click();
+      await page.getByRole('menuitem', { name: words.record.byTime }).click();
+      const times = page.locator('#by-time input[type=time]');
+      await expect(times).toHaveCount(2);
+      // "12:30 PM" and the button beside it, in letters of their own size.
+      const room = await times.evaluateAll((all) =>
+        all.map((el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize)),
+      );
+      expect(Math.min(...room), said(shape)).toBeGreaterThan(6);
+    });
+  }
+});
+
 test("search's start and its commands keep their words at large text", async ({ app, browser, mistakes }) => {
   const asked = 'the lighthouse keepers of the bay';
   const { profile } = await app.api<{ profile: { id: string } }>('GET', 'boot');
