@@ -11,6 +11,7 @@ import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
 import android.view.KeyEvent.KEYCODE_SEARCH
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,7 @@ import tallylamp.core.browse.Sort
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
+import tallylamp.core.wire.Home
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.search.Ear
@@ -115,6 +117,29 @@ class BrowseTest {
         Hands.until("home again") { top() == Page.Home }
         Hands.focusOn(card)
         Hands.shot("home-3-back-on-the-card")
+    }
+
+    /** Home comes with the house's first answer and is news once: a later change to what is known of the house does not bring it back over a newer one. */
+    @Test
+    fun theHomeOfTheStartDoesNotComeBackOverANewerOne() {
+        val film = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.first { !it.inHouse }
+        house.ask { watchlist(film.key, true) }
+        fun kept(h: Home?) = h?.rows.orEmpty().any { r -> r.id == "watchlist" && r.cards.any { it.key == film.key } }
+        page(Page.Home, "Home")
+        Hands.until("what was kept on the phone") { kept(catalogue.home.value.value) }
+        val hub = tv.hub.value!!
+        val said = java.util.Collections.synchronizedList(mutableListOf<Boolean>()) // every answer from here on: an old one may be asked over at once
+        val reads = Hands.onMain { tv.scope.launch { catalogue.home.value.collect { said.add(kept(it)) } } }
+        try {
+            Hands.onMain { tv.scope.launch { hub.privately(true, quietly = true) } }
+            Hands.until("watching privately") { hub.isPrivate }
+            Thread.sleep(1500)
+            assertEquals("no answer from before it was kept", emptyList<Boolean>(), said.toList().filter { !it })
+        } finally {
+            reads.cancel()
+            Hands.onMain { tv.scope.launch { hub.privately(false, quietly = true) } }
+            Hands.until("and no longer privately") { !hub.isPrivate }
+        }
     }
 
     private fun rowsOnHome() = Hands.onMain { catalogue.home.value.value!!.rows.map { it.title } }.filter { it in Hands.words }

@@ -115,6 +115,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     private val news = MutableSharedFlow<String>(extraBufferCapacity = 32)
 
+    /** How often the house has told of a change, or this screen made one. */
+    private var told = 0
+
     /**
      * What somebody keeps was changed, here or on another screen: "favorites", "recordings" and so on (Changed.what), "catalog" when the lists are new, "all" when something may have
      * been missed. A page asks again for what it shows.
@@ -297,13 +300,15 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             val first = begins
             val before = chosen
             val with = tv.files.cookies.read()
+            val toldThen = told
             when (val answer = client.boot(home = true, start = first)) {
                 is Good -> {
                     if (first) begins = false
                     if (chosen != before) continue // somebody was let in or chosen meanwhile, and this may still be about the last one
                     // It was asked for before a phone has let this screen in. Taken for the truth it would throw away the new sign-in.
                     if (answer.value.state == "signed-out" && tv.files.signedIn && tv.files.cookies.read() != with) continue
-                    return null.also { takes(answer.value) }
+                    // A change told of while it was on its way may not be in its Home, which would then stand over a newer one.
+                    return null.also { takes(if (told == toldThen) answer.value else answer.value.copy(home = null)) }
                 }
                 is Failed -> return answer
             }
@@ -613,6 +618,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     // ---- what the house tells ----
 
     private fun heard(e: HouseEvent) {
+        if (e is HouseEvent.Changes || e is HouseEvent.CatalogIs || e is HouseEvent.Greeting && e.again) told++
         when (e) {
             is HouseEvent.Greeting -> if (e.again) {
                 tv.settings.again()
@@ -651,6 +657,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** Something somebody keeps was changed on this very screen. The house tells the others of it, and not the one it came from, so the pages hear it from here. */
     fun did(what: String) {
+        told++
         if (what in setOf("favorites", "lists", "hidden")) scope.launch { list(tv.known.list, anew = false) }
         news.tryEmit(what)
     }
