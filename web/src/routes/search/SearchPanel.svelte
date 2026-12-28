@@ -173,7 +173,14 @@
   const fromRest = {
     move(dir: Dir, from: HTMLElement) {
       const col = from.closest('.col');
-      if (dir === 'right') return !col?.nextElementSibling; // nothing further out: stay
+      if (dir === 'right') {
+        // Nothing further out: stay. A column that has the page to itself is several answers across.
+        const edge = from.getBoundingClientRect().right;
+        const beside = [...(col?.querySelectorAll('[data-item]') ?? [])].some(
+          (el) => el.getBoundingClientRect().left >= edge,
+        );
+        return !beside && !col?.nextElementSibling;
+      }
       if (dir !== 'up' || col?.querySelector('[data-item]') !== from) return false;
       const top = panel?.querySelector<HTMLElement>('.best [data-autofocus]');
       if (top) focus(top);

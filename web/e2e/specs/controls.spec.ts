@@ -336,6 +336,33 @@ test('the buttons above the recordings can be come to with a remote', async ({ a
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main .part header'))).toBe(true);
 });
 
+test('a remote comes to every result, also where a list is several across', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/search?q=the`);
+  const results = page.locator('#results a[data-item]');
+  await expect(results.first()).toBeVisible();
+  // One kind of thing has the whole width to itself.
+  await page.locator('#results').getByRole('radio').nth(1).click();
+  const across = () =>
+    results.evaluateAll((all) => new Set(all.map((a) => Math.round(a.getBoundingClientRect().left))).size);
+  await expect.poll(across).toBeGreaterThan(1);
+  const row = await across();
+  const at = () => results.evaluateAll((all) => all.indexOf(document.activeElement as HTMLElement));
+  await results.first().focus();
+  for (let i = 1; i < row; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(at).toBe(i);
+  }
+  // Past the last one there is nothing, and the focus stays.
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  expect(await at()).toBe(row - 1);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(at).toBe(row - 2);
+});
+
 test('TV mode on a phone stays readable, so that it can be switched off again', async ({ app }) => {
   const { page } = app;
   await page.setViewportSize({ width: 390, height: 844 });
