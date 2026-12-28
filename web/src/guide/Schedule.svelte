@@ -283,8 +283,8 @@
       background: var(--glass-2);
     }
   }
-  /* On the narrowest, how long it runs gives its room to the name: the next line's time says it too. */
-  @media (max-width: 479px) {
+  /* On the narrowest, how long it runs gives its room to the name: the next line's time says it too. In rem, as large text counts. */
+  @media (max-width: 29.9375rem) {
     :global(:root:not([data-tv])) .long {
       display: none;
     }
@@ -304,7 +304,7 @@
     }
   }
   /* Two buttons stand above each other where side by side they would leave the name a few letters. */
-  @media (max-width: 359px) {
+  @media (max-width: 22.4375rem) {
     .line.line .tools {
       flex-direction: column;
     }

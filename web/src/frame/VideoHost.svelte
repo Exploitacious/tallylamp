@@ -200,7 +200,7 @@
   /* Upright, the picture sits under the bar and the rest of the player under the picture. */
   .stacked {
     inset: calc(3.25rem + env(safe-area-inset-top, 0px)) 0 auto;
-    height: 56.25vw;
+    height: var(--pic-asks, 56.25vw);
   }
   .none {
     display: none;

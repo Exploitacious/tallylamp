@@ -95,7 +95,9 @@
     box-shadow:
       var(--shadow),
       0 0 0 1px var(--line-1);
-    overflow: hidden;
+    /* With large text the question is taller than a small window: it scrolls, and none of it is above the top. */
+    max-height: calc(100vh - var(--s32) - var(--s16) - var(--tabs) - var(--dock));
+    overflow: hidden auto;
     transform: translateX(-50%);
     animation: in var(--calm) var(--ease);
   }
@@ -120,6 +122,18 @@
     background: var(--ink-1);
     transform-origin: left;
     transition: transform 1s linear;
+  }
+  /* Large text on a narrow phone: the question takes the smaller role, and less room around it. */
+  @media (max-width: 19rem) {
+    .prompt {
+      gap: var(--s12);
+      padding: var(--s12);
+    }
+    .words > p.t-head {
+      font-size: var(--t-label);
+      line-height: var(--t-label-l);
+      font-stretch: var(--t-label-w);
+    }
   }
   @keyframes in {
     from {

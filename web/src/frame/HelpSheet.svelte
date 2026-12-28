@@ -119,4 +119,27 @@
     gap: 0.375rem;
     flex: none;
   }
+  /* Large text on a narrow phone: what a gesture or a key does stands under it. */
+  @media (max-width: 19rem) {
+    dl > div,
+    dd {
+      flex-wrap: wrap;
+      column-gap: var(--s8);
+    }
+    dd {
+      flex-shrink: 1;
+      min-width: 0;
+    }
+    dl {
+      overflow-wrap: anywhere;
+    }
+    .finger {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+    .finger dd {
+      text-align: left;
+    }
+  }
 </style>

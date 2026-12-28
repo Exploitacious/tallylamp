@@ -339,4 +339,22 @@
   .tool:disabled {
     opacity: 0.4;
   }
+  /* Words that do not fit beside one another, at large text, take a second row. */
+  .tools.block {
+    flex-wrap: wrap;
+  }
+  /* Large text on a narrow phone: five buttons give up width together, down to what a finger needs. */
+  @media (max-width: 19rem) {
+    .transport.block :global(.ib) {
+      width: min(calc(var(--control) + 0.75rem), 15vw);
+      height: min(calc(var(--control) + 0.75rem), 15vw);
+    }
+    .main {
+      width: min(4.5rem, 20vw);
+      height: min(4.5rem, 20vw);
+    }
+    .transport.block :global(svg) {
+      max-width: 100%;
+    }
+  }
 </style>

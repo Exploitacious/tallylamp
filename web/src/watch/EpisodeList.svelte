@@ -1,5 +1,6 @@
 <script lang="ts">
   import { data, type EpisodeLine } from '../lib/api';
+  import { scrollParent } from '../lib/focus';
   import { left, span } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Chips, EmptyState, Icon, Skeleton, Wide } from '../lib/ui';
@@ -31,9 +32,20 @@
       : e.progress && e.progress.dur
         ? left(e.progress.dur - e.progress.pos)
         : [e.runtimeMin ? span(e.runtimeMin * 60) : '', e.seen ? 'watched' : ''].filter(Boolean).join(', ');
-  /** The one that is on is in sight from the start. */
+  /**
+   * The one that is on is in sight from the start. Its own list is scrolled and no box around it: on a small phone the
+   * player's lower half scrolls too, and the title went out of sight with it.
+   */
   const near = (on: boolean) => (el: HTMLElement) => {
-    if (on) requestAnimationFrame(() => el.scrollIntoView({ block: 'center' }));
+    if (on)
+      requestAnimationFrame(() => {
+        const box = scrollParent(el);
+        if (!box) return;
+        const [it, room] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+        // In the middle of what is on the screen of it: its foot may be further down than the window.
+        const shown = Math.min(room.bottom, innerHeight) - room.top;
+        box.scrollTop += it.top - room.top - Math.max(0, (shown - it.height) / 2);
+      });
   };
 </script>
 
@@ -124,6 +136,12 @@
   @media (hover: hover) {
     button.ep:hover {
       background: var(--glass-2);
+    }
+  }
+  /* Large text on a narrow phone: the picture would leave the episode's name a few letters. */
+  @media (max-width: 19rem) {
+    .still {
+      display: none;
     }
   }
 </style>

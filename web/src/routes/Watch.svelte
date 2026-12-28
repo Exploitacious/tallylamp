@@ -166,6 +166,13 @@
 
   // ---- when the controls are there ----
 
+  /* What the player says or offers lies over the picture, which may have to be taller for it (the styles below). */
+  $effect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-asks', stacked && (!!player.failure || player.status === 'ended' || upNext.shown));
+    return () => root.removeAttribute('data-asks');
+  });
+
   $effect(() => deck.hold('menu', !!menu.now));
   $effect(() => deck.hold('panel', stage.panel !== ''));
   $effect(() =>
@@ -554,6 +561,8 @@
   .bottom {
     bottom: 0;
     display: grid;
+    /* No wider than the window: large text would stretch the bar with the buttons under it. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
     padding: var(--s72) calc(var(--s24) + env(safe-area-inset-right, 0px))
       calc(var(--s16) + env(safe-area-inset-bottom, 0px)) calc(var(--s24) + env(safe-area-inset-left, 0px));
@@ -620,6 +629,10 @@
   .facts {
     position: absolute;
     top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    /* Over the bar and not on it, however large the text: what does not fit scrolls. */
+    max-height: calc(100% - 11.25rem);
+    overflow-y: auto;
+    pointer-events: auto;
     right: calc(var(--s24) + env(safe-area-inset-right, 0px));
     z-index: 3;
   }
@@ -681,6 +694,28 @@
   }
   .rows {
     position: relative;
+    flex-wrap: wrap;
+  }
+  .rows > :global(.tools) {
+    margin-left: auto;
+  }
+  /* A desktop's window with large text: the buttons give up some width, so that they keep to one row under the bar. */
+  @media (min-width: 1000px) and (max-width: 50rem) {
+    .rows,
+    .rows > :global(*) {
+      gap: 0;
+    }
+    .rows :global(.ib) {
+      width: min(var(--control), 4.4vw);
+      height: min(var(--control), 4.4vw);
+    }
+    .rows :global(.ib.l) {
+      width: min(calc(var(--control) + 0.75rem), 5.4vw);
+      height: min(calc(var(--control) + 0.75rem), 5.4vw);
+    }
+    .rows :global(svg) {
+      max-width: 100%;
+    }
   }
   .word {
     position: fixed;
@@ -706,7 +741,7 @@
   .stacked {
     display: flex;
     flex-direction: column;
-    --pic: 56.25vw;
+    --pic: var(--pic-asks, 56.25vw);
   }
   .stacked .top {
     position: static;
@@ -762,6 +797,52 @@
     box-shadow: 0 -1px var(--line-1);
     padding-top: var(--s12);
   }
+  /* A desktop's window with large text: the way back stands under the top bar, not on what the banner says below. */
+  @media (min-width: 1000px) and (max-width: 50rem) {
+    .last {
+      top: 7rem;
+      bottom: auto;
+    }
+    .last.raised {
+      transform: none;
+    }
+  }
+  /* Large text on a narrow phone: the way back takes the picture's width. */
+  @media (max-width: 19rem) {
+    .stacked .last {
+      max-width: calc(100% - 2 * var(--s8));
+    }
+  }
+  /* Large text on a narrow phone: its words and buttons are taller than a picture 16 to 9, and lay on the bar above. */
+  @media (max-width: 19rem) {
+    :global(:root[data-asks]) {
+      --pic-asks: min(70vh, max(56.25vw, 22rem));
+    }
+  }
+  /* Where the title and the buttons take more than the screen has left, at large text, the lower half scrolls. */
+  .under {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Narrow or short in the text's size: the list keeps room for a row, and the page scrolls to it. */
+  @media (max-width: 19rem), (max-height: 44rem) {
+    .under > :global(.strip),
+    .under > .list {
+      min-height: 9rem;
+    }
+  }
+  @media (max-width: 19rem) {
+    .stacked .top {
+      gap: var(--s4);
+    }
+    .stacked .top :global(.ib) {
+      width: min(var(--control), 17vw);
+      height: min(var(--control), 17vw);
+    }
+    .private {
+      white-space: normal;
+    }
+  }
   /*
    * Playback statistics have the room of the list until they are closed: laid over the page they took the title and the
    * buttons with it. What does not fit scrolls, on a short screen the whole lower half.
@@ -773,6 +854,7 @@
   .under > .facts {
     position: static;
     flex: 1;
+    max-height: none;
     min-height: 9rem;
     overflow-y: auto;
     overscroll-behavior: contain;

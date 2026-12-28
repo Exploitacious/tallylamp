@@ -111,6 +111,15 @@
   .when {
     margin-left: var(--s12);
   }
+  /* Large text on a narrow phone: the logo gives its room to the names, which take as many lines as they need. */
+  @media (max-width: 19rem) {
+    .roomy .art {
+      display: none;
+    }
+    .roomy .words > span {
+      white-space: normal;
+    }
+  }
   @media (hover: hover) {
     a:hover .t-head,
     a:hover .t-title {

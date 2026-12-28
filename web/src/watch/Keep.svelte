@@ -219,7 +219,13 @@
     inset: auto 0 0;
     z-index: 4;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
+    /* With large text it is taller than a small window: it scrolls, and nothing of it is above the top. */
+    max-height: 100%;
+    /* The room around an end of the clip that a finger can take hold of is no reason to go sideways. */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     padding: var(--s16) calc(var(--s24) + env(safe-area-inset-right, 0px))
       calc(var(--s24) + env(safe-area-inset-bottom, 0px)) calc(var(--s24) + env(safe-area-inset-left, 0px));
     background: var(--over-solid);
@@ -314,6 +320,17 @@
     flex: 1;
     max-width: 22rem;
   }
+  /* A desktop's window with large text: the two edges and the button share a row, and the title has the next. */
+  @media (min-width: 1000px) and (max-width: 62rem) {
+    .foot {
+      flex-wrap: wrap;
+    }
+    .name {
+      order: 1;
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
   :global([data-tv]) .keep {
     padding: var(--s16) 2.6667rem 1.8334rem;
   }
@@ -356,6 +373,19 @@
     .keep .chips {
       grid-column: 1 / -1;
       order: 3;
+    }
+  }
+  /* On the narrowest, the two edges side by side are wider than the window: one stands under the other. */
+  @media (max-width: 22.4375rem) {
+    :global(:root:not([data-tv])) .foot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* And with large text there, each of an edge's buttons has a line of its own. */
+  @media (max-width: 19rem) {
+    :global(:root:not([data-tv])) .from {
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
     }
   }
   @keyframes rise {

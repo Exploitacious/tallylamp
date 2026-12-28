@@ -436,6 +436,14 @@
   .wait {
     padding: 1rem 0;
   }
+  /* Large text on a narrow phone: what is on takes the smaller role, so that no word of it is broken. */
+  @media (max-width: 17rem) {
+    :global(:root:not([data-tv])) .now h2 {
+      font-size: var(--t-head);
+      line-height: var(--t-head-l);
+      font-stretch: var(--t-head-w);
+    }
+  }
   /* At large text the side column would take what the schedule and the name need: it goes under them. */
   @media (max-width: 60rem) {
     :global(:root:not([data-tv])) .page:not(.phone) {

@@ -160,6 +160,7 @@
 <style>
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
   }
   .top {
@@ -186,6 +187,7 @@
   .do,
   .asking {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s8);
   }
   .asking p {
@@ -209,5 +211,15 @@
   .free {
     --gutter: var(--s24);
     min-width: 0;
+  }
+  /* A phone's sheet has less at its sides: a row that reaches further made the sheet go sideways. */
+  :global(.sheet.phone) .free {
+    --gutter: var(--s16);
+  }
+  /* Large text on a narrow phone: the picture would leave the words beside it a few letters each. */
+  @media (max-width: 19rem) {
+    .art {
+      display: none;
+    }
   }
 </style>

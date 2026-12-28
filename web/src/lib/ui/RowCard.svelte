@@ -172,9 +172,13 @@
     }
   }
   /* Large text on a phone: the picture would leave the name a few letters, and the name is what it stands for. */
-  @media (max-width: 16rem) {
+  @media (max-width: 17rem) {
     .art-box {
       display: none;
+    }
+    .words > .cut {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
     }
   }
   @media (hover: hover) {
