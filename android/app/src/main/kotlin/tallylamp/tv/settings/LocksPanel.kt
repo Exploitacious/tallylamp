@@ -168,7 +168,7 @@ private fun LockedThings() {
         }
         for ((group, part) in listOf(true to it.filter { x -> x.group }, false to it.filter { x -> !x.group })) {
             if (part.isNotEmpty()) MenuPart(if (group) "Groups" else "Channels")
-            part.forEachIndexed { i, x -> ListRow(x.name, { turn(x) }, Modifier.focusName("locked/${x.key}", begins = i == 0 && x === it.first()), x.sub, icon = Icon.LOCK, end = if (x.key in off) "Unlocked" else "Locked") }
+            part.forEachIndexed { i, x -> ListRow(x.name, { turn(x) }, Modifier.focusName("locked/${x.key}", begins = i == 0 && x === it.first()), x.sub, icon = if (x.key in off) Icon.UNLOCK else Icon.LOCK, end = if (x.key in off) "Unlocked" else "Locked") }
         }
     }
 }
