@@ -306,6 +306,27 @@ class RecordingsOnTvTest {
         return tv.keeping.all!!.first { it.id == r.id }
     }
 
+    /** With nothing on, nothing else draws the page anew: another order has to do that by itself. */
+    @Test
+    fun anotherOrderSortsThePageWithNothingOn() {
+        val (a, b) = h.channels
+        kept(a.key, "Apple Hour")
+        kept(b.key, "Zebra Hour")
+        open()
+        fun byName() = Hands.words.let { it.indexOf("Apple Hour") < it.indexOf("Zebra Hour") }
+        Hands.sees("One-time recordings")
+        Thread.sleep(3000) // what the house still had to say about the two has been said
+        assertEquals(Phase.IDLE, h.state.phase)
+        assertTrue("newest first: ${Hands.words}", !byName())
+        h.goTo("Schedule a recording", KEYCODE_DPAD_UP)
+        h.goTo("Sort: Newest first", KEYCODE_DPAD_UP, 3)
+        h.ok()
+        h.goTo("By name")
+        h.ok()
+        Hands.until("by name: ${Hands.words}", 5000) { byName() }
+        h.shot("r-43-by-name")
+    }
+
     @Test
     fun aRecordingHasNoVersionsAndCloseCloses() {
         Hands.onMain { tv.watch(h.channels[0]) }

@@ -79,6 +79,9 @@ class Keeping(private val tv: Tv) {
     private val gone = mutableStateListOf<Long>()
     private val ended = mutableStateListOf<Long>()
 
+    /** In which order shows and single ones stand. As state here: the settings are none that Compose watches, and a page that stands still has to sort by itself. */
+    private var order by mutableStateOf(tv.settings.now[All.Recordings.order])
+
     /** By program, for whoever draws a guide: what is taken away is not marked any more, though the house does not know yet. */
     val marks: Marks by derivedStateOf { Marks(all.orEmpty().filter { it.id !in gone }, told) }
 
@@ -93,6 +96,7 @@ class Keeping(private val tv: Tv) {
     fun isTold(id: String): Boolean = told.any { it.key == id }
 
     init {
+        tv.scope.launch { tv.settings.state.collect { order = it[All.Recordings.order] } }
         tv.scope.launch {
             tv.hub.collectLatest { hub ->
                 forgets()
@@ -151,7 +155,7 @@ class Keeping(private val tv: Tv) {
     val grown get() = hub?.boot?.value?.profile?.kind != "kid"
 
     /** Read this in a page: it is drawn anew when any of it changes. */
-    fun kept(): Kept? = all?.let { shelve(it, series, tv.settings.now[All.Recordings.order], gone.toSet(), ended.toSet()) }
+    fun kept(): Kept? = all?.let { shelve(it, series, order, gone.toSet(), ended.toSet()) }
 
     /** The rules and the room there is, for as long as a page shows them. */
     suspend fun follow(hub: Hub): Unit = coroutineScope {
