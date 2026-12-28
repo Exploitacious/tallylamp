@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: digits typed into a PIN pad are no longer wiped when the message about your server goes away.
 - Fixed in the TV app: a TV that starts while your server cannot be reached lets you in at the first try of the PIN once the server is back; before, the accepted PIN was taken back at once and nothing happened.
 - Fixed in the TV app: the PIN page that shows before the app opens no longer says that your server cannot be reached after it is back.
 - Fixed in the TV app: after the PIN for a change under "Remember PIN for", the ring is back on that row, not at the top of the page.

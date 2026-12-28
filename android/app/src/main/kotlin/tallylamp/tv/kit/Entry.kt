@@ -126,7 +126,7 @@ fun Entry(
  */
 @Composable
 fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false, /** What a PIN does here. */ sub: String = "", /** Another number empties the pad, also when [wrong] says the same twice. */ tries: Int = 0) {
-    var pin by remember(wrong, title, tries) { mutableStateOf("") }
+    var pin by remember(title, tries) { mutableStateOf("") }
     val keys = LocalContext.current.tv.keys
     DisposableEffect(keys) {
         keys.secrets++ // the panel that shows what the remote sends stands beside this one
@@ -139,7 +139,13 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         pin += d
     }
     // Whoever has digits on the remote has only OK left to press. Fast fingers are done before the pad has found its own beginning, so it is said for some frames.
-    var typed by remember(wrong, title, tries) { mutableStateOf(false) }
+    var typed by remember(title, tries) { mutableStateOf(false) }
+    // A new refusal empties the pad. A sentence that goes away takes nothing with it: the server may be heard again while somebody types.
+    LaunchedEffect(wrong) {
+        if (wrong.isEmpty()) return@LaunchedEffect
+        pin = ""
+        typed = false
+    }
     LaunchedEffect(typed && pin.length >= 4) {
         if (typed && pin.length >= 4) repeat(8) {
             memory?.go("pin/>")

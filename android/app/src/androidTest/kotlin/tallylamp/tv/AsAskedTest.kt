@@ -792,20 +792,27 @@ class AsAskedTest {
             SystemClock.sleep(1500)
             expect("the page no longer says that the server cannot be reached", "Can't reach" !in Hands.words)
             pic("closed-server-back")
-            // Started without a server, and the PIN typed as soon as it is back, before the app has heard of it: one try has to do.
-            Hands.shell("cmd connectivity airplane-mode enable")
-            SystemClock.sleep(4000)
-            reopen()
-            holds("closed again without a server") { tv.pages.top == Page.Closed }
-            online()
-            for (d in "2468") press(KEYCODE_0 + (d - '0'))
-            a_ringOn("four digits lead to the check mark", "Done")
-            SystemClock.sleep(600)
-            pic("typed-as-the-server-is-back")
-            ok()
-            holds("in at the first try", 40_000) { tv.pages.top != Page.Closed }
-            SystemClock.sleep(1500)
-            pic("in")
+            // A TV that started without hearing from the server, and the PIN typed as soon as it can be, before the app has asked again: one try has to do.
+            sam("") // so that the way in behind the door asks for no PIN of Sam's: Ada's opens the app
+            through { d ->
+                val behind = Hands.onMain { hub.boot.value!!.screen!!.id }
+                phone { saveLocks(behind, LockRules(10, true, false)) }
+                holds("the TV knows") { hub.boot.value?.locks?.start == true }
+                d.refuse = Regex("GET /api/boot.*")
+                reopen()
+                holds("closed, and the server not heard") { tv.pages.top == Page.Closed && hub.away.value != null }
+                SystemClock.sleep(20_000) // by now it asks again only every quarter of a minute
+                d.refuse = null
+                for (d2 in "1357") press(KEYCODE_0 + (d2 - '0'))
+                a_ringOn("four digits lead to the check mark", "Done")
+                pic("typed-as-the-server-is-back")
+                expect("four digits are there", "4 digits" in Hands.words)
+                ok()
+                holds("in at the first try", 40_000) { tv.pages.top != Page.Closed }
+                SystemClock.sleep(1500)
+                pic("in")
+                phone { saveLocks(behind, LockRules(0, false, false)) }.let { }
+            }
         }
     }
 
