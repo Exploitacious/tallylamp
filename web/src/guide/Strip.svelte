@@ -162,7 +162,7 @@
     padding-inline: var(--gutter);
   }
   .tight .find {
-    flex: 0 1 11rem;
+    flex: 0 1 11.75rem; /* its hint in full, at any text size */
   }
   .date {
     white-space: nowrap;

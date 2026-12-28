@@ -202,6 +202,16 @@
   .find-box > .cut {
     flex: 1;
   }
+  /* What is playing is a name, and the field's words are a hint: the field gives way first, down to its magnifier. */
+  .find-box {
+    flex-shrink: 10000; /* one px taken from the name ends it in dots */
+    container-type: inline-size;
+  }
+  @container (max-width: 9rem) {
+    .find-box > :global(:not(svg)) {
+      display: none;
+    }
+  }
   .person {
     display: grid;
     place-items: center;
@@ -300,10 +310,41 @@
   .where.named {
     opacity: 1;
   }
+  /*
+   * Large text on a phone: beside the buttons the name would be a letter or two, so it stands under the bar, over the page
+   * that has scrolled beneath it. Its room above and below is a border: a clamp shows the next line in its own padding.
+   */
+  @media (max-width: 19rem) {
+    .phone .where {
+      position: absolute;
+      inset: 100% 0 auto;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      padding-inline: var(--s8);
+      border-block: var(--s4) solid var(--glass-0);
+      /* A label's size: "Recommendations" is one word, and a heading's is wider than the phone. */
+      font-size: var(--t-label);
+      line-height: var(--t-label-l);
+      font-stretch: var(--t-label-w);
+      background: var(--glass-0);
+      box-shadow: 0 1px var(--line-1);
+      white-space: normal;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .phone .where.named {
+      visibility: visible;
+    }
+    /* A page with a bar of its own stuck up there keeps the room for it. */
+    :global(:root:has(main [data-sticks])) .phone .where {
+      display: none;
+    }
+  }
   .phone .right {
     gap: 0;
   }
-
   .tv {
     padding: 0.75rem var(--gutter) 0; /* the top of the picture may be cut off */
   }

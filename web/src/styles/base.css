@@ -14,6 +14,8 @@ html {
   -webkit-tap-highlight-color: transparent;
   scrollbar-color: var(--glass-4) transparent;
   overflow-anchor: none;
+  /* What Tab brings the focus to is not left behind the bar at the top, or the tabs and the small picture at the foot. */
+  scroll-padding: var(--bar) 0 calc(var(--tabs) + var(--dock));
 }
 body {
   margin: 0;

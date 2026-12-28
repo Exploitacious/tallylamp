@@ -40,6 +40,9 @@ interface Screen {
   at?: Shape[];
 }
 
+/** A phone at the usual size, and one on its narrowest. */
+const PLAIN: Shape = { width: 320, height: 640, touch: true };
+
 const main = (page: Page) => page.getByRole('main');
 const sheet = (page: Page) => page.locator('dialog[open]').last();
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name }).first();
@@ -54,6 +57,11 @@ function measure(width: number): string[] {
   for (const el of document.querySelectorAll<HTMLElement>('li'))
     if (getComputedStyle(el).contentVisibility === 'auto') el.style.contentVisibility = 'visible';
   const top = [...document.querySelectorAll('dialog[open]')].pop();
+  // A sheet or a menu wider than the window has its end past the edge, where no finger can scroll to it.
+  for (const d of document.querySelectorAll('dialog[open]')) {
+    const w = Math.round(d.getBoundingClientRect().width);
+    if (w > width + 1) out.add(`wide: a dialog, ${w} px in ${width}`);
+  }
   const elsewhere = (el: Element) =>
     !!el.closest('header[data-fixed], nav.tabs.bottom, a.skip, [data-mini], nav[aria-label="Main menu"]') ||
     (!!top && !top.contains(el) && !el.closest('[popover]'));
@@ -334,7 +342,67 @@ test('the library keeps its names, days and buttons whole at large text', async 
     app,
     mistakes,
     [
-      ...tabs.map((t) => ({ name: `library ${t}`, path: `library/${t}` })),
+      ...tabs.map((t) => ({
+        name: `library ${t}`,
+        path: `library/${t}`,
+        // A channel's name is read whole in the favorites' own order too, whose rows are all of one height.
+        ...(t === 'favorites' && {
+          more: async (page: Page, at: string) =>
+            expect.soft(await cut(main(page).locator('li .words > .cut:first-child')), at).toEqual([]),
+        }),
+        ...(t === 'recordings' && {
+          // What is free goes under what is used, as one.
+          more: async (page: Page, at: string) => {
+            const free = await main(page).locator('.room p > span').boundingBox();
+            expect.soft(free!.height, `the free space, ${at}`).toBeLessThan(64);
+          },
+        }),
+      })),
+      {
+        name: "a channel's menu",
+        path: 'library/favorites',
+        open: async (page) => {
+          await main(page).locator('a[data-item]').first().click({ button: 'right' });
+          await expect(page.getByRole('menuitem', { name: /^Add to list/ })).toBeVisible();
+        },
+      },
+      {
+        name: 'what records now, on a computer',
+        path: 'library/recordings',
+        more: async (page, at) =>
+          expect.soft(await cut(main(page).locator('.now .state span:not(.lamp)')), at).toEqual([]),
+        at: [{ width: 1280, height: 720 }],
+      },
+      {
+        name: 'upcoming recordings on a tablet and a laptop',
+        path: 'library/recordings',
+        more: async (page, at) => {
+          const coming = main(page).getByRole('region', { name: 'Upcoming recordings' });
+          expect.soft(await cut(coming.locator('.what > .cut-2')), at).toEqual([]);
+          const names = await coming.locator('.what').evaluateAll((all) => all.map((el) => el.clientWidth));
+          expect
+            .soft(
+              names.filter((w) => w < 400),
+              `the room for a name, ${at}`,
+            )
+            .toEqual([]);
+        },
+        at: [TABLET, DESK],
+      },
+      {
+        name: 'the places beside the library, on a laptop',
+        path: 'library/history',
+        more: async (page, at) => {
+          const places = page.getByRole('navigation', { name: 'Library' }).getByRole('link');
+          // The one that is open is in sight from the start, and each of the others comes when a key reaches it.
+          await expect.soft(places.last(), at).toBeInViewport({ ratio: 1 });
+          for (const place of await places.all()) {
+            await place.focus();
+            await expect.soft(place, at).toBeInViewport({ ratio: 1 });
+          }
+        },
+        at: [DESK],
+      },
       // Where a computer's columns are what large text makes narrow.
       {
         // Its rows are drawn when they come near.
@@ -385,7 +453,18 @@ test('the library keeps its names, days and buttons whole at large text', async 
           await sheet(page).getByRole('button', { name: kept.long.name }).first().click();
           await expect(sheet(page).getByRole('button', { name: 'Change channel' })).toBeVisible();
         },
-        at: [PHONE],
+        more: async (page, at) => {
+          const chosen = sheet(page).locator('.on .cut');
+          expect.soft(await cut(chosen), `the chosen channel, ${at}`).toEqual([]);
+          expect.soft(await halved(chosen), `the chosen channel, ${at}`).toEqual([]);
+          // What is filled in has more than a strip between the title and the buttons.
+          const room = await sheet(page).evaluate((d) => {
+            const form = d.querySelector('.content')!;
+            return (getComputedStyle(form).overflowY === 'visible' ? d.querySelector('.body')! : form).clientHeight;
+          });
+          expect.soft(room, `the room for the form, ${at}`).toBeGreaterThan(250);
+        },
+        at: [PLAIN, ...PHONES, TABLET],
       },
       {
         name: 'a notice with its way back',
@@ -477,6 +556,7 @@ test('every page and form of the settings keeps its words whole at large text', 
   await app.api('POST', 'profiles', { name: 'Robin', kind: 'adult', color: 'sport', pin: '2468' });
   const films = (await app.api<{ cards: Card[] }>('GET', 'browse/films?limit=24')).cards;
   await app.api('PUT', `taste/${longest(films).key}`, { verdict: 'more' });
+  await app.api('POST', 'tokens', { name: 'Kitchen dashboard', scope: 'read' });
   const watching = await app.api<{ id: string }>('POST', 'play', {
     target: { key: channelKey(news.name) },
     caps: { mse: true, maxHeight: 1080 },
@@ -499,7 +579,86 @@ test('every page and form of the settings keeps its words whole at large text', 
     app,
     mistakes,
     [
-      ...pages.map((s) => ({ name: `settings ${s}`, path: `settings/${s}` })),
+      ...pages.map((s) => ({
+        name: `settings ${s}`,
+        path: `settings/${s}`,
+        // A page's name, and a section's in the list of them, is not taken apart either.
+        more: async (page: Page, at: string) =>
+          expect
+            .soft(await halved(main(page).locator(s ? 'header h2' : '.place .words > .cut-2')), `names of ${at}`)
+            .toEqual([]),
+      })),
+      ...['likes', 'programs', 'screens'].map((s) => ({
+        name: `the bar over settings ${s}`,
+        path: `settings/${s}`,
+        open: (page: Page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)),
+        more: async (page: Page, at: string) => {
+          const name = page.getByRole('banner').locator('.where');
+          await expect.soft(name, at).toBeVisible();
+          expect.soft(await cut(name, 200), at).toEqual([]);
+          expect.soft(await halved(name), at).toEqual([]);
+        },
+      })),
+      {
+        name: 'a device to rename',
+        path: 'settings/screens',
+        open: async (page) => {
+          await button(page, `More for ${BEDROOM}`).click();
+          await page.getByRole('menuitem', { name: 'Rename' }).click();
+          await expect(main(page).getByLabel('Device name')).toBeVisible();
+        },
+        more: async (page, at) => {
+          const field = await main(page).getByLabel('Device name').boundingBox();
+          expect.soft(field!.width, at).toBeGreaterThan(200);
+        },
+        at: [...PHONES, DESK],
+      },
+      {
+        name: 'a device to sign out',
+        path: 'settings/screens',
+        open: async (page) => {
+          await button(page, `More for ${BEDROOM}`).click();
+          await page.getByRole('menuitem', { name: 'Sign out' }).click();
+          await expect(main(page).getByText(`Sign out of ${BEDROOM}?`)).toBeVisible();
+        },
+        at: [...PHONES, TABLET],
+      },
+      {
+        name: 'an API key to revoke',
+        path: 'settings/programs',
+        open: async (page) => {
+          await button(page, 'Revoke the API key for Kitchen dashboard').click();
+          await expect(main(page).getByText('Revoke the API key for Kitchen dashboard?')).toBeVisible();
+        },
+        more: async (page, at) => {
+          const asked = await main(page).getByText('Revoke the API key for Kitchen dashboard?').boundingBox();
+          expect.soft(asked!.width, at).toBeGreaterThan(200);
+        },
+        at: [...PHONES, TABLET],
+      },
+      {
+        name: 'the cities',
+        path: 'settings/lineup',
+        more: async (page, at) => {
+          const rows = main(page).getByRole('radiogroup', { name: 'Your city' }).getByRole('radio');
+          await expect(rows.first()).toBeAttached();
+          // The name and its count lie within their row, with air, so that a count reads with its own city.
+          const air = await rows.evaluateAll((all) =>
+            all.map((el) => {
+              const row = el.getBoundingClientRect();
+              const name = el.querySelector('.name')!.getBoundingClientRect();
+              const count = el.querySelector('.t-small')!.getBoundingClientRect();
+              return Math.round(Math.min(name.top - row.top, row.bottom - count.bottom));
+            }),
+          );
+          expect
+            .soft(
+              air.filter((px) => px < 4),
+              at,
+            )
+            .toEqual([]);
+        },
+      },
       { name: 'pairing', path: 'pair' },
       {
         name: 'a search of the settings',
@@ -625,4 +784,61 @@ bare('the first run keeps its words whole at large text', async ({ browser, serv
     expect.soft(field!.width, `the token's field at ${shape.width}`).toBeGreaterThan(shape.width > 1000 ? 400 : 200);
     await context.close();
   }
+});
+
+/** The lines of it that are painted: a clamp that has padding shows the top of the next one in it. */
+const painted = (what: Locator) =>
+  what.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const bottom = el.getBoundingClientRect().bottom;
+    const tops = [...range.getClientRects()].filter((r) => r.width && r.top < bottom - 2).map((r) => Math.round(r.top));
+    return new Set(tops).size;
+  });
+
+test("a phone menu's long name shows no part of a line, and is read whole at large text", async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  await keep(app);
+  for (const shape of [PLAIN, PHONE, PHONES[2]!]) {
+    const page = await shaped(browser, app, shape, mistakes);
+    await page.goto(`${app.url}/library/recordings`);
+    await main(page).locator('button.line').filter({ hasText: 'The Extraordinarily' }).click();
+    const name = sheet(page).locator('p.t-head');
+    await expect(name).toBeVisible();
+    await page.waitForTimeout(400); // it slides in
+    if (shape.text) expect(await cut(name), `at ${shape.width}, text ${shape.text}`).toEqual([]);
+    else expect(await painted(name), 'at the usual size').toBe(2);
+    await page.context().close();
+  }
+});
+
+test('a keyboard sees what it stands on at large text', async ({ app, browser, mistakes }) => {
+  test.setTimeout(200_000);
+  await keep(app);
+  const page = await shaped(browser, app, TABLET, mistakes);
+  for (const path of ['events', 'library/recordings', 'settings/you', 'settings/screen']) {
+    await page.goto(`${app.url}/${path}`);
+    await expect(main(page).getByRole('button').first()).toBeVisible();
+    const hidden = new Set<string>();
+    for (const key of ['Tab', 'Shift+Tab'])
+      for (let i = 0; i < 45; i++) {
+        await page.keyboard.press(key);
+        const under = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body || el.closest('header[data-fixed], nav.tabs.bottom, a.skip')) return;
+          const r = el.getBoundingClientRect();
+          if (r.width < 2) return;
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          const labels = (el as HTMLInputElement).labels ?? [];
+          if (hit && (el.contains(hit) || hit.contains(el) || [...labels].some((l) => l.contains(hit)))) return;
+          return (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
+        });
+        if (under) hidden.add(`${key}: ${under}`);
+      }
+    expect.soft([...hidden], path).toEqual([]);
+  }
+  await page.context().close();
 });

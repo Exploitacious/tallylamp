@@ -287,6 +287,16 @@
   .phone footer > :global(.primary) {
     flex: 2 1 auto;
   }
+  /* Large text on a short phone: the title and the buttons would leave the middle a strip. The sheet scrolls as one. */
+  @media (max-width: 18rem) and (max-height: 22rem) {
+    .phone .body {
+      overflow-y: auto;
+    }
+    .phone .content {
+      flex: none;
+      overflow: visible;
+    }
+  }
   .grip {
     position: absolute;
     top: 0.5rem;

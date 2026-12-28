@@ -128,20 +128,27 @@
       gap: var(--s12);
     }
   }
-  /* Large text on a phone: the day and the hours take the line, what is recorded goes under them, the button stops growing. */
-  @media (max-width: 18rem) {
+  /* Large text, on a phone and up to a laptop: the day and the hours take a line, what is recorded has the one under it. */
+  @media (max-width: 18rem), (min-width: 700px) and (max-width: 46rem) {
     .line {
       flex-wrap: wrap;
     }
     .time {
-      width: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--s12);
+      width: 100%;
     }
     .what {
       flex-basis: 6rem;
     }
+  }
+  /* On a phone the names are read whole, and the button stops growing. */
+  @media (max-width: 18rem) {
     .what > .cut-2 {
-      -webkit-line-clamp: 3;
-      line-clamp: 3;
+      -webkit-line-clamp: none;
+      line-clamp: none;
       overflow-wrap: anywhere;
     }
     li > :global(.ib) {

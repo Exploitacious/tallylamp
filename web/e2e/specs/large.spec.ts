@@ -49,7 +49,8 @@ async function whole(all: Locator, at: string) {
   for (const one of await all.all()) {
     if (!(await one.isVisible())) continue;
     const name = (await one.getAttribute('aria-label')) ?? (await one.textContent())!.trim();
-    expect(await lost(one), `${name} ${at}`).toBeLessThanOrEqual(1);
+    // A panel that slides in is measured where it comes to rest.
+    await expect.poll(() => lost(one), `${name} ${at}`).toBeLessThanOrEqual(1);
   }
 }
 
@@ -119,12 +120,21 @@ async function inShape(open: Promise<Page>, look: (page: Page) => Promise<void>)
 }
 
 test("the guide's tools and reader keep every button at large text", async ({ app, browser, mistakes }) => {
-  for (const shape of [laptop, desktop, tablet, { ...desktop, text: 24 }]) {
+  const shapes = [
+    laptop,
+    desktop,
+    { ...tablet, text: 24 },
+    { width: 1366, height: 768, text: 32 },
+    { width: 1024, height: 768, text: 24 },
+    { ...desktop, text: 24 },
+  ];
+  for (const shape of shapes) {
     await inShape(shaped(browser, app, shape, mistakes), async (page) => {
       const at = said(shape);
       await page.goto(`${app.url}/guide`);
       const reader = page.getByRole('region', { name: 'About the program' });
       await whole(reader.getByRole('button'), at);
+      expect(await cut(reader.locator('button .says')), `a button's words ${at}`).toEqual([]);
       await whole(page.getByRole('main').getByRole('textbox', { name: 'Filter channels' }), at);
       await whole(page.getByRole('button', { name: /^Day:/ }), at);
       // The words beside the buttons still have a line's worth of room.
@@ -134,6 +144,7 @@ test("the guide's tools and reader keep every button at large text", async ({ ap
       for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
       await expect(reader.getByRole('button', { name: 'Remind me' }), at).toBeAttached();
       await whole(reader.getByRole('button'), `${at}, a later program`);
+      expect(await cut(reader.locator('button .says')), `a later button's words ${at}`).toEqual([]);
       expect((await title.boundingBox())!.width, `the later program's name ${at}`).toBeGreaterThan(250);
       // Nothing found: what to do about it is on the screen or a scroll away.
       await page.goto(`${app.url}/guide?q=zzzzqq`);
@@ -246,16 +257,25 @@ test("the player's controls stay in reach at large text", async ({ app, browser,
       await page.goto(watch);
       await waitForPicture(page);
       const upright = shape.width < shape.height;
+      // Beside a picture the controls go after a while: a busy machine takes that long over a few of them.
+      const stir = async () => {
+        if (upright) return;
+        await page.mouse.move(300, 300);
+        await page.mouse.move(340, 330, { steps: 4 });
+      };
       if (upright) {
         const titles = page.getByRole('link', { name: `${other.name}, view details` });
         expect(await cut(titles.locator('.words > span')), at).toEqual([]);
       } else {
-        await page.mouse.move(300, 300);
-        await page.mouse.move(340, 330, { steps: 4 });
+        await stir();
+        // The pointer rests on the bar, so that the controls stay while each of them is measured.
+        await page.locator('footer button').first().hover();
         await whole(page.locator('footer button'), at);
       }
-      for (const name of ['Subtitles and audio', 'Quality and feeds', 'Recording options', 'More'])
+      for (const name of ['Subtitles and audio', 'Quality and feeds', 'Recording options', 'More']) {
+        await stir();
         await whole(page.getByRole('button', { name, exact: true }), at);
+      }
       if (upright) {
         await whole(page.getByRole('button', { name: /^(Channel up|Channel down|Pause|Play|Full screen)$/ }), at);
         // The list under the buttons has room for a channel.
@@ -271,7 +291,7 @@ test("the player's controls stay in reach at large text", async ({ app, browser,
 });
 
 test('the mini player keeps the name and both buttons on a narrow phone', async ({ app, browser, mistakes }) => {
-  for (const shape of [small, phone]) {
+  for (const shape of [small, { width: 360, height: 740, text: 32, touch: true }, phone]) {
     await inShape(shaped(browser, app, shape, mistakes), async (page) => {
       const at = said(shape);
       await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
@@ -281,6 +301,15 @@ test('the mini player keeps the name and both buttons on a narrow phone', async 
       await expect(mini.getByText(other.name, { exact: true }), at).toBeVisible();
       expect(await cut(mini.getByText(other.name, { exact: true })), at).toEqual([]);
       for (const name of ['Pause', words.frame.stop]) await whole(mini.getByRole('button', { name, exact: true }), at);
+      // The dock holds all of it: nothing above it on the page, nothing under the tabs.
+      const dock = (await mini.boundingBox())!;
+      const tabs = (await page.getByRole('navigation', { name: 'Main menu' }).boundingBox())!;
+      const name = (await mini.getByText(other.name, { exact: true }).boundingBox())!;
+      expect(name.y, `the name ${at}`).toBeGreaterThanOrEqual(dock.y - 1);
+      for (const b of ['Pause', words.frame.stop]) {
+        const box = (await mini.getByRole('button', { name: b, exact: true }).boundingBox())!;
+        expect(box.y + box.height, `${b} over the tabs ${at}`).toBeLessThanOrEqual(tabs.y + 1);
+      }
       await mini.getByRole('button', { name: words.frame.stop, exact: true }).click();
     });
   }
@@ -318,6 +347,26 @@ test('the small picture on a computer does not grow with the text over the page'
       await page.mouse.up();
       expect(Math.abs((await box()).width - was.width - 160), at).toBeLessThan(12);
       await page.evaluate(() => localStorage.removeItem('tl-corner'));
+      // What stands last on a page can be scrolled clear of it.
+      if (shape.text) {
+        await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Events' }).click();
+        const tiles = page.getByRole('main').locator('button[data-item]');
+        await expect(tiles.first()).toBeVisible();
+        await expect
+          .poll(async () => {
+            await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+            return tiles.evaluateAll(
+              (all) =>
+                all.filter((el) => {
+                  const r = el.getBoundingClientRect();
+                  if (r.bottom < 0 || r.top > innerHeight) return false;
+                  const hit = document.elementFromPoint(r.right - 4, r.bottom - 4);
+                  return !!hit?.closest('[data-dock]');
+                }).length,
+            );
+          }, at)
+          .toBe(0);
+      }
       await mini.hover();
       await mini.getByRole('button', { name: words.frame.stop, exact: true }).click();
     });
@@ -443,6 +492,15 @@ test('the clip panel fits a phone of 320 px', async ({ app, browser, mistakes })
     const keep = page.getByRole('region', { name: 'Save a clip' });
     await whole(keep.getByRole('button'), 'in the clip panel');
   });
+  await inShape(shaped(browser, app, tablet, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.getByRole('button', { name: 'Recording options', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Save a clip/ }).click();
+    const keep = page.getByRole('region', { name: 'Save a clip' });
+    // The chips of the lengths scroll; the two ends and the button are on the screen.
+    await whole(keep.getByRole('button', { name: /(earlier|later)$|^Save clip$/ }), 'in the clip panel, on a tablet');
+  });
 });
 
 test("a desktop's clip panel and statistics keep their places at large text", async ({ app, browser, mistakes }) => {
@@ -481,6 +539,7 @@ test("the player's menus, lists and panels keep to a narrow phone", async ({ app
     await page.getByRole('button', { name: 'Recording options', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'Recording options' });
     expect(await sideways(menu), 'the menu').toBeLessThanOrEqual(1);
+    expect((await menu.boundingBox())!.width, "the menu's width").toBeLessThanOrEqual(small.width);
     await menu.getByRole('menuitem', { name: /^Save a clip/ }).click();
     const keep = page.getByRole('region', { name: 'Save a clip' });
     await whole(keep.getByRole('button'), 'in the clip panel');
@@ -605,14 +664,16 @@ test('a notice and the list of gestures stay in the window on a narrow phone', a
 });
 
 test('a question about a recording and the way back stay whole at large text', async ({ app, browser, mistakes }) => {
-  await inShape(shaped(browser, app, laptop, mistakes), async (page) => {
-    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
-    await waitForPicture(page);
-    await page.keyboard.press('ArrowUp');
-    // Above the banner, which says what is being surfed to across the lower half.
-    const back = page.getByRole('button', { name: `Back to ${other.name}` });
-    await expect.poll(async () => (await back.boundingBox())?.y).toBeLessThan(laptop.height / 2);
-  });
+  for (const shape of [laptop, { ...laptop, text: 24 }]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+      await waitForPicture(page);
+      await page.keyboard.press('ArrowUp');
+      // Above the banner, which says what is being surfed to across the lower half.
+      const back = page.getByRole('button', { name: `Back to ${other.name}` });
+      await expect.poll(async () => (await back.boundingBox())?.y, said(shape)).toBeLessThan(shape.height / 2);
+    });
+  }
   await inShape(shaped(browser, app, small, mistakes), async (page) => {
     await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
     await waitForPicture(page);
@@ -626,6 +687,217 @@ test('a question about a recording and the way back stay whole at large text', a
     await app.api('POST', 'recordings', { channel, start, stop: start + 600, title: 'Porch Hour', padStart: 0 });
     const question = page.getByRole('alertdialog');
     await expect(question).toBeVisible({ timeout: 40_000 });
-    expect(await lost(question), 'the question').toBeLessThanOrEqual(1);
+    // It slides in: measured where it comes to rest.
+    await expect.poll(() => lost(question), 'the question').toBeLessThanOrEqual(1);
+    // Its answers and its count are in sight without anybody having to know that the box scrolls.
+    const inSight = async (at: string) => {
+      for (const one of [...(await question.getByRole('button').all()), question.getByText(/^In \d+ seconds:/)]) {
+        const [a, b] = [await one.boundingBox(), await seen(one)];
+        expect(b.bottom - b.top, `${await one.textContent()} ${at}`).toBeGreaterThanOrEqual(a!.height - 1);
+      }
+    };
+    await inSight('over the player');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('region', { name: words.frame.smallPlayer })).toBeVisible();
+    await inSight('over the small player');
   });
+});
+
+test('a long booking name takes no words from the other buttons, and its sentence stays', async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  const name = 'Kestrel Point Comets at Pinehollow Vipers';
+  const { schedule } = await app.api<{ schedule: { s: number; e: number; t: string }[] }>(
+    'GET',
+    `channels/${channelKey(other.name)}`,
+  );
+  const now = Date.now() / 1000;
+  const p = schedule.find(
+    (x) => x.s > now + 3600 && x.e - x.s >= 1800 && schedule.filter((o) => o.t === x.t).length === 1,
+  )!;
+  await app.api('POST', 'recordings', { channel: channelKey(other.name), start: p.e - 900, stop: p.e, title: name });
+  for (const shape of [{ ...tablet, text: 24 }, laptop, { width: 1024, height: 768, text: 24 }, desktop]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(`${app.url}/guide?q=${other.name}`);
+      const reader = page.getByRole('region', { name: 'About the program' });
+      await expect(reader.locator('.what'), at).toContainText(other.name);
+      await expect(async () => {
+        await page.keyboard.press('ArrowRight');
+        await expect(reader.locator('.what'), at).toContainText(p.t, { timeout: 500 });
+      }).toPass();
+      await expect(reader.getByText(words.stretch.will(name)), at).toBeVisible();
+      const cancel = words.stretch.cancel(name);
+      await expect(reader.getByRole('button', { name: cancel }), at).toBeVisible();
+      await whole(reader.getByRole('button'), at);
+      const others = reader.getByRole('button').filter({ hasNotText: cancel }).locator('.says');
+      expect(await cut(others), `the other buttons ${at}`).toEqual([]);
+    });
+  }
+});
+
+test('a window too short for the guide grid shows the list, with its rows in reach', async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  for (const shape of [
+    { width: 844, height: 390, text: 24, touch: true },
+    { width: 932, height: 430, text: 24, touch: true },
+    { width: 844, height: 390, text: 32, touch: true },
+    { width: 800, height: 600, text: 32 },
+    { width: 900, height: 700, text: 32 },
+    tablet,
+  ]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(`${app.url}/guide`);
+      const row = page.getByRole('main').locator('button[data-item]').first();
+      await expect(page.getByRole('button', { name: /^Schedule for / }).first(), at).toBeVisible();
+      // Scrolled to the middle of the window, nothing lies on its name.
+      const name = row.locator('.what');
+      await name.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const free = () =>
+        name.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2));
+        });
+      await expect.poll(free, at).toBe(true);
+      // What the reader of the grid did is in the row's menu.
+      await name.click({ button: 'right' });
+      await expect(page.getByRole('menuitem', { name: words.record.record, exact: true }), at).toBeVisible();
+    });
+  }
+});
+
+test('a picture does not grow with the text in the guide, nor lie on its tools', async ({ app, browser, mistakes }) => {
+  const toGuide = async (page: Page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Guide' }).click();
+  };
+  const reader = (page: Page) => page.getByRole('region', { name: 'About the program' });
+  // Wide enough for the picture beside the reader: it stays the size it has at the usual text.
+  await inShape(shaped(browser, app, { width: 1920, height: 1080, text: 24 }, mistakes), async (page) => {
+    await toGuide(page);
+    const picture = reader(page).getByRole('button', { name: 'Return to player' });
+    await expect(picture).toBeVisible();
+    const box = (await picture.boundingBox())!;
+    expect(box.width).toBeLessThan(240);
+    for (const b of ['Expand player', 'Pause', 'Mute', 'Stop']) {
+      const tool = (await reader(page).getByRole('button', { name: b, exact: true }).boundingBox())!;
+      expect(tool.x + tool.width, `${b} on the picture`).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+  });
+  // In a corner it is below the day, the jumps and the filter.
+  for (const shape of [laptop, desktop]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await toGuide(page);
+      const mini = page.getByRole('region', { name: words.frame.smallPlayer });
+      await expect(mini, at).toBeVisible();
+      const main = page.getByRole('main');
+      for (const tool of [
+        main.getByRole('textbox', { name: 'Filter channels' }),
+        main.getByRole('button', { name: /^Day:/ }),
+        main.getByRole('button', { name: /^Tonight|^Tomorrow night/ }),
+      ])
+        await expect.poll(() => over(mini, tool), at).toBe(false);
+    });
+  }
+  // A narrow computer's bar says what is playing in full: the search field gives way first.
+  for (const shape of [
+    { width: 1024, height: 900 },
+    { width: 1024, height: 768 },
+  ]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      await toGuide(page);
+      const lamp = page.getByRole('banner').getByRole('button', { name: /Open Activity$/ });
+      await expect(lamp).toContainText(other.name);
+      expect(await cut(lamp.locator('span.cut')), said(shape)).toEqual([]);
+    });
+  }
+});
+
+test("a narrow phone's menus, page names and search field keep their words", async ({ app, browser, mistakes }) => {
+  for (const shape of [small, phone]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+      await waitForPicture(page);
+      for (const open of ['More', 'Recording options']) {
+        await page.getByRole('button', { name: open, exact: true }).click();
+        const menu = page.getByRole('dialog').filter({ has: page.getByRole('menu') });
+        await expect(menu).toBeVisible();
+        const box = (await menu.boundingBox())!;
+        expect(box.x + box.width, `the menu of ${open} ${at}`).toBeLessThanOrEqual(shape.width + 1);
+        await whole(menu.getByRole('menuitem'), at);
+        expect(await cut(menu.locator('.words > span')), `${open} ${at}`).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await app.settled();
+      }
+
+      // A page below a tab: once its own name has scrolled away, the bar says it in full.
+      for (const [path, title] of [
+        ['settings/appearance', 'Appearance and playback'],
+        ['settings/storage', 'Storage and recording'],
+      ]) {
+        await page.goto(`${app.url}/${path}`);
+        const name = page.getByRole('banner').getByText(title!, { exact: true });
+        await expect(page.getByRole('main'), at).toBeVisible();
+        await expect(async () => {
+          await page.evaluate(() => scrollTo(0, 500));
+          await expect(name).toHaveCSS('opacity', '1', { timeout: 500 });
+        }).toPass();
+        expect(await cut(name), `${title} ${at}`).toEqual([]);
+        await whole(name, `${title} ${at}`);
+      }
+
+      await page.goto(`${app.url}/search?q=harbor`);
+      const field = page.getByRole('main').getByRole('searchbox');
+      await expect(field).toHaveValue('harbor');
+      // The room there is, and what the typed words take of it.
+      const spare = () =>
+        field.evaluate((el: HTMLInputElement) => {
+          const s = getComputedStyle(el);
+          const pen = document.createElement('canvas').getContext('2d')!;
+          pen.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+          return el.clientWidth - pen.measureText(el.value).width;
+        });
+      await expect.poll(spare, `the search field ${at}`).toBeGreaterThan(0);
+    });
+  }
+});
+
+test("the next episode's card leaves the player's buttons free on an upright screen", async ({
+  app,
+  browser,
+  panel,
+  mistakes,
+}) => {
+  const episode = await firstOfLongShow(app, panel);
+  for (const shape of [
+    { ...tablet, text: 24, touch: true },
+    { width: 360, height: 640, touch: true },
+  ]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(`${app.url}/watch/${encodeURIComponent(episode)}`);
+      await waitForPicture(page);
+      await page.evaluate(() => {
+        const video = document.querySelector('video')!;
+        video.currentTime = video.duration - 12;
+      });
+      const card = page.getByRole('region', { name: 'Next episode' });
+      await expect(card, at).toBeVisible({ timeout: 20_000 });
+      for (const name of [/^(Pause|Play)$/, 'Subtitles and audio', 'Recording options', 'More']) {
+        const button = page.getByRole('button', { name, exact: true }).first();
+        if (await button.isVisible()) await expect.poll(() => over(card, button), `${name} ${at}`).toBe(false);
+      }
+    });
+  }
 });

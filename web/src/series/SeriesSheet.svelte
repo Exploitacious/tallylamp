@@ -487,17 +487,26 @@
     flex: 1;
     min-width: 0;
   }
-  /* Large text on a phone: the button goes under the channel, whose name is read whole. */
+  /* The chosen channel's name is read whole: its button goes below where the sheet has not the width for both. */
+  .on {
+    flex-wrap: wrap;
+  }
+  .on > .what {
+    flex-basis: 10rem;
+  }
+  .on .cut {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  /* Large text on a phone: the logos give way to the names. */
   @media (max-width: 18rem) {
-    .on {
-      flex-wrap: wrap;
-    }
-    .on > .what {
-      flex-basis: 5rem;
+    .on > :global(.plate),
+    .hit > :global(.plate) {
+      display: none;
     }
     .what > .cut {
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
   }
   .two {

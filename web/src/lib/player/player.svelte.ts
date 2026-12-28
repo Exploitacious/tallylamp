@@ -427,6 +427,13 @@ class Player {
       if (run === this.#run) this.#refused(err, before, opts.choice);
     }
   }
+  /**
+   * This channel is locked here. Its card may come from a list that was read while it was open, a moment ago: behind the
+   * question for the PIN it says the channel's name and not what is on.
+   */
+  hush(key: string | undefined): void {
+    if (this.#posting && this.card && this.card.key === key) this.card = bare(this.card);
+  }
   /** The player page is on its way in. A question that opened before it would be closed with the page it lay on. */
   async #arrived(): Promise<void> {
     for (let i = 0; this.entering && i < 200; i++) await new Promise((done) => setTimeout(done, 16));
@@ -1862,6 +1869,8 @@ const spoken = (lang: string | undefined) => (lang ? { lang, label: '' } : undef
 const isChannel = (c: Card) => c.kind === 'channel' || c.kind === 'event';
 const showOf = (key: string | undefined) => (key?.startsWith('s:') ? key.split('/')[0] : key);
 const sameShow = (a: string | undefined, b: string) => a !== undefined && showOf(a) === showOf(b);
+/** Without what is on. */
+const bare = ({ on: _, ...c }: Card): Card => c;
 /** A shape belongs to a channel, or to all of a show. */
 const shapeKey = (key: string) => showOf(key) ?? key;
 const sentence = (title: string, body?: string) => (body ? `${title.replace(/\.?$/, '.')} ${body}` : title);
@@ -1883,7 +1892,6 @@ keepsItself(
   'lineup',
   () => undefined,
   () => {
-    const bare = ({ on: _, ...c }: Card): Card => c;
     player.lineup = player.lineup.map(bare);
     if (player.previous) player.previous = bare(player.previous);
     player.channels.refresh();

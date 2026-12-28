@@ -1,5 +1,6 @@
 import { mount, unmount } from 'svelte';
 import type { ErrorBody } from '../api/types';
+import { player } from '../player';
 import PinSheet from './PinSheet.svelte';
 
 /**
@@ -32,7 +33,9 @@ export async function asked(err: ErrorBody, method: string, body: unknown): Prom
   }
   const label = question(err.code, method);
   if (!label) return false;
-  return askPin(label, err.code === 'locked' ? 'channels' : 'settings', keyOf(body, err));
+  const key = keyOf(body, err);
+  if (err.code === 'locked') player.hush(key);
+  return askPin(label, err.code === 'locked' ? 'channels' : 'settings', key);
 }
 
 /**
