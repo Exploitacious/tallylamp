@@ -41,10 +41,11 @@ fi
 pids+=($!)
 panel=http://127.0.0.1:$((port + 1))
 # The emulator reaches this machine's own address as 10.0.2.2, so nothing has to listen to the network.
+# The provider behind the engine has a login of its own here too: asked about copies with the engine's, the fake panel takes it for the engine and loses a copy with each question.
 serve() {
 	TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
 		TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
-		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=demo TALLYLAMP_PROVIDER_PASSWORD=demo TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
+		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=provider TALLYLAMP_PROVIDER_PASSWORD=provider TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
 		TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >>"$work/server.log" 2>&1 &
 	echo $! >"$work/server.pid"
 }
