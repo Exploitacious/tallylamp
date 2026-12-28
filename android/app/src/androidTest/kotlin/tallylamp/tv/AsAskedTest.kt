@@ -1928,7 +1928,7 @@ class AsAskedTest {
         val several = channels.first { feeds(it) > 1 }
         note("one feed: ${one.title}; several: ${several.title} (${feeds(several)})")
         fun titles() = phone { browse("films", mapOf("sort" to "title", "limit" to "200")) }.cards
-        val dubbed = film("The Snow Orchard")
+        val dubbed = titles().take(80).firstOrNull { f -> phone { title(f.key) }.copies.firstOrNull()?.facts?.audio.orEmpty().size > 1 } ?: film("The Snow Orchard")
         val theater = titles().firstOrNull { f -> "CAM" in f.badges } ?: cards.first()
         note("dubbed: ${dubbed.title}; theater: ${theater.title} ${theater.badges}")
         fun on(c: Card) {
@@ -1949,7 +1949,7 @@ class AsAskedTest {
             on(one)
             rewind("track-one", "Only audio track")
             on(dubbed)
-            rewind("track-several", "")
+            rewind("track-several", "") { expect("there are several to choose from: ${tv.player.voices().size}", tv.player.voices().size > 1) }
         }
         part("rewind-feeds") {
             rewindDoes("channel.versions", "Channel feeds", "feeds")
@@ -1970,6 +1970,28 @@ class AsAskedTest {
         ok()
         Hands.sees("Subtitle appearance", 40_000)
         SystemClock.sleep(800)
+    }
+
+    /**
+     * What lay over the picture, pictured while it fades: the box's animations run ten times as slow meanwhile, for a fade of a fifth of a second is over before a picture of it is taken. The words of
+     * the subtitles stay clear of it all the while.
+     */
+    private fun c_fading(name: String, leaves: () -> Unit) {
+        try {
+            Hands.shell("settings put global animator_duration_scale 10")
+            SystemClock.sleep(800)
+            leaves()
+            c_until("$name: it is on its way out") { tv.watch.over.shows == Shows.NOTHING }
+            SystemClock.sleep(500)
+            val screen = Hands.now()
+            val clear = Hands.onMain { tv.player.glass!!.frame.under }
+            Hands.keep("$item-$name", screen)
+            note("$item-$name: taken as it fades | words kept $clear dots clear of the foot | words: $c_words")
+            expect("$name: the words stay above what still fades", clear > 0)
+        } finally {
+            Hands.shell("settings put global animator_duration_scale 1")
+        }
+        c_until("$name: and come down when it is gone", 30_000) { tv.player.glass!!.frame.under == 0 }
     }
 
     private val c_words get() = tv.player.glass!!.frame.saying.joinToString(" / ")
@@ -2013,11 +2035,8 @@ class AsAskedTest {
             SystemClock.sleep(1500)
             c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-full")
-            Hands.press(KEYCODE_BACK)
-            SystemClock.sleep(60)
-            Hands.shot("19-banner-fading-now")
-            note("19-banner-fading-now: taken as it fades | words: $c_words")
-            SystemClock.sleep(2000)
+            c_fading("banner-fading") { Hands.press(KEYCODE_BACK) }
+            SystemClock.sleep(1000)
             c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-gone")
         }
@@ -2846,11 +2865,8 @@ class AsAskedTest {
             pic("above-the-controls")
             val steady = c_letters()
             expect("and after OK: $steady", kotlin.math.abs(beside - steady) < 1)
-            Hands.press(KEYCODE_BACK)
-            SystemClock.sleep(80)
-            Hands.shot("L1-controls-fading-now")
-            note("L1-controls-fading-now: taken as they fade")
-            SystemClock.sleep(2000)
+            c_fading("controls-fading") { Hands.press(KEYCODE_BACK) }
+            SystemClock.sleep(1000)
             c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("controls-gone")
             expect("and alone: ${c_letters()}", kotlin.math.abs(beside - c_letters()) < 1)
@@ -2860,10 +2876,8 @@ class AsAskedTest {
             c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-steady")
             expect("and above the banner: ${c_letters()}", kotlin.math.abs(beside - c_letters()) < 1)
-            c_until("the banner leaves by itself", 30_000) { tv.watch.over.shows == Shows.NOTHING }
-            Hands.shot("L1-banner-fading-by-itself")
-            note("L1-banner-fading-by-itself: taken as it leaves after its time")
-            SystemClock.sleep(2000)
+            c_fading("banner-fading-by-itself") {} // after its time, without a key
+            SystemClock.sleep(1000)
             c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-gone")
         }
