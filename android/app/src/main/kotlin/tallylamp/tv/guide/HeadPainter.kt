@@ -22,9 +22,11 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     private val tones = look.tones
     private val whose = Texts.Kind(look.type.small)
     private val title = Texts.Kind(look.type.title, 2)
+    private val titleShort = Texts.Kind(look.type.title)
     private val times = Texts.Kind(look.type.label)
     private val facts = Texts.Kind(look.type.small)
-    private val whole = Texts.Kind(look.type.small, 3)
+    private val partly = Array(3) { Texts.Kind(look.type.small, it + 1) }
+    private val smallLine = look.type.small.lineHeight.toPx()
     private val plots = Array(3) { Texts.Kind(look.type.body, it + 1) }
     private val plotLine = look.type.body.lineHeight.toPx()
     private val star = Glyph(Icon.STAR_ON, 11.dp.toPx())
@@ -94,7 +96,12 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             CellKind.GAP -> "No program information"
             else -> ""
         }
-        val laid = texts.get(subject, title, name, width)
+        val high = 19.dp.toPx()
+        // Which part is booked stands under the times. Where a name of two lines leaves it no room to be read whole, the name takes one.
+        val which = if (p != null) booked(desk, c, p) else ""
+        val sentence = if (which.isEmpty()) null else texts.get(which, partly[2], which, width)
+        var laid = texts.get(subject, title, name, width)
+        if (sentence != null && y + (laid?.size?.height ?: 0) + 6.dp.toPx() + high + 4.dp.toPx() + sentence.size.height > size.height) laid = texts.get(subject, titleShort, name, width)
         line(laid, 0f, y, tones.ink1)
         y += (laid?.size?.height?.toFloat() ?: 0f) + 6.dp.toPx()
         if (p == null) {
@@ -103,7 +110,6 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             return
         }
         x = line(texts.get(p, times, when_, width), 0f, y, tones.ink1)
-        val high = 19.dp.toPx()
         if (left.isNotEmpty()) {
             x += 12.dp.toPx()
             if (now in cell.start until cell.stop) {
@@ -134,14 +140,18 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             }
         }
         y += high + 4.dp.toPx()
-        val which = booked(desk, c, p)
-        if (which.isNotEmpty()) {
-            val laid = texts.get(which, whole, which, width)
-            line(laid, 0f, y, tones.ink1)
-            y += (laid?.size?.height?.toFloat() ?: 0f) + 4.dp.toPx()
+        // Nothing runs out at the foot, where the hours of the grid begin: what does not fit is cut at a line, or left out.
+        if (sentence != null) {
+            val room = ((size.height - y + 1) / smallLine).toInt().coerceAtMost(sentence.lineCount)
+            if (room > 0) {
+                val shown = if (room == sentence.lineCount) sentence else texts.get(which, partly[room - 1], which, width)
+                line(shown, 0f, y, tones.ink1)
+                y += (shown?.size?.height?.toFloat() ?: 0f) + 4.dp.toPx()
+            }
         }
-        if (known.isNotEmpty()) {
-            line(texts.get(p, facts, known, width), 0f, y, tones.ink2)
+        val told = if (known.isEmpty()) null else texts.get(p, facts, known, width)
+        if (told != null && y + told.size.height <= size.height + 1) {
+            line(told, 0f, y, tones.ink2)
             y += lineHeight + 6.dp.toPx()
         } else y += 4.dp.toPx()
         val about = desk.detailHere()?.desc.orEmpty()
