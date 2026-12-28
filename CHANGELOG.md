@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: with large text, "Change buttons" and "Cancel" of a button preset lay below the screen.
 - Fixed in the TV app: Back from a list of choices in Settings returns to the line that opened it, however far down, and Back from the remote's buttons returns to Remote, not to another section.
 - Fixed in the TV app: with large text, the word "Changed" among the remote's buttons is no longer cut to "Chan...", and the sheet of a button preset keeps the names of its pages whole.
 - Fixed in the TV app: a tile of an upcoming program no longer cuts the channel's name short to fit "Tomorrow 1:30 AM"; the time moves to the foot.
