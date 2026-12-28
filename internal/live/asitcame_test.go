@@ -531,15 +531,16 @@ func TestAnotherFormatUnderWay(t *testing.T) {
 // Whoever joins in the middle, also by a second browser on what a TV watches, begins with a whole picture.
 func TestJoiningWhatATelevisionWatches(t *testing.T) {
 	t.Parallel()
-	b := tstest.Make(t, tstest.Clip{Seconds: 20, Size: "720x576", FPS: "50", Filter: "interlace=lowpass=off",
+	b := tstest.Make(t, tstest.Clip{Seconds: 36, Size: "720x576", FPS: "50", Filter: "interlace=lowpass=off",
 		Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-bf", "2", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}})
-	p := &provider{serve: steady(stream{b: b, seconds: 20, burst: 15})}
+	p := &provider{serve: steady(stream{b: b, seconds: 36, burst: 29})}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
 	defer r.Close()
 	tv := openFor(t, r, p, television)
 	defer tv.Close()
-	eventually(t, "the segments", 40*time.Second, func() bool { return length(playlist(t, tv)) > 14 })
+	// So long that nothing got ready near the edge is within reach of the beginning, where they go below.
+	eventually(t, "the segments", 40*time.Second, func() bool { return length(playlist(t, tv)) > 28 })
 	if n := len(pids()); n != 0 {
 		t.Errorf("ffmpeg ran %d times for a TV", n)
 	}
