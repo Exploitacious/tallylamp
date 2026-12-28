@@ -23,3 +23,18 @@ fun bent(action: Action, key: Key, press: Press, on: Running, past: Boolean, s: 
         if (on == Running.TITLE && it in setOf(Action.CHANNEL_UP, Action.CHANNEL_DOWN)) Action.CONTROLS else it
     }
 }
+
+/**
+ * A film, a recording and a program from the past fill the screen too, but their keys are those of the player controls. A button beside the arrows, OK and Back that somebody gave an action on
+ * Full screen, and none of its own under Player controls, does that there as well: a choice made for the full picture is not silently left aside. Not one that means a channel.
+ */
+fun fullScreenOwn(map: KeyMap, key: Key, press: Press): Action? {
+    if (key in LEADING) return null
+    val given = map.action(Place.WATCHING, key, press) ?: return null
+    if (given == map.default(Place.WATCHING, key, press) || map.action(Place.PANEL, key, press) != map.default(Place.PANEL, key, press)) return null
+    return given.takeUnless { it in NOT_IN_A_FILM }
+}
+
+/** What a film is led by: its own keys, whatever a channel makes of them. */
+private val LEADING = setOf(Key.OK, Key.BACK, Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
+private val NOT_IN_A_FILM = setOf(Action.CHANNEL_UP, Action.CHANNEL_DOWN, Action.LOOK_UP, Action.LOOK_DOWN, Action.TUNE, Action.NOTHING)

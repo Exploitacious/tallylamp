@@ -32,4 +32,16 @@ class BendsTest {
         assertEquals("nobody zaps out of a film", listOf(CONTROLS, CONTROLS, CONTROLS), listOf(Key.UP, Key.DOWN, Key.PAGE_UP).map { does(it, Running.TITLE) })
         assertEquals("with nothing on a key is what the table says", CHANNEL_UP, does(Key.UP, Running.NOTHING))
     }
+
+    @Test
+    fun `a button given something on full screen does it in a film too`() {
+        fun with(place: Place, key: Key, action: Action?, map: KeyMap = KeyMap.DEFAULT) = map.with(place, key, Press.SHORT, action)!!
+        assertEquals("as it comes, a film keeps its keys", null, fullScreenOwn(KeyMap.DEFAULT, Key.REWIND, Press.SHORT))
+        val given = with(Place.WATCHING, Key.REWIND, Action.AUDIO_DELAY)
+        assertEquals(Action.AUDIO_DELAY, fullScreenOwn(given, Key.REWIND, Press.SHORT))
+        assertEquals("what was given under the player controls goes first", null, fullScreenOwn(with(Place.PANEL, Key.REWIND, Action.STOP, given), Key.REWIND, Press.SHORT))
+        assertEquals("nobody zaps out of a film", null, fullScreenOwn(with(Place.WATCHING, Key.REWIND, Action.CHANNEL_UP), Key.REWIND, Press.SHORT))
+        assertEquals("doing nothing on a channel does not stop a film rewinding", null, fullScreenOwn(with(Place.WATCHING, Key.REWIND, Action.NOTHING), Key.REWIND, Press.SHORT))
+        assertEquals("the arrows skip in a film", null, fullScreenOwn(with(Place.WATCHING, Key.LEFT, Action.AUDIO), Key.LEFT, Press.SHORT))
+    }
 }

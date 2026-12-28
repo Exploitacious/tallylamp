@@ -22,6 +22,7 @@ import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Place
 import tallylamp.core.keys.Press
 import tallylamp.core.keys.bent
+import tallylamp.core.keys.fullScreenOwn
 import tallylamp.core.pages.Page
 import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
@@ -397,6 +398,9 @@ class WatchDesk(private val tv: Tv) {
             if (dozes != null && !stray(dozesAt)) return true.also { sleepsIn(30) }
             if (after is After.Offer && !stray(offeredAt)) return true.also { tuner?.next(taken = true) }
         }
+        val own = if (place(s) == Place.PANEL && alone) fullScreenOwn(settings.keys, run.key, run.press) else null
+        // What the picture itself does not do with it is done as everywhere.
+        if (own != null) return watching(own, run.copy(action = own), s) || tv.keys.does(own, run.repeat)
         return if (place(s) == Place.PANEL) panel(run, s) else watching(bent(run.action, run.key, run.press, tv.running, past(s), settings), run, s)
     }
 
