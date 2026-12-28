@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app, after changing all remote buttons at once it says so in a sentence, not just with the name of the choice.
 - Fixed in the TV app: two-row captions in large letters no longer lie on each other.
 - Fixed in the TV app: closing a sheet with Back after a while no longer takes the player controls away with it.
 - Fixed in the TV app: a button you gave another action for full screen (Rewind for the audio track, say) does that while a movie or a recording plays too, unless you gave it one under Player controls.

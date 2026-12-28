@@ -29,6 +29,9 @@ class PresetsTest {
     )
 
     @Test
+    fun `what was done is said in a sentence, not by the name of a button`() = assertTrue(KeyPreset.entries.all { it.done != "${it.label}." && it.done.startsWith("The remote buttons ") })
+
+    @Test
     fun `there and back again nothing is left of it, nor of what was given by hand`() {
         val own = KeyMap.DEFAULT.with(Place.CHANNELS, Key.INFO, Press.SHORT, Action.SEARCH)!!
         assertNull(KeyPreset.of(own))
