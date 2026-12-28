@@ -1217,6 +1217,7 @@ class AsAskedTest {
             b_wait("the days") { "Repeat" !in b_ring }
             SystemClock.sleep(600)
             notSees("Never")
+            notSees("Days of the week") // it is called what the line that opened it is called
             pic("days-only")
             b_find("Monday")
             ok()
@@ -3062,6 +3063,7 @@ class AsAskedTest {
             SystemClock.sleep(1000)
             pic("upcoming")
             sees("11:15 PM to 12:15 AM Tue")
+            sees("Foundry. Overlaps Chapel Light 11:15 PM") // what stands in the way is a sentence of its own, with the hour once
             expect("no end time is cut: ${Hands.cut}", Hands.cut.none { "12:" in it })
             b_find("Foundry 11:15 PM")
             SystemClock.sleep(600)
