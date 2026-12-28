@@ -1555,7 +1555,7 @@ class AsAskedTest {
                 reminds("accepted")
                 house("the second is taken while the first waits") { phone { reminders() }.map { it.channel } == listOf(b.key) }
                 pic("accepted-while-pending")
-                Hands.eventually("the refusal is said, not only $heard", 40_000) { "The door says no." in heard }
+                Hands.eventually("the refusal is said with its name, not only $heard", 40_000) { "The reminder for $refused wasn't set. The door says no." in heard }
                 pic("one-refused")
                 d.refuse = null
                 d.wait = 1500
@@ -3045,7 +3045,8 @@ class AsAskedTest {
         part("two-overlapping") {
             schedule("Chapel Light", 11, 15, null, "first")
             val said = schedule("Foundry", 11, 15, null, "second")
-            expect("a warning that says who has priority: $said", "Recording conflict" in said && "has priority" in said && "Chapel Light 11:15 PM" in said)
+            expect("a warning that says who has priority: $said", "Recording conflict" in said && "Chapel Light 11:15 PM has priority" in said)
+            expect("the hour of the other is not said twice over", "11:15 PM at 11:15 PM" !in said)
             expect("and promises nothing for the second", "will be recorded" !in said)
             b_page(Page.Recordings)
             b_wait("both are on the page", 40_000) { tv.keeping.kept()?.coming?.size == 2 }

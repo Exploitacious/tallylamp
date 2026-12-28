@@ -235,6 +235,13 @@ class OwnTimeTest {
     }
 
     @Test
+    fun `an hour that a name ends on is not said a second time`() {
+        assertEquals("Overlaps Lumen 11:15 PM. Only one.", Say.once("Overlaps Lumen 11:15 PM at 11:15 PM. Only one."))
+        assertEquals("Overlaps Lumen 23:15, so later.", Say.once("Overlaps Lumen 23:15 at 23:15, so later."))
+        for (other in listOf("Overlaps Lumen 1:15 PM at 11:15 PM.", "Overlaps Lumen 11:15 PM at 1:15 PM.", "Overlaps The Game at 8:00 AM.")) assertEquals(other, Say.once(other))
+    }
+
+    @Test
     fun `the minutes turn round their own hour, and the hour stays as it was set`() {
         fun t(h: Int, m: Int) = h * 60 + m
         assertEquals(t(6, 15), turnsMinutes(t(6, 10), 1))
