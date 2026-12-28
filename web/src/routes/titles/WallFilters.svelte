@@ -195,10 +195,12 @@
   }
   .groups {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
   }
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s8);
   }
 </style>

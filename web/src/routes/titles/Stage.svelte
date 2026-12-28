@@ -295,23 +295,27 @@
     width: 14rem;
   }
 
-  /* A phone: the picture across the top, the poster standing in its lower edge, and the words under them. */
+  /*
+   * A phone: the picture across the top, the poster standing in its lower edge, and the words under them. With large text
+   * the name has no room beside the poster and goes under it, and the picture grows with the window, not with the text.
+   */
   .phone {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
-    align-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    align-content: flex-start;
     gap: var(--s16);
     min-height: 0;
     margin-bottom: var(--s24);
-    padding: 7.5rem var(--gutter) 0;
+    padding: min(7.5rem, 40vw) var(--gutter) 0;
   }
   .phone.by-none {
-    padding-top: var(--s72);
+    padding-top: min(var(--s72), 24vw);
   }
   .phone .art {
     inset: 0 0 auto;
     width: auto;
-    height: 13rem;
+    height: min(13rem, 70vw);
   }
   .phone.by-wide .art::after {
     background: linear-gradient(to top, var(--glass-0), var(--glass-0-half) 26%, var(--glass-0-clear) 75%);
@@ -324,15 +328,15 @@
   }
   .phone .stand {
     position: static;
-    width: 7.5rem;
+    width: min(7.5rem, 40vw);
   }
   .phone .name {
+    flex: 1 1 8rem;
     min-width: 0;
     padding-bottom: var(--s4);
   }
-  .phone.by-none .name,
   .phone .rest {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
   .phone h1 {
     -webkit-line-clamp: 5;
