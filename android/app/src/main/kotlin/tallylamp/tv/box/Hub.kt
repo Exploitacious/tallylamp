@@ -388,6 +388,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     suspend fun choose(profile: String, pin: String = ""): Failed? {
         var no: Failed? = null
         var there: Boot? = null
+        // What was taken away a moment ago waits for its Undo and is told to the house afterwards: now, in the name of who took it, and not in that of the next one.
+        tv.notices.finish()
+        client.settles()
         chosen++ // from here on nobody knows about whom an answer is, until this one is there
         tuner.change {
             val boot = when (val answer = client.choose(profile, pin)) {

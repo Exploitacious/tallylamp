@@ -68,6 +68,28 @@ class HouseClientTest {
     private fun golden(name: String) = checkNotNull(javaClass.getResource("/golden/$name.json")).readText()
     private fun test(body: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = runBlocking { body() }
 
+    @Test
+    fun `whoever comes next waits until what was changed is answered`() = runBlocking {
+        val answers = CountDownLatch(1)
+        reply = { if (it.method == "DELETE") Reply(204, "", before = { answers.await(5, TimeUnit.SECONDS) }) else Reply(200, "{}") }
+        house.settles(1.milliseconds) // nothing is on its way
+        val write = launch(kotlinx.coroutines.Dispatchers.IO) { house.forgetPlace("m:one") }
+        while (seen.none { it.method == "DELETE" }) delay(5)
+        val waits = launch { house.settles() }
+        delay(200)
+        assertTrue("it waits for the answer", waits.isActive)
+        answers.countDown()
+        waits.join()
+        assertTrue(write.isCompleted || seen.count { it.method == "DELETE" } == 1)
+        val since = System.nanoTime()
+        reply = { Reply(204, "", before = { Thread.sleep(600) }) }
+        val slow = launch(kotlinx.coroutines.Dispatchers.IO) { house.forgetPlace("m:two") }
+        while (seen.none { "two" in it.path }) delay(5)
+        house.settles(100.milliseconds)
+        assertTrue("and not for ever", System.nanoTime() - since < 550_000_000)
+        slow.join()
+    }
+
     @After
     fun stop() = server.stop(0)
 

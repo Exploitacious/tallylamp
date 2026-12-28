@@ -11,9 +11,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -524,7 +528,23 @@ class HouseClient(
 
     private suspend fun <T> send(type: DeserializationStrategy<T>, method: String, body: ByteArray?, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<T> {
         val request = change(method, body, url(*path, query = query))
-        return if (method == "PUT") twice { ask(request, deadline) { understand(type, it) } } else ask(request, deadline) { understand(type, it) }
+        return onItsWay { if (method == "PUT") twice { ask(request, deadline) { understand(type, it) } } else ask(request, deadline) { understand(type, it) } }
+    }
+
+    private val writes = MutableStateFlow(0)
+
+    private suspend fun <T> onItsWay(tells: suspend () -> Answer<T>): Answer<T> {
+        writes.update { it + 1 }
+        return try {
+            tells()
+        } finally {
+            writes.update { it - 1 }
+        }
+    }
+
+    /** Everything that somebody has changed is answered, or [atMost] has passed: whoever comes next is not taken for them. */
+    suspend fun settles(atMost: Duration = 3.seconds) {
+        withTimeoutOrNull(atMost) { writes.first { it == 0 } }
     }
 
     /** The same for what somebody changes, which may ask for a PIN first. */
@@ -533,7 +553,7 @@ class HouseClient(
     private suspend fun tell(method: String, body: ByteArray?, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<Unit> {
         val request = change(method, body, url(*path, query = query))
         val read = { r: Response -> if (r.isSuccessful) Good(Unit) else refusal(r) }
-        return if (method == "POST") ask(request, deadline, read = read) else twice { ask(request, deadline, read = read) }
+        return onItsWay { if (method == "POST") ask(request, deadline, read = read) else twice { ask(request, deadline, read = read) } }
     }
 
     private suspend fun mark(shelf: String, key: String, on: Boolean) = past { tell(if (on) "PUT" else "DELETE", null, shelf, key) }

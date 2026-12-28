@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import tallylamp.core.browse.Marked
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
@@ -31,7 +33,10 @@ import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.SeriesRule
+import tallylamp.core.wire.Taste
 import tallylamp.core.words.Say
+import tallylamp.tv.cards.Acts
+import tallylamp.tv.kit.Notices
 
 /**
  * What is kept and what is promised, with the keys of a remote (app/evening.sh tallylamp.tv.KeptOnTvTest). The house is in the time zone of the machine it runs on and the emulator in GMT, so every time on the screen
@@ -320,6 +325,36 @@ class KeptOnTvTest {
         } finally {
             house { h.phone.removeRecording(r.id) }
             house { h.phone.favorite(a.key, false) }
+        }
+    }
+
+    /** "Not for me" is told to the house when its Undo has passed. Somebody else is on the TV by then. */
+    @Test
+    fun whatWasTakenAwayIsToldInTheNameOfWhoTookIt() {
+        val film = house { h.phone.browse("films", mapOf("sort" to "rating")) }.cards[0]
+        val hub = tv.hub.value!!
+        val ada = house { h.phone.boot() }.profiles.first { it.name == "Ada" }
+        val sam = house { h.phone.boot() }.profiles.first { it.name == "Sam" }
+        fun Taste.says() = less.any { it.key == film.key }
+        house { h.phone.judge(film.key, null) }
+        try {
+            // In one go: its six seconds must not pass before the switch.
+            val left = runBlocking {
+                withContext(Dispatchers.Main) {
+                    Acts(tv, hub).judge(film, Marked.LESS)
+                    val offered = tv.notices.now?.action
+                    hub.choose(ada.id, "1357")
+                    offered to tv.notices.now?.action
+                }
+            }
+            assertEquals("it could be taken back, and nobody else can do that", Notices.UNDO to null, left)
+            Hands.until("Ada") { hub.boot.value?.profile?.id == ada.id }
+            assertTrue("Sam said it", house { h.phone.taste() }.says())
+            Thread.sleep(7000)
+            assertFalse("and Ada did not", house { hub.client.taste() }.says())
+        } finally {
+            runBlocking { withContext(Dispatchers.Main) { hub.choose(sam.id) } }
+            house { h.phone.judge(film.key, null) }
         }
     }
 
