@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
+- In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
+- Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.
+- Fixed in the TV app: Undo after moving channels between groups puts back those channels alone, and saving a list of your own keeps what another device has changed in it since.
+- Fixed in the TV app: Back in the guide's groups, right after leaving an empty group, opens the group the ring is on and no longer leaves the guide.
 - Fixed in the TV app: moving along the tabs of Recordings (and of Events and the remote's buttons) keeps the ring on the tabs, instead of jumping into the list as its rows changed.
 - Fixed in the TV app: when a sheet cannot read what it is about, the ring goes to "Try again" and no longer stays on "Close".
 - Fixed in the TV app: an empty list of favorites no longer offers to reorder it, which opened a mode with nothing in it and no ring.

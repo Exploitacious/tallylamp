@@ -175,10 +175,11 @@ class GuideOnTvTest {
         until("back in the groups") { desk.on == On.GROUPS }
         e.hold(KEYCODE_DPAD_LEFT)
         assertEquals("held, it goes to the first", 0, desk.roll.index)
+        until("that one has nothing in it") { desk.group.id == "fav" && desk.empty != null }
         press(KEYCODE_DPAD_UP)
         assertEquals("around", desk.groups.lastIndex, desk.roll.index)
         press(KEYCODE_BACK)
-        until("the grid") { desk.on == On.GRID }
+        until("the grid of the one it was on last, however quick that was") { desk.on == On.GRID && desk.group.id == desk.groups.last().id }
         assertEquals("the picture never stopped", Phase.PLAYING, Hands.onMain { e.state.phase })
         assertEquals("and nobody left the page", Page.Guide, tv.pages.top)
         // In the menu another page is one press away.

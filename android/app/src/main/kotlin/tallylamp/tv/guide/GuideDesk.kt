@@ -469,7 +469,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             carries != null -> carries = null.also { column.again() }
             on == On.PROGRAMS -> fromPrograms()
             // With nothing in the group there is no grid to go back to from the groups, and Back leads on from the guide.
-            on != On.GRID && !(on == On.GROUPS && empty != null) -> toGrid()
+            on != On.GRID && !(on == On.GROUPS && empty != null && ahead == null) -> toGrid()
             editing != null -> {
                 val carried = (editing as? Ordering)?.takeIf { it.carries } ?: return done()
                 grid.cursor.toChannel(carried.putsBack(grid.cursor.channel))
@@ -495,6 +495,9 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         column.again()
         head.again()
     }
+
+    /** The ring is on another group than the one that is shown, which follows in a moment. */
+    private val ahead: Scope? get() = groups.getOrNull(roll.index)?.takeIf { on == On.GROUPS && it.id != group.id }
 
     private fun toGroups() {
         if (editing != null) return
@@ -522,6 +525,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     internal fun full() = if (over) leave() else tv.open(Page.Watching)
 
     internal fun toGrid() {
+        if (empty != null) ahead?.let(::choose) // what is shown has no row to go to
         preview?.cancel()
         carries = null
         on = On.GRID
