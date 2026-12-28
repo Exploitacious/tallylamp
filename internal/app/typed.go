@@ -37,6 +37,33 @@ func newTyped(ctx context.Context, st *store.Store, log *slog.Logger) (*typed, e
 	return t, nil
 }
 
+// imported takes in what a file knows of addresses that this house does not. What it has seen itself stays: an
+// address that has moved into the house since must not be forgotten for a file.
+func (t *typed) imported(ctx context.Context) error {
+	theirs := map[string]bool{}
+	if _, err := t.st.Setting(ctx, typedSetting, &theirs); err != nil {
+		return fmt.Errorf("app: reading what is known of the addresses: %w", err)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for key, inside := range theirs {
+		if _, known := t.inside[key]; known {
+			continue
+		}
+		t.inside[key] = inside
+		if h := t.homes[key]; h != nil {
+			h.Trust(inside)
+		}
+	}
+	if len(t.inside) == 0 {
+		return nil
+	}
+	if err := t.st.SetSetting(ctx, typedSetting, t.inside); err != nil {
+		return fmt.Errorf("app: keeping what is known of the addresses: %w", err)
+	}
+	return nil
+}
+
 // at is the address of a URL somebody typed; nil when it is none, which whoever connects to it says.
 func (t *typed) at(addr string) *netguard.Home {
 	u, err := url.Parse(addr)

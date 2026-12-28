@@ -94,6 +94,10 @@ type Parts struct {
 	Shut   func(v model.Viewer, key string) bool
 	// Imported is called after everything people decided was replaced by a file.
 	Imported func(ctx context.Context) error
+	// Importing is called when such a file has arrived, before any of it is taken in. It refuses with a sentence while
+	// something would be lost, and else holds still whatever keeps a part of the household in memory, until done is
+	// called with whether the file was taken in. done is always to be called.
+	Importing func(ctx context.Context) (done func(ctx context.Context, replaced bool) error, err error)
 	// Push tells screens things while Tallylamp is closed on them; nil: nobody is told.
 	Push PushService
 	// Expires is when the provider subscription ends; zero when nobody has said.

@@ -43,6 +43,7 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 	first := use.First() != nil && !r.Must
 	q := &question{src: use.Source, tv: use.Use == model.UseExternal || first, once: first}
 	k.asked[r.ID] = q
+	epoch := k.epoch
 	k.mu.Unlock()
 	k.wg.Go(func() {
 		v, by := k.d.People.AskAboutRecording(ctx, play.Due{
@@ -51,11 +52,19 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 		k.mu.Lock()
 		q.verdict, q.by = v, by
 		k.mu.Unlock()
+		// After a file has replaced the list, the number is another recording, about which nobody was asked.
+		skip := func(fn func(*Rec)) {
+			k.mark(ctx, r.ID, func(r *Rec) {
+				if k.replacements() == epoch {
+					fn(r)
+				}
+			})
+		}
 		switch {
 		case v == play.Skip && k.archived(r, r.Stop):
-			k.mark(ctx, r.ID, func(r *Rec) { r.State, r.Archive, r.Note = Waiting, true, play.NoteCatchup })
+			skip(func(r *Rec) { r.State, r.Archive, r.Note = Waiting, true, play.NoteCatchup })
 		case v == play.Skip:
-			k.mark(ctx, r.ID, func(r *Rec) { r.State, r.Note = Missed, noteSkipped })
+			skip(func(r *Rec) { r.State, r.Note = Missed, noteSkipped })
 		}
 		k.nudge()
 	})
@@ -600,6 +609,8 @@ func (k *Keeper) archive(ctx context.Context, r Rec, now time.Time) {
 		switch h := k.hunts[r.ID]; {
 		case more || err == nil:
 			delete(k.hunts, r.ID)
+		case errors.Is(context.Cause(jctx), errReplaced):
+			// It was stopped here, for a file that may yet be refused: that is no answer of the archive's.
 		default:
 			// A line in use, hours in which nothing may be fetched and a provider that is down
 			// say nothing about what the archive has.

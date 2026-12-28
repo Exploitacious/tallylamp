@@ -16,12 +16,9 @@
   const ready = $derived(others.filter((s) => s.online));
   const away = $derived(others.filter((s) => !s.online).map((s) => s.name));
   let busy = $state('');
-  // Read again when the sheet opens and when the connection changes under it: the server does not say that a device joined
-  // or left what was on already, and "Nothing playing" would be said without having asked (frame/HouseSheet.svelte).
+  // Read again when the sheet opens; from then on the server says when a device plays something else (frame/HouseSheet.svelte).
   $effect(() => {
-    if (!open) return;
-    void house.line;
-    untrack(() => data.screens().expire());
+    if (open) untrack(() => data.screens().expire());
   });
   const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
 

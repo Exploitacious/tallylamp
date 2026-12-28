@@ -17,16 +17,17 @@ import (
 // Beat answers POST /api/play/{id}/beat. OK is false when the session is over and
 // the screen should play again to go on.
 func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Beat) (api.BeatReply, error) {
+	epoch := p.household()
 	s := p.of(who, id)
 	if s == nil {
 		p.mu.Lock()
-		quiet := p.hush(id)
+		quiet := p.hush(id) || p.replacing
 		p.mu.Unlock()
 		reply := api.BeatReply{Stopped: p.whyStopped(who.Screen, id)}
 		if quiet || who.Private {
 			return reply, nil // it was watched privately, or the screen is private now
 		}
-		return reply, p.lateBeat(ctx, who, b)
+		return reply, p.lateBeat(ctx, epoch, who, b)
 	}
 	p.heardOf(s, false)
 	now := time.Now()
@@ -86,8 +87,11 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	}
 	err := p.keep(ctx, s, settled)
 	if b.Chose != nil && !private {
-		if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {
-			err = errors.Join(err, fmt.Errorf("play: remembering the tracks: %w", e))
+		if release, ok := p.mayWrite(s.epoch); ok {
+			if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {
+				err = errors.Join(err, fmt.Errorf("play: remembering the tracks: %w", e))
+			}
+			release()
 		}
 	}
 	p.describe()
@@ -136,6 +140,11 @@ func (p *Player) heardOf(s *session, sent bool) {
 // keep saves the place and the history entry of a session, as far as they are its to
 // save (place.go). now says a change just happened that must not be lost.
 func (p *Player) keep(ctx context.Context, s *session, now bool) error {
+	release, ok := p.mayWrite(s.epoch)
+	if !ok {
+		return nil
+	}
+	defer release()
 	p.mu.Lock()
 	if s.private {
 		p.mu.Unlock()
@@ -228,7 +237,7 @@ func (p *Player) finish(s *session, why string) {
 	s.ended = true
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
-	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private
+	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private || p.void(s)
 	if private {
 		p.hushed[s.id] = time.Now()
 	}
@@ -261,15 +270,19 @@ func (p *Player) finish(s *session, why string) {
 		// Being behind live, or being stopped, is a place too: a moment on the reel.
 		behind := time.Since(time.Unix(int64(w.pos), 0))
 		if !private && w.live && it.way == wayLive && w.beaten && (why != "" || behind > time.Minute) {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), saveLimit)
-			_, err := p.d.Store.SavePlace(ctx, s.who.Profile, Place{Key: it.key, Pos: w.pos, Where: s.who.Where, Updated: time.Now(), Screen: s.who.Screen, Acted: s.stamp})
-			cancel()
-			if err != nil {
-				p.log.Error("play: saving the moment", "error", err)
+			if release, ok := p.mayWrite(s.epoch); ok { // keep has let go of it, and a file may have come since
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), saveLimit)
+				_, err := p.d.Store.SavePlace(ctx, s.who.Profile, Place{Key: it.key, Pos: w.pos, Where: s.who.Where, Updated: time.Now(), Screen: s.who.Screen, Acted: s.stamp})
+				cancel()
+				release()
+				if err != nil {
+					p.log.Error("play: saving the moment", "error", err)
+				}
 			}
 		}
 	}
 	p.describe()
+	p.tellScreens()
 	if why == "" {
 		return
 	}

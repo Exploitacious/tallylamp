@@ -152,7 +152,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 	if err != nil {
 		return err
 	}
-	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }}
+	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }, log: p.log}
 	p.reel.hold()
 	if p.film, err = film.New(film.Options{
 		Dir: filepath.Join(p.c.Media, "film"), Budget: int64(h.FilmGB) * GB, Upstream: gate, Background: p.fetchGrant,
@@ -345,6 +345,32 @@ func (p *Playback) filesFrom() string {
 		return c.files()
 	}
 	return ""
+}
+
+// importing is called before a file replaces everything people decided, and holds still what has a part of it in
+// memory. The function it returns is called with whether the file was taken in, and reads it anew.
+func (p *Playback) importing(ctx context.Context) (func(context.Context, bool) error, error) {
+	recorder, err := p.keep.Replacing(ctx)
+	if err != nil {
+		return nil, said(err)
+	}
+	player := p.play.Replacing()
+	return func(ctx context.Context, replaced bool) error {
+		if !replaced {
+			player(false)
+			return recorder(ctx, false)
+		}
+		h, err := ReadHouse(ctx, p.c.Store)
+		if err == nil {
+			p.house.Store(&h) // before the recorder looks: the padding and the time zone are the file's
+		}
+		player(true) // before the recorder, so that nobody is reading what it may move
+		err = errors.Join(err, recorder(ctx, true))
+		if now := p.house.Load(); now != nil {
+			p.settings(ctx, *now)
+		}
+		return err
+	}, nil
 }
 
 // ---- background work ----

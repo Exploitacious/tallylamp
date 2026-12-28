@@ -230,8 +230,9 @@ func (p *Player) toldNo(who model.Viewer, on []model.Viewer) string {
 }
 
 // askHolder asks everybody watching whether they would switch. Nil, nil means yes,
-// or that there is nobody to ask any more, and the line gives way.
-func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*api.Conflict, error) {
+// or that there is nobody to ask any more, and the line gives way. epoch is the household who asks in: when a file
+// replaces it meanwhile, that ends what plays, which is nobody's yes, and the question, which is nobody's no.
+func (p *Player) askHolder(ctx context.Context, epoch int, who model.Viewer, it *item) (*api.Conflict, error) {
 	st := p.d.Line.Status()
 	use := st.Use
 	if st.Grant == "" {
@@ -272,6 +273,10 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 				return nil, err
 			}
 			p.mu.Lock()
+			if epoch != p.epoch {
+				p.mu.Unlock()
+				return nil, ErrSuperseded
+			}
 			p.nos[[2]string{who.Profile, a.by.Screen}] = no{time.Now().Add(noFor), a.says}
 			p.mu.Unlock()
 			return p.saidNo(who, use, a.by), nil
@@ -283,6 +288,10 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 		return p.busyWith(who, it, &model.Busy{Holder: p.d.Line.Status().Use, CanTake: who.Adult}), nil
 	}
 	p.mu.Lock()
+	if epoch != p.epoch {
+		p.mu.Unlock()
+		return nil, ErrSuperseded
+	}
 	p.agreed[use.Source] = time.Now().Add(agreedFor)
 	for _, s := range minding {
 		s.gave = true
@@ -343,7 +352,7 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 			s.there, s.gave, s.anew = true, false, time.Now() // the film asks for the line again by itself
 			p.mu.Unlock()
 		case a.option == "ask":
-			c, err := p.askHolder(s.ctx, s.who, it)
+			c, err := p.askHolder(s.ctx, s.epoch, s.who, it)
 			if err == nil && c != nil {
 				p.send(s.who.Screen, "notice", api.Notice{Say: c.Title, Kind: "info"})
 			}

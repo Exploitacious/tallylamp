@@ -160,7 +160,7 @@ func (s *session) leaves(now time.Time) (Spot, bool) {
 // Without Late it speaks for an act only, because it may be one that later ones overtook.
 // With Late it has a time of its own, and the store sorts it in: nothing that was heard
 // from this screen after it, or done on another one since, gives way to it.
-func (p *Player) lateBeat(ctx context.Context, who model.Viewer, b api.Beat) error {
+func (p *Player) lateBeat(ctx context.Context, epoch int, who model.Viewer, b api.Beat) error {
 	kind, _, _ := strings.Cut(b.Key, ":")
 	if b.Act == "" && clean(b.Late) == 0 || (kind != "m" && kind != "s" && kind != "r") || !p.d.Catalog.Allowed(who.Profile, b.Key) {
 		return nil // nobody did anything there that is not known
@@ -200,6 +200,12 @@ func (p *Player) lateBeat(ctx context.Context, who model.Viewer, b api.Beat) err
 		pl.Dur = it.dur
 	}
 	pl.Done = b.State == "ended" || b.Act == "next" || (pl.Dur > 0 && pl.Pos >= seenFrom(pl.Dur, 0))
+	// Only now, not while the title is looked up: a file waits for whoever holds this.
+	release, ok := p.mayWrite(epoch)
+	if !ok {
+		return nil // what was read and what it says are of the household before
+	}
+	defer release()
 	later, err := p.d.Store.SavePlace(ctx, who.Profile, pl)
 	if err != nil {
 		return fmt.Errorf("play: saving a late place: %w", err)

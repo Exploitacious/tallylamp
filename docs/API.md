@@ -135,7 +135,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/bring/match` S | BringRequest | BringMatch: what the favorites of another app are here; nothing is saved |
 | PUT `/api/bring` S | Brought | 204; adds them to what somebody has |
 | GET `/api/export` S | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
-| POST `/api/import` S | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
+| POST `/api/import` S | such a file | 204; replaces people and everything they saved, and leaves this server's logins, keys and devices alone, but for the settings their apps keep, when the file has any. It counts at once: what plays ends without writing its place, a `/api/play` that is still being answered ends in 410 `superseded`, and every screen asks who is watching. 409 `recording` while something is being recorded, and nothing changed ([INSTALL.md](INSTALL.md), "Restoring a backup") |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
 | GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
@@ -494,6 +494,8 @@ that gives no name, is connected as after `DELETE /api/trakt`.
 - `ping` every 20 s. After 45 s of silence the app closes the connection and opens another.
 - `line`, and every `prompt` that is still open, are sent again right after `hello`.
 - `stage` belongs to a session id. The app keeps the ones for the session it is opening and drops the rest.
+- `changed` with `what: "screens"` goes to every screen when the list of screens is another one: somebody joined what was on or left it, stopped or plays something else, or a screen was renamed or signed out. It names nobody;
+  read `GET /api/screens` again. A screen that watches privately is in no list and nothing is said of it.
 
 ## App paths
 
