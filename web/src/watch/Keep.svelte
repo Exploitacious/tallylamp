@@ -381,6 +381,16 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* A tablet with large text: two ends side by side are wider than the window there too. (Never at the usual size.) */
+  @media (min-width: 481px) and (max-width: 30rem) {
+    :global(:root:not([data-tv])) .foot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global(:root:not([data-tv])) .from,
+    :global(:root:not([data-tv])) .name + .from {
+      justify-content: start;
+    }
+  }
   /* And with large text there, each of an edge's buttons has a line of its own. */
   @media (max-width: 19rem) {
     :global(:root:not([data-tv])) .from {

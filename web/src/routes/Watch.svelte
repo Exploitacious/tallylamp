@@ -798,7 +798,7 @@
     padding-top: var(--s12);
   }
   /* A desktop's window with large text: the way back stands under the top bar, not on what the banner says below. */
-  @media (min-width: 1000px) and (max-width: 50rem) {
+  @media (min-width: 1000px) and (max-width: 60rem) {
     .last {
       top: 7rem;
       bottom: auto;

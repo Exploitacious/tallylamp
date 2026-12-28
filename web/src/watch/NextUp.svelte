@@ -26,6 +26,24 @@
         : `: ${episodeCode(next.key)}`,
   );
   let box = $state<HTMLElement>();
+  /**
+   * At the foot it must not lie on the player's buttons: on an upright screen, where they reach that far down (a small
+   * one, or large text), it lies on the picture. Measured, as no width or height says where the buttons end.
+   */
+  let high = $state(false);
+  $effect(() => {
+    const el = box;
+    const page = el?.parentElement;
+    const under = page?.querySelector(':scope > .under');
+    if (!el || !page || !under) return void (high = false);
+    const rows = [...under.children].filter((c): c is HTMLElement => !c.matches('.list, .strip, .facts'));
+    const sized = new ResizeObserver(() => {
+      const foot = page.clientHeight - el.offsetHeight - 1.5 * parseFloat(getComputedStyle(el).fontSize);
+      high = rows.some((r) => r.offsetTop + r.offsetHeight > foot);
+    });
+    [page, el, ...rows].forEach((x) => sized.observe(x));
+    return () => sized.disconnect();
+  });
   onMount(() => {
     const step = 250;
     const t = setInterval(() => upNext.tick(step), step);
@@ -39,7 +57,7 @@
 {#if upNext.shown && next}
   <section
     bind:this={box}
-    class={['next', { raised }]}
+    class={['next', { raised, high }]}
     aria-label={program ? 'Up next' : 'Next episode'}
     data-over-picture
   >
@@ -164,12 +182,10 @@
       display: none;
     }
   }
-  /* Large text on an upright screen: at the foot it lies on the player's buttons, so it lies on the picture. */
-  @media (max-width: 19rem), (max-width: 40rem) and (max-height: 34rem) {
-    :global(.stacked) .next {
-      top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--s8));
-      bottom: auto;
-    }
+  /* Under the bar, on the picture of an upright screen. */
+  .next.high {
+    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--s8));
+    bottom: auto;
   }
   @keyframes in {
     from {
