@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app: signing out, or choosing a child's profile, could leave the page where it was ("Couldn't load the devices", or what the one before had open), because a sheet that closed at the same moment called the new page off.
 - History keeps its chart in its card on a small phone and the time of a row on one line on a TV, and its menu says "Watch live" for the channel beside "Watch again" for the program.
 - A title page says "Plays without using your provider connection" only where the saved copy is the one that plays, and otherwise that another version is saved for when the connection is in use. A game is no longer marked as recorded by the recording of another game on its channel.
 - Events does not say a sport twice any more ("Basketball" over "Basketball"): games of no league stand under their sport without a second heading, and as "Other" beside leagues.

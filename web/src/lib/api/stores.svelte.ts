@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { clock } from '../clock.svelte';
 import { look } from '../look.svelte';
+import { leaveFor } from '../router/leave';
 import { api, ApiError } from './client';
 import { clearCache, invalidate, resync } from './cache.svelte';
 import { events } from './events.svelte';
@@ -227,7 +228,7 @@ class Session {
       // A child finds nothing that was looked for or shown before them, with the browser's own tools either. Loaded again,
       // the page has none of it in memory to write back.
       if (live && boot.screen && boot.profile?.kind === 'kid')
-        void forgetAll().then(() => before && location.assign(document.baseURI));
+        void forgetAll().then(() => before && leaveFor(document.baseURI));
       else if (live && boot.screen) void forgetOthers(boot.profile?.id);
     }
     persistFor(boot.profile?.id);
@@ -270,7 +271,7 @@ class Session {
     events.stop();
     clearCache();
     await forgetAll();
-    location.assign(document.baseURI);
+    leaveFor(document.baseURI);
   }
 }
 export const session = new Session();

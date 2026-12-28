@@ -1,6 +1,7 @@
 import { onDestroy, tick, type Component } from 'svelte';
 import { again } from '../again';
 import { afterFrame } from '../quiet';
+import { leaveFor, leaving } from './leave';
 import { compile, queryString, type Compiled, type Params, type Query } from './paths';
 
 /**
@@ -188,7 +189,7 @@ export class Router<R extends Record<string, RouteDef>> {
   ): void {
     const url = new URL(href, document.baseURI);
     if (!this.resolve(url)) {
-      location.assign(url);
+      leaveFor(url.href);
       return;
     }
     if (this.#popping) {
@@ -298,7 +299,7 @@ export class Router<R extends Record<string, RouteDef>> {
         // Nothing took the entries over: drop them.
         const n = this.#dead;
         this.#dead = 0;
-        if (n === 0) return;
+        if (n === 0 || leaving()) return;
         this.#popping = true;
         history.go(-n);
         setTimeout(() => this.#popped(), POP_DEADLINE);
