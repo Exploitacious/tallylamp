@@ -105,6 +105,24 @@
       flex-basis: 100%;
     }
   }
+  /* Large text on a phone: a switch stays on the line of its name, and what it changes has the whole width under both. */
+  @media (max-width: 18rem) {
+    .beside {
+      flex-wrap: wrap;
+      column-gap: var(--s4);
+    }
+    .beside > .words {
+      display: contents;
+    }
+    .beside > .words > .t-label {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .beside > .words > .t-small {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
   .block > .does {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

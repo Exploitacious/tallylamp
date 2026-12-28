@@ -34,10 +34,10 @@
           <button type="button" onclick={() => edit(p)} {@attach landing(p.id === kid ? 'reach' : '')}>
             <Avatar profile={{ name: p.name, color: p.color }} size={2.75} />
             <span class="words">
-              <span class="t-label cut">{p.name}{p.id === session.profile?.id ? ', you' : ''}</span>
+              <span class="t-label cut-2">{p.name}{p.id === session.profile?.id ? ', you' : ''}</span>
               <span class="t-small ink-2">{about(p)}</span>
             </span>
-            <span class="ink-2"><Icon name="right" size={1.25} /></span>
+            <span class="on ink-2"><Icon name="right" size={1.25} /></span>
           </button>
         </li>
       {/each}
@@ -71,6 +71,15 @@
     min-width: 0;
     text-align: left;
     overflow-wrap: anywhere;
+  }
+  /* Large text on a phone: the name has the room of the arrow. */
+  @media (max-width: 18rem) {
+    button {
+      gap: var(--s8);
+    }
+    .on {
+      display: none;
+    }
   }
   @media (hover: hover) {
     li button:hover {

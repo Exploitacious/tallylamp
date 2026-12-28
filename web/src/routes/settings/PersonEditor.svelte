@@ -255,13 +255,15 @@
     display: grid;
     gap: var(--s24);
   }
+  /* The name's field stands under the face where large text leaves none beside it. */
   .face {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s16);
   }
   .face > :global(.field) {
-    flex: 1;
+    flex: 1 1 8rem;
   }
   .group {
     display: grid;

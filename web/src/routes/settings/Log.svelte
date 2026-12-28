@@ -119,4 +119,11 @@
     gap: 0.125rem;
     min-width: 0;
   }
+  /* Large text on a phone: the time stands over what happened. */
+  @media (max-width: 18rem) {
+    li {
+      flex-direction: column;
+      gap: 0.125rem;
+    }
+  }
 </style>

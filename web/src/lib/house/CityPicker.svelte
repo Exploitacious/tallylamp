@@ -105,6 +105,23 @@
   .none {
     padding: var(--s16);
   }
+  /* Large text on a phone: the count goes under the city, which has the width to itself. */
+  @media (max-width: 18rem) {
+    button {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      column-gap: var(--s8);
+      padding-inline: var(--s8);
+    }
+    .tick:empty {
+      width: 0;
+    }
+    button > .t-small {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
   @media (hover: hover) {
     button:not(.on):hover {
       background: var(--glass-2);

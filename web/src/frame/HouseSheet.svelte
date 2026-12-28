@@ -263,4 +263,10 @@
   h3 {
     margin-bottom: var(--s4);
   }
+  /* Large text on a phone: the names of what is recorded and of the devices are read whole. */
+  @media (max-width: 18rem) {
+    .what > .cut {
+      white-space: normal;
+    }
+  }
 </style>

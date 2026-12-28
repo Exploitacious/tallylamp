@@ -247,6 +247,7 @@
 <style>
   ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     margin: 0;
     padding: 0;
@@ -260,8 +261,21 @@
   }
   .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Large text on a phone: the buttons go under what they are about. */
+  @media (max-width: 18rem) {
+    li,
+    form {
+      flex-wrap: wrap;
+    }
+    .words,
+    form > :global(:first-child) {
+      flex-basis: 8rem;
+    }
   }
   .name {
     display: flex;
