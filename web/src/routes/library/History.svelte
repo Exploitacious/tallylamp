@@ -291,13 +291,16 @@
   }
   ol {
     display: flex;
-    gap: var(--s12);
+    gap: clamp(var(--s4), 2vw, var(--s12));
+    max-width: 100%;
   }
+  /* On a small phone, or with large text, seven of them are wider than their card: they give way together. */
   ol li {
     display: grid;
+    flex: 0 1 1.75rem;
     justify-items: center;
     gap: var(--s4);
-    width: 1.75rem;
+    min-width: 0;
   }
   .bar {
     display: flex;

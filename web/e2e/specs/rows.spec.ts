@@ -103,6 +103,12 @@ test('on a narrow phone a row still says what it is', async ({ app, panel }) => 
     await app.visit('library/history');
     await expect(page.getByRole('main').locator('a[data-item]')).toHaveCount(1);
     expect(await whole(page, 'main a[data-item] .t-label'), `history at ${width}`).toEqual([]);
+    // The seven days of its chart stay in their card.
+    const past = await page.getByRole('region', { name: 'Watched in the last seven days' }).evaluate((card) => {
+      const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+      return Math.max(...[...card.querySelectorAll('li')].map((d) => d.getBoundingClientRect().right)) - edge;
+    });
+    expect(past, `the chart at ${width}`).toBeLessThanOrEqual(1);
     await expect(page.getByRole('button', { name: /^Remove .* from history$/ })).toBeVisible();
 
     await app.visit('library/favorites');
