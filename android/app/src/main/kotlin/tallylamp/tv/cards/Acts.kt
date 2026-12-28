@@ -422,7 +422,7 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.HIDE -> if (e.on) Icon.CHECK else Icon.CLOSE
     Do.FORGET, Do.FORGET_ENTRY -> Icon.CLOSE
     Do.RECORD -> Icon.RECORD
-    Do.UNRECORD -> if (e.on) Icon.STOP else Icon.CLOSE
+    Do.UNRECORD -> if (e.of?.state == "recording") Icon.STOP else Icon.CLOSE // there is nothing to stop before it has begun
     Do.RECORD_ALL -> Icon.LOOP
     Do.TIMES -> Icon.EDIT
     Do.REMIND_AT, Do.RECORD_AT -> Icon.CLOCK
