@@ -14,7 +14,8 @@ import (
 //   - for a kid anywhere. Only a grown-up on a screen of their own is let in without one;
 //   - any grown-up's PIN will do, and wrong ones are counted as when somebody switches to them;
 //   - it opens what it was typed for, the channels, the settings or the app, for as long as the screen
-//     says. With "always ask" that is the one channel, long enough to begin it: what plays goes on.
+//     says. With "always ask" that is the one channel, long enough to begin it: what plays goes on,
+//     and once the screen plays something else it asks again.
 //   - whoever takes the screen after them has to ask again.
 const (
 	oneChannelFor = 2 * time.Minute
@@ -100,6 +101,19 @@ func (s *Service) Unlock(ctx context.Context, screen, what, key, pin string) (st
 		o.Until = until
 	}
 	return d, s.st.SetOpened(ctx, d.ID, d.Open)
+}
+
+// Left closes the one thing a PIN had opened on a screen that asks every time, now that the screen has gone on to something
+// else: whoever comes back to it is asked again. It says whether there was anything to close.
+func (s *Service) Left(ctx context.Context, screen, key string) (bool, error) {
+	s.people.Lock()
+	defer s.people.Unlock()
+	d, err := s.st.Device(ctx, screen)
+	if err != nil || key == "" || d.Open.Key != key {
+		return false, err
+	}
+	d.Open.Key, d.Open.KeyUntil = "", 0
+	return true, s.st.SetOpened(ctx, d.ID, d.Open)
 }
 
 // Relock closes everything a PIN has opened on a screen.

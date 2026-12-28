@@ -126,7 +126,24 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 	}
 	s, c, err := p.play.Play(r.Context(), who.Viewer(), who.Away, in)
 	reachable(s, who)
+	if err == nil && s != nil && in.Beside == "" {
+		p.wentOn(r.Context(), who, in.Target.Key)
+	}
 	return played(w, r, s, c, err)
+}
+
+// wentOn: a screen plays key. Where it asks for a PIN every time and one had opened something else, that is shut again. What
+// plays already goes on without it (play.goesOn), and so does what key now stands beside.
+func (p *Playback) wentOn(ctx context.Context, who api.Who, key string) {
+	if p.c.Auth == nil || who.Opened == "" || who.Opened == p.c.Store.Resolve(key) {
+		return
+	}
+	shut, err := p.c.Auth.Left(ctx, who.Screen.ID, who.Opened)
+	if err != nil {
+		p.log.Error("app: shutting what a PIN had opened", "error", err)
+	} else if shut {
+		p.c.Hub.ToScreen(who.Screen.ID, "changed", api.Changed{What: "locks"})
+	}
 }
 
 func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) error {
