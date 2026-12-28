@@ -65,8 +65,9 @@ func (c *Choice) Labelled() string {
 //     a language comes after those, and one that says English and speaks French after that;
 //  2. what gave no picture a short while ago goes last among them;
 //  3. a film over a recording of a cinema screen;
-//  4. the subtitles they want over none, also where that means converting it: a copy whose file
-//     has them or whose label promises them, and one that this screen cannot play is no use;
+//  4. a file that is known to have the subtitles they want over the rest, also where that means
+//     converting it. A label that promises some is not worth that, and one that this screen cannot
+//     play is no use;
 //  5. what this screen can show as it is over what has to be converted for it, but for an SD
 //     picture where another one stays sharp when it is converted, unless they save data;
 //  6. the picture, as far as this screen shows it and the person wants it;
@@ -117,7 +118,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		case w.Text == "":
 			words = 1
 		}
-		text := flag(words > 1) // not in the file, as far as this screen shows it, and not promised
+		text := flag(words > 0) // nobody has seen them in the file, as far as this screen shows it
 		if r.Way.Mode == "" {
 			text = 2
 		}

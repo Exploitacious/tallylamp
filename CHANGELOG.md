@@ -4,9 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
-- A movie or episode keeps the subtitles you asked for: a version that has them now plays also where it has to be converted. A later play could pick another version that plays as it is and had none.
+- A movie or episode keeps the subtitles you asked for: a version whose file is known to have them now plays also where it has to be converted. A later play could pick another version that plays as it is and had none.
 - While somebody else has the provider connection, a movie or episode saved on the server plays from there, also where another version would come first. It asked for the connection instead, and a screen that comes first took it.
-- With Data saver, or with 720p or 480p chosen, a channel converted for your device never takes more than the channel itself sends. A format your screen cannot play could come out at up to 9 Mbps.
+- With Data saver, or with 720p or 480p chosen, a channel converted for your device takes no more than the channel itself sends. Before, a format your device cannot play could come out at up to 9 Mbps.
 - On a device that asks for a PIN at household settings, a result of "Find a setting" lands on its setting once the PIN is typed; the focus went back to the result.
 - In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
 - On a phone, buttons under a sheet that do not fit beside each other take a second row, where each was squeezed until its words stood on three lines.

@@ -8,18 +8,21 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-// savedWithoutSubtitles is a film whose saved version has none, beside one at the provider that is labeled
-// with them and has to be converted for this screen, in a house that always wants them.
+// savedWithoutSubtitles is a film whose saved version has none, beside one at the provider whose file is known
+// to have them and has to be converted for this screen, in a house that always wants them.
 func savedWithoutSubtitles(h *home) {
 	film := h.cat.titles[heat]
 	film.Copies = []model.Copy{
 		{Source: "movie:9", Lang: "en", Ext: "mp4"},
-		{Source: "movie:8", Lang: "en", Ext: "mkv", Tags: []string{"4K", "Multi-sub"}, Rank: 1},
+		{Source: "movie:8", Lang: "en", Ext: "mkv", Tags: []string{"4K"}, Rank: 1},
 	}
 	h.cat.titles[heat] = film
 	h.cat.facts = map[model.SourceID]*model.Facts{"movie:9": {
 		From: model.FromFile, Video: "h264", Width: 1920, Height: 1080, Range: model.RangeSDR,
 		Audio: []model.Sound{{Codec: "aac", Channels: 2, Lang: "en"}},
+	}, "movie:8": {
+		From: model.FromFile, Video: "hevc", Width: 3840, Height: 2160, Range: model.RangeSDR,
+		Audio: []model.Sound{{Codec: "aac", Channels: 2, Lang: "en"}}, Text: []model.Words{{Lang: "en"}},
 	}}
 	h.store.prefs.Subtitles, h.store.prefs.SubtitlesWhen = "en", "always"
 	h.films.bad = map[model.SourceID]error{}
