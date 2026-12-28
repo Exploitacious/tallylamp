@@ -54,7 +54,10 @@ data class OwnTime(
     fun start(zone: ZoneId): Long = day.atStartOfDay().plusMinutes(from.toLong()).atZone(zone).toEpochSecond()
     fun stop(zone: ZoneId): Long = start(zone) + minutes * 60L
 
-    fun title(says: Say): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.ofDay(from)}".trim() }
+    fun title(says: Say, reminds: Boolean = false): String = name.trim().ifEmpty {
+        // A recording without a name is told from the next by its hour. A reminder has its time beside it wherever it stands, so its channel is name enough.
+        if (reminds) channel?.title.orEmpty() else "${channel?.title.orEmpty()} ${says.ofDay(from)}".trim()
+    }
 
     /**
      * What the form says will happen: the name somebody typed or else the channel's, and when. The name that is made of the channel and the hour is not said here, which would give the hour twice

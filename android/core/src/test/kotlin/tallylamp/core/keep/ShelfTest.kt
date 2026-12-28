@@ -225,6 +225,9 @@ class OwnTimeTest {
     @Test
     fun `without a channel the name is the hour alone, with nothing in front of it`() {
         assertEquals("6:15 AM", OwnTime(day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15).title(says))
+        // A reminder is called after its channel alone: its time stands beside it.
+        val c = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15)
+        assertEquals(listOf("Lumen", "Porch Light"), listOf(c.title(says, reminds = true), c.copy(name = "Porch Light").title(says, reminds = true)))
     }
 
     @Test

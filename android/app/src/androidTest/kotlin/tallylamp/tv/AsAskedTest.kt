@@ -3187,6 +3187,7 @@ class AsAskedTest {
             SystemClock.sleep(1000)
             pic("one-time-chosen")
             sees("Saved One")
+            expect("nothing is said of what this part does not list", "Once Only" !in Hands.words)
             back()
             SystemClock.sleep(1000)
             pic("after-back")

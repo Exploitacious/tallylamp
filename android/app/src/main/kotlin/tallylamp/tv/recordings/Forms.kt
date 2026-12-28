@@ -122,7 +122,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
                 if (wrong != null) tv.notices.say("$wrong.")
                 // The form stays, with what was typed, until the house has said yes.
-                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says)) { tv.sheets.close("own-time") }
+                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says, reminds)) { tv.sheets.close("own-time") }
                 else keeping.save(form) { tv.sheets.close("own-time") }
             },
             Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.LAST, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
@@ -151,7 +151,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             // A rule that is there keeps repeating: "Never" would have made one recording and left the rule as it was. It is ended where that is said.
             if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights, once = form.rule == 0L, title = "Repeat") { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"), if (form.rule > 0) ENDS_ELSEWHERE else "")
         }
-        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}", label = "Name: ")
+        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), form.copy(name = "").title(says, reminds).let { if (it.isEmpty()) "Name" else "Name: $it" }, label = "Name: ")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
             ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { afterSays(it, shared?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")

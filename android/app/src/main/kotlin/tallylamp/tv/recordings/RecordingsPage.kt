@@ -92,10 +92,11 @@ fun RecordingsPage() {
     val kept = keeping.kept()
     // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
     var part by rememberSaveable { mutableStateOf(Part.ALL) }
-    var looked by remember { mutableStateOf<Looked?>(null) }
     var ticked by remember { mutableStateOf<Set<Long>?>(null) }
     val parts = Part.entries.filter { it == Part.ALL || kept != null && it.has(kept) }
     val at = if (part in parts) part else Part.ALL
+    // What the words at the right are about is in the list of this part: another part begins without them.
+    var looked by remember(at) { mutableStateOf<Looked?>(null) }
     // What it showed is gone: it does not jump back there when such a thing comes again.
     if (kept != null && part !in parts) SideEffect { part = Part.ALL }
 
