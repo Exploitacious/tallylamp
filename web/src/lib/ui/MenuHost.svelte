@@ -202,8 +202,17 @@
     border: 0;
     background: var(--line-1);
   }
+  /* Room above and below as a margin: a clamp shows the next line in its own padding. */
   .title {
-    padding: 0.5rem 0.625rem 0.625rem;
+    margin-block: 0.5rem 0.625rem;
+    padding-inline: 0.625rem;
+  }
+  /* Large text on a phone: the name is read whole, and the menu under it scrolls. */
+  @media (max-width: 18rem) {
+    .title {
+      -webkit-line-clamp: none;
+      line-clamp: none;
+    }
   }
 
   :global([data-density='comfortable']) .item {

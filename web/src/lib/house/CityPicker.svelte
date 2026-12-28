@@ -15,6 +15,14 @@
   const words = $derived(q.trim().toLowerCase());
   const list = $derived(words ? all.filter((m) => m.name.toLowerCase().includes(words)) : all);
   const loading = $derived(session.boot?.catalog.state !== 'ready' && !all.length);
+  // Where the count stands under the city (below), a row holds two lines and air, so that it reads with its own city.
+  const narrow = matchMedia('(max-width: 18rem)');
+  let two = $state(narrow.matches);
+  $effect(() => {
+    const read = () => (two = narrow.matches);
+    narrow.addEventListener('change', read);
+    return () => narrow.removeEventListener('change', read);
+  });
   // The names come with the channels: look again until they do.
   $effect(() => {
     if (!loading) return;
@@ -31,7 +39,7 @@
         <VirtualRows
           total={list.length}
           get={(i) => list[i]}
-          height={2.75}
+          height={two ? 3.5 : 2.75}
           at={Math.max(
             0,
             list.findIndex((m) => m.name === value),
@@ -111,7 +119,7 @@
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       align-content: center;
-      column-gap: var(--s8);
+      gap: 0 var(--s8);
       padding-inline: var(--s8);
     }
     .tick:empty {

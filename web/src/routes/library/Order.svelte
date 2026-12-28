@@ -25,8 +25,10 @@
 
   /** Of a row, in rem. Read from across the room its three lines are larger beside the rem (tokens.css). */
   let width = $state(0);
-  /** Rows are one height, so that dragging can count them: taller where a long name takes two lines (RowCard). */
-  const height = $derived(look.tv ? 5 : width < 700 ? 5.75 : 4.25);
+  /** Large text on a phone, where a long name takes a third line. */
+  const narrow = matchMedia('(max-width: 18rem)');
+  /** Rows are one height, so that dragging can count them: taller where a long name takes two lines or three (RowCard). */
+  const height = $derived(look.tv ? 5 : width >= 700 ? 4.25 : narrow.matches ? 6.5 : 5.75);
   let list = $state<HTMLElement>();
   let said = $state('');
 
@@ -307,10 +309,9 @@
     li > .box {
       margin-inline: 0.125rem;
     }
-    /* Every row has the one height, with two lines for the name; elsewhere a name may take three. */
-    .card :global(.words > .cut:first-child) {
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+    .card :global(.row) {
+      gap: 0;
+      padding-right: 0;
     }
     /* What is on, on its one line: a clamp would end it after its first word where the second does not fit. */
     .card :global(.words > .t-small) {

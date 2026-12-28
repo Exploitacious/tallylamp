@@ -42,6 +42,19 @@
     }
   }
 
+  /**
+   * At large text a picture at the foot covers much of a short window: the page ends that far lower (Frame.svelte), so that
+   * what stands last on it can be scrolled clear. Not the guide, which fills the window and keeps a place for it.
+   */
+  const clear = (set: HTMLElement) => {
+    const root = document.documentElement;
+    const large = parseFloat(getComputedStyle(root).fontSize) > 16;
+    if (look.tv || !large || at.corner[0] !== 'b' || router.match?.name === 'guide') return;
+    const watch = new ResizeObserver(() => root.style.setProperty('--corner', `${set.offsetHeight}px`));
+    watch.observe(set);
+    return () => (watch.disconnect(), root.style.removeProperty('--corner'));
+  };
+
   // ---- a desktop: carried to a corner, or pulled larger by its inner one ----
 
   function down(e: PointerEvent) {
@@ -180,6 +193,7 @@
       onclickcapture={click}
       data-dock
       data-fixed
+      {@attach clear}
     >
       <div class={['set', { through: player.failure }]} data-mini {@attach player.asSlot}>
         {#if !look.tv && !player.failure}

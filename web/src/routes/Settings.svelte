@@ -28,6 +28,8 @@
   $effect(() => {
     if (router.match?.name === 'settings') router.title = open ? open.name : 'Settings';
   });
+  /** A name in one word too long for a narrow phone's line at twice the size: its page's headings stop growing (below). */
+  const long = $derived(/\S{13}/.test(open?.name ?? ''));
 
   /**
    * Where this device asks for an adult PIN for the household's settings and none is open, a page of them is neither shown nor
@@ -193,7 +195,7 @@
   <h1 class="t-title">Settings</h1>
   <div class="alone">{@render places()}</div>
 {:else}
-  <div class={['split', { phone }]}>
+  <div class={['split', { phone, long }]}>
     <!-- One column for the arrows: Up from the first section finds the search field, also while it is scrolled out of sight. -->
     {#if !phone}<aside data-fixed data-nav={look.tv ? 'column' : undefined} bind:this={rail}>
         <h1 class="t-title">Settings</h1>
@@ -321,6 +323,33 @@
     .alone .words {
       overflow-wrap: anywhere;
     }
+    /* "Recommendations" is one word: the list of places reaches into the page's margins, */
+    .alone .place,
+    .alone nav h2 {
+      margin-inline: calc(-1 * var(--s12));
+      padding-inline: var(--s4);
+    }
+    /* a page's name, and a heading on it ("Troubleshooting"), has the margin at its right, */
+    .named h2,
+    .page :global(section > h2) {
+      margin-right: calc(-1 * var(--s12));
+    }
+    /* and on the page of that one the headings are a role that fits it, */
+    .long header h2,
+    .long :global(section > h2) {
+      font-size: var(--t-head);
+      line-height: var(--t-head-l);
+      font-stretch: var(--t-head-w);
+    }
+  }
+  /* on the narrowest a smaller one still. */
+  @media (max-width: 11rem) {
+    .long header h2,
+    .long :global(section > h2) {
+      font-size: var(--t-label);
+      line-height: var(--t-label-l);
+      font-stretch: var(--t-label-w);
+    }
   }
   /* Every column may be narrower than what is in it, so that large text wraps and nothing leaves the page. */
   .page {
@@ -352,7 +381,13 @@
   }
   /* What a hit of the search brings to the top stands under the bar, not behind it. */
   .page :global([data-found]) {
-    scroll-margin-top: calc(var(--bar) + var(--s16));
+    scroll-margin-top: var(--s16);
+  }
+  /* The bar's own height is the page's scroll padding (base.css); on a narrow phone its name stands under it. */
+  @media (max-width: 18rem) {
+    .page :global([data-found]) {
+      scroll-margin-top: calc(var(--s16) + 3rem);
+    }
   }
   /* A button on its own keeps its own width. */
   .page :global(section > .button) {

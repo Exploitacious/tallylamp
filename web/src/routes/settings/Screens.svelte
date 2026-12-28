@@ -119,12 +119,14 @@
               <Button kind="quiet" onclick={() => (renaming = undefined)}>Cancel</Button>
             </form>
           {:else if out === s.id}
-            <span class="words">
-              <span class="t-label">Sign out of {s.name}?</span>
-              <span class="t-small ink-2">To sign in again it needs the household password or a pairing code.</span>
+            <span class="ask">
+              <span class="words">
+                <span class="t-label">Sign out of {s.name}?</span>
+                <span class="t-small ink-2">To sign in again it needs the household password or a pairing code.</span>
+              </span>
+              <Button size="s" onclick={() => void remove(s)}>Sign out</Button>
+              <Button size="s" kind="quiet" onclick={() => (out = undefined)}>Cancel</Button>
             </span>
-            <Button size="s" onclick={() => void remove(s)}>Sign out</Button>
-            <Button size="s" kind="quiet" onclick={() => (out = undefined)}>Cancel</Button>
           {:else}
             <span class="words">
               <span class="t-label cut-2">{s.name}</span>
@@ -223,14 +225,24 @@
     gap: 0.125rem;
     min-width: 0;
   }
-  form {
+  /* Where the words or the field would be a few letters beside the buttons, the buttons go below. */
+  form,
+  .ask {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s8);
+    min-width: 0;
   }
   form > :global(.field) {
-    flex: 1;
+    flex: 1 1 9rem;
+  }
+  .ask {
+    gap: var(--s8) var(--s16);
+  }
+  .ask > .words {
+    flex-basis: 14rem;
   }
   .apps {
     display: grid;
