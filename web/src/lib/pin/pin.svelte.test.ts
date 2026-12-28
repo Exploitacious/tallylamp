@@ -55,7 +55,8 @@ async function type(pin: string) {
   for (const k of [...pin, 'Enter'])
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 }
-const sent = (all: Asked[]) => all.filter((a) => !a.path.startsWith('boot')).map((a) => `${a.method} ${a.path}`);
+const sent = (all: Asked[]) =>
+  all.filter((a) => !/^(boot|recordings$)/.test(a.path)).map((a) => `${a.method} ${a.path}`);
 
 beforeEach(() => {
   session.boot = {

@@ -3,7 +3,7 @@ import { removeList, setFollow, setHidden, setSeen, setSeenAll } from './acts';
 import { api, ApiError } from './client';
 import { later } from './later';
 import { marks, notices } from './stores.svelte';
-import type { Scope } from './types';
+import type { Library, Scope } from './types';
 
 /** Nothing is said to be done, and no Undo offered, before the server has taken it. */
 
@@ -156,6 +156,7 @@ describe('something taken away, told when Undo has passed', () => {
   const list = { id: 'list:1', name: 'Night' } as Scope;
   it('says what is about to happen, and its Undo is gone when the server is told', async () => {
     const sent = vi.spyOn(later, 'removeList').mockImplementation(held('removed'));
+    vi.spyOn(api, 'library').mockResolvedValue({ lists: [list] } as Library); // looked at once more before it is sent
     removeList(list);
     expect(said()).toEqual(['Deleting the list Night.']);
     // Somebody reading it holds it on screen; the server is told all the same.

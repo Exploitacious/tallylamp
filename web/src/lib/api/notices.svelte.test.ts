@@ -21,11 +21,13 @@ import { marks, notices, session, wire } from './stores.svelte';
 import { tell } from './turns';
 import type * as T from './types';
 
+/** The clock as it is, also where a test has put its own in its place. */
+const real = setTimeout;
 async function settle() {
   for (let i = 0; i < 4; i++) {
     flushSync();
     await tick();
-    await new Promise((done) => setTimeout(done, 0));
+    await new Promise((done) => real(done, 0));
   }
   flushSync();
 }
@@ -189,6 +191,33 @@ describe('a removal that waits', () => {
     expect(marks.gone('recording/1')).toBe(false);
     await marks.flush();
     expect(removed).toEqual([]);
+  });
+  it('leaves it alone also where only the library had been read: its page brings the rows along', async () => {
+    booked = [booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' })];
+    data.recordings().drop(); // opened by its address
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await remove(structuredClone(booked[0]!));
+    await settle();
+    booked = [{ ...booked[0]!, must: true }];
+    await elsewhere('recordings');
+    expect(said()).toEqual(['Mirror was changed meanwhile, so it was not deleted.']);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(removed).toEqual([]);
+  });
+  it('looks once more before it is sent: the news of a change may be on its way', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await press();
+    booked = [{ ...booked[0]!, stop: at + 120 }]; // and nobody has said so
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(removed).toEqual([]);
+    expect(said()).toEqual(['Mirror was changed meanwhile, so it was not deleted.']);
+  });
+  it('is sent in its time when nothing was changed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await press();
+    await vi.advanceTimersByTimeAsync(7000);
+    await settle();
+    expect(removed).toEqual([1]);
   });
   it('of episodes leaves them all once one of them was changed', async () => {
     booked = [1, 2].map((n) => booking({ channel: 'c:a', start: at + n * 60, stop: at + n * 120, title: 'Mirror' }));
