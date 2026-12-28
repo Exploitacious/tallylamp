@@ -122,7 +122,8 @@
       >
         <div class="words">
           <p class="t-label state">
-            <span class="lamp"></span><span class="cut">
+            <!-- The channel's name is read whole: on a second line where the card has not the width for one. -->
+            <span class="lamp"></span><span>
               {r.since ? 'Recording on' : 'Waiting to record'}
               {channelOf(r)}
             </span>
@@ -263,8 +264,13 @@
   }
   .room p {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--s16);
+    gap: 0 var(--s16);
+  }
+  /* "306 GB free" goes under the sum as one, not a word at a time beside it. */
+  .room span {
+    white-space: nowrap;
   }
   .stack {
     display: grid;
@@ -415,9 +421,6 @@
   @media (max-width: 18rem) {
     .show > :global(.plate) {
       display: none;
-    }
-    .state > .cut {
-      white-space: normal;
     }
     /* What runs: its buttons have the card from side to side, their words without the drawings. */
     .now {
