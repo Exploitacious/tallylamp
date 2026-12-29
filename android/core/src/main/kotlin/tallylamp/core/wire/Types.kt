@@ -644,6 +644,8 @@ data class ChannelsChange(
     val reset: Boolean = false,
     /** only say how many that would be */
     val `try`: Boolean = false,
+    /** Except are channels of Where that are not meant: all of the list but these. */
+    val except: List<String> = emptyList(),
 )
 
 /** ChannelFilter is a list of the guide as GET /api/guide has it. */
@@ -669,6 +671,8 @@ data class ChannelsChanged(
      * ?undo=1 and left something to give back.
      */
     val undo: String = "",
+    /** Excepted is how many channels of the list ChannelsChange.Except took out of it; said when only asked (try). */
+    val excepted: Int = 0,
 )
 
 @Serializable

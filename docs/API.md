@@ -38,7 +38,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | back (hours, 26 at most) | ChannelDetail; its schedule begins where the archive does, and with `back` that long before now, also where there is none |
 | PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it; `?undo=1` | ChannelsChanged; DELETE gives back everything the house changed about it |
-| POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide; `?undo=1` | ChannelsChanged |
+| POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide, `except` some of it; `?undo=1` | ChannelsChanged |
 | POST `/api/channels/undo/{id}` S | | ChannelsChanged: the channels that change wrote over have what they had; 410 `gone`, 409 `changed_since` ("Undo", below) |
 | GET `/api/channels/edits` S | | ChannelEdits: every channel the house changed, those that are away too |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
@@ -345,7 +345,7 @@ What a household changes, in detail. It is kept by the key of a channel and laid
 | whose numbers channels have (`House.numbers`) | how each list is sorted, also by hand (`/api/scopes/{id}`), favorites first (`Prefs.favsFirst`) |
 
 - **One route.** `PUT /api/channels/{key}` takes any part: `{"name": "News One", "shift": -30}`. What is left out stays, an empty name or logo and a 0 are the lists' own again. `POST /api/channels/edit` does the
-  same for many: `keys`, or `where` for a list as the guide has it for whoever asks, with `into` and `outOf` for groups of the house, own lists and `fav`, and `reset`. `try` only counts. A `number` there is
+  same for many: `keys`, or `where` for a list as the guide has it for whoever asks, with `into` and `outOf` for groups of the house, own lists and `fav`, and `reset`. `except` leaves channels of `where` out: all of the list but these. `try` only counts, and says in `excepted` how many of `except` the list has. A `number` there is
   that of the first, and the others count on. It is all or nothing: an answer that is an error has changed nothing. `where.q` looks at names, call signs, networks, cities and numbers, never at what is on, or it would be other channels by the time
   somebody has read the list and pressed: show that list with `names=1`.
 - **Numbers.** An own number wins. The channel that had it by itself gets the one that has become free, everybody else keeps theirs, and `say` and `moved` tell it. An own number that another channel is given is

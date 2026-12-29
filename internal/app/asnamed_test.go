@@ -406,3 +406,46 @@ func (h *kidsHouse) told(token, mark string) string {
 	id, _, _ = strings.Cut(id, "\n")
 	return id
 }
+
+// All of a list but the ones taken out: the number says how many that is, also of exceptions that have left the list
+// meanwhile, the change leaves those alone, a channel that joined the list takes it, and Undo gives back what it took.
+func TestAllOfAListButTheseChannels(t *testing.T) {
+	h := newListsHouse(t)
+	const third = "c:us:unspeakable-tv"
+	shift := func(key string) int {
+		var d api.ChannelDetail
+		h.want(200, "GET", "/api/channels/"+key, "sam", "", &d)
+		if d.Edit == nil {
+			return 0
+		}
+		return d.Edit.Shift
+	}
+	var g api.Group
+	h.want(200, "POST", "/api/groups", "sam", fmt.Sprintf(`{"name":"Evenings","keys":[%q,%q]}`, news, toons), &g)
+	where := fmt.Sprintf(`"where":{"scope":%q},"except":[%q,%q]`, g.ID, toons, third)
+
+	var asked, done api.ChannelsChanged
+	h.want(200, "POST", "/api/channels/edit", "sam", `{`+where+`,"set":{},"try":true}`, &asked)
+	if asked.Count != 1 || asked.Excepted != 1 {
+		t.Errorf("one of two, the other exception is not in the list: %+v", asked)
+	}
+	h.want(200, "PUT", "/api/groups/"+g.ID, "sam", fmt.Sprintf(`{"add":[%q]}`, third), nil)
+	h.want(200, "POST", "/api/channels/edit", "sam", `{`+where+`,"set":{},"try":true}`, &asked)
+	if asked.Count != 1 || asked.Excepted != 2 {
+		t.Errorf("the exception joined the list: %+v", asked)
+	}
+	h.want(200, "PUT", "/api/channels/"+toons, "sam", `{"shift":30}`, nil)
+	h.want(200, "POST", "/api/channels/edit?undo=1", "sam", `{`+where+`,"set":{"shift":60}}`, &done)
+	if done.Count != 1 || shift(news) != 60 || shift(toons) != 30 || shift(third) != 0 {
+		t.Fatalf("%+v: %d %d %d", done, shift(news), shift(toons), shift(third))
+	}
+	h.want(200, "POST", "/api/channels/undo/"+done.Undo, "sam", "", &done)
+	if done.Count != 1 || shift(news) != 0 || shift(toons) != 30 {
+		t.Errorf("%+v: %d %d", done, shift(news), shift(toons))
+	}
+	// Exceptions are of a list: beside keys they would be taken for meant.
+	h.want(400, "POST", "/api/channels/edit", "sam", fmt.Sprintf(`{"keys":[%q],"except":[%q],"set":{"shift":60}}`, news, news), nil)
+	if shift(news) != 0 {
+		t.Errorf("%d", shift(news))
+	}
+}

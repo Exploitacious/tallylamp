@@ -48,13 +48,35 @@ describe('choosing many channels', () => {
     expect([c.count, c.said]).toEqual([1, { keys: ['b'] }]);
     c.all();
     expect([c.count, c.has('never seen'), c.said]).toEqual([4000, true, { where: { scope: 'news', q: 'hd' } }]);
-    c.toggle('b'); // begins anew: nobody meant the other 3,999
-    expect([c.count, c.has('b'), c.has('a')]).toEqual([1, true, false]);
+    c.toggle('b'); // all but this one
+    c.toggle('c');
+    c.toggle('c');
+    expect([c.count, c.has('b'), c.has('a'), c.said]).toEqual([
+      3999,
+      false,
+      true,
+      { where: { scope: 'news', q: 'hd' }, except: ['b'] },
+    ]);
+    c.all(); // and all of them again
+    expect([c.count, c.said]).toEqual([4000, { where: { scope: 'news', q: 'hd' } }]);
+    c.toggle('b');
+    c.leave(); // another list: neither all of this one nor all but these
+    expect([c.count, c.said]).toEqual([0, { keys: [] }]);
+    c.toggle('a');
     c.leave(); // looking for the next one keeps this one
     expect(c.count).toBe(1);
+  });
+  it('is nothing once every one of all was taken out, also when another joins the list then', () => {
+    let total = 2;
+    const c = new Choice(
+      () => ({ scope: 'news' }),
+      () => total,
+    );
     c.all();
-    c.leave();
-    expect(c.count).toBe(0);
+    c.toggle('a');
+    c.toggle('b');
+    total = 3;
+    expect([c.count, c.whole, c.has('new')]).toEqual([0, false, false]);
   });
 });
 

@@ -85,6 +85,61 @@ describe('a menu over all channels of a list', () => {
     });
 });
 
+it('takes one line out of "all", and asks which of those are still in the list once it is read anew', async () => {
+  const names = ['Marigold', 'Lumen', 'Meridian News'];
+  let listed = names;
+  const row = (name: string) => ({ key: `c:${name}`, name, number: 0, hue: 'news' });
+  vi.stubGlobal('fetch', () => new Promise(() => undefined));
+  vi.spyOn(api, 'guide').mockImplementation(
+    async () => ({ total: listed.length, channels: listed.map(row), rows: [] }) as unknown as T.GuideWindow,
+  );
+  const count = vi.spyOn(later, 'countChannels').mockImplementation(async (c) => {
+    const excepted = c.except!.filter((k) => listed.includes(k.slice(2))).length;
+    return { count: listed.length - excepted, excepted };
+  });
+  const change = vi.spyOn(later, 'changeChannels').mockResolvedValue({ count: 2 });
+  // The rows are drawn in a window that has no height here.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+  made.push(mount(MenuHost, { target: document.body }), mount(Many, { target: document.body }));
+  await settle();
+  const press = async (words: string) => {
+    [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === words)!.click();
+    await settle();
+  };
+  const checked = () =>
+    [...document.querySelectorAll('[role=checkbox]')].map((b) => [
+      b.querySelector('.t-label')!.textContent,
+      b.getAttribute('aria-checked'),
+    ]);
+  const said = () => document.querySelector('[role=status]')!.textContent!.trim();
+  await press('Select all 3');
+  document.querySelector<HTMLElement>('[role=checkbox]')!.click(); // Marigold
+  await settle();
+  expect(checked()).toEqual([
+    ['Marigold', 'false'],
+    ['Lumen', 'true'],
+    ['Meridian News', 'true'],
+  ]);
+  expect([said(), count.mock.calls.length]).toEqual(['2 channels selected', 0]);
+
+  // Marigold is hidden on another device: it takes nothing off the number any more.
+  listed = ['Lumen', 'Meridian News'];
+  await invalidate('guide');
+  await settle();
+  expect(said()).toBe('2 channels selected');
+  expect(count.mock.calls.at(-1)![0]).toMatchObject({ except: ['c:Marigold'] });
+
+  await press('More');
+  expect(menu.now?.title).toBe('2 channels');
+  menu.choose(menu.now!.items.find((i) => i?.label === 'Lock channels')!);
+  await settle();
+  expect(change.mock.calls[0]![0]).toEqual({
+    where: { scope: 'all', q: '', bare: false },
+    except: ['c:Marigold'],
+    set: { locked: true },
+  });
+});
+
 it('says once that the channels could not be read', async () => {
   vi.stubGlobal('fetch', () => new Promise(() => undefined));
   vi.spyOn(api, 'guide').mockRejectedValue(new ApiError(503, 'starting', 'The server is starting.'));

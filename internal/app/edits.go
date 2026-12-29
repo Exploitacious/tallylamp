@@ -166,12 +166,15 @@ func (a *App) undoChannels(w http.ResponseWriter, r *http.Request, who api.Who) 
 	return api.WriteJSON(w, r, http.StatusOK, api.ChannelsChanged{Count: len(keys), Say: sayMoved(moved), Moved: moved})
 }
 
-// named are the channels a change is about, each once.
-func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]string, error) {
+// named are the channels a change is about, each once, and how many of the list were excepted.
+func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]string, int, error) {
 	keys := in.Keys
+	if len(in.Except) > 0 && in.Where == nil {
+		return nil, 0, bad("Channels can only be left out of a list.")
+	}
 	if f := in.Where; f != nil {
 		if len(keys) > 0 {
-			return nil, bad("Choose channels by their keys or by a list.")
+			return nil, 0, bad("Choose channels by their keys or by a list.")
 		}
 		// By names, never by what is on: that is another list by the time somebody has read this one and pressed.
 		q := browse.GuideAsk{Scope: f.Scope, Words: f.Q, Names: true, All: f.All, Bare: f.Bare}
@@ -180,32 +183,41 @@ func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]
 		}
 		var err error
 		if keys, err = a.Catalog.Browse.Listed(ctx, who.Viewer(), q); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-	}
-	if len(keys) == 0 && in.Where == nil || len(keys) > manyChannels {
-		return nil, bad("Choose up to 20,000 channels.")
 	}
 	seen, out := make(map[string]bool, len(keys)), make([]string, 0, len(keys))
 	at := a.Catalog.Playable()
+	not := make(map[string]bool, len(in.Except))
+	for _, k := range in.Except {
+		not[at.resolve(k)] = true
+	}
+	excepted := 0
 	for _, k := range keys {
 		if k = at.resolve(k); !seen[k] {
 			seen[k] = true
-			out = append(out, k)
+			if not[k] {
+				excepted++
+			} else {
+				out = append(out, k)
+			}
 		}
 	}
-	return out, nil
+	if len(keys) == 0 && in.Where == nil || len(out) > manyChannels {
+		return nil, 0, bad("Choose up to 20,000 channels.")
+	}
+	return out, excepted, nil
 }
 
 // change does what somebody wants with some channels. Everything that can be refused is looked at
 // before anything is done. back: what it writes over is kept, and the answer names it.
 func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one, back bool) (*api.ChannelsChanged, error) {
-	keys, err := a.named(ctx, who, in)
+	keys, excepted, err := a.named(ctx, who, in)
 	if err != nil {
 		return nil, err
 	}
 	if in.Try {
-		return &api.ChannelsChanged{Count: len(keys)}, nil
+		return &api.ChannelsChanged{Count: len(keys), Excepted: excepted}, nil
 	}
 	set := in.Set
 	if set.Name != nil && !one {
