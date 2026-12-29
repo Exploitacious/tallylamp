@@ -254,3 +254,50 @@ func TestAnEpisodeNamesItsOwnFile(t *testing.T) {
 		t.Errorf("asked %d times", w.e.Calls("files"))
 	}
 }
+
+// A name alone is taken for a film only with the same year: two films can be listed under one name.
+func TestAFileFoundByNameAloneHasTheSameYear(t *testing.T) {
+	w := newTwo(t)
+	delete(w.e.Held, w.uhd)
+	w.e.Edit(func() {
+		w.e.Films_ = append(w.e.Films_, model.RawFilm{ID: 9100, Name: w.uhdFile.Name, Year: 1970})
+		w.e.Held["movie:9100"] = []model.File{w.uhdFile}
+	})
+	w.is(w.uhd, w.uhd, 0) // not the one of 1970: the opening says it is not there
+}
+
+// Episodes of one slot can be named alike. Nothing is known of this one but its name, and another row's own
+// episode of that name is not taken for it.
+func TestAnotherRowsPilotIsNotThisOne(t *testing.T) {
+	w := newWorld(t)
+	w.e.Show("SERIES | DE - DRAMA", "DE - Harbor Lights", "Drama", 3)
+	w.set.Languages = []string{"en", "de"}
+	w.all()
+	eps, err := w.c.Episodes(ctx, harbor)
+	if err != nil || len(eps) == 0 || len(eps[0].Copies) != 2 {
+		t.Fatal(eps, err)
+	}
+	mine, other := eps[0].Copies[0], eps[0].Copies[1]
+	at := two{world: w}
+	w.e.Held = map[model.SourceID][]model.File{other.Source: {{Stream: 7, Name: mine.RawName, Ext: mine.Ext}}}
+	at.is(mine.Source, mine.Source, 0)
+	// An entry that holds more than its own has taken this one in.
+	at.later()
+	w.e.Held[other.Source] = []model.File{{Stream: 7, Name: "its own"}, {Stream: 8, Name: mine.RawName}}
+	at.is(mine.Source, other.Source, 8)
+}
+
+// What was said goes by the engine's numbers: nothing of it stands once rows have others, or for another engine.
+func TestWhatWasSaidGoesWithTheNumbers(t *testing.T) {
+	w := newTwo(t)
+	old := w.uhd
+	w.is(old, old, 502)
+	w.c.Connect(w.e)
+	if got := w.is(old, old, 502); got.Before {
+		t.Errorf("another engine was not asked: %+v", got)
+	}
+	w.e.Renumber(9000, func(name string) bool { return name == w.uhdFile.Name })
+	w.e.Edit(func() { w.e.Held["movie:9000"] = []model.File{w.uhdFile} })
+	w.read(titleList)
+	w.is(old, "movie:9000", 502)
+}
