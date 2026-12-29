@@ -387,6 +387,8 @@ internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
     @Volatile var refuse: Regex? = null
     /** How long a refusal takes, for a walk that does something else while it is on its way. */
     @Volatile var slow = 1500L
+    /** What was asked, as "PUT /api/house". */
+    val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port get() = server.localPort
     private val open = java.util.Collections.synchronizedList(mutableListOf<Socket>())
@@ -420,6 +422,7 @@ internal class Door(private val house: okhttp3.HttpUrl) : Closeable {
         var got = 0
         while (got < length) got += input.read(body, got, length - got).also { check(it >= 0) }
         val out = s.getOutputStream()
+        asked += "$method $path"
         if (refuse?.matches("$method $path") == true) {
             Thread.sleep(slow)
             val no = """{"error":{"code":"demo","message":"The door says no"}}""".toByteArray()

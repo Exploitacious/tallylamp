@@ -171,7 +171,10 @@ class Keeping(private val tv: Tv) {
                     launch {
                         hub.boot.map { it?.profile?.id }.distinctUntilChanged().collect { who ->
                             forgets() // the next one is reminded of other things
-                            if (who != null) knows(hub)
+                            if (who != null) {
+                                launch { asks(hub) } // the rules, so that a first look at the recordings need not wait for them
+                                knows(hub)
+                            }
                         }
                     }
                     // The times in what was read are written by this person's clock and the household's zone.
