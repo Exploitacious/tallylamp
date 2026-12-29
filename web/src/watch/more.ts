@@ -49,8 +49,15 @@ export function speedMenu(at: Element): void {
     { at, title: 'Playback speed' },
   );
 }
+/** For a line about what plays now: not so once something else does. */
+function playing(): () => string | undefined {
+  const now = () => `${player.target?.key} ${player.isLive ? player.program?.s : ''}`;
+  const had = now();
+  return () => (now() === had ? undefined : 'Something else is playing now.');
+}
 export function sleepMenu(at: Element): void {
   const ends = player.isLive ? player.program : player.duration ? true : undefined;
+  const moved = playing();
   menu.open(
     [
       ...SLEEPS,
@@ -60,7 +67,12 @@ export function sleepMenu(at: Element): void {
       },
     ]
       .filter((s) => !!s)
-      .map((s) => ({ label: s.label, checked: s.value === player.sleep.choice, run: () => player.sleep.set(s.value) })),
+      .map((s) => ({
+        label: s.label,
+        checked: s.value === player.sleep.choice,
+        moved: s.value === 'end' ? moved : undefined,
+        run: () => player.sleep.set(s.value),
+      })),
     { at, title: 'Sleep timer' },
   );
 }
@@ -69,12 +81,14 @@ export function moreMenu(at: Element, helped: () => void): void {
   void clock.now();
   const was = player.session?.before;
   const back = was && beforeWords(was, session.screen?.name, clock.now(), session.prefs.clock24);
+  const [night, unseen] = [player.nightSound, !!session.screen?.private];
   const items: MenuItems = [
     was &&
       back && {
         label: back.label,
         icon: 'back',
         note: back.note.replace(/^w/, 'W'),
+        moved: playing(),
         run: () => void player.seek(was.pos),
       },
     player.canSpeed && { label: 'Playback speed', icon: 'speed', note: speed(player.rate), run: () => speedMenu(at) },
@@ -83,8 +97,8 @@ export function moreMenu(at: Element, helped: () => void): void {
     player.nightPossible && {
       label: 'Night mode',
       icon: 'audio',
-      note: player.nightSound ? 'On: quiet and loud sounds are closer' : 'Off',
-      run: () => void player.setNight(!player.nightSound),
+      note: night ? 'On: quiet and loud sounds are closer' : 'Off',
+      run: () => void player.setNight(!night),
     },
     null,
     player.session && {
@@ -96,8 +110,8 @@ export function moreMenu(at: Element, helped: () => void): void {
     !session.kid && {
       label: 'Private viewing',
       icon: 'lock',
-      note: session.screen?.private ? 'On: nothing is added to history' : 'Off',
-      run: () => void privately(!session.screen?.private),
+      note: unseen ? 'On: nothing is added to history' : 'Off',
+      run: () => void privately(!unseen),
     },
     !session.kid &&
       player.session && {

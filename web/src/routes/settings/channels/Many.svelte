@@ -6,7 +6,18 @@
   import { Choice } from '../../../lib/channels/choice.svelte';
   import { changeMany } from '../../../lib/channels/edit';
   import { count, many } from '../../../lib/format/words';
-  import { Button, Field, Icon, IconButton, menu, Plate, Select, Switch, VirtualRows } from '../../../lib/ui';
+  import {
+    Button,
+    Field,
+    Icon,
+    IconButton,
+    menu,
+    Plate,
+    Select,
+    Switch,
+    VirtualRows,
+    type MenuItems,
+  } from '../../../lib/ui';
   import { router } from '../../../router';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
 
@@ -63,70 +74,83 @@
   const groups = laterData.groups();
   const said = $derived(many(choice.count, 'channel'));
 
-  async function run(c: Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>, say: string) {
-    if (await changeMany({ ...choice.said, ...c }, say)) choice.clear();
+  type Change = Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>;
+  /** The channels a menu was opened on, and how many its words say: more or fewer by then, and it closes. */
+  function taken() {
+    const [which, n] = [choice.said, choice.count];
+    return {
+      said: many(n, 'channel'),
+      moved: () => (choice.count === n ? undefined : 'The list of channels was changed meanwhile.'),
+      run: async (c: Change, say: string) => {
+        if (await changeMany({ ...which, ...c }, say)) choice.clear();
+      },
+    };
   }
   function into(at: Element) {
+    const { said, moved, run } = taken();
     const lists = (scopes.data ?? []).filter((s) => s.id.startsWith('list:'));
-    menu.open(
-      [
-        {
-          label: 'Favorites',
-          icon: 'star',
-          run: () => void run({ set: {}, into: ['fav'] }, `Added ${said} to Favorites.`),
-        },
-        ...lists.map((l) => ({
-          label: l.name,
-          note: 'Your channel list',
-          run: () => void run({ set: {}, into: [l.id] }, `Added ${said} to ${l.name}.`),
+    const lines: MenuItems = [
+      {
+        label: 'Favorites',
+        icon: 'star',
+        run: () => void run({ set: {}, into: ['fav'] }, `Added ${said} to Favorites.`),
+      },
+      ...lists.map((l) => ({
+        label: l.name,
+        note: 'Your channel list',
+        run: () => void run({ set: {}, into: [l.id] }, `Added ${said} to ${l.name}.`),
+      })),
+      ...(groups.data?.groups ?? [])
+        .filter((g) => g.kind === 'house')
+        .map((g) => ({
+          label: g.name,
+          note: 'Household group',
+          run: () => void run({ set: {}, into: [g.id] }, `Added ${said} to ${g.name}.`),
         })),
-        ...(groups.data?.groups ?? [])
-          .filter((g) => g.kind === 'house')
-          .map((g) => ({
-            label: g.name,
-            note: 'Household group',
-            run: () => void run({ set: {}, into: [g.id] }, `Added ${said} to ${g.name}.`),
-          })),
-      ],
+    ];
+    menu.open(
+      lines.map((line) => line && { ...line, moved }),
       { at, title: 'Add to' },
     );
   }
   function more(at: Element) {
+    const { said, moved, run } = taken();
+    const lines: MenuItems = [
+      {
+        label: 'Hide for my profile',
+        icon: 'close',
+        run: () => void run({ set: { hidden: true } }, `Hid ${said} for your profile.`),
+      },
+      {
+        label: 'Show for my profile',
+        run: () => void run({ set: { hidden: false } }, `Showing ${said} again.`),
+      },
+      null,
+      { label: 'Lock channels', icon: 'lock', run: () => void run({ set: { locked: true } }, `Locked ${said}.`) },
+      { label: 'Unlock channels', run: () => void run({ set: { locked: false } }, `Unlocked ${said}.`) },
+      null,
+      ...[
+        { m: 60, say: '1 hour later' },
+        { m: 30, say: '30 minutes later' },
+        { m: -30, say: '30 minutes earlier' },
+        { m: -60, say: '1 hour earlier' },
+      ].map((s) => ({
+        label: `Move listings ${s.say}`,
+        run: () => void run({ set: { shift: s.m } }, `Moved the listings of ${said}.`),
+      })),
+      {
+        label: 'Reset listing times',
+        run: () => void run({ set: { shift: 0 } }, `Reset the listing times of ${said}.`),
+      },
+      null,
+      {
+        label: 'Restore channel defaults',
+        note: 'Resets name, number, logo, listing times and lock.',
+        run: () => void run({ set: {}, reset: true }, `Restored the defaults of ${said}.`),
+      },
+    ];
     menu.open(
-      [
-        {
-          label: 'Hide for my profile',
-          icon: 'close',
-          run: () => void run({ set: { hidden: true } }, `Hid ${said} for your profile.`),
-        },
-        {
-          label: 'Show for my profile',
-          run: () => void run({ set: { hidden: false } }, `Showing ${said} again.`),
-        },
-        null,
-        { label: 'Lock channels', icon: 'lock', run: () => void run({ set: { locked: true } }, `Locked ${said}.`) },
-        { label: 'Unlock channels', run: () => void run({ set: { locked: false } }, `Unlocked ${said}.`) },
-        null,
-        ...[
-          { m: 60, say: '1 hour later' },
-          { m: 30, say: '30 minutes later' },
-          { m: -30, say: '30 minutes earlier' },
-          { m: -60, say: '1 hour earlier' },
-        ].map((s) => ({
-          label: `Move listings ${s.say}`,
-          run: () => void run({ set: { shift: s.m } }, `Moved the listings of ${said}.`),
-        })),
-        {
-          label: 'Reset listing times',
-          run: () => void run({ set: { shift: 0 } }, `Reset the listing times of ${said}.`),
-        },
-        null,
-        {
-          label: 'Restore channel defaults',
-          note: 'Resets name, number, logo, listing times and lock.',
-          run: () => void run({ set: {}, reset: true }, `Restored the defaults of ${said}.`),
-        },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at, title: said },
     );
   }

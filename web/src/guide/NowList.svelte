@@ -109,6 +109,12 @@
     onabout(r.channel, p);
   }
 
+  const rowMenu = (c: GuideChannel, i: number, p: Program | undefined): MenuItems => [
+    ...menuOf(c, p, clock.now()),
+    p && { label: 'Program details', icon: 'info', run: () => onabout(c, p) },
+    ...channelItems(c, i),
+  ];
+
   // ---- a swipe moves the time ----
 
   let list = $state<HTMLElement>();
@@ -254,11 +260,7 @@
       data-fk={c.key}
       onclick={() => press(r, i, p)}
       {@attach contextMenu(
-        () => [
-          ...menuOf(c, p, clock.now()),
-          p && { label: 'Program details', icon: 'info', run: () => onabout(c, p) },
-          ...channelItems(c, i),
-        ],
+        () => rowMenu(c, i, p),
         () => (p ? p.t : c.name),
       )}
     >

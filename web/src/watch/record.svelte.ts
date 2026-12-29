@@ -4,6 +4,7 @@ import { cancelOf, covers } from '../lib/guide/covers';
 import { programs } from '../lib/guide/programs.svelte';
 import { gameKey, toldRecording } from '../lib/record';
 import { clockTime, span as length } from '../lib/format/time';
+import type { Program } from '../lib/api/model';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
 import { stage } from './stage.svelte';
@@ -39,11 +40,8 @@ function send(r: RecordRequest): void {
     (err: unknown) => notices.fail(err),
   );
 }
-function program(series: boolean): void {
-  const p = player.program;
-  const key = player.session?.key;
-  if (!player.live || !key) return;
-  const title = p?.t ?? player.card?.title ?? '';
+/** What was on when the menu was made: by the press the next program, or another channel, may be. */
+function program(key: string, title: string, p: Program | undefined, series: boolean): void {
   send({
     channel: key,
     // From what is here of it, by the clock of the house. Without a guide there is no end to go by: two hours, or until it is stopped.
@@ -75,9 +73,11 @@ export function recordMenu(now: Recording | undefined): MenuItems {
   const live = player.live;
   if (!live) return [];
   const from = p && Math.max(p.s, live.windowStart);
+  const key = player.session!.key;
+  const title = p?.t ?? player.card?.title ?? '';
   const late = p && p.s < live.windowStart - 60;
   const whole = !!now && keepsIt(now);
-  const on = { key: player.session!.key, name: player.card?.title ?? '' };
+  const on = { key, name: player.card?.title ?? '' };
   // Another booking than the program's own goes by its name, in quotes.
   const named = now && (p && covers(now, p) !== 'own' ? `“${now.card.title}”` : now.card.title);
   return [
@@ -88,7 +88,7 @@ export function recordMenu(now: Recording | undefined): MenuItems {
         p && from
           ? `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
           : 'For 2 hours, or until you stop it',
-      run: () => program(false),
+      run: () => program(key, title, p, false),
     },
     now &&
       !session.kid && {
@@ -108,8 +108,8 @@ export function recordMenu(now: Recording | undefined): MenuItems {
             return { label: c.label, icon: 'close' as const, ...(c.note ? { note: c.note } : {}), run };
           })
       : []),
-    p && !player.session?.key.startsWith('e:')
-      ? { label: 'Record series', icon: 'loop', run: () => program(true) }
+    p && !key.startsWith('e:')
+      ? { label: 'Record series', icon: 'loop', run: () => program(key, title, p, true) }
       : undefined,
     {
       label: 'Save a clip',

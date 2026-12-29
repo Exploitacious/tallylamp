@@ -102,6 +102,7 @@
   const spec = $derived(c && Object.values(c.measured ?? {})[0]);
   function more(e: MouseEvent) {
     if (!c) return;
+    const card = c.card;
     menu.open(
       [
         { label: 'Add to list', icon: 'plus', run: () => (lists = true) },
@@ -117,7 +118,7 @@
         {
           label: 'Hide this channel',
           icon: 'close',
-          run: () => setHidden(c.card.key, c.card.title),
+          run: () => setHidden(card.key, card.title),
         },
       ],
       { at: e.currentTarget as Element, title: c.card.title },

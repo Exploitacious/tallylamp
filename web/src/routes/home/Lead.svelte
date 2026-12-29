@@ -61,15 +61,12 @@
   );
 
   const first = $derived.by((): Do => {
+    const on = card;
     if (here)
-      return {
-        label: 'Return to player',
-        icon: 'expand',
-        run: () => router.go(watchHref(card.play?.key ?? card.key)),
-      };
-    if (event && !live) return firstDo(card, now);
+      return { label: 'Return to player', icon: 'expand', run: () => router.go(watchHref(on.play?.key ?? on.key)) };
+    if (event && !live) return firstDo(on, now);
     const label = /^resume$/i.test(lead.action) && rest ? `Resume, ${rest}` : lead.action;
-    return { label, icon: 'play', run: () => playCard(card) };
+    return { label, icon: 'play', run: () => playCard(on) };
   });
   const second = $derived(secondDo(card, now));
 

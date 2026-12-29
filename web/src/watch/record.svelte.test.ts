@@ -6,6 +6,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '../lib/api/cache.svelte';
+import { later } from '../lib/api/later';
 import { data } from '../lib/api/resources';
 import { session } from '../lib/api/stores.svelte';
 import type * as T from '../lib/api/types';
@@ -30,6 +31,7 @@ vi.mock('../lib/player', () => {
     },
   };
 });
+const { player } = await import('../lib/player');
 const { partOnly, recordMenu, running } = await import('./record.svelte');
 const { default: Buttons } = await import('./Buttons.svelte');
 
@@ -90,4 +92,21 @@ describe("the player's record button", () => {
       session.boot = undefined;
       vi.unstubAllGlobals();
     });
+});
+
+describe('a line of the record menu pressed after the next program has begun', () => {
+  it('records the program it named', async () => {
+    const record = vi.spyOn(later, 'record').mockReturnValue(new Promise(() => undefined));
+    const lines = recordMenu(undefined).flatMap((i) => (i ? [i] : []));
+    const press = (label: string) => lines.find((i) => i.label === label)!.run!();
+    const on = player as { program: typeof program };
+    on.program = { s: program.e, e: program.e + 1800, t: 'The next one' };
+    press(`Record ${program.t}`);
+    press('Record series');
+    on.program = program;
+    expect(record.mock.calls.map(([r]) => [r.title, r.stop, !!r.series])).toEqual([
+      [program.t, program.e, false],
+      [program.t, program.e, true],
+    ]);
+  });
 });

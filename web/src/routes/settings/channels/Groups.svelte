@@ -218,7 +218,7 @@
               </span>
               <span class="t-small ink-2">{holds(g)}</span>
             </span>
-            <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `Removed ${g.name}.`)}>
+            <Button size="s" onclick={() => void run(() => later.dropGroup(g.id, g.stamp), `Removed ${g.name}.`)}>
               {g.locked ? 'Unlock' : 'Remove'}
             </Button>
           </li>

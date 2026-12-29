@@ -287,9 +287,9 @@ export async function answerPrompt(p: T.Prompt, option: T.PromptOption): Promise
     notices.fail(err);
   }
 }
-export async function stopLine(): Promise<void> {
+export async function stopLine(holder: string | undefined): Promise<void> {
   try {
-    await later.stopLine(house.line.holder);
+    await later.stopLine(holder);
   } catch (err) {
     notices.fail(err);
   }

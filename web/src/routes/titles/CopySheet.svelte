@@ -120,21 +120,20 @@
     router.go(router.href('title', { key: to.key }), { replace: true });
   }
   function more(c: CopyLine, at: Element) {
+    const [from, what] = [key, noun];
     menu.open(
       [
         {
-          label: `Split into a separate ${noun}`,
+          label: `Split into a separate ${what}`,
           icon: 'close',
           note: 'This version gets its own page',
-          run: () => {
-            const from = key;
+          run: () =>
             void correct({
               run: () => regroup(c, 'apart'),
-              say: `“${c.rawName}” is now a separate ${noun}.`,
+              say: `“${c.rawName}” is now a separate ${what}.`,
               back: () => regroup(c, 'join', from),
               stands: () => read(data.title(from), (now) => !now.copies.some((x) => x.source === c.source)),
-            });
-          },
+            }),
         },
       ],
       { at, title: c.label },

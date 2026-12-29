@@ -160,6 +160,7 @@
   }
   const channelItems = (c: On, index: number): MenuItems => {
     const fav = marks.fav(c);
+    const [from, view] = [scope, grid];
     return [
       {
         label: 'Channel schedule',
@@ -171,7 +172,7 @@
         label: fav ? 'Remove from favorites' : 'Add to favorites',
         icon: fav ? 'starOn' : 'star',
         hint: 'b',
-        run: () => star(c),
+        run: () => marks.setFavorite(c.key, !fav, c.name),
       },
       { label: 'Add to list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
       ...(session.kid
@@ -185,7 +186,7 @@
             {
               label: 'Select channels',
               icon: 'check' as const,
-              run: () => router.go(router.href('settings', { section: 'channels' }, { list: scope })),
+              run: () => router.go(router.href('settings', { section: 'channels' }, { list: from })),
             },
           ]),
       {
@@ -193,7 +194,7 @@
         icon: 'close',
         run: () => {
           setHidden(c.key, c.name);
-          grid?.show(index);
+          view?.show(index);
         },
       },
     ];

@@ -81,6 +81,8 @@
     if (mine.records(on.key, p)) void mine.unrecord(on, p, mine.recordingOf(on.key, p));
     else void mine.record(on, p);
   }
+  const lineMenu = (p: Program) =>
+    menuOf(on, p, now, [{ label: 'Program details', icon: 'info', run: () => onabout(p) }]);
   /** What the button of a program that is set would take away: its name, and its hours where those are not the program's. */
   const cancels = (p: Program) => {
     const made = programs().recordingOf(on.key, p);
@@ -120,7 +122,7 @@
       data-item
       onclick={() => press(p)}
       {@attach contextMenu(
-        () => [...menuOf(on, p, now), { label: 'Program details', icon: 'info', run: () => onabout(p) }],
+        () => lineMenu(p),
         () => p.t,
       )}
     >

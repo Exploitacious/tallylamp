@@ -495,7 +495,7 @@ describe('a deletion pressed after a change made here', () => {
     go();
     await saved;
     await settle();
-    expect(said().join(), 'the Undo stays').toContain('won\'t be recorded anymore.');
+    expect(said().join(), 'the Undo stays').toContain("won't be recorded anymore.");
     await goes();
     expect(deleted).toEqual([204]);
   });

@@ -10,7 +10,7 @@
   import { look } from '../../lib/look.svelte';
   import { ask } from '../../lib/series/ask';
   import { upNext, type Group } from '../../lib/series/shelf';
-  import { Button, IconButton, menu, RowCard } from '../../lib/ui';
+  import { Button, IconButton, menu, RowCard, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
@@ -76,25 +76,27 @@
     }
     asking = undefined;
   }
+  const lines = (watched: Recording[], rule: Series | undefined, title: string): MenuItems => [
+    watched.length > 0 && {
+      label: `Delete ${many(watched.length, 'watched episode')}`,
+      icon: 'trash',
+      moved: () =>
+        watched.every((w) => done.some((r) => r.id === w.id))
+          ? undefined
+          : `The watched episodes of ${title} were changed meanwhile.`,
+      run: () => void removeAll(watched, title),
+    },
+    rule && {
+      label: rule.rule.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
+      note: 'Recorded episodes are kept',
+      icon: 'stop',
+      run: () => {
+        void endSeries(rule).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
+      },
+    },
+  ];
   const more = (e: MouseEvent) =>
-    menu.open(
-      [
-        done.length > 0 && {
-          label: `Delete ${many(done.length, 'watched episode')}`,
-          icon: 'trash',
-          run: () => void removeAll(done, group.title),
-        },
-        s && {
-          label: s.rule.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
-          note: 'Recorded episodes are kept',
-          icon: 'stop',
-          run: () => {
-            void endSeries(s).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
-          },
-        },
-      ],
-      { at: e.currentTarget as Element, title: group.title },
-    );
+    menu.open(lines(done, s, group.title), { at: e.currentTarget as Element, title: group.title });
 </script>
 
 <p class="back">

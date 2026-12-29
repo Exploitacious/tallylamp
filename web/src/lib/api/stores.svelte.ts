@@ -467,7 +467,7 @@ export const STALE: Record<string, string[]> = {
   reminders: ['library', 'events', 'program', 'reminders'],
   hidden: ['library', 'home', 'guide', 'scopes'],
   recordings: ['recordings', 'series', 'library', 'home', 'program', 'events'],
-  lists: ['lists', 'scopes', 'library'],
+  lists: ['lists', 'scopes', 'library', 'guide'],
   history: ['history', 'library', 'home'],
   taste: ['taste', 'home', 'shelves', 'title', 'browse', 'library', 'search', 'history'],
   prefs: [],

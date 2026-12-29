@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { data, house, notices, session, type Screen } from '../lib/api';
+  import { data, house, notices, session, type Line, type Screen } from '../lib/api';
   import { stopLine } from '../lib/api/acts';
   import { joinLine, play, watchHref } from '../lib/actions';
   import { router } from '../router';
@@ -28,9 +28,10 @@
   const adult = $derived(session.profile?.kind !== 'kid');
   /** Who watches, where the sentence about the connection has not said it. */
   const who = $derived(line.watching && !line.say.includes(line.watching) ? line.watching : '');
-  let sure = $state(false);
+  /** What the question was asked about: its words stay, and somebody else by then is not stopped. */
+  let sure = $state.raw<Line>();
   $effect(() => {
-    if (!open) sure = false;
+    if (!open) sure = undefined;
   });
   // The list of screens is read again when the sheet opens. While it is open the server says when it is another one
   // (`changed` with `screens`: a screen joined what was on, left it or plays something else).
@@ -43,10 +44,15 @@
   function control(s: Screen, at: Element) {
     const send = (c: Parameters<typeof later.command>[1]) => () =>
       void later.command(s.id, c).catch((e: unknown) => notices.fail(e));
+    const had = s.playing?.key;
+    const moved = () =>
+      house.screens.find((x) => x.id === s.id)?.playing?.key === had
+        ? undefined
+        : `What plays on ${s.name} has changed.`;
     menu.open(
       [
-        s.playing && { label: 'Play or pause', icon: 'pause', run: send({ do: 'toggle' }) },
-        s.playing && { label: 'Stop', icon: 'stop', run: send({ do: 'stop' }) },
+        s.playing && { label: 'Play or pause', icon: 'pause', moved, run: send({ do: 'toggle' }) },
+        s.playing && { label: 'Stop', icon: 'stop', moved, run: send({ do: 'stop' }) },
         player.target && {
           label: `Play ${player.card?.title ?? 'this'} there`,
           icon: 'cast',
@@ -117,11 +123,11 @@
             </Button>{/if}
           {#if line.canStop && adult}
             {#if sure}
-              <Button icon="stop" note={line.stops} onclick={() => ((sure = false), void stopLine())}>
+              <Button icon="stop" note={sure.stops} onclick={() => (void stopLine(sure!.holder), (sure = undefined))}>
                 Stop stream
               </Button>
-              <Button kind="quiet" onclick={() => (sure = false)}>Cancel</Button>
-            {:else}<Button icon="stop" onclick={() => (sure = true)}>Stop stream</Button>{/if}
+              <Button kind="quiet" onclick={() => (sure = undefined)}>Cancel</Button>
+            {:else}<Button icon="stop" onclick={() => (sure = line)}>Stop stream</Button>{/if}
           {/if}
         </div>
       {/if}
