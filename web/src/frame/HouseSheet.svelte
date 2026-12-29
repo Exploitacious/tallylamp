@@ -304,6 +304,10 @@
   .state > :global(svg) {
     transform: translateY(0.0625rem);
   }
+  /* On two lines, a time is not left with its "PM" alone on the second. */
+  .state > span {
+    text-wrap: balance;
+  }
   .do {
     grid-column: 1 / -1;
     display: flex;
