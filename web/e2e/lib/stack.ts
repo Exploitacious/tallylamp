@@ -105,8 +105,8 @@ function spawnImage(name: string, port: number, env: Record<string, string>) {
   return spawn('docker', [...args, name], { stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-/** The Tallylamp server, set up from the environment against a panel. */
-export async function startServer(panelUrl: string): Promise<Proc> {
+/** The Tallylamp server, set up from the environment against a panel. told: what a spec tells it besides. */
+export async function startServer(panelUrl: string, told: Record<string, string> = {}): Promise<Proc> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'tallylamp-e2e-server-'));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
@@ -132,6 +132,7 @@ export async function startServer(panelUrl: string): Promise<Proc> {
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...told,
   };
   const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const w = watch(child);

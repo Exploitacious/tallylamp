@@ -20,6 +20,8 @@ async function attachLog(testInfo: TestInfo, name: string, proc: Proc) {
 const EXPECTED = /Failed to load resource|ERR_NETWORK_CHANGED/;
 
 interface Fixtures {
+  /** What the server is told besides, for a spec that needs it: test.use({ told: { TALLYLAMP_…: '…' } }). */
+  told: Record<string, string>;
   /** A fakepanel alone. */
   panel: Panel;
   /** A server set up against that panel. */
@@ -53,8 +55,10 @@ export const test = base.extend<Fixtures>({
     }
   },
 
-  server: async ({ panel }, use, testInfo) => {
-    const proc = await startServer(panel.url);
+  told: [{}, { option: true }],
+
+  server: async ({ panel, told }, use, testInfo) => {
+    const proc = await startServer(panel.url, told);
     try {
       await use(proc);
     } finally {

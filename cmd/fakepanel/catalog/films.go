@@ -299,6 +299,7 @@ func (c *Catalog) buildFilms(used map[string]bool) {
 	if c.Scale == Demo {
 		c.showCopies(cats, used)
 		c.foreign(cats, used)
+		c.odd(cats, used)
 	}
 }
 
@@ -337,6 +338,30 @@ func (c *Catalog) foreign(cats map[string]*Category, used map[string]bool) {
 		c.Films, c.artFilm[f.Art] = append(c.Films, f), f
 		c.Movies = append(c.Movies, &Movie{ID: firstMovieID + len(c.Movies), Film: f, Lang: "EN", Year: f.Year, Ext: "mkv", Reel: x.reel, Rating: "7.9", Added: c.Now.Unix() - 2*86400,
 			Cat: cats["VOD | EN - LATEST MOVIES"], Subs: x.reel == "turkish", Name: fmt.Sprintf("EN - %s - %d%s", x.title, f.Year, x.tag)})
+	}
+}
+
+// Providers list another movie under a movie's name. The Tin Meridian has two versions, and the
+// second one, with the better picture, is another movie that runs four times as long. The only
+// version of Small Hours in Vell is one like that. The films themselves run 2 minutes, which only a
+// table of film lengths can say (TALLYLAMP_LENGTHS). Their rows come last, and they are not among
+// Films: what counts films, and the guide that draws from them, stays as it was.
+func (c *Catalog) odd(cats map[string]*Category, used map[string]bool) {
+	for _, x := range []struct {
+		title, plot string
+		reels       []string
+	}{
+		{"The Tin Meridian", "A surveyor finds that the line she draws each morning has moved by night.", []string{"feature", "stranger"}},
+		{"Small Hours in Vell", "The baker of Vell is awake before everybody, and has noticed who else is.", []string{"stranger"}},
+	} {
+		f := &Film{Title: x.title, Year: c.Now.Year() - 7, Genre: Drama, Second: Mystery, Rating: 5.2, Director: "Ines Okafor", Cast: []string{"Mara Lind", "Tobias Renn"}, Plot: x.plot, adj: -1, noun: -1}
+		used[strings.ToLower(f.Title)] = true
+		f.Art = ArtHash("film", f.Title, fmt.Sprint(f.Year))
+		c.artFilm[f.Art] = f
+		for i, reel := range x.reels {
+			c.Movies = append(c.Movies, &Movie{ID: firstMovieID + len(c.Movies), Film: f, Lang: "EN", Year: f.Year, Ext: "mkv", Reel: reel, Rating: "5.2", Added: c.Now.Unix() - 390*86400,
+				Cat: cats[[]string{"VOD | EN - DRAMA & ROMANCE", "VOD | EN - LATEST MOVIES"}[i]], Name: fmt.Sprintf("EN - %s - %d", x.title, f.Year)})
+		}
 	}
 }
 

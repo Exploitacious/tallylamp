@@ -90,7 +90,11 @@ func Reels(fast bool) []Reel {
 		Reel{ID: len(out) + 3, For: "german", Ext: "mkv", Layout: "mkv", W: 1920, H: 1080, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"ger"}, Subs: []string{"ger"}, Kbps: 2500, Duration: 64 * time.Second},
 		// And for what is labelled English and is not (catalog.foreign).
 		Reel{ID: len(out) + 4, For: "korean", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"kor"}, Kbps: 1500, Duration: 64 * time.Second},
-		Reel{ID: len(out) + 5, For: "turkish", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"tur"}, Subs: []string{"eng", "spa"}, Kbps: 1500, Duration: 64 * time.Second})
+		Reel{ID: len(out) + 5, For: "turkish", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"tur"}, Subs: []string{"eng", "spa"}, Kbps: 1500, Duration: 64 * time.Second},
+		// A film of 2 minutes, and another movie of 8 under its name, with a better picture (catalog.odd).
+		// They are long enough to be told apart by length, and short or coarse enough to be quick to make.
+		Reel{ID: len(out) + 6, For: "feature", Ext: "mkv", Layout: "mkv", W: 640, H: 360, FPS: 8, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"eng"}, Kbps: 700, Duration: 2 * time.Minute},
+		Reel{ID: len(out) + 7, For: "stranger", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 4, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"eng"}, Kbps: 900, Duration: 8 * time.Minute})
 }
 
 // Path is where a reel is cached, generating it first if need be. Generation is
