@@ -428,8 +428,8 @@ class PicturesOnTvTest {
             becomes(people.first { it.name == "Ada" }.id, "1357")
             Evening.watch(b)
             button("multiview")
+            Hands.until("there is something to choose from") { desk.lastTime.isNotEmpty() || tv.sheets.any && desk.offers != null }
             Hands.sees(two[0].title)
-            Hands.until("there is something to choose from") { tv.sheets.any && desk.offers != null }
             assertFalse("what somebody else had side by side: ${Hands.words}", "Same as last time" in Hands.words)
             assertEquals(emptyList<String>(), Hands.onMain { kept() })
             Hands.picture("p80-nothing-of-somebody-else")
