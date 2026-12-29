@@ -44,6 +44,7 @@ import tallylamp.core.wire.Target
 import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
+import tallylamp.tv.box.SHUT
 import tallylamp.tv.box.Tv
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.locks.LockDesk
@@ -115,6 +116,12 @@ class PicturesDesk(private val tv: Tv) {
     /** What was on the large one, while the small one that is to have it still shows its own: no tuner has it, so whoever ends all of this ends it too. */
     private var lifted: Lifted? = null
 
+    /** The last set of each person who uses this TV, as [LastSet] writes it. */
+    internal val sets: MutableMap<String, List<String>> by lazy { HashMap(tv.files.beside.read().orEmpty()) }
+
+    /** Of the set of whoever is here, what the house has just said may be named and played: nothing until it has been asked ([looksBack]). */
+    private var last by mutableStateOf<List<Kept>>(emptyList())
+
     /** One of them has nothing for a moment, because it is being given to another. */
     private var handing = false
     private val turns get() = handing || changing?.isActive == true
@@ -137,7 +144,14 @@ class PicturesDesk(private val tv: Tv) {
                 // What may stand beside depends on what is on, and on who has the line.
                 launch { hub.tuner.state.map { it.session?.id }.distinctUntilChanged().collect { asks(1500) } }
                 launch { hub.line.map { it?.state to it?.say }.distinctUntilChanged().collect { asks(500) } }
-                launch { hub.boot.map { it?.profile?.id }.distinctUntilChanged().collect { closes() } }
+                launch {
+                    hub.boot.map { it?.profile?.id }.distinctUntilChanged().collect {
+                        closes()
+                        last = emptyList()
+                    }
+                }
+                // What has been locked or taken away since it was asked is not named any longer.
+                launch { hub.changed.collect { if (last.isNotEmpty() && (it == "all" || it == SHUT)) looksBack() } }
                 var n = 0
                 while (true) {
                     delay(1000)
@@ -242,7 +256,8 @@ class PicturesDesk(private val tv: Tv) {
         }
     }
 
-    fun close(p: Picture, why: String = "") {
+    /** [forgets]: the last set is written down anew without it, which is so when somebody has closed this one, and not when the app does it by itself. */
+    fun close(p: Picture, why: String = "", forgets: Boolean = why.isEmpty()) {
         if (why.isNotEmpty()) say(why, Notices.Kind.WARN)
         val at = list.indexOf(p)
         if (at < 0) return
@@ -257,8 +272,10 @@ class PicturesDesk(private val tv: Tv) {
             if (small == null) entered = false
             ring = Ringed.On((if (at < list.size) at else list.lastIndex).coerceAtLeast(0))
             asks(300)
-            if (several) keeps()
-            else if (why.isEmpty() || tv.pages.top != Page.Pictures) tv.without(Page.Pictures) // what did not come leaves whoever asked for it where they are, to choose another
+            if (several) {
+                if (forgets) keeps()
+            } else if (why.isEmpty() || tv.pages.top != Page.Pictures) tv.without(Page.Pictures) // what did not come leaves whoever asked for it where they are, to choose another
+            else scope.launch { looksBack() }
             settles()
         } else {
             // The app's own picture is always there: it goes on with what the next one has.
@@ -269,6 +286,8 @@ class PicturesDesk(private val tv: Tv) {
 
     /** All of them but the app's own. [stays]: whoever is on their page is there for others. */
     fun closes(stays: Boolean = false) {
+        // As they stood when they were left, when all of them could be seen. Not for those that stand still out of sight, while the large one has gone on to other things.
+        if (!stays && seen().containsAll(list)) keeps()
         changing?.cancel()
         changing = null
         lifted?.let { main?.tuner?.drops(it) }
@@ -297,33 +316,61 @@ class PicturesDesk(private val tv: Tv) {
         }
     }
 
-    /** What stands together now comes back with one press another time. Not what is watched privately. */
-    private fun keeps() {
-        val now = list.map { it to it.state }
-        if (now.size < 2 || now.any { (_, s) -> s.private || s.session == null }) return
-        val set = now.mapNotNull { (p, s) ->
-            val t = s.target ?: return@mapNotNull null
-            Kept(Target(s.session!!.key, start = t.start, stop = t.stop, source = t.source), p.card?.title.orEmpty(), p.card?.kind.orEmpty())
+    /** What stands together comes back with one press another time, for whoever is here. Not what is watched privately. False when nothing was written down. */
+    private fun keeps(): Boolean {
+        val who = tv.known.person
+        val set = list.mapNotNull { p ->
+            val s = p.state
+            val t = s.target?.takeUnless { s.private } ?: return@mapNotNull null
+            // One that is still on its way is there all the same.
+            Kept(Target(s.session?.key?.takeIf { s.tuning == null } ?: t.key, start = t.start, stop = t.stop, source = t.source), p.card?.title.orEmpty(), p.card?.kind.orEmpty())
         }
-        if (set.size == now.size) tv.settings.choose(All.Picture.besideLast, LastSet.write(set))
+        if (who.isEmpty() || set.size < 2 || set.size != list.size) return false
+        sets[who] = LastSet.write(set)
+        tv.files.beside.write(sets.toMap())
+        last = emptyList() // what was asked about was the set before
+        return true
+    }
+
+    /** What of the set of whoever is here the house lets be named now. */
+    private suspend fun stillThere(): List<Kept> {
+        val hub = hub ?: return emptyList()
+        val who = tv.known.person
+        val there = LastSet.there(LastSet.read(sets[who].orEmpty()), hub.client, System.currentTimeMillis() / 1000)
+        return there.takeIf { tv.known.person == who }.orEmpty()
+    }
+
+    /** Asks the house about the last set, before it is offered. Until it has answered none of it is named. */
+    internal suspend fun looksBack() {
+        last = emptyList()
+        last = stillThere()
     }
 
     /** The last set, when it is another one than what is on. */
-    val lastTime: List<Kept> get() = LastSet.read(settings[All.Picture.besideLast]).takeIf { set -> set.size > 1 && set.map { it.target.key }.toSet() != on }.orEmpty()
+    val lastTime: List<Kept> get() = last.takeIf { set -> set.map { it.target.key }.toSet() != on }.orEmpty()
 
     fun again() {
-        val set = lastTime.ifEmpty { return }
         val hub = hub ?: return
-        closes(stays = true)
-        changing = scope.launch {
-            val first = set.first()
-            if (main?.state?.session?.key != first.target.key) hub.tuner.play(first.target, Card(first.target.key, first.kind.ifEmpty { "channel" }, first.title))
-            if (tv.pages.top != Page.Pictures) tv.open(Page.Pictures)
-            if (withTimeoutOrNull(20_000) { hub.tuner.state.first { it.session?.key == first.target.key && it.tuning == null } } == null) return@launch
-            changing = null
-            for (k in set.drop(1)) add(Card(k.target.key, k.kind.ifEmpty { "channel" }, k.title, play = k.target), k.target)
-            ring = Ringed.On(0)
-            follows()
+        val from = tv.pages.top
+        scope.launch {
+            // Asked once more at the press: something may have been locked since it was offered.
+            last = stillThere()
+            if (tv.pages.top != from) return@launch // they have gone elsewhere meanwhile
+            val set = lastTime.ifEmpty {
+                if (ring == Ringed.LastTime) ring = Ringed.More
+                return@launch
+            }
+            closes(stays = true)
+            changing = scope.launch {
+                val first = set.first()
+                if (main?.state?.session?.key != first.target.key) hub.tuner.play(first.target, Card(first.target.key, first.kind.ifEmpty { "channel" }, first.title))
+                if (tv.pages.top != Page.Pictures) tv.open(Page.Pictures)
+                if (withTimeoutOrNull(20_000) { hub.tuner.state.first { it.session?.key == first.target.key && it.tuning == null } } == null) return@launch
+                changing = null
+                for (k in set.drop(1)) add(Card(k.target.key, k.kind.ifEmpty { "channel" }, k.title, play = k.target), k.target)
+                ring = Ringed.On(0)
+                follows()
+            }
         }
     }
 
@@ -392,13 +439,14 @@ class PicturesDesk(private val tv: Tv) {
         val p = (ring as? Ringed.On)?.let { list.getOrNull(it.at) } ?: heard ?: main
         val had = several
         val others = seconds.filter { it !== p }
+        val kept = keeps() // all of them, as they stand: closing them one by one would leave two
         if (p is SecondPicture && p.tuner.canLift && !turns) {
             covers = p
             swap(p, alone = true)
         }
-        for (o in others) close(o)
+        for (o in others) close(o, forgets = false)
         tv.stays(Pages(tv.pages.all.filter { it != Page.Pictures && it != Page.Watching } + Page.Watching))
-        if (had) say("Closed the other pictures. Choose Multiview to bring them back")
+        if (had) say("Closed the other pictures" + if (kept) ". Choose Multiview to bring them back" else "")
     }
 
     // ---- what is seen, and heard ----
@@ -582,7 +630,10 @@ class PicturesDesk(private val tv: Tv) {
         follows()
         if (!several) {
             ring = Ringed.More
-            if (!offersLast) picks(null)
+            scope.launch {
+                looksBack()
+                if (!offersLast && !several && tv.pages.top == Page.Pictures && !tv.sheets.any) picks(null)
+            }
         }
     }
 

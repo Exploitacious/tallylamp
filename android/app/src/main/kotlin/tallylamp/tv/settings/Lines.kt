@@ -3,6 +3,7 @@ package tallylamp.tv.settings
 import androidx.compose.runtime.Composable
 import java.util.Locale
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Elsewhere
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.Holds
 import tallylamp.core.settings.Kind
@@ -131,8 +132,10 @@ internal fun subtitlesSay(word: String) = when (word) {
     else -> languageOf(word)
 }
 
-/** A sentence about a setting that depends on another one. */
-internal fun aboutOf(it: Setting<*>, s: Settings): String = when (it.id) {
+/** A sentence about a setting that depends on another one, or on whether this TV has another app that plays ([players]). */
+internal fun aboutOf(it: Setting<*>, s: Settings, players: Boolean): String = when (it.id) {
+    // It stays chosen, for when there is one again.
+    All.Picture.elsewhere.id -> if (!players && s[All.Picture.elsewhere] != Elsewhere.NEVER) "No other video app is installed, so Tallylamp plays videos on this TV." else it.about
     All.Recordings.then.id -> if (s[All.Recordings.then] == Then.SWITCH) "The channel changes as the program begins, with time to cancel. It never does when that would interrupt someone else." else it.about
     else -> it.about
 }

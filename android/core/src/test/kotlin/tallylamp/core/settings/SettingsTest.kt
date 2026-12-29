@@ -146,6 +146,12 @@ class SettingsTest {
     }
 
     @Test
+    fun `the last Multiview an older version kept for everybody is dropped`() {
+        val old = Settings.read(Json.parseToJsonElement("""{"version":1,"set":{"beside.last":["c:us:harbor|0|0||channel|Harbor News"],"guide.hours":5}}"""))
+        assertEquals("neither read nor written again", setOf("guide.hours"), old.entries.keys)
+    }
+
+    @Test
     fun `two that were changed in different places are put together`() {
         val base = none.with(All.Banner.seconds, 8).with(All.Guide.numbers, true).with(All.Look.theme, Theme.BLACK)
         val mine = base.with(All.Banner.seconds, 10).with(All.Guide.numbers, false).with(All.Picture.shape, PictureShape.ZOOM, "c:a")

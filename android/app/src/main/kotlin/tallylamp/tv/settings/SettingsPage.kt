@@ -467,7 +467,7 @@ private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = l
     when (l) {
         is Line.Screen -> {
             Name(l.of.label)
-            Says(aboutOf(l.of, s))
+            Says(aboutOf(l.of, s, LocalTv.current.outside.any))
             if (l.of.id in OF_THE_START) Steps(s)
             val apart = s.entries.keys.count { it.startsWith(l.of.id + "@") }
             if (apart > 0) Words("Changed for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)

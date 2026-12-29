@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import kotlinx.coroutines.Job
@@ -46,14 +48,18 @@ class Outside(private val tv: Tv) {
     private var known: List<OtherApp>? = null
     private var opening: Job? = null
 
-    /** Those there are. Looked for once each time the app comes to the front: one may have been put in since. */
-    val apps: List<OtherApp> get() = known ?: find().also { known = it }
+    /** Moves with each new look, so that a page that says what there is says it anew. */
+    private var looks by mutableIntStateOf(0)
+
+    /** Those there are. Looked for once each time the app comes to the front: one may have been put in or taken away since. */
+    val apps: List<OtherApp> get() = looks.let { known ?: find().also { known = it } }
 
     /** Whether the box has any: without one nothing offers it. */
     val any: Boolean get() = apps.isNotEmpty()
 
     internal fun looksAgain() {
         known = null
+        looks++
     }
 
     private fun find(): List<OtherApp> {

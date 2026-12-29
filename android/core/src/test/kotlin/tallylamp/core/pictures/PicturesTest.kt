@@ -1,6 +1,11 @@
 package tallylamp.core.pictures
 
+import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,6 +16,8 @@ import tallylamp.core.browse.Marked
 import tallylamp.core.browse.May
 import tallylamp.core.browse.Menus
 import tallylamp.core.browse.ProgramNow
+import tallylamp.core.house.CookiesInMemory
+import tallylamp.core.house.HouseClient
 import tallylamp.core.settings.Corner
 import tallylamp.core.watch.Way
 import tallylamp.core.wire.Beside
@@ -128,7 +135,60 @@ class PicturesTest {
         val all = listOf(Kept(Target("c:us:harbor"), "Harbor | News 100%", "channel"), Kept(Target("c:us:river", start = 5, stop = 9, source = "a|b"), "River Arts", "channel"))
         assertEquals(all, LastSet.read(LastSet.write(all)))
         assertEquals(emptyList<Kept>(), LastSet.read(listOf("", "x", "c:1|a|0|||t", "|0|0|||t")))
-        assertEquals("Harbor | News 100% and River Arts", LastSet.say(all))
+        assertEquals("a line each", "Harbor | News 100%\nRiver Arts", LastSet.say(all))
+    }
+
+    @Test
+    fun `of a kept set only what the house says is there for whoever asks`() {
+        fun golden(name: String) = checkNotNull(javaClass.getResource("/golden/$name.json")).readText()
+        val channel = golden("channel")
+        // Without a catch-up the hours of a channel are on the disk or nowhere.
+        val onDisk = channel.replace("\"catchup\": 2", "\"catchup\": 0").replaceFirst("{", "{\"reel\": [{\"from\": \"2031-03-12T10:00:00Z\", \"to\": \"2031-03-12T13:00:00+01:00\"}],")
+        var answers = true
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { x ->
+            val body = if (!answers) null else when (x.requestURI.path) {
+                "/api/channels/c:us:harbor-news" -> channel
+                "/api/channels/c:us:shut" -> channel.replace("\"hue\": \"news\"", "\"hue\": \"news\", \"lock\": \"shut\"")
+                "/api/channels/c:us:disk" -> onDisk
+                "/api/titles/m:the-lantern-1978" -> golden("title-film")
+                "/api/recordings" -> golden("recordings")
+                "/api/events" -> golden("events")
+                else -> null
+            }
+            val bytes = (body ?: "{}").encodeToByteArray()
+            x.sendResponseHeaders(if (body == null) 404 else 200, bytes.size.toLong())
+            x.responseBody.write(bytes)
+            x.close()
+        }
+        server.start()
+        try {
+            val house = HouseClient("http://127.0.0.1:${server.address.port}/".toHttpUrl(), CookiesInMemory())
+            val at = 1_931_083_200L // 2031-03-12 12:00 UTC, when the hours on the disk end
+            fun kept(key: String, start: Long = 0, stop: Long = 0) = Kept(Target(key, start = start, stop = stop), "Old name of $key", "film")
+            fun there(vararg set: Kept) = runBlocking { LastSet.there(set.toList(), house, at + 30 * 86_400).map { it.target.key to it.title } }
+            val film = kept("m:the-lantern-1978")
+            val news = kept("c:us:harbor-news")
+            val game = kept("e:20310312:larks-wrens")
+
+            assertEquals(
+                "what is there, and a channel under the name it has now",
+                listOf("c:us:harbor-news" to "Harbor News", "m:the-lantern-1978" to film.title, "r:1" to "Old name of r:1", game.target.key to game.title),
+                there(news, film, kept("r:1"), game),
+            )
+            assertEquals(
+                "not what is locked, gone, or not theirs",
+                listOf("c:us:harbor-news" to "Harbor News", "m:the-lantern-1978" to film.title),
+                there(news, kept("c:us:shut"), kept("c:us:gone"), film, kept("m:not-for-them"), kept("r:9"), kept("e:over")),
+            )
+            assertEquals("hours that are still on the disk", 2, there(film, kept("c:us:disk", start = at - 3600, stop = at - 60)).size)
+            assertEquals("hours that are not any more, and one alone is no set", 0, there(film, kept("c:us:disk", start = at - 3 * 86_400, stop = at - 2 * 86_400)).size)
+            assertEquals("nor what was kept from before them", 0, there(film, kept("c:us:disk", start = at + 3600)).size)
+            answers = false
+            assertEquals("nothing is named that nobody can tell about", 0, there(news, film).size)
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test

@@ -1,6 +1,13 @@
 package tallylamp.tv.outside
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.view.KeyEvent.*
+import androidx.core.net.toUri
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,9 +19,12 @@ import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Elsewhere
+import tallylamp.core.settings.Group
+import tallylamp.core.settings.Size
 import tallylamp.core.tune.Phase
 import tallylamp.tv.Evening
 import tallylamp.tv.Hands
+import tallylamp.tv.MainActivity
 
 /** Another app of the box plays it: the one in this test's own package, which takes any video and fetches it with nothing but the address. */
 class OutsideOnTvTest {
@@ -42,7 +52,7 @@ class OutsideOnTvTest {
     fun aChannelGoesOnThereAndComesBackHere() {
         Evening.watch(a)
         Evening.button("elsewhere") // it is there because there is such an app
-        Hands.sees("While you watch there, Tallylamp can't save your place, start the next episode or show alerts")
+        Hands.sees("While you watch there, Tallylamp can't save your place, play the next episode or show alerts")
         assertFalse("the box's own placeholder is no player", "Stub" in Hands.words)
         Hands.shot("o01-which-app")
         Hands.walk(KEYCODE_DPAD_DOWN, "Other player")
@@ -77,5 +87,57 @@ class OutsideOnTvTest {
         assertEquals("on the page it was started from", Page.Title(film.key), tv.pages.top)
         Evening.watch(a) // channels play here
         assertEquals(1, Regex("opened").findAll(other()).count())
+    }
+
+    /** Another app of the box is in front, something is done there, and somebody comes back. */
+    private fun meanwhile(does: () -> Unit) {
+        Evening.app.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Hands.until("left") { !tv.isShown }
+        does()
+        Evening.app.startActivity(Intent(Evening.app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Hands.until("back in the app") { tv.isShown }
+    }
+
+    private val tests get() = InstrumentationRegistry.getInstrumentation().context.packageName
+
+    /** The test's own player, which is the only one of this box, is taken off it or put back. */
+    private fun installed(yes: Boolean) {
+        Evening.app.startActivity(Intent().setComponent(ComponentName(tests, "tallylamp.other.Installs")).putExtra("there", yes).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Hands.eventually("the box knows of it") {
+            Evening.app.packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType("http://house.home.arpa/film.mkv".toUri(), "video/*"), PackageManager.MATCH_DEFAULT_ONLY)
+                .any { it.activityInfo.name == "tallylamp.other.OtherPlayer" } == yes
+        }
+    }
+
+    @Test
+    fun withoutSuchAnAppTheSettingSaysWhatHappens() {
+        val none = "No other video app is installed, so Tallylamp plays videos on this TV."
+        Hands.onMain {
+            tv.settings.choose(All.Picture.elsewhere, Elsewhere.ALWAYS)
+            tv.only(Page.Settings(Group.PICTURE.name))
+        }
+        Hands.focusOn(Group.PICTURE.label)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.walk(KEYCODE_DPAD_DOWN, All.Picture.elsewhere.label, 20)
+        Hands.sees(All.Picture.elsewhere.about)
+        try {
+            meanwhile { installed(false) }
+            Hands.sees(none)
+            Hands.picture("o10-no-player")
+            Hands.onMain { tv.settings.choose(All.Look.text, Size.LARGE) }
+            Hands.sees(none)
+            Hands.picture("o11-no-player-large")
+            assertTrue("whole: ${Hands.cut}", none !in Hands.cut)
+            // And after the small picture in a corner, from which the app comes back without having been stopped.
+            val window = Hands.onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single() }
+            Hands.onMain { tv.corners(window, true) }
+            installed(true)
+            Hands.onMain { tv.corners(window, false) }
+            Hands.sees(All.Picture.elsewhere.about)
+            assertFalse(Hands.words, none in Hands.words)
+        } finally {
+            installed(true)
+            Hands.onMain { tv.outside.looksAgain() }
+        }
     }
 }

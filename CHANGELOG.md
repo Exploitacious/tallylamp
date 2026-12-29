@@ -8,8 +8,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: words over the picture can be read on a white one at every menu transparency. Under the words and around the selection there is as much dark as they need; between and beside the lines the picture still shows.
 - Fixed in the TV app: a sentence, the sleep timer's last minute, a reminder and "Paused" no longer lie on captions, which move out of their way.
 - The TV app no longer says in a sentence what the screen already shows, such as the time left on the sleep timer's button or a switch you just turned.
-- Fixed in the TV app: the menu at the side dims every page alike, a small picture in the corner is not seen through a menu over it, and a long menu comes to rest on a whole line.
-
+- Fixed in the TV app: the menu at the side dims every page alike.
+- Fixed in the TV app: a small picture in the corner is no longer seen through a menu that lies over it.
+- Fixed in the TV app: a long menu comes to rest on a whole line.
+- Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text.
+- Fixed in the TV app: the last Multiview is kept for each profile, and checked before it is named: what is locked, gone or not for you is left out. A set that was kept for the whole TV is dropped.
+- Fixed in the TV app: words typed into Search are not there for the next profile.
+- Fixed in the TV app: with "Default player" set to another app and no such app installed, Settings says that videos play on this TV, also after an app is installed or removed.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.
