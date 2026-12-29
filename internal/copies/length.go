@@ -28,6 +28,7 @@ const (
 	farLonger    = 1.35        // of the film's length: beyond this it is something else
 	farShorter   = 0.7
 	halfOf       = 0.5 // of a pair that nobody can tell apart, only what is under half is
+	outvote      = 3   // so many copies of one length, and none of the table's, say that the table is wrong
 )
 
 // Run is what is said about the length of one copy.
@@ -52,8 +53,9 @@ type Length struct {
 // shortest and longest cut of it that the table has, in minutes, 0 when it has none.
 //
 // The film runs what the table says, unless two or more copies agree with one another, are more
-// than any others, and are not far from it: then what they run. Without the table that is what
-// most copies run, else the longest of them, and then nobody is sure.
+// than any others, and are not far from it: then what they run. So also when they are far from it,
+// are three or more, and not one copy fits the table. Without the table it is what most copies run,
+// else the longest of them, and then nobody is sure.
 func LengthOf(secs []int, least, most int) Length {
 	var known []int
 	for _, s := range secs {
@@ -71,6 +73,9 @@ func LengthOf(secs []int, least, most int) Length {
 	switch {
 	case lo > 0 && mid > 0 && float64(mid) >= farShorter*float64(lo) && float64(mid) <= farLonger*float64(hi):
 		l.Seconds, l.short, l.long = mid, min(lo, agreed[0]), max(hi, agreed[len(agreed)-1])
+	// The table has another film of that name, or a slip. Two could well be one wrong file, in HD and 4K.
+	case lo > 0 && len(agreed) >= outvote && !slices.ContainsFunc(known, func(s int) bool { return fits(s, lo, hi) }):
+		l.Seconds, l.short, l.long = mid, agreed[0], agreed[len(agreed)-1]
 	case lo > 0:
 		l.Seconds, l.short, l.long = nearer(known, lo, hi), lo, hi
 	case mid > 0:
@@ -108,12 +113,11 @@ func (l Length) Judge(sec int) Run {
 	if l.Seconds == 0 {
 		return r
 	}
-	// From 6 percent and 3 minutes under the shortest cut to 3 percent and 4 minutes over the longest.
-	s, short, long := float64(sec), float64(l.short), float64(l.long)
-	if s >= 0.94*short-180 && s <= 1.03*long+240 {
+	if fits(sec, l.short, l.long) {
 		r.Fit = Fits
 		return r
 	}
+	s, short, long := float64(sec), float64(l.short), float64(l.long)
 	r.Fit, r.Longer, r.Than = Off, sec > l.long, l.Seconds
 	if l.Sure && (s > farLonger*long || s < farShorter*short) || !l.Sure && s < halfOf*float64(l.Seconds) {
 		r.Fit = Far
@@ -122,6 +126,12 @@ func (l Length) Judge(sec int) Run {
 }
 
 func plausible(sec int) bool { return sec >= shortestFilm && sec <= longestFilm }
+
+// fits says whether a length goes with the cuts from short to long: from 6 percent and 3 minutes under
+// the shortest to 3 percent and 4 minutes over the longest.
+func fits(sec, short, long int) bool {
+	return float64(sec) >= 0.94*float64(short)-180 && float64(sec) <= 1.03*float64(long)+240
+}
 
 // agree says whether two lengths, the shorter first, are of one cut: each fits the other.
 func agree(a, b int) bool {

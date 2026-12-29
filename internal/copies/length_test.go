@@ -67,9 +67,18 @@ func TestLengthOf(t *testing.T) {
 		"all of another cut than the table has": {
 			min: []int{112, 112, 112}, least: 153, most: 153, expect: 112, sure: true, want: []string{"fits", "fits", "fits"}, says: []string{"", "", ""},
 		},
-		"all of them another movie": {
-			min: []int{128, 128, 128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer", "far longer", "far longer"},
-			says: []string{"Runs 2 h 8 min instead of 48 min: probably another movie.", "Runs 2 h 8 min instead of 48 min: probably another movie.", "Runs 2 h 8 min instead of 48 min: probably another movie."},
+		"both of them another movie, in HD and 4K": {
+			min: []int{128, 128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer", "far longer"},
+			says: []string{"Runs 2 h 8 min instead of 48 min: probably another movie.", "Runs 2 h 8 min instead of 48 min: probably another movie."},
+		},
+		"three of one length outvote a table that none fits": {
+			min: []int{98, 98, 98}, least: 162, most: 162, expect: 98, sure: true, want: []string{"fits", "fits", "fits"}, says: []string{"", "", ""},
+		},
+		"and then what is far from them is far": {
+			min: []int{139, 139, 139, 60}, least: 83, most: 83, expect: 139, sure: true, want: []string{"fits", "fits", "fits", "far shorter"},
+		},
+		"one that fits keeps the table": {
+			min: []int{165, 165, 165, 104}, least: 104, most: 104, expect: 104, sure: true, want: []string{"far longer", "far longer", "far longer", "fits"},
 		},
 		"the only one is another movie": {
 			min: []int{128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer"},
