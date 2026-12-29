@@ -73,6 +73,9 @@ private val Recording.waits get() = state == "waiting" || state == "recording" &
 /** A locked one keeps its name to itself. */
 private val Recording.named get() = if (card.lock == LockShut) "Another recording" else "\u201c${card.title}\u201d"
 
+/** A running one goes on to where the recorder lets go, its extra minutes included. */
+private val Recording.over get() = if (until > 0) until else stop
+
 private fun Recording.does(from: Long, to: Long, says: Say): String {
     val hours = says.range(from, to)
     if (!waits && clash.isNotEmpty()) return "$named has a recording conflict for $hours"
@@ -80,10 +83,10 @@ private fun Recording.does(from: Long, to: Long, says: Say): String {
 }
 
 /** "“Last fifteen minutes” will record 4:45 to 5:00 AM of this." */
-fun partSaid(r: Recording, p: Span, says: Say): String = "${r.does(maxOf(p.start, r.start), minOf(p.stop, r.stop), says)} of this."
+fun partSaid(r: Recording, p: Span, says: Say): String = "${r.does(maxOf(p.start, r.start), minOf(p.stop, r.over), says)} of this."
 
 /** Of one that keeps all of it and is not the program's own: by which hours. */
-fun otherSaid(r: Recording, p: Span, says: Say): String? = if (covers(r, p) == Cover.OWN) null else "${r.does(r.start, r.stop, says)}."
+fun otherSaid(r: Recording, p: Span, says: Say): String? = if (covers(r, p) == Cover.OWN) null else "${r.does(r.start, r.over, says)}."
 
 /** The press that takes a booking away is named by what goes: another one than the program's own, with its hours as the note. */
 data class Cancel(val label: String, val note: String)
@@ -91,12 +94,12 @@ data class Cancel(val label: String, val note: String)
 fun cancelOf(r: Recording, p: Span, says: Say): Cancel {
     val does = if (r.begun) "Stop and delete" else "Cancel"
     val own = covers(r, p) == Cover.OWN
-    return Cancel(if (own || r.card.lock == LockShut) "$does recording" else "$does ${r.named}", if (own) "" else says.range(r.start, r.stop))
+    return Cancel(if (own || r.card.lock == LockShut) "$does recording" else "$does ${r.named}", if (own) "" else says.range(r.start, r.over))
 }
 
 /** What is said once it has gone, where it was not the program's own. */
 fun canceledSaid(r: Recording, p: Span, says: Say): String? =
-    if (covers(r, p) == Cover.OWN) null else "${if (r.begun) "Deleted" else "Canceled"} ${r.named.replaceFirstChar(Char::lowercase)}, ${says.range(r.start, r.stop)}."
+    if (covers(r, p) == Cover.OWN) null else "${if (r.begun) "Deleted" else "Canceled"} ${r.named.replaceFirstChar(Char::lowercase)}, ${says.range(r.start, r.over)}."
 
 /** What the mark of a booking that keeps only a part says. */
 fun Recording.partWord(): String = when {

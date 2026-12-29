@@ -3,6 +3,7 @@ package tallylamp.core.keep
 import java.time.ZoneId
 import tallylamp.core.house.Failed
 import tallylamp.core.settings.RecordingOrder
+import tallylamp.core.wire.Line
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Series
@@ -57,8 +58,11 @@ val Recording.isHere: Boolean get() = state == "done" || state == "partial" || s
 val Recording.comesIn: Boolean get() = state == "recording" && since > 0
 val Recording.isAhead: Boolean get() = state == "scheduled" || state == "waiting"
 
-/** When the recorder stops: after the program by what it was given to run over, which is what the server says of one that runs. */
-val Recording.ends: Long get() = stop + padStop * 60L
+/** When the recorder stops: of one that runs the house says it, for its extra minutes give way where another recording needs the connection; before that, after the program by what it was given to run over. */
+val Recording.ends: Long get() = if (until > 0) until else stop + padStop * 60L
+
+/** What the provider's connection is doing. A recording goes by its booking, and when it ends is said on this screen's clock. */
+fun Line.words(says: Say, now: Long): String = recording?.takeIf { it.until > 0 }?.let { "$say until ${says.on(it.until, now)}" } ?: say
 
 private fun plain(title: String) = title.lowercase().removePrefix("the ").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 

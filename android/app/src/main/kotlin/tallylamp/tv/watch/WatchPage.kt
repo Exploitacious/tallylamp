@@ -88,7 +88,11 @@ fun WatchPage() {
     Box(Modifier.fillMaxSize()) {
         SmallOver() // under everything else that lies over the picture
         when {
-            s.question != null -> Asked("question") { LineQuestion(s, leaves) }
+            s.question != null -> Asked("question") {
+                // Behind it is one thing: what is asked about, and not the picture of something else.
+                if (s.question!!.target.key != s.target?.key) Box(Modifier.fillMaxSize().background(look.tones.glass0))
+                LineQuestion(s, leaves)
+            }
             // Under a list there is only the last picture, dimmed: half of a card would be a riddle.
             s.trouble != null && desk.list != null -> Box(Modifier.fillMaxSize().background(look.tones.veil))
             s.trouble != null -> Asked("trouble") { TroubleOf(s, leaves) }

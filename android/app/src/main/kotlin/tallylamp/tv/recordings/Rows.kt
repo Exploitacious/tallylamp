@@ -138,7 +138,8 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
             }
             // One that goes by its channel has said the channel: here stands since when.
             val from = if (Say.byChannel(r.card)) says.time(r.start, now) else r.channelName
-            Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + from, style = look.type.small, color = quiet)
+            val doing = if (r.since == 0L) "Waiting for video" else if (r.part.isNotEmpty()) "Recording part of ${r.part}" else "Recording"
+            Words("$doing from $from", style = look.type.small, color = quiet)
             Passed(((now - r.start).toFloat() / (r.ends - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.widthIn(min = 112.dp, max = WHEN), horizontalAlignment = Alignment.End) {
@@ -164,7 +165,7 @@ internal fun ShowRow(s: Show, rows: RowsOf) {
     }
 }
 
-/** "3 episodes to watch, next tomorrow 8:00 PM". */
+/** "3 episodes to watch, next tomorrow at 8:00 PM". A weekly one that goes by its channel has the hour in its name. */
 internal fun howFar(s: Show, says: Say, now: Long): String {
     val has = when {
         s.episodes.isEmpty() -> ""
@@ -173,7 +174,7 @@ internal fun howFar(s: Show, says: Say, now: Long): String {
     }
     val next = s.series?.next
     val then = when {
-        next != null -> "next ${Say.midway(says.time(next.start, now))}"
+        next != null -> "next " + if (s.series!!.let { it.title == it.channelName && it.rule.minutes > 0 }) Say.midway(says.day(next.start, now)) else says.at(next.start, now)
         s.series != null && s.series!!.coming.isEmpty() -> "none scheduled"
         else -> ""
     }

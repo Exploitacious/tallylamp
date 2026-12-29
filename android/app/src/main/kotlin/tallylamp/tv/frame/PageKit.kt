@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import tallylamp.core.keep.words
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
@@ -61,7 +62,8 @@ fun MainRail(at: Page, modifier: Modifier = Modifier, onBack: (() -> Unit)? = nu
         Place("my-list", WATCHLIST_NAME, Icon.LIBRARY) { tv.open(Page.MyList) },
         Place("settings", "Settings", Icon.SETTINGS) { tv.open(Page.Settings()) },
     )
-    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } }, onBack = onBack, onHere = onHere,
+    val words = line?.words(tv.keeping.says, LocalNow.current).orEmpty()
+    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), words, onLamp = { if (words.isNotEmpty()) tv.notices.say(words) }, onBack = onBack, onHere = onHere,
         holds = if (boot?.screen?.private == true) Place("private", "Private. OK turns it off", Icon.PRIVATE) { hub.togglePrivate() } else null)
 }
 

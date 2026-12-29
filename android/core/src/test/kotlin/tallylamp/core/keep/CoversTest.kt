@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Line
 import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
@@ -50,6 +51,24 @@ class CoversTest {
         assertEquals("“Movie night” will record 3:30 to 5:00 AM.", otherSaid(mine, cellar, says))
         assertEquals(Cancel("Cancel “Movie night”", "3:30 to 5:00 AM"), cancelOf(mine, cellar, says))
         assertEquals("Canceled “Movie night”, 3:30 to 5:00 AM.", canceledSaid(mine, cellar, says))
+    }
+
+    /** The house says when a running one ends: its extra minutes give way to another recording, so it is not always the end and the padding added up. */
+    @Test
+    fun `one that runs goes on to where the recorder lets go`() {
+        val part = rec(at(4, 30), at(4, 45), state = "recording").copy(padStop = 10, until = at(4, 50))
+        assertEquals("“Last fifteen minutes” is recording 4:30 to 4:50 AM of this.", partSaid(part, cellar, says))
+        assertEquals(Cancel("Stop and delete “Last fifteen minutes”", "4:30 to 4:50 AM"), cancelOf(part, cellar, says))
+        assertEquals(at(4, 50), part.ends)
+        assertEquals("before the house has said it", at(4, 55), part.copy(until = 0).ends)
+    }
+
+    @Test
+    fun `the connection says until when it records, on this screen's clock`() {
+        val line = Line(state = "busy", use = "recording", say = "Recording part: Movie night", recording = rec(at(4, 30), at(4, 45), "Movie night", "recording").copy(until = at(4, 50)))
+        assertEquals("Recording part: Movie night until 4:50 AM", line.words(says, at(4, 35)))
+        assertEquals("over midnight with its day", "Recording part: Movie night until 4:50 AM ${says.weekday(at(4, 50)).take(3)}", line.words(says, at(4, 35) - 86_400))
+        assertEquals("one that nobody here may hear of", "Recording something", line.copy(say = "Recording something", recording = null).words(says, at(4, 35)))
     }
 
     @Test

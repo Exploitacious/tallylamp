@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tallylamp.core.house.Good
+import tallylamp.core.keep.words
 import tallylamp.core.pages.Page
 import tallylamp.core.remind.Did
 import tallylamp.core.remind.Due
@@ -254,7 +255,7 @@ class RemindDesk(private val tv: Tv) {
         if (hub.tuner.state.value.card?.key == r.channel) return tv.open(Page.Watching)
         if (quiet) return // it would change behind the question
         if (mayChange(hub.line.value, hub.boot.value?.screen?.id.orEmpty(), r.channel)) return tv.watch(r.card)
-        tv.notices.say("${says(r.title, r.start, now)}. ${hub.line.value?.say?.ifEmpty { null } ?: "Someone else is watching"}, so the channel didn't change.")
+        tv.notices.say("${says(r.title, r.start, now)}. ${hub.line.value?.words(tv.keeping.says, now)?.ifEmpty { null } ?: "Someone else is watching"}, so the channel didn't change.")
     }
 
     // ---- what somebody says ----

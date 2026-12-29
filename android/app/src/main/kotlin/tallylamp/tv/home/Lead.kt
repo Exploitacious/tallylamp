@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +80,10 @@ internal fun LeadStage(lead: Lead) {
     val say = LocalSay.current
     val s by hub.onAir()
     val c = lead.card
-    val on = Settle.on(c.on, now)
+    val line by hub.line.collectAsState()
+    // A booking that is being recorded leads under its own name and with its own end: the broadcast's are not its.
+    val rec = line?.takeIf { it.card?.key == c.key }?.recording?.takeIf { it.until > 0 }
+    val on = if (rec != null) null else Settle.on(c.on, now)
     val live = Menus.isOn(c, now) && c.kind in setOf("channel", "event", "program")
     val playing = s.card != null && s.phase != Phase.IDLE
     val art = c.wide.isNotEmpty() && !playing
@@ -113,10 +117,14 @@ internal fun LeadStage(lead: Lead) {
                 Words(lead.reason, style = look.type.label, color = tones.ink2)
                 if (!live && LocalTv.current.keeping.isTold(Menus.reminder(c))) ReminderSet()
             }
-            val sides = if (c.kind == "event") Board.sides(c.title) else null
+            val sides = if (c.kind == "event" && rec == null) Board.sides(c.title) else null
             if (sides != null) Column { Words(sides.first, style = look.type.display); Words(sides.second, style = look.type.display) }
-            else Words(if (c.kind == "channel") on?.title ?: c.title else say.called(c), style = look.type.display, lines = if (lead.plot.isEmpty()) 3 else 2)
-            if (c.kind == "channel") {
+            else Words(rec?.card?.title ?: if (c.kind == "channel") on?.title ?: c.title else say.called(c), style = look.type.display, lines = if (lead.plot.isEmpty()) 3 else 2)
+            if (rec != null) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
+                val of = if (rec.part.isNotEmpty()) "Part of ${rec.part}" else c.title.takeIf { it != rec.card.title }.orEmpty()
+                if (of.isNotEmpty()) Words(of, Modifier.weight(1f, fill = false), look.type.label, tones.ink2)
+                Words("Until ${say.on(rec.until, now)}", style = look.type.label, color = tones.ink2)
+            } else if (c.kind == "channel") {
                 if (on != null) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                     Words(c.title, Modifier.weight(1f, fill = false), look.type.label, tones.ink2)
                     if (on.stop > now) Words(Say.left(on.stop - now), style = look.type.label, color = tones.ink2)
@@ -127,7 +135,8 @@ internal fun LeadStage(lead: Lead) {
                 Passed((now - on.start).toFloat() / (on.stop - on.start), tones.bar(c.hue).mark, Modifier.weight(1f))
                 Words(say.clock(on.stop), style = look.type.small, color = tones.ink2)
             } else c.progress?.takeIf { it.dur > 0 }?.let { p -> Passed((p.pos / p.dur).toFloat(), tones.ink1, Modifier.width(300.dp)) }
-            if (lead.plot.isNotEmpty()) Words(lead.plot, color = tones.ink2, lines = if (sides != null) 1 else 2)
+            // What the program is about goes only under its own name.
+            if (lead.plot.isNotEmpty() && (rec == null || rec.card.title == c.on?.title)) Words(lead.plot, color = tones.ink2, lines = if (sides != null) 1 else 2)
             else if (on != null && on.next.isNotEmpty()) Words("Then ${on.next}", color = tones.ink2)
             Doing(lead, live)
         }

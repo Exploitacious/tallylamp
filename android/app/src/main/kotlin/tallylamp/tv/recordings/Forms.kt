@@ -374,7 +374,7 @@ internal fun FindShow() {
                 // Its page reads the rules itself, which may not have been read here yet.
                 s.title, { if (s.series > 0) { tv.sheets.clear(); tv.open(tallylamp.core.pages.Page.Recorded("${s.series}")) } else on(s.title, s.channel, s.at, f.names) },
                 Modifier.focusName("find/$i"),
-                listOfNotNull(s.channel.title, if (s.series > 0) "already recorded" else s.next.takeIf { it > 0 }?.let { "next ${Say.midway(tv.keeping.says.time(it, now))}" }).joinToString(", "),
+                listOfNotNull(s.channel.title, if (s.series > 0) "already recorded" else s.next.takeIf { it > 0 }?.let { "next ${tv.keeping.says.at(it, now)}" }).joinToString(", "),
                 before = { Plate(s.channel.title, s.channel.logo, s.channel.plate, s.channel.hue, 44.dp) },
             )
         }
