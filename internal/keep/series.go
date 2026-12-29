@@ -321,6 +321,8 @@ func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64, sta
 		name := rule.Title
 		if k.unnamed(who, rule.Channel) {
 			name = "a show on a locked channel"
+		} else if ch, ok := k.d.Guide.Channel(rule.Channel); ok && rule.Span > 0 && name == ch.Name {
+			name += " at " + play.Clock(time.Date(2000, 1, 1, 0, rule.At, 0, 0, time.UTC), k.clock24(who))
 		}
 		return problem(http.StatusConflict, "changed", "The rule of "+name+" was changed meanwhile, so it was not ended.")
 	}
@@ -476,11 +478,11 @@ func (f *fit) run(picks []pick) {
 		at := time.Unix(x.p.Start, 0)
 		if x.why != "" {
 			if x.why == noteTakenOff { // it stays off when it moves
-				if r, ok := f.find(func(r Rec) bool { return r.State == Skipped && f.sameNight(r, at) }); ok {
+				if r, ok := f.find(x.p, func(r Rec) bool { return r.State == Skipped && f.sameNight(r, at) }); ok {
 					f.move(r, x.p)
 				}
 			}
-		} else if r, ok := f.find(func(r Rec) bool { return r.State != Skipped && r.Start.Sub(at).Abs() <= sameStart }); ok {
+		} else if r, ok := f.find(x.p, func(r Rec) bool { return r.State != Skipped && r.Start.Sub(at).Abs() <= sameStart }); ok {
 			f.move(r, x.p)
 		} else {
 			rest = append(rest, x)
@@ -489,7 +491,7 @@ func (f *fit) run(picks []pick) {
 	for _, x := range rest {
 		// The one of that evening which the guide has moved, else a new one.
 		at := time.Unix(x.p.Start, 0)
-		if r, ok := f.find(func(r Rec) bool {
+		if r, ok := f.find(x.p, func(r Rec) bool {
 			return !r.Asked && f.sameNight(r, at) && !f.stands(r) && (r.State == Scheduled || f.k.busy(r.ID) && f.spoken(r))
 		}); ok {
 			f.move(r, x.p)
@@ -518,11 +520,14 @@ func (f *fit) run(picks []pick) {
 	}
 }
 
-// find returns a recording of this series, or one somebody asked for by itself, that has no program yet.
-func (f *fit) find(ok func(Rec) bool) (Rec, bool) {
+// find returns a recording of this series, or one somebody asked for by itself, that p has not found yet.
+func (f *fit) find(p model.Program, ok func(Rec) bool) (Rec, bool) {
 	for _, r := range f.recs {
-		mine := r.Series == f.rule.ID || r.Series == 0 && r.Event == "" && r.Channel == f.rule.Channel && sameTitle(r.Title, f.rule.Title)
-		if mine && !f.used[r.ID] && r.State != Missed && ok(r) {
+		// One asked for by itself is the series' by its name. A rule by the clock records hours and not a show, and one that
+		// only goes by its channel has no name: there it is the series' only at the very same hours, as somebody chose them.
+		byItself := r.Series == 0 && r.Event == "" && r.Channel == f.rule.Channel && sameTitle(r.Title, f.rule.Title) &&
+			(f.rule.Span == 0 && !f.k.byChannel(r, r.Title) || r.Start.Unix() == p.Start && r.Stop.Unix() == p.Stop)
+		if (r.Series == f.rule.ID || byItself) && !f.used[r.ID] && r.State != Missed && ok(r) {
 			return r, true
 		}
 	}

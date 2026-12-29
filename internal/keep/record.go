@@ -204,6 +204,10 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 		}
 	}
 	take, agreed, movers := k.consent(r)
+	var stopped model.Viewer // whose clock writes the hour, for the screen that is told why it stopped
+	if vs := k.d.Line.Status().Use.Viewers; len(vs) > 0 {
+		stopped = vs[0]
+	}
 	grant := func() (model.Grant, error) {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -212,7 +216,7 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 			Use: model.UseRecording, Source: src, Channel: channel, Key: channel, Title: name, Priority: model.PriRecording,
 			Take: take, Who: model.Viewer{Adult: agreed}, // a grown-up agreed to stop the TV
 			Recording: &model.LineRecording{Title: r.Title, Until: s.to, Must: r.Must},
-			Reason:    play.SayRecordingTookOver(r.Title, name),
+			Reason:    play.SayRecordingTookOver(k.called(r, r.Title, k.clockOf(stopped)), name),
 		})
 	}
 	reader, err := k.d.Reel.Join(ctx, src, channel, grant)

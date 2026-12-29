@@ -112,6 +112,12 @@ func TestExtraGuides(t *testing.T) {
 	if set := h.app.Catalog.Extra(); set == nil || len(set.Matches) != 2 {
 		t.Errorf("what a restart begins with: %+v", set)
 	}
+	// A choice made with other changes to a channel is taken back with them, and the guide is matched again.
+	var done api.ChannelsChanged
+	h.want(200, "DELETE", "/api/channels/"+news+"?undo=1", "sam", "", &done)
+	h.until("the reset dropped the choice", func() bool { return strings.Join(rows("sam")[news], ",") != "Elsewhere" })
+	h.want(200, "POST", "/api/channels/undo/"+done.Undo, "sam", "", nil)
+	h.until("the choice is back in use", func() bool { return strings.Join(rows("sam")[news], ",") == "Elsewhere" })
 	// A choice is part of what an export has, and an import has the guides matched with the file's choices at once.
 	saved := h.do("GET", "/api/export", "sam", "").Body.String()
 	if rec := h.do("DELETE", "/api/channels/"+news+"/guide", "sam", ""); rec.Code != http.StatusNoContent {

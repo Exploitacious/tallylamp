@@ -623,3 +623,62 @@ func TestWhatASeriesBooksIsTheProgram(t *testing.T) {
 		check("after the next guide")
 	})
 }
+
+// What was booked by hand and goes by its channel keeps its hours: a rule by the clock, or one for a show that is called like
+// the channel, moves it nowhere.
+func TestARuleMovesNoBookingThatGoesByItsChannel(t *testing.T) {
+	booked := func(d *den, day, hour int) int64 {
+		at := time.Date(2000, 1, day, hour, 0, 0, 0, time.UTC)
+		return d.in(plain, time.Until(at), 30*time.Minute, func(q *api.RecordRequest) { q.Title = "ABC" })
+	}
+	stays := func(d *den, id int64, day, hour int) {
+		d.t.Helper()
+		at := time.Date(2000, 1, day, hour, 0, 0, 0, time.UTC)
+		if r, err := d.k.Recording(d.t.Context(), id); err != nil || r.Start != at.Unix() || r.Series != 0 {
+			d.t.Errorf("booked for %s: %s, series %d (%v)", at, time.Unix(r.Start, 0).UTC(), r.Series, err)
+		}
+	}
+	t.Run("an evening that the rule by the clock comes to only later", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.wish(api.SeriesRule{Channel: plain, Title: "ABC", At: "21:00", Minutes: 30})
+			id := booked(d, 11, 18)
+			d.until(7, 0, 0)
+			d.k.GuideChanged(t.Context())
+			stays(d, id, 11, 18)
+		})
+	})
+	t.Run("a show of that name", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			start := time.Date(2000, 1, 1, 21, 0, 0, 0, time.UTC)
+			id := booked(d, 1, 19)
+			d.guide.set(plain, model.Program{Title: "ABC", Start: start.Unix(), Stop: start.Add(time.Hour).Unix()})
+			d.wish(api.SeriesRule{Channel: plain, Title: "ABC"})
+			stays(d, id, 1, 19)
+		})
+	})
+}
+
+// Two that nobody named follow one another only when they are of one hour: their name is the channel's and says no show.
+func TestBetweenOnesThatGoByTheirChannel(t *testing.T) {
+	inDen(t, func(d *den) {
+		for day, hour := range []int{23, 19, 23} {
+			at := time.Date(2000, 1, day+1, hour, 0, 0, 0, time.UTC)
+			if _, err := d.k.put(t.Context(), Rec{Channel: plain, Title: "ABC", State: Done, Start: at}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for id, want := range map[int64]string{1: " r:3", 2: " ", 3: "r:1 r:1"} {
+			if prev, next, err := d.k.Beside(t.Context(), "p1", id); err != nil || prev+" "+next != want {
+				t.Errorf("around %d: %q %q %v, want %q", id, prev, next, err, want)
+			}
+		}
+	})
+}
+
+// A locked one says nothing by any clock: the sentences an app writes its own times into go with the others.
+func TestALockedOneHasNoTimedSentences(t *testing.T) {
+	r := veiled(api.Recording{Clash: "Overlaps A", ClashTimed: "Overlaps A", PlanTimed: "A has priority.", NoteTimed: "Overlaps A"})
+	if got := r.ClashTimed + r.PlanTimed + r.NoteTimed; got != "" {
+		t.Errorf("%q", got)
+	}
+}

@@ -701,7 +701,7 @@ func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64, stamp s
 		return err
 	}
 	if model.Changed(ctx, thing("recording", id), stamp, r.stamp()) {
-		name := r.Title
+		name := k.called(r, r.Title, k.clockOf(who))
 		if k.unnamed(who, r.Channel) {
 			name = "Something on " + k.channelName(r)
 		}
@@ -902,6 +902,7 @@ func veiled(r api.Recording) api.Recording {
 	if r.Clash != "" {
 		clash, plan = "Overlaps another recording", "Only one can be recorded, and the other one has priority."
 	}
+	r.ClashTimed, r.PlanTimed, r.NoteTimed = "", "", "" // the same sentences, for an app with a clock of its own
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
 	r.Event, r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", clash, plan, ""
@@ -958,10 +959,14 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	}
 	if s.clash != nil {
 		over, first, overTimed := "Overlaps another recording", "the other one", ""
+		firstTimed := first
 		if k.sees(who, *s.clash) && !k.closed(who, *s.clash) {
-			first = s.clash.Title
-			over = noteClash(first, play.Clock(s.clash.Start.In(k.o.Zone()), h24))
-			overTimed = noteClash(first, stamp(s.clash.Start))
+			title := s.clash.Title
+			over = noteClash(title, play.Clock(s.clash.Start.In(k.o.Zone()), h24))
+			overTimed = noteClash(title, stamp(s.clash.Start))
+			// Two of one channel that nobody named are told apart by their hours here too.
+			first = k.called(*s.clash, title, k.clockOf(who))
+			firstTimed = k.called(*s.clash, title, stamp)
 		}
 		if s.later {
 			out.Later = true
@@ -972,6 +977,9 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		} else {
 			out.Clash, out.ClashTimed = over, overTimed
 			out.Plan = "Only one can be recorded, and " + first + " has priority."
+			if firstTimed != first {
+				out.PlanTimed = "Only one can be recorded, and " + firstTimed + " has priority."
+			}
 		}
 	} else if r.State == Scheduled {
 		out.Plan = k.ifBusy(r)

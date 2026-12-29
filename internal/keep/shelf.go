@@ -215,9 +215,17 @@ func (k *Keeper) Beside(ctx context.Context, profile string, id int64) (prev, ne
 	if me < 0 {
 		return "", "", play.ErrNotFound
 	}
+	// One that goes by its channel is a show only with those of its hour, as its name says with the hour.
+	hour := func(r Rec) string {
+		if !k.byChannel(r, r.Title) {
+			return ""
+		}
+		return r.Start.In(k.o.Zone()).Format("15:04")
+	}
 	same := func(r Rec) bool {
 		return (r.State == Done || r.State == Partial) && r.ID != id &&
-			(all[me].Series != 0 && r.Series == all[me].Series || r.Channel == all[me].Channel && sameTitle(r.Title, all[me].Title))
+			(all[me].Series != 0 && r.Series == all[me].Series ||
+				r.Channel == all[me].Channel && sameTitle(r.Title, all[me].Title) && hour(r) == hour(all[me]))
 	}
 	var before, after, missed int64
 	for i, r := range all { // by start

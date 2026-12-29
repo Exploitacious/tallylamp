@@ -24,7 +24,7 @@ func (k *Keeper) told(who model.Viewer, id int64, had, series bool) (api.Recordi
 	slots := plan(all, k.fromArchive(all))
 	out := k.wire(who, r, slots[id])
 	out.Had = had
-	clock := func(t time.Time) string { return play.Clock(t.In(k.o.Zone()), k.clock24(who)) }
+	clock := k.clockOf(who)
 	out.Say, out.Warn = k.tells(who, r, out, all, slots, series, clock)
 	if timed, _ := k.tells(who, r, withMoments(out), all, slots, series, stamp); timed != out.Say {
 		out.SayTimed = timed
@@ -52,10 +52,21 @@ func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, sl
 	return say, warn
 }
 
-// called is what a sentence calls a recording. One made by hand that nobody named goes by its channel, which does not say
-// which one it is: the sentence says its hour too.
+// clockOf writes a time of day as this viewer reads a clock.
+func (k *Keeper) clockOf(who model.Viewer) func(time.Time) string {
+	return func(t time.Time) string { return play.Clock(t.In(k.o.Zone()), k.clock24(who)) }
+}
+
+// byChannel: booked by hand, or by a rule by the clock, and never named. It goes by its channel, which does not say which
+// one it is: only its hours do.
+func (k *Keeper) byChannel(r Rec, title string) bool {
+	ch, ok := k.d.Guide.Channel(r.Channel)
+	return ok && !r.OfProgram && title == ch.Name
+}
+
+// called is what a sentence calls a recording: one that goes by its channel with its hour.
 func (k *Keeper) called(r Rec, title string, at func(time.Time) string) string {
-	if ch, ok := k.d.Guide.Channel(r.Channel); ok && !r.OfProgram && title == ch.Name {
+	if k.byChannel(r, title) {
 		return title + " at " + at(r.Start)
 	}
 	return title

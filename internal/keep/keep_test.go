@@ -237,6 +237,17 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			}
 		})
 	})
+	t.Run("one that nobody named says its hour, by the clock of the screen it stops", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.k.o.Clock24 = func(profile string) bool { return profile == mila.Profile }
+			d.watch(mila, "c:espn")
+			d.in("c:abc", 20*time.Minute, 30*time.Minute, must, func(q *api.RecordRequest) { q.Title = "ABC" })
+			time.Sleep(21 * time.Minute)
+			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording ABC at 00:20 on ABC now. Your place is saved." {
+				t.Errorf("Mila was told %+v", e)
+			}
+		})
+	})
 	t.Run("somebody else took over since they said yes", func(t *testing.T) {
 		inDen(t, func(d *den) {
 			d.people.verdict, d.people.by = play.Record, []string{"ipad"}

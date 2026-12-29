@@ -4,14 +4,19 @@ package app
 // and the extra minutes of a recording.
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/play"
+	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
 // A saved program and a reminder of one broadcast go by one key and are two things. A removal takes what it names, and
@@ -207,6 +212,34 @@ func TestAChangeToChannelsIsUndoneExactly(t *testing.T) {
 		t.Errorf("%d %v", shift(news), group(other2.ID))
 	}
 
+	// The person's other screens are told what an Undo gave back of theirs.
+	other3, _, err := h.app.cfg.Auth.NewSession(ctx, "Sam's other screen", "desktop", store.TrustShared, h.ids["sam"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.want(200, "POST", "/api/channels/edit?undo=1", "sam", fmt.Sprintf(`{"keys":[%q],"set":{"hidden":true},"outOf":["fav"]}`, news), &done)
+	list, err := h.st.SaveList(ctx, h.ids["sam"], 0, "Mornings", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed api.ChannelsChanged
+	h.want(200, "POST", "/api/channels/edit?undo=1", "sam", fmt.Sprintf(`{"keys":[%q],"set":{},"into":["list:%d"]}`, news, list), &listed)
+	mark := h.told(other3, "")
+	h.want(200, "POST", "/api/channels/undo/"+done.Undo, "sam", "", nil)
+	h.want(200, "POST", "/api/channels/undo/"+listed.Undo, "sam", "", nil)
+	heard := h.told(other3, mark)
+	for _, what := range []string{"hidden", "favorites", "lists", "channels"} {
+		if !strings.Contains(heard, fmt.Sprintf(`data: {"what":%q}`, what)) {
+			t.Errorf("the other screen was not told of %s: %s", what, heard)
+		}
+	}
+
+	// A locked group that a channel was put into is left again only with the PIN.
+	var late api.Group
+	h.want(200, "POST", "/api/groups", "sam", fmt.Sprintf(`{"name":"Late","keys":[%q],"locked":true}`, third), &late)
+	h.want(200, "POST", "/api/channels/edit?undo=1", "sam", fmt.Sprintf(`{"keys":[%q],"set":{},"into":[%q]}`, toons, late.ID), &done)
+	refusedWith(t, h.do("POST", "/api/channels/undo/"+done.Undo, "sam", ""), 403, "settings_locked")
+
 	// A lock that it lifted is put back, and one that it set is lifted only with the PIN. What is refused is kept.
 	h.want(200, "PUT", "/api/channels/"+news+"?undo=1", "sam", `{"locked":true}`, &done)
 	refusedWith(t, h.do("POST", "/api/channels/undo/"+done.Undo, "sam", ""), 403, "settings_locked")
@@ -282,10 +315,94 @@ func TestOneCalledAfterItsChannelSaysItsHour(t *testing.T) {
 		!strings.HasPrefix(r.Say, ch.Name+" at ") || r.Say == ch.Name+" will be recorded." {
 		t.Errorf("%q: %q, %q", r.Card.Title, r.Say, r.SayTimed)
 	}
+
+	// Another one over it: both are named with their hours, in the sentence and on the one that loses.
+	clock := func(t time.Time) string { return play.Clock(t.In(time.Local), false) }
+	beside, _ := h.c.Playable().Channel(toons)
+	late := start.Add(30 * time.Minute)
+	var lost api.Recording
+	h.want(200, "POST", "/api/recordings", "sam", fmt.Sprintf(`{"channel":%q,"start":%d,"stop":%d,"title":%q,"fromReel":false}`, toons, late.Unix(), late.Unix()+3600, beside.Name), &lost)
+	h.want(200, "PUT", fmt.Sprintf("/api/recordings/%d", r.ID), "sam", `{"must":true}`, &r)
+	both := fmt.Sprintf("%s at %s overlaps it. Only one can be recorded, and %s at %s has priority.", beside.Name, play.Stamp(late), ch.Name, play.Stamp(start))
+	if !strings.Contains(r.SayTimed, both) {
+		t.Errorf("two at once: %q, want %q", r.SayTimed, both)
+	}
+	var all []api.Recording
+	h.want(200, "GET", "/api/recordings", "sam", "", &all)
+	lost = all[slices.IndexFunc(all, func(x api.Recording) bool { return x.ID == lost.ID })]
+	first := "Only one can be recorded, and " + ch.Name + " at "
+	if lost.Plan != first+clock(start)+" has priority." || lost.PlanTimed != first+play.Stamp(start)+" has priority." {
+		t.Errorf("the one that loses: %q, %q", lost.Plan, lost.PlanTimed)
+	}
+	// A deletion of what was changed meanwhile says which one it means.
+	refusedWith(t, h.do("DELETE", fmt.Sprintf("/api/recordings/%d?stamp=old", r.ID), "sam", ""), 409, "changed")
+	if body := h.do("DELETE", fmt.Sprintf("/api/recordings/%d?stamp=old", r.ID), "sam", "").Body.String(); !strings.Contains(body, ch.Name+" at "+clock(start)+" was changed") {
+		t.Errorf("the deletion: %s", body)
+	}
+
 	rule := fmt.Sprintf(`{"channel":%q,"title":%q,"at":"12:00","minutes":30}`, news, ch.Name)
-	h.want(200, "POST", "/api/series", "sam", rule, nil)
+	var weekly api.Series
+	h.want(200, "POST", "/api/series", "sam", rule, &weekly)
 	refused := h.do("POST", "/api/series", "sam", rule)
 	if refused.Code != 409 || !strings.Contains(refused.Body.String(), ch.Name+" is already set to record at that time.") {
 		t.Errorf("%d %s", refused.Code, refused.Body)
 	}
+	if body := h.do("DELETE", fmt.Sprintf("/api/series/%d?stamp=old", weekly.ID), "sam", "").Body.String(); !strings.Contains(body, "The rule of "+ch.Name+" at 12:00 PM was changed") {
+		t.Errorf("ending the rule: %s", body)
+	}
+}
+
+// A rule by the clock records hours and not a show. What somebody booked by hand for other hours stays where it is, also
+// where both go by the channel's name.
+func TestARuleByTheClockLeavesOtherHoursAlone(t *testing.T) {
+	h := newKidsHouse(t)
+	ch, _ := h.c.Playable().Channel(news)
+	year, month, day := time.Now().Date()
+	at := func(days, hour, minute int) int64 {
+		return time.Date(year, month, day+days, hour, minute, 0, 0, time.Local).Unix()
+	}
+	book := func(start, stop int64) int64 {
+		var r api.Recording
+		h.want(200, "POST", "/api/recordings", "sam", fmt.Sprintf(`{"channel":%q,"start":%d,"stop":%d,"title":%q,"fromReel":false}`, news, start, stop, ch.Name), &r)
+		return r.ID
+	}
+	before := book(at(2, 8, 0), at(2, 8, 30))
+	longer := book(at(3, 10, 0), at(3, 11, 0))
+	its := book(at(4, 10, 0), at(4, 10, 30))
+	h.want(200, "POST", "/api/series", "sam", fmt.Sprintf(`{"channel":%q,"title":%q,"at":"10:00","minutes":30}`, news, ch.Name), nil)
+	var all []api.Recording
+	h.want(200, "GET", "/api/recordings", "sam", "", &all)
+	is := func(id int64, start, stop int64, ofRule bool) {
+		t.Helper()
+		i := slices.IndexFunc(all, func(x api.Recording) bool { return x.ID == id })
+		if r := all[i]; r.Start != start || r.Stop != stop || (r.Series != 0) != ofRule {
+			t.Errorf("recording %d: %s to %s, series %d", id, time.Unix(r.Start, 0), time.Unix(r.Stop, 0), r.Series)
+		}
+	}
+	is(before, at(2, 8, 0), at(2, 8, 30), false)
+	is(longer, at(3, 10, 0), at(3, 11, 0), false)
+	is(its, at(4, 10, 0), at(4, 10, 30), true) // the very hours of the rule: one recording, and the rule's
+}
+
+// told is what a screen is told after the mark, as the stream gives it again to one that comes back. Without a mark it
+// answers with the mark of now.
+func (h *kidsHouse) told(token, mark string) string {
+	h.t.Helper()
+	soon, done := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer done()
+	r := httptest.NewRequestWithContext(soon, "GET", "/api/stream", nil)
+	r.RemoteAddr, r.Host = "192.168.1.20:5000", "tallylamp.local"
+	r.Header.Set("Last-Event-ID", mark)
+	r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
+	rec := httptest.NewRecorder()
+	h.srv.ServeHTTP(rec, r)
+	if mark != "" {
+		return rec.Body.String()
+	}
+	_, id, ok := strings.Cut(rec.Body.String(), "\nid: ")
+	if !ok {
+		h.t.Fatalf("no mark: %s", rec.Body)
+	}
+	id, _, _ = strings.Cut(id, "\n")
+	return id
 }

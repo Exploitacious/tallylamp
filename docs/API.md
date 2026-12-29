@@ -402,7 +402,7 @@ Extra minutes. `padStart` and `padStop` of a RecordRequest and of a SeriesRule a
 (`House.padStart`, `House.padStop`), for a new recording and in a PUT alike; in a series rule that includes the 10 minutes more at night. Left out they mean what they always did: a new recording or rule gets the
 household's, a `PUT /api/recordings/{id}` leaves the recording's, and a `PUT /api/series/{id}` gives the household's.
 
-A recording by hand that nobody names is called after its channel, without an hour: send the channel's name as `title`. Every screen says its hours beside it, and the sentences of the server add them ("Marigold at 6:15 PM will be recorded.").
+A recording by hand that nobody names is called after its channel, without an hour: send the channel's name as `title`. Every screen says its hours beside it, and the sentences of the server add them ("Marigold at 6:15 PM will be recorded."). Its name says no show, so it is followed only by one of the same hour, and a series takes it for one of its own only when the hours are the very same.
 
 What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded, or is being recorded until a time; something
 else has that hour and which one has priority; it is saved from catch-up later; something is streaming now, so it isn't being recorded yet. An app shows it as it is, in place of a sentence of its own. `warn` is set when it is not simply
@@ -472,7 +472,7 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
   When there are no listings for the hour by three hours before it, a series with `at` goes by the clock and says so in `note`.
 - **By the clock.** With `minutes` a rule is about an hour and not about a show: from `at` on for that long, on its nights, a week ahead, whatever the guide has there. `title` is what the recordings are called; `every`,
   `names` and `either` say nothing then. 400 `bad_time` without `at`, 400 `bad_times` over twelve hours. A rule by the clock and a rule by a show never stand in each other's way; two by the clock on one channel
-  are one when they have the same `at` and `nights`. A recording by the clock takes the age of the strictest program the guide lists in its hour, padding included, so a child gets it only when all of it suits them. `PUT` without `minutes` keeps them as they were, so that an app that does not know them cannot turn the hour into a show's name.
+  are one when they have the same `at` and `nights`. A recording that was asked for by itself becomes the rule's only when it has those very hours. A recording by the clock takes the age of the strictest program the guide lists in its hour, padding included, so a child gets it only when all of it suits them. `PUT` without `minutes` keeps them as they were, so that an app that does not know them cannot turn the hour into a show's name.
 - **An episode that came to nothing** is recorded from its repeat, when there is one within a day and a half.
 - **`wait`** says why nothing is coming. `coming` holds what runs and waits for the archive too.
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two
