@@ -154,6 +154,8 @@ func (g *golden) same(field string, v any) any {
 						delete(p, k)
 					}
 				}
+			case "actions": // the beginning is offered where the channel was put on in the first minute of what is on
+				v = slices.DeleteFunc(v, func(a any) bool { m, _ := a.(map[string]any); return m["id"] == "start-over" })
 			case "parts":
 				return []any{[]any{json.Number("0"), json.Number("0.5")}}
 			}
