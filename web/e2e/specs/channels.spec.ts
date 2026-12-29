@@ -215,3 +215,26 @@ test('the PIN on a shared screen lets through what was pressed', async ({ app })
     .toEqual([true]);
   await expect(app.says(/This channel is locked/)).toHaveCount(0);
 });
+
+test('"Add to favorites" in an open guide menu adds, also when another device has added it since', async ({
+  app,
+  otherScreen,
+}) => {
+  const channel = key(news.name);
+  const favorites = async () =>
+    (await app.api<{ favorites?: { key: string }[] }>('GET', 'library')).favorites?.map((c) => c.key) ?? [];
+  await app.visit(`guide?q=${encodeURIComponent(news.name)}`);
+  const reader = app.page.getByRole('region', { name: 'About the program' });
+  await reader.getByRole('button', { name: 'More', exact: true }).click();
+  const offered = app.page.getByRole('menuitem', { name: 'Add to favorites' });
+  await expect(offered).toBeVisible();
+
+  const told = app.page.waitForResponse((r) => r.url().endsWith('/api/library'));
+  const phone = await otherScreen('Phone', 'phone');
+  await phone.api('PUT', `favorites/${channel}`);
+  await told;
+  await offered.click();
+  await expect.poll(favorites).toEqual([channel]);
+  await app.page.waitForTimeout(500);
+  expect(await favorites()).toEqual([channel]);
+});

@@ -379,3 +379,28 @@ test('a new order of a channel list keeps what another screen put on it, and lea
   expect(await keys()).toEqual([two.key, three.key]);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+test('a list changed elsewhere shows it without a press, and its open menu keeps the version it was opened on', async ({
+  app,
+  otherScreen,
+}) => {
+  const { page } = app;
+  const { channels } = await app.api<Window>('GET', 'guide?scope=mine&limit=4');
+  const [one, two] = channels as [Window['channels'][0], Window['channels'][0]];
+  const list = await app.api<{ id: string }>('POST', 'lists', { name: 'Evenings', keys: [one.key] });
+  await page.goto(`${app.url}/library/favorites?list=${encodeURIComponent(list.id)}`);
+  const rows = page.getByRole('list', { name: 'Evenings' });
+  await expect(rows.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'More for the list Evenings' }).click();
+  const drop = page.getByRole('menuitem', { name: 'Delete list' });
+  await expect(drop).toBeVisible();
+
+  const phone = await otherScreen('Phone', 'phone');
+  await phone.api('PUT', `lists/${list.id}`, { name: 'Evenings', keys: [one.key, two.key] });
+  await expect(rows.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('navigation', { name: 'Lists' }).locator('[aria-current]')).toContainText('2');
+  await drop.click();
+  await expect(app.says('Evenings was changed meanwhile, so it was not deleted.')).toBeVisible();
+  const kept = await app.api<{ id: string; keys: string[] }[]>('GET', 'lists');
+  expect(kept.find((l) => l.id === list.id)?.keys).toEqual([one.key, two.key]);
+});
