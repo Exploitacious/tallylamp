@@ -155,6 +155,13 @@ test('a time is recorded on the channel, whatever the guide says', async ({ app 
   const sheet = app.page.locator('dialog[open]').last();
   const submit = sheet.getByRole('button', { name: words.record.record, exact: true });
   const clock = (ahead: number) => new Date(Date.now() + ahead * 60_000).toTimeString().slice(0, 5);
+  // Late in the evening the start is after midnight, and the day has to say so: on today it would be a time long over. E2E_LATE=1 tries that at any hour.
+  const day = async () => {
+    if (!process.env.E2E_LATE && new Date(Date.now() + 90 * 60_000).getDate() === new Date().getDate()) return;
+    await sheet.getByRole('button', { name: /^Day/ }).click();
+    await app.page.getByRole('menu').getByText('Tomorrow', { exact: true }).click();
+  };
+  await day();
   await sheet.getByLabel(words.record.from, { exact: true }).fill(clock(90));
   await sheet.getByLabel(words.record.to, { exact: true }).fill(clock(90));
   // A time that ends where it starts is a day long, which is more than one recording may be.
@@ -181,6 +188,7 @@ test('a time is recorded on the channel, whatever the guide says', async ({ app 
 
   await app.page.getByRole('button', { name: words.record.more, exact: true }).click();
   await app.page.getByRole('menuitem', { name: words.record.byTime }).click();
+  await day();
   await sheet.getByLabel(words.record.from, { exact: true }).fill(clock(90));
   await sheet.getByLabel(words.record.to, { exact: true }).fill(clock(150));
   await sheet.getByLabel(words.record.name, { exact: true }).fill('Kitchen Radio Hour');

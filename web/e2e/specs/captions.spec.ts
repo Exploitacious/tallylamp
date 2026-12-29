@@ -1,7 +1,8 @@
 /**
  * No control of ours lies over a caption: at any subtitle size, on a phone held upright and on its side, a tablet and a desk,
- * with the controls up, with the way back to the last channel offered, with the next episode on its card, with the playback
- * statistics open and in the small player. Measured, line by line.
+ * with the controls up, after a channel, with the next episode on its card, with the playback statistics open and in the
+ * small player. Measured, line by line. The way back to the last channel is offered from one channel to the next only, so
+ * it never stands over a movie's caption.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
@@ -117,7 +118,10 @@ test('with the controls up, and with the playback statistics open, at every size
   }
 });
 
-test('with the way back to the last channel offered, at the largest size on every screen', async ({ app, panel }) => {
+test('after a channel no way back stands over the movie, at the largest size on every screen', async ({
+  app,
+  panel,
+}) => {
   const title = await film(panel);
   const key = await keyOf(app, title);
   await caption(app, key);
@@ -130,10 +134,12 @@ test('with the way back to the last channel offered, at the largest size on ever
     await page.keyboard.press('Escape');
     await app.enter(title);
     await waitForPicture(page);
-    await expect(page.getByRole('button', { name: `Back to ${other.name}` })).toBeVisible();
-    await clear(page, `on a ${screen}, the way back`);
+    await expect(page.getByText(WORDS, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Back to / })).toHaveCount(0);
+    await clear(page, `on a ${screen}, after a channel`);
     await wake(page);
-    await clear(page, `on a ${screen}, the way back and the controls`);
+    await expect(page.getByRole('button', { name: /^Back to / })).toHaveCount(0);
+    await clear(page, `on a ${screen}, after a channel and with the controls`);
   }
 });
 
