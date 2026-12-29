@@ -1,7 +1,7 @@
-// Package origin knows in which language films and shows were made. A provider labels a
-// Korean show "EN" because somebody can read it in English; what is spoken in it is not in
-// the list. The table comes from Wikidata (CC0) and is made by cmd/origins. It holds hashes
-// of names, not names.
+// Package origin knows in which language films and shows were made, and how long films run. A
+// provider labels a Korean show "EN" because somebody can read it in English; what is spoken in
+// it is not in the list. Both tables come from Wikidata (CC0) and are made by cmd/origins. They
+// hold hashes of names, not names.
 package origin
 
 import (

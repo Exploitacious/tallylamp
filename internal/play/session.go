@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
@@ -685,7 +686,7 @@ func (p *Player) fetchNext(s *session) {
 		ctx, cancel := context.WithTimeout(s.ctx, claimFor)
 		defer cancel()
 		it, err := p.resolve(ctx, s.who, api.Target{Key: next}, s.view)
-		if err == nil && !p.d.Films.Status(it.tries[0].src).Complete {
+		if err == nil && len(it.tries) > 0 && !p.d.Films.Status(it.tries[0].src).Complete {
 			err = p.d.Films.Fetch(ctx, it.tries[0].src, it.tries[0].ext)
 		}
 		if err != nil {
@@ -701,12 +702,17 @@ func (p *Player) Bring(ctx context.Context, who model.Viewer, key string, src mo
 	p.mu.Lock()
 	view := p.views[who.Screen]
 	p.mu.Unlock()
+	p.askLengths(ctx, who, api.Target{Key: key})
 	it, err := p.resolve(ctx, who, api.Target{Key: key, Source: src}, view)
 	if err != nil {
 		return model.FilmStatus{}, err
 	}
 	if it.way != wayFilm {
 		return model.FilmStatus{}, errNoFilm
+	}
+	// The page sends the version it puts first, which is no pick: another movie is not brought in ahead.
+	if len(it.tries) == 0 || it.tries[0].choice.Run.Fit == copies.Far && !it.tries[0].choice.Picked {
+		return model.FilmStatus{}, errMayBeAnother
 	}
 	x := it.tries[0]
 	if err := p.d.Films.Fetch(ctx, x.src, x.ext); err != nil {
@@ -721,7 +727,7 @@ func (p *Player) DontBring(ctx context.Context, who model.Viewer, key string) er
 	if err != nil {
 		return err
 	}
-	for _, x := range slices.Concat(it.tries, it.others) { // whichever copy it was
+	for _, x := range slices.Concat(it.tries, it.others, it.far) { // whichever copy it was
 		if it.way == wayFilm && p.d.Films.Status(x.src).Queued {
 			err = errors.Join(err, p.d.Films.Unfetch(x.src))
 		}

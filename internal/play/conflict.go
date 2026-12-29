@@ -42,10 +42,10 @@ func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err
 		}
 		return p.sheet(who, sayUnseen, "", again)
 	}
-	if errors.Is(err, errSlow) && it.odd == 0 {
+	if errors.Is(err, errSlow) && it.odd+it.shut == 0 {
 		return p.without(who, it, sayDown)
 	}
-	if errors.Is(err, model.ErrUnavailable) && it.odd == 0 { // else it has just sent another copy
+	if errors.Is(err, model.ErrUnavailable) && it.odd+it.shut == 0 { // else it has just sent another copy
 		return p.sheet(who, sayDown, "", again) // for every copy alike
 	}
 	// It said no, or what it sent has no picture in it: the provider is there, this isn't.

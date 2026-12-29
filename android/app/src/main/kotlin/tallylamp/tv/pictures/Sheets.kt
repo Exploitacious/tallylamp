@@ -29,7 +29,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.kit.Wide
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
@@ -64,8 +64,8 @@ internal fun BesideSheet(desk: PicturesDesk) {
     val say = if (any) "You can add one more live channel." else "Only one channel can stream at a time. Everything listed here can play beside it."
     SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty() && (any || offers.rows.any { it.cards.isNotEmpty() })) say else "") {
         when {
-            offers == null && !asked -> return@SideSheet Waiting("Looking for options")
-            offers == null && no.isNotEmpty() -> return@SideSheet Unavailable(no) { turn++ }
+            offers == null && !asked -> return@SideSheet SheetWaiting("Looking for options") { tv.sheets.close("beside") }
+            offers == null && no.isNotEmpty() -> return@SideSheet Unavailable(no, { tv.sheets.close("beside") }) { turn++ }
             offers == null -> return@SideSheet Nothing("Play something first, then add a picture.")
             offers.full.isNotEmpty() && of == null -> return@SideSheet Nothing(offers.full)
         }

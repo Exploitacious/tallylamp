@@ -44,7 +44,7 @@
   >
     {#if s.id === 'fav'}<Icon name="starOn" size={1} />{:else if s.hue && s.hue !== 'general'}<span class="bar"
       ></span>{:else if s.kind === 'genre'}<span class="bar plain"></span>{/if}
-    <span class="name cut-2">{s.name}</span>
+    <span class="name">{s.name}</span>
     {#if s.lock}<Icon name="lock" size={0.875} />{/if}
     <span class="n t-small num">{count(s.count)}</span>
   </button>
@@ -107,7 +107,7 @@
     color: var(--ink-2);
     outline-offset: calc(-1 * var(--focus)) !important;
   }
-  /* A list's name takes a second line before it loses its end. */
+  /* A name takes the lines it needs: of a provider's groups only the last word may tell two apart. */
   .name {
     min-width: 0;
     overflow-wrap: break-word;

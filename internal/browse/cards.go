@@ -383,7 +383,9 @@ func (v *view) placed(ctx context.Context, cards []*api.Card) error {
 	}
 	for _, c := range cards {
 		if p, ok := at[c.Key]; ok && hasPlace(c) && c.Progress == nil {
-			c.Progress = place(p)
+			if p, ok = v.placeHere(ctx, c.Key, p); ok {
+				c.Progress = place(p)
+			}
 		}
 	}
 	return nil

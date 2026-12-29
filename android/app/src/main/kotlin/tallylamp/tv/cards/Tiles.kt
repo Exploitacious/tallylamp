@@ -60,7 +60,7 @@ enum class Form(val width: Dp) {
     CHANNEL(176.dp),
 
     /** When and where something is on, on its own page: nothing else is worth saying there. */
-    AIRING(196.dp),
+    AIRING(288.dp),
     ;
 
     companion object {
@@ -218,7 +218,7 @@ private fun AiringTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modi
             Plate(card.sub, card.logo, card.plate, card.hue, 48.dp)
             Column(Modifier.weight(1f)) {
                 Words(card.sub, style = look.type.label)
-                Words(if (live) "On now, ${Say.left(card.ends - now)}" else LocalSay.current.time(card.starts, now), style = look.type.small, color = tones.ink2)
+                Words(if (live) "On now, ${Say.left(card.ends - now)}" else LocalSay.current.time(card.starts, now), style = look.type.small, color = tones.ink2, lines = 2)
             }
             if (LocalTv.current.keeping.isTold(Menus.reminder(card))) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
         }

@@ -68,6 +68,15 @@ func (f *facts) Before(ctx context.Context, profile, key string) (play.Spot, boo
 	return play.Spot{Pos: at.Pos, Dur: at.Dur, Where: at.Place, At: at.At}, err == nil, err
 }
 
+func (f *facts) KeptApart(ctx context.Context, profile, key string) ([]play.Spot, error) {
+	got, err := f.Store.KeptApart(ctx, profile, key)
+	var out []play.Spot
+	for _, at := range got {
+		out = append(out, play.Spot{Pos: at.Pos, Dur: at.Dur, Where: at.Place, At: at.At})
+	}
+	return out, err
+}
+
 func (f *facts) Leave(ctx context.Context, profile, key string, at play.Spot) error {
 	return f.Store.Leave(ctx, profile, key, spot(at))
 }

@@ -96,7 +96,7 @@ fun cancelOf(r: Recording, p: Span, says: Say): Cancel {
 
 /** What is said once it has gone, where it was not the program's own. */
 fun canceledSaid(r: Recording, p: Span, says: Say): String? =
-    if (covers(r, p) == Cover.OWN) null else "${if (r.begun) "Deleted" else "Canceled"} ${r.named}, ${says.range(r.start, r.stop)}."
+    if (covers(r, p) == Cover.OWN) null else "${if (r.begun) "Deleted" else "Canceled"} ${r.named.replaceFirstChar(Char::lowercase)}, ${says.range(r.start, r.stop)}."
 
 /** What the mark of a booking that keeps only a part says. */
 fun Recording.partWord(): String = when {

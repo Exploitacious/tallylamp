@@ -138,7 +138,7 @@ func TestWhatPlaysGoesOnWhenThePINIsOver(t *testing.T) {
 			h.watch(room, s, 0, 3*time.Minute)
 			if key != "r:7" {
 				for range 2 { // and from there once more
-					n, c, err := h.p.Seek(h.t.Context(), room, s.ID, time.Now().Add(-90*time.Second).Unix(), nil)
+					n, c, err := h.p.Seek(h.t.Context(), room, s.ID, api.SeekRequest{Start: time.Now().Add(-90 * time.Second).Unix()})
 					if err != nil || c != nil {
 						t.Fatalf("%s: a jump: %+v %v", key, c, err)
 					}
@@ -169,7 +169,7 @@ func TestWhatPlaysGoesOnWhenThePINIsOver(t *testing.T) {
 		h.under(func() { h.cat.locked[espn] = false })
 		s := h.play(room, espn)
 		h.under(func() { h.cat.locked[espn] = true })
-		_, _, err := h.p.Seek(h.t.Context(), room, s.ID, time.Now().Add(-time.Minute).Unix(), nil)
+		_, _, err := h.p.Seek(h.t.Context(), room, s.ID, api.SeekRequest{Start: time.Now().Add(-time.Minute).Unix()})
 		if _, body := Explain(err); body.Code != "locked" || body.Key != espn {
 			t.Errorf("a jump in what was locked just now: %+v", body)
 		}

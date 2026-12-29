@@ -547,7 +547,7 @@ class Keeping(private val tv: Tv) {
             moved = { (hub?.client?.series() as? Good)?.value?.let(::since) },
             gone = {
                 does { hub ->
-                    val no = hub.client.endSeries(s.id, s.stamp) as? Failed
+                    val no = (hub.client.endSeries(s.id, s.stamp) as? Failed)?.takeIf { (it as? Failed.Refused)?.status != 404 } // somebody else ended it
                     if (no == null) series = series.filter { it.id != s.id }
                     ended -= s.id
                     no?.let(::warns)

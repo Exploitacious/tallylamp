@@ -58,6 +58,9 @@ type Config struct {
 	Moved func(map[model.SourceID]model.SourceID)
 	// Wanted are the keys of titles people keep and watch, what matters most first.
 	Wanted func(context.Context) ([]string, error)
+	// Minutes is how long a film runs, the shortest and the longest cut; zeros when nobody knows. Nil:
+	// the table that comes along (origin.Minutes).
+	Minutes func(kind model.TitleKind, year int, names ...string) (least, most int)
 
 	// How often the lists are read. Zero is the default.
 	LiveEvery   time.Duration // 5 min: slot names carry the games

@@ -126,7 +126,7 @@ internal fun Landing(kind: Kind) {
                     "No $name yet",
                     if (loading) "Still loading from your provider. Titles appear here as they arrive."
                     else if (boot?.profile?.kind == "kid") "There are none for this profile yet." else "Your provider has nothing in your languages. Other languages may have more.",
-                    icon = icon, answer = Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
+                    icon = icon, answer = if (loading || boot?.profile?.kind == "kid") null else Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
                 )
             }
         }) else emptyList()

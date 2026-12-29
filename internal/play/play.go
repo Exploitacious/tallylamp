@@ -128,6 +128,7 @@ func New(d Deps, o Options) *Player {
 // session is one screen playing one thing.
 type session struct {
 	id, token string
+	ask       string // the name its request came with (api.PlayRequest.Ask)
 	who       model.Viewer
 	view      View
 	began     time.Time
@@ -259,11 +260,18 @@ func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away boo
 	if req.External {
 		view.Caps, view.Quality, view.Safe = outside(req.Caps), "original", false
 	}
+	p.askLengths(ctx, who, req.Target)
 	it, err := p.resolve(ctx, who, req.Target, view)
 	if err != nil {
 		return nil, nil, err
 	}
 	p.upTo(who, it)
+	if req.Choice == chooseAnyway {
+		p.pickedAnyway(ctx, who, it)
+	}
+	if second && len(it.tries) == 0 && len(it.far) > 0 {
+		return nil, nil, errNotBeside
+	}
 	if second && !p.inHouseOnly(who.Screen, it) {
 		return nil, nil, errNeedsLine
 	}
@@ -278,6 +286,10 @@ func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away boo
 	p.mu.Unlock()
 	if !second {
 		p.dropWait(who.Screen) // they are doing something else now
+	}
+	if len(it.tries) == 0 && len(it.far) > 0 {
+		c, err := p.mayBeAnother(who, it) // nothing that may start by itself
+		return nil, c, err
 	}
 	take := false
 	switch req.Choice {
@@ -311,15 +323,15 @@ func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away boo
 }
 
 // Seek answers POST /api/play/{id}/seek: a live moment outside the window.
-func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start int64, last *api.Beat) (*api.Session, *api.Conflict, error) {
+func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, in api.SeekRequest) (*api.Session, *api.Conflict, error) {
 	epoch := p.household()
-	p.lastWord(ctx, who, id, last)
+	p.lastWord(ctx, who, id, in.Last)
 	s := p.of(who, id)
 	if s == nil {
 		return nil, nil, errGone
 	}
 	p.mu.Lock()
-	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Replace: id, Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still,
+	t, req := api.Target{Key: s.item.key, Start: in.Start}, api.PlayRequest{Replace: id, Ask: in.Ask, Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still,
 		StillMinutes: s.view.StillMinutes, Private: s.private, External: s.external}
 	if s.guest && len(p.pictures(who.Screen, s)) > 0 {
 		req.Beside = id // it stays a second picture; the only one left is an ordinary one
@@ -330,9 +342,24 @@ func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start in
 	return p.play(ctx, epoch, who, away, req)
 }
 
-// Stop answers DELETE /api/play/{id}. Stopping what has already ended is fine.
+// Stop answers DELETE /api/play/{id}. Stopping what has already ended is fine. The id can be the name
+// the request for it came with, of a screen that never heard the answer.
 func (p *Player) Stop(who model.Viewer, id string) {
-	if s := p.of(who, id); s != nil {
+	p.stopSuch(func(s *session) bool {
+		return s.who.Screen == who.Screen && s.who.Profile == who.Profile && id != "" && (s.id == id || s.ask == id)
+	})
+}
+
+func (p *Player) stopSuch(such func(*session) bool) {
+	p.mu.Lock()
+	var its []*session
+	for _, s := range p.sessions {
+		if such(s) {
+			its = append(its, s)
+		}
+	}
+	p.mu.Unlock()
+	for _, s := range its {
 		p.finish(s, "")
 	}
 }
@@ -342,17 +369,7 @@ func (p *Player) Stop(who model.Viewer, id string) {
 // could go on fetching them and hold the line. The place is kept.
 func (p *Player) StopScreen(screen string) {
 	p.dropWait(screen)
-	p.mu.Lock()
-	var its []*session
-	for _, s := range p.sessions {
-		if s.who.Screen == screen {
-			its = append(its, s)
-		}
-	}
-	p.mu.Unlock()
-	for _, s := range its {
-		p.finish(s, "")
-	}
+	p.stopSuch(func(s *session) bool { return s.who.Screen == screen })
 }
 
 // StopLine answers POST /api/line/stop. The caller checks that who is an adult.
@@ -508,7 +525,7 @@ func (p *Player) start(ctx context.Context, epoch int, who model.Viewer, it *ite
 	}
 	now := time.Now()
 	s := &session{
-		id: random(9), token: random(24), who: who, view: view, began: now, item: it, take: take,
+		id: random(9), token: random(24), ask: req.Ask, who: who, view: view, began: now, item: it, take: take,
 		got: make(chan struct{}), opened: make(chan struct{}), pressed: it.pressed, there: !it.pressed.IsZero(),
 		seenAt: now, touchAt: now, beatAt: now, state: "opening", still: still,
 		run:   watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},

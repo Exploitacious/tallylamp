@@ -111,7 +111,7 @@ class ShelfTest {
 
     @Test
     fun `a child is offered nothing the house would refuse`() {
-        val forbidden = setOf(Does.HOLD, Does.LET_GO, Does.COMES_FIRST, Does.GIVES_WAY, Does.TIMES, Does.STOP, Does.END_SERIES, Does.CANCEL, Does.DROP, Does.OFF_LIST, Does.DELETE)
+        val forbidden = setOf(Does.AGAIN, Does.HOLD, Does.LET_GO, Does.COMES_FIRST, Does.GIVES_WAY, Does.TIMES, Does.STOP, Does.END_SERIES, Does.CANCEL, Does.DROP, Does.OFF_LIST, Does.DELETE)
         for (state in listOf("scheduled", "recording", "waiting", "done", "partial", "missed")) {
             val r = rec(1, 10, state = state, series = 3) { it.copy(goes = "Goes on January 9", since = 12) }
             assertEquals(state, emptySet<Does>(), does(r, grown = false).toSet() intersect forbidden)

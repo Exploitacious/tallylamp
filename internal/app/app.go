@@ -53,6 +53,7 @@ type Config struct {
 	Engine      config.Engine   // what the environment says about the engine; it wins over what is saved
 	Provider    config.Provider // for questions about files only
 	Services    config.Services // stand-ins for the online services, for tests
+	Lengths     config.Lengths  // and for the table of film lengths, by name
 
 	FFmpeg     string           // "ffmpeg" when empty
 	Ear        recognize.Tools  // what films are listened to with; without them they are not
@@ -104,10 +105,11 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 			a.guides.Wake()
 			a.Playback.GuideChanged(ctx)
 		},
-		Calm:  func() bool { return a.Playback.Calm() }, // neither
-		Joins: func() bool { return a.Playback.Joins() },
-		Moved: func(moves map[model.SourceID]model.SourceID) { a.Playback.Moved(moves) },
-		Now:   cfg.Now,
+		Calm:    func() bool { return a.Playback.Calm() }, // neither
+		Joins:   func() bool { return a.Playback.Joins() },
+		Moved:   func(moves map[model.SourceID]model.SourceID) { a.Playback.Moved(moves) },
+		Minutes: standIn(cfg.Lengths),
+		Now:     cfg.Now,
 	})
 	if err != nil {
 		return a, err

@@ -3,10 +3,12 @@ package tallylamp.core.house
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -359,10 +361,10 @@ class HouseClient(
     // ---- playing and the line ----
 
     override suspend fun play(request: PlayRequest, deadline: Duration): PlayAnswer =
-        first?.invoke()?.let { PlayAnswer.Not(it) } ?: opens(body(PlayRequest.serializer(), request), deadline, "play")
+        first?.invoke()?.let { PlayAnswer.Not(it) } ?: aName().let { opens(it, body(PlayRequest.serializer(), request.copy(ask = it)), deadline, "play") }
 
     override suspend fun seek(session: String, request: SeekRequest, deadline: Duration): PlayAnswer =
-        opens(body(SeekRequest.serializer(), request), deadline, "play", session, "seek")
+        aName().let { opens(it, body(SeekRequest.serializer(), request.copy(ask = it)), deadline, "play", session, "seek") }
 
     override suspend fun beat(session: String, beat: Beat): Answer<BeatReply> =
         send(BeatReply.serializer(), "POST", body(Beat.serializer(), beat), "play", session, "beat", deadline = 8.seconds)
@@ -563,24 +565,29 @@ class HouseClient(
     private suspend fun mark(shelf: String, key: String, on: Boolean) = past { tell(if (on) "PUT" else "DELETE", null, shelf, key) }
 
     /** A screen has one session, so asking twice opens one thing. */
-    private suspend fun opens(body: ByteArray, deadline: Duration, vararg path: String): PlayAnswer {
+    private suspend fun opens(ask: String, body: ByteArray, deadline: Duration, vararg path: String): PlayAnswer {
         val request = change("POST", body, url(*path))
-        val answer = twice {
-            ask<PlayAnswer>(request, deadline, dropped = ::endUnseen) { r ->
-                if (r.code == 409) understand(Conflict.serializer(), r, 409).map { PlayAnswer.Asked(it) }
-                else understand(Session.serializer(), r).map { PlayAnswer.Playing(it) }
+        val answer = try {
+            twice {
+                ask<PlayAnswer>(request, deadline) { r ->
+                    if (r.code == 409) understand(Conflict.serializer(), r, 409).map { PlayAnswer.Asked(it) }
+                    else understand(Session.serializer(), r).map { PlayAnswer.Playing(it) }
+                }
             }
+        } catch (e: CancellationException) {
+            endUnheard(ask)
+            throw e
         }
+        if (answer is Failed.Unreachable) endUnheard(ask)
         return when (answer) {
             is Good -> answer.value
             is Failed -> PlayAnswer.Not(answer)
         }
     }
 
-    /** The answer crossed with the press that took the question back. Nobody will hear of that session, and it would hold the line. */
-    private fun endUnseen(answer: Answer<PlayAnswer>) {
-        val session = ((answer as? Good)?.value as? PlayAnswer.Playing)?.session ?: return
-        questions.newCall(change("POST", null, url("play", session.id, query = mapOf("end" to 1)))).enqueue(object : Callback {
+    /** The answer may have crossed with the press that took the question back. Nobody will hear of that session, and it would hold the line: it is ended by the name it was asked for with. */
+    private fun endUnheard(ask: String) {
+        questions.newCall(change("POST", null, url("play", ask, query = mapOf("end" to 1)))).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = Unit // the server ends it by itself after 30 s
             override fun onResponse(call: Call, response: Response) = response.close()
         })
@@ -594,17 +601,16 @@ class HouseClient(
         return ask()
     }
 
-    private suspend fun <T> ask(request: Request, deadline: Duration, dropped: (Answer<T>) -> Unit = {}, read: (Response) -> Answer<T>): Answer<T> =
+    private suspend fun <T> ask(request: Request, deadline: Duration, read: (Response) -> Answer<T>): Answer<T> =
         suspendCancellableCoroutine { waiting ->
             val call = questions.newCall(request)
             call.timeout().timeout(deadline.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             waiting.invokeOnCancellation { call.cancel() }
-            call.enqueue(Reading(waiting, dropped, read))
+            call.enqueue(Reading(waiting, read))
         }
 
     private class Reading<T>(
         private val waiting: CancellableContinuation<Answer<T>>,
-        private val dropped: (Answer<T>) -> Unit,
         private val read: (Response) -> Answer<T>,
     ) : Callback {
         override fun onFailure(call: Call, e: IOException) = say(if (e is InterruptedIOException) TOO_LATE else NOBODY)
@@ -616,7 +622,7 @@ class HouseClient(
             },
         )
 
-        private fun say(answer: Answer<T>) = waiting.resume(answer) { _, value, _ -> dropped(value) }
+        private fun say(answer: Answer<T>) = waiting.resume(answer) { _, _, _ -> }
     }
 
     /** What was answered, as text. Null when it goes on for longer than any answer of the house: something else answers at this address, and all the memory of a box would not hold it. */
@@ -658,6 +664,9 @@ class HouseClient(
         const val CHANGED = "changed"
 
         private const val KEPT = 64
+
+        /** For a request that may have to be ended without its answer (PlayRequest.ask). */
+        private fun aName() = Random.nextLong(Long.MAX_VALUE).toString(36)
 
         /** Bytes. The longest answer there is, a thousand channels with two days of listings, is a few million. */
         private const val LONGEST = 32L shl 20

@@ -111,10 +111,10 @@ class LocksOnTvTest {
         types("2468")
         Hands.sees("${c.name} is locked")
         shut(c.key)
-        Hands.picture("lock-03-locked-in-the-guide")
-        // And by the first press down it is taken back, which asks for that PIN, because it opens a lock.
+        // And by the first press down it is taken back, which asks for that PIN, because it opens a lock. The picture after it: Undo does not wait for a slow one.
         press(KEYCODE_DPAD_DOWN)
         until("on Undo") { desk.on == On.NOTICE }
+        Hands.picture("lock-03-locked-in-the-guide")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("This needs a PIN")
         types("2468")
@@ -277,6 +277,25 @@ class LocksOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Locked again")
         until("shut") { e.hub.boot.value?.locks?.open == false }
+        // The pad stands in front of a list that says how things are: nothing is unlocked before the PIN is in, nor after it was not given.
+        Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("News")
+        press(KEYCODE_DPAD_CENTER)
+        until("the pad") { tv.locks.asks != null }
+        Thread.sleep(500)
+        Hands.picture("lock-14b-pad-over-what-is-locked")
+        assertTrue("still locked: ${Hands.words}", "Unlocked" !in Hands.words)
+        press(KEYCODE_BACK)
+        until("no pad") { tv.locks.asks == null }
+        Hands.focusOn("News")
+        assertTrue("and still: ${Hands.words}", "Unlocked" !in Hands.words && phone { groups() }.groups.first { it.id == "news" }.locked)
+        press(KEYCODE_DPAD_CENTER)
+        until("the pad again") { tv.locks.asks != null }
+        types("1357")
+        Hands.sees("Unlocked")
+        until("open for everybody again") { phone { groups() }.groups.first { it.id == "news" }.locked.not() }
+        press(KEYCODE_BACK)
     }
 
     @Test

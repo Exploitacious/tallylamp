@@ -527,11 +527,15 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	if err != nil {
 		return nil, err
 	}
-	order := v.rank(t.Copies, picked, ask)
+	var measure []func([]copies.Copy)
+	if t.Kind == model.Film {
+		measure = append(measure, v.runs(ctx, &t, have))
+	}
+	order := v.rank(t.Copies, picked, ask, measure...)
 	out := &api.TitlePage{Title: t, Pending: coming && !have, Copies: v.copyLines(t.Copies, order, picked), Looking: b.cat.Looking(root), Note: note(order)}
 	out.Speech = v.speech(&t, eps).Say(v.p.prefs.Languages, catalog.LanguageName)
 	if len(out.Copies) > 0 {
-		out.Line = out.Copies[0].Line
+		out.Line = pageLine(out.Copies[0], order[0].Run)
 	}
 	if have {
 		out.Trailer = d.Trailer
@@ -557,15 +561,15 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	out.Card = card
 	if out.Resume != nil {
 		at, err := b.st.Before(ctx, who.Profile, out.Resume.Key)
-		if err == nil {
+		if err == nil && !v.elsewhere(ctx, out.Resume.Key, at.Dur) {
 			out.Before = &api.Progress{Pos: math.Round(at.Pos), Dur: math.Round(at.Dur), Updated: at.At.Unix(), Where: at.Place}
-		} else if !errors.Is(err, store.ErrNotFound) {
+		} else if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, fmt.Errorf("browse: reading where they were: %w", err)
 		}
 	}
 	if t.Kind == model.Film {
 		for _, c := range t.Copies {
-			if s := b.house.Film(c.Source); s.Have > 0 || s.Fetching || s.Waiting != "" {
+			if s := b.house.Film(c.Source); (s.Have > 0 || s.Fetching || s.Waiting != "") && !v.notTheFilm(ctx, c.Source, root) {
 				if out.Fetch == nil || s.Have > out.Fetch.Have {
 					out.Fetch = &s
 				}

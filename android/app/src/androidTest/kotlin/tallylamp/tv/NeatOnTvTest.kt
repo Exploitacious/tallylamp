@@ -174,6 +174,9 @@ class NeatOnTvTest {
         ask { phone.addSeries(SeriesRule(a.key, "Nothing Of This Name")) }
     }
 
+    /** A movie that is on a channel on another day, so that the day and the hour are said. */
+    private fun airs(): Card = ask { phone.browse("films", mapOf("sort" to "title"), limit = 200) }.cards.first { c -> ask { phone.title(c.key) }.onTv.any { it.starts > System.currentTimeMillis() / 1000 + 86_400 } }
+
     // ---- the ring ----
 
     @Test
@@ -241,6 +244,7 @@ class NeatOnTvTest {
         recordingsAhead()
         val found = linkedSetOf<String>()
         val time = Regex("""\d:\d\d""")
+        val onTv = airs()
         for (size in listOf(Size.NORMAL, Size.LARGE)) {
             Hands.onMain { tv.settings.change { Settings().with(All.Look.text, size) } }
             fun look(where: String) {
@@ -266,6 +270,10 @@ class NeatOnTvTest {
             look("All movies")
             page(Page.Events, "Events")
             look("Events")
+            page(Page.Title(onTv.key), "On TV")
+            Hands.walk(KEYCODE_DPAD_DOWN, onTv.title)
+            look("A title, on TV")
+            Hands.shot("neat-on-tv-${size.id}")
             page(Page.Search(titles = true), "Search")
             look("Search")
 

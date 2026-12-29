@@ -180,13 +180,33 @@
     if (h !== home) home = h;
   }
 
+  /**
+   * On its way there, from where and since when. It is moved here and not by the browser: when listings arrive the hours
+   * move under it, and the browser's own would stop at once, or go on from where it was.
+   */
+  let gliding: { x0: number; y0: number; x: number; y: number; since: number; frame: number } | undefined;
+  function halt(): void {
+    if (gliding) cancelAnimationFrame(gliding.frame);
+    gliding = undefined;
+  }
+  function onward(now: number): void {
+    const g = gliding;
+    if (!g || !scroller) return;
+    const left = Math.max(0, 1 - Math.max(0, now - g.since) / 450) ** 2;
+    scroller.scrollTo({ left: g.x + (g.x0 - g.x) * left, top: g.y + (g.y0 - g.y) * left, behavior: 'instant' });
+    if (left) g.frame = requestAnimationFrame(onward);
+    else gliding = undefined;
+  }
   /** Goes there smoothly when it is near; from far away it lands close by first. */
   function glide(left: number, top?: number, behavior: ScrollBehavior = calm() ? 'instant' : 'smooth'): void {
     if (!scroller) return;
+    halt();
     const x = Math.max(0, Math.min(left, scroller.scrollWidth - box.w));
-    if (behavior === 'smooth' && Math.abs(x - scroller.scrollLeft) > box.w * 1.4)
-      scroller.scrollLeft = x - Math.sign(x - scroller.scrollLeft) * box.w * 0.35;
-    scroller.scrollTo({ left: x, ...(top === undefined ? {} : { top: Math.max(0, top) }), behavior });
+    const y = Math.max(0, Math.min(top ?? scroller.scrollTop, scroller.scrollHeight - box.h));
+    if (behavior !== 'smooth') return scroller.scrollTo({ left: x, top: y, behavior: 'instant' });
+    let x0 = scroller.scrollLeft;
+    if (Math.abs(x - x0) > box.w * 1.4) x0 = x - Math.sign(x - x0) * box.w * 0.35;
+    gliding = { x0, y0: scroller.scrollTop, x, y, since: performance.now(), frame: requestAnimationFrame(onward) };
   }
   const seen = () => {
     if (scroller) painter!.moved(scroller.scrollTop, scroller.scrollLeft); // in the middle of a glide
@@ -546,6 +566,8 @@
     }, 10_000);
     for (const name of ['pointermove', 'keydown', 'wheel', 'touchstart'] as const)
       scroller!.addEventListener(name, awake, { passive: true });
+    for (const name of ['pointerdown', 'wheel', 'touchstart'] as const)
+      scroller!.addEventListener(name, halt, { passive: true });
     const off = keys.bind('global', {
       menu: () => {
         const c = current();
@@ -560,6 +582,7 @@
       clearTimeout(dwell);
       clearTimeout(typed?.timer);
       cancelAnimationFrame(coast);
+      halt();
       sized.disconnect();
       p.destroy();
       painter = undefined;
@@ -578,6 +601,7 @@
       const t0 = other ? seen().t0 : 0; // before the hours are counted from another start
       painter.use(s);
       if (other) {
+        halt();
         scroller!.scrollTop = 0;
         scroller!.scrollLeft = painter.x(t0);
         at.row = 0;
@@ -616,7 +640,9 @@
       begin = from;
       painter.fit();
       if (moved) {
-        scroller.scrollLeft -= (moved / 60) * painter.metrics.minute;
+        const by = (moved / 60) * painter.metrics.minute;
+        scroller.scrollLeft -= by;
+        if (gliding) gliding = { ...gliding, x0: gliding.x0 - by, x: gliding.x - by };
         painter.moved(scroller.scrollTop, scroller.scrollLeft);
         painter.measure(painter.metrics, box.w, box.h);
         painter.tick(clock.now());
@@ -635,7 +661,12 @@
     }
     if (at.row >= source.total) at.row = Math.max(0, source.total - 1);
   }
-  const settle = () => settleCursor(!last || (!byMouse && last.channel.key !== source.row(at.row)?.channel.key));
+  /** What is said of the ring's box is said anew when its listing comes, or is another one now. */
+  function settle(): void {
+    if (byMouse) hot = ''; // and of the mouse's at its next move
+    const p = here();
+    settleCursor(!last || (!byMouse && (last.channel.key !== p?.channel.key || last.cell?.p !== p.cell?.p)));
+  }
   // A star, a recording or a reminder changed: here at once, or on another screen. What the rows brought themselves is drawn with them.
   let marked = untrack(() => `${programs().marks} ${marks.stars}`);
   $effect(() => {

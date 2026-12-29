@@ -805,7 +805,8 @@ test("a phone menu's long name shows no part of a line, and is read whole at lar
   for (const shape of [PLAIN, PHONE, PHONES[2]!]) {
     const page = await shaped(browser, app, shape, mistakes);
     await page.goto(`${app.url}/library/recordings`);
-    await main(page).locator('button.line').filter({ hasText: 'The Extraordinarily' }).click();
+    // The first is it: one that overlaps with it names it too.
+    await main(page).locator('button.line').filter({ hasText: 'The Extraordinarily' }).first().click();
     const name = sheet(page).locator('p.t-head');
     await expect(name).toBeVisible();
     await page.waitForTimeout(400); // it slides in

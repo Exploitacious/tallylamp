@@ -86,6 +86,7 @@ class CoversTest {
         assertEquals("Deleted “Last fifteen minutes”, 4:45 to 5:00 AM.", canceledSaid(running, cellar, says))
         assertEquals("nothing of it has come yet", "Cancel “Last fifteen minutes”", cancelOf(part.copy(state = "recording"), cellar, says).label)
         assertEquals("Cancel recording", cancelOf(part.copy(card = part.card.copy(lock = LockShut)), cellar, says).label)
+        assertEquals("Canceled another recording, 4:45 to 5:00 AM.", canceledSaid(part.copy(card = part.card.copy(lock = LockShut)), cellar, says))
         val own = rec(at(3, 30), at(5, 0), "A Cellar")
         assertEquals(Cancel("Cancel recording", ""), cancelOf(own, cellar, says))
         assertNull(canceledSaid(own, cellar, says))

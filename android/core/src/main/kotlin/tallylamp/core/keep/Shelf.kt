@@ -101,7 +101,7 @@ fun shelve(all: List<Recording>, series: List<Series>, order: RecordingOrder = R
 enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, BESIDE, ELSEWHERE, GOES, HOLD, LET_GO, COMES_FIRST, GIVES_WAY, TIMES, STOP, SHOW, AGAIN, END_SERIES, CANCEL, DROP, OFF_LIST, DELETE }
 
 /**
- * [grown]: only a grown-up changes, stops or takes away; the house refuses it from a child, so a child is not offered it. [beside]: it can stand beside what is on. [elsewhere]: the box has another app that plays.
+ * [grown]: only a grown-up records, changes, stops or takes away; the house refuses it from a child, so a child is not offered it. [beside]: it can stand beside what is on. [elsewhere]: the box has another app that plays.
  */
 fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boolean = false): List<Does> = buildList {
     val runs = r.state == "recording"
@@ -124,7 +124,7 @@ fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boole
         if (grown && (r.goes.isNotEmpty() || r.keep)) add(if (r.keep) Does.LET_GO else Does.HOLD)
     }
     if (r.series > 0) add(Does.SHOW)
-    if (r.state == "missed" || r.state == "partial") add(Does.AGAIN)
+    if (grown && (r.state == "missed" || r.state == "partial")) add(Does.AGAIN)
     if (!grown) return@buildList
     if (r.state == "scheduled") add(if (r.must) Does.GIVES_WAY else Does.COMES_FIRST)
     if (r.state == "scheduled" || runs) add(Does.TIMES)

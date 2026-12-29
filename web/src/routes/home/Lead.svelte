@@ -481,8 +481,12 @@
     :global(:root:not([data-tv])) .tall {
       width: min(7.5rem, 17vh);
     }
+    /* A plate has a name at its foot, so it stands above the first of the words, which begin in the picture. */
+    :global(:root:not([data-tv])) .stand:not(.tall) {
+      top: calc((min(14.5rem, 30vh) - 2.25rem) / 2);
+    }
     .stand > :global(.plate) {
-      max-width: 34vh;
+      max-width: calc((min(14.5rem, 30vh) - 2.75rem) * 1.6);
     }
   }
 </style>

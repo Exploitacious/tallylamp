@@ -38,7 +38,9 @@ type CatalogConfig struct {
 	Joins func() bool
 	// Moved is told when rows of the lists go by other numbers.
 	Moved func(map[model.SourceID]model.SourceID)
-	Now   func() time.Time // nil: the clock
+	// Minutes is how long a film runs; nil: the table that comes along.
+	Minutes func(kind model.TitleKind, year int, names ...string) (least, most int)
+	Now     func() time.Time // nil: the clock
 }
 
 // Catalog is the catalog side of the server.
@@ -77,6 +79,7 @@ func NewCatalog(ctx context.Context, cfg CatalogConfig) (*Catalog, error) {
 	c.Catalog, err = catalog.Open(ctx, catalog.Config{
 		Store: cfg.Store, Log: cfg.Log, Images: c.images.Load, Settings: catalogSettings(cfg.Store),
 		Changed: c.changed, Prepare: c.prepare, Detailed: c.detailed, Calm: cfg.Calm, Joins: cfg.Joins, Moved: cfg.Moved, Wanted: func(ctx context.Context) ([]string, error) { return c.Browse.Wanted(ctx) }, Now: cfg.Now,
+		Minutes: cfg.Minutes,
 	})
 	if err != nil {
 		return nil, err
