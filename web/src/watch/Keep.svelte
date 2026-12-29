@@ -347,6 +347,16 @@
       grid-template-columns: 1fr 1fr;
       gap: var(--s12);
     }
+    /* A finger's room around an end reaches to the edge of the window and not past it. */
+    :global(:root:not([data-tv])) .edge::before {
+      inset-inline: calc(0.625rem - var(--s16));
+    }
+    :global(:root:not([data-tv])) .a::before {
+      right: -0.875rem;
+    }
+    :global(:root:not([data-tv])) .b::before {
+      left: -0.875rem;
+    }
     /* The two edges side by side, each with its time over its buttons. */
     :global(:root:not([data-tv])) .from {
       display: grid;

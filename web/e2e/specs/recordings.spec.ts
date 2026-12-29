@@ -253,3 +253,22 @@ test("one's own change, still on its way, does not keep a cancel from going, als
   await expect.poll(() => titles(app), { timeout: 20_000 }).toEqual([]);
   await app.page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+test('beside a long recording the hint of the search field is whole, or one whole word', async ({ app }) => {
+  const { page } = app;
+  const hint = page.getByRole('banner').getByRole('button', { name: 'Search', exact: true });
+  const said = () =>
+    hint.evaluate((el) =>
+      [...el.querySelectorAll('span')]
+        .filter((s) => s.clientWidth)
+        .map((s) => [s.textContent, s.scrollWidth - el.clientWidth < 0]),
+    );
+  await page.goto(app.url);
+  await expect.poll(async () => (await said())[0]).toEqual(['Search channels, games, movies', true]);
+  await running(app, 'The Lighthouse Keepers of Northern Ravensport at Large');
+  await expect(page.getByRole('banner').getByText(/until \d/)).toBeVisible();
+  await expect.poll(async () => (await said())[0]).toEqual(['Search', true]);
+  const box = (await hint.boundingBox())!;
+  const word = (await hint.getByText('Search', { exact: true }).boundingBox())!;
+  expect(word.x + word.width).toBeLessThanOrEqual(box.x + box.width);
+});

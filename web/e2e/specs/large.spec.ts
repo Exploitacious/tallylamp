@@ -633,6 +633,8 @@ test("the player's menus, lists and panels keep to a narrow phone", async ({ app
     await expect(rows.first()).toBeVisible();
     expect((await rows.first().locator('.words').boundingBox())!.width, 'a row of the list').toBeGreaterThan(200);
 
+    // Before that there is nothing to make a clip of, and its two ends stand in one place.
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.currentTime)).toBeGreaterThan(5);
     await page.getByRole('button', { name: 'Recording options', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'Recording options' });
     expect(await sideways(menu), 'the menu').toBeLessThanOrEqual(1);
