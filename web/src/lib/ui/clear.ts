@@ -41,7 +41,7 @@ export function noticesClear(sheet: HTMLElement): () => void {
   /** How far down the window it is to the first thing in it that can be pressed, or scrolled up to where it can. */
   const first = () => {
     const from = sheet.getBoundingClientRect().top - sheet.offsetTop;
-    const scrolls = sheet.querySelector<HTMLElement>(':scope .content') ?? sheet;
+    const scrolls = sheet.querySelector<HTMLElement>('.content') ?? sheet;
     const moves = scrolls.scrollHeight > scrolls.clientHeight + 1;
     let y = sheet.offsetTop + sheet.offsetHeight;
     for (const el of sheet.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')) {
