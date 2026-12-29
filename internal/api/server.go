@@ -435,6 +435,9 @@ func (s *Server) route(rule Rule) http.HandlerFunc {
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
+		if q := r.URL.Query(); changes && (q.Has("press") || q.Has("after")) {
+			r = r.WithContext(model.Pressed(r.Context(), q.Get("press"), q.Get("after")))
+		}
 		err := func() error {
 			client := s.auth.Client(r)
 			if changes {

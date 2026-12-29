@@ -79,20 +79,26 @@
       notices.fail(err);
     }
   }
-  const emptying = (e: MouseEvent) =>
+  const holds = () => [...shown.map(listKey), ...listed.map((c) => c.key)].join();
+  /** The server empties what it has: with something put on or taken off since, the counts are not of that. */
+  function emptying(e: MouseEvent) {
+    const had = holds();
+    const moved = () => (holds() === had ? undefined : 'Your watchlist was changed meanwhile.');
+    const lines: MenuItems = [
+      shown.length > 0 && {
+        label: many(shown.length, 'program'),
+        icon: 'clock',
+        run: () => void empty('programs', 'the programs'),
+      },
+      films > 0 && { label: many(films, 'movie'), icon: 'movies', run: () => void empty('films', 'the movies') },
+      shows > 0 && { label: many(shows, 'show'), icon: 'shows', run: () => void empty('shows', 'the shows') },
+      { label: 'All items', icon: 'trash', run: () => void empty('all', 'all items') },
+    ];
     menu.open(
-      [
-        shown.length > 0 && {
-          label: many(shown.length, 'program'),
-          icon: 'clock',
-          run: () => void empty('programs', 'the programs'),
-        },
-        films > 0 && { label: many(films, 'movie'), icon: 'movies', run: () => void empty('films', 'the movies') },
-        shows > 0 && { label: many(shows, 'show'), icon: 'shows', run: () => void empty('shows', 'the shows') },
-        { label: 'All items', icon: 'trash', run: () => void empty('all', 'all items') },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at: e.currentTarget as Element, title: 'Remove from watchlist' },
     );
+  }
 </script>
 
 <Posters

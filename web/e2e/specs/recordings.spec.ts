@@ -211,3 +211,43 @@ test('the guide says "Recording," and then the channel, with a space between the
   await app.visit('guide');
   await expect(app.page.getByRole('region', { name: 'About the program' })).toContainText(`Recording, ${other.name}, `);
 });
+
+test("one's own change, still on its way, does not keep a cancel from going, also over a reload", async ({ app }) => {
+  await scheduled(app, 'Night Watch', 2);
+  await scheduled(app, 'Late Watch', 5);
+  await open(app);
+  const coming = part(app, words.recordings.coming);
+  const priority = async (title: string) => {
+    await coming
+      .getByRole('button', { name: new RegExp(title) })
+      .first()
+      .click();
+    await menuItem(app, 'Record even if someone is watching').click();
+  };
+  const cancel = (title: string) => app.page.getByRole('button', { name: words.recordings.cancelNamed(title) }).click();
+
+  // Held before it reaches the server: the cancel waits behind it and goes with what it makes of the recording.
+  await app.page.route(api('recordings/\\d+'), async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    await new Promise((done) => setTimeout(done, 2_500));
+    await route.continue();
+  });
+  await priority('Night Watch');
+  await cancel('Night Watch');
+  await expect.poll(() => titles(app), { timeout: 20_000 }).toEqual(['Late Watch']);
+
+  // The server has the change and its answer never comes: the page is left while both wait.
+  await app.page.unrouteAll({ behavior: 'ignoreErrors' });
+  let there = false;
+  await app.page.route(api('recordings/\\d+'), async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    await route.fetch();
+    there = true;
+  });
+  await priority('Late Watch');
+  await expect.poll(() => there).toBe(true);
+  await cancel('Late Watch');
+  await app.page.reload();
+  await expect.poll(() => titles(app), { timeout: 20_000 }).toEqual([]);
+  await app.page.unrouteAll({ behavior: 'ignoreErrors' });
+});

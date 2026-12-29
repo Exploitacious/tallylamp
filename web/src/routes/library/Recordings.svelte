@@ -6,7 +6,19 @@
   import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
   import { shelve, upNext, type Group } from '../../lib/series/shelf';
-  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard } from '../../lib/ui';
+  import {
+    Button,
+    contextMenu,
+    EmptyState,
+    Icon,
+    IconButton,
+    menu,
+    Plate,
+    Progress,
+    RowCard,
+    Skeleton,
+  } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
@@ -85,6 +97,14 @@
     {/if}
   </Head>
 
+  {#if house?.error && !house.data}
+    <Unread
+      title="Couldn't load the free space"
+      why={house.error.message}
+      busy={house.busy}
+      again={() => house.refresh()}
+    />
+  {/if}
   {#if used > 0 || free}
     <div class="room">
       <p class="t-label num">
@@ -157,8 +177,15 @@
       </section>
     {/if}
 
-    {#if rules.error && !rules.data}
-      <p class="t-label ink-2">Couldn't load your series recordings. {rules.error.message}</p>
+    {#if !rules.data && rules.error}
+      <Unread
+        title="Couldn't load your series recordings"
+        why={rules.error.message}
+        busy={rules.busy}
+        again={() => rules.refresh()}
+      />
+    {:else if !rules.data}
+      <Skeleton w="14rem" />
     {/if}
     {#if shelves.groups.length}
       <section aria-labelledby="r-series">

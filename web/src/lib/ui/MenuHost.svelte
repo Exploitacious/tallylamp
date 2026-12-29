@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import { notices } from '../api';
   import { count } from '../format/words';
   import { look } from '../look.svelte';
   import Icon from './Icon.svelte';
@@ -37,6 +38,13 @@
       if ((look.touch && !look.remote) || !to) el.querySelector<HTMLElement>('[role=menu]')?.focus();
       else to.focus();
     });
+  });
+
+  $effect(() => {
+    for (const item of menu.now?.items ?? []) {
+      const why = item?.moved?.();
+      if (why) return untrack(() => void (menu.close(), notices.say(why)));
+    }
   });
 
   /**

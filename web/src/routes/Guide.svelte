@@ -16,6 +16,7 @@
   import { Button, EmptyState, rem, type MenuItems } from '../lib/ui';
   import type { Program } from '../lib/api/model';
   import { router } from '../router';
+  import { part } from '../lib/part';
   import Grid, { type Place, type Pointed } from '../guide/Grid.svelte';
   import ListSheet from '../guide/ListSheet.svelte';
   import NoChannels from '../guide/NoChannels.svelte';
@@ -160,6 +161,7 @@
   }
   const channelItems = (c: On, index: number): MenuItems => {
     const fav = marks.fav(c);
+    const [from, view] = [scope, grid];
     return [
       {
         label: 'Channel schedule',
@@ -171,7 +173,7 @@
         label: fav ? 'Remove from favorites' : 'Add to favorites',
         icon: fav ? 'starOn' : 'star',
         hint: 'b',
-        run: () => star(c),
+        run: () => marks.setFavorite(c.key, !fav, c.name),
       },
       { label: 'Add to list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
       ...(session.kid
@@ -185,7 +187,7 @@
             {
               label: 'Select channels',
               icon: 'check' as const,
-              run: () => router.go(router.href('settings', { section: 'channels' }, { list: scope })),
+              run: () => router.go(router.href('settings', { section: 'channels' }, { list: from })),
             },
           ]),
       {
@@ -193,7 +195,7 @@
         icon: 'close',
         run: () => {
           setHidden(c.key, c.name);
-          grid?.show(index);
+          view?.show(index);
         },
       },
     ];
@@ -400,7 +402,10 @@
 
 <ProgramSheet bind:open={sheet} of={sheetOf} />
 {#if changeOf}
-  {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={changeOf} />{/await}
+  {#await part( () => import('../channel/ChangeSheet.svelte'), () => void (changeOf = undefined) ) then m}<m.default
+      bind:open={changing}
+      of={changeOf}
+    />{/await}
 {/if}
 <ListSheet bind:open={lists} channel={listFor} list={listOf} onmade={(l) => pick(l.id)} />
 

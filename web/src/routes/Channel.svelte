@@ -19,6 +19,7 @@
   import ProgramSheet from '../guide/ProgramSheet.svelte';
   import Schedule from '../guide/Schedule.svelte';
   import { router } from '../router';
+  import { part } from '../lib/part';
 
   const key = $derived(router.match?.params.key ?? '');
   const at = Number(router.match?.query.get('at')) || undefined;
@@ -102,6 +103,7 @@
   const spec = $derived(c && Object.values(c.measured ?? {})[0]);
   function more(e: MouseEvent) {
     if (!c) return;
+    const card = c.card;
     menu.open(
       [
         { label: 'Add to list', icon: 'plus', run: () => (lists = true) },
@@ -117,7 +119,7 @@
         {
           label: 'Hide this channel',
           icon: 'close',
-          run: () => setHidden(c.card.key, c.card.title),
+          run: () => setHidden(card.key, card.title),
         },
       ],
       { at: e.currentTarget as Element, title: c.card.title },
@@ -172,7 +174,15 @@
             </p>
             <h2 class="t-title cut-3">{current.t}</h2>
             {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
-            <p class="t-body desc">{about?.desc ?? ''}</p>
+            <p class="t-body desc">
+              {#if about}{about.desc ?? ''}
+              {:else if detail?.error}
+                Couldn't load the description. {detail.error.message}
+                <Button size="s" kind="quiet" busy={detail.busy} onclick={() => void detail.refresh()}>
+                  Try again
+                </Button>
+              {:else}<Skeleton w="80%" />{/if}
+            </p>
             <div class="time">
               <Progress value={through(current.s, current.e, now)} hue label={left(current.e - now)} />
               <span class="t-small num">{left(current.e - now)}</span>
@@ -279,7 +289,10 @@
   <ListSheet bind:open={lists} channel={{ key: c.card.key, name: c.card.title }} />
   <RecordByTime bind:open={byTime} {on} />
   {#if changing}
-    {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={c.card.key} />{/await}
+    {#await part( () => import('../channel/ChangeSheet.svelte'), () => void (changing = false) ) then m}<m.default
+        bind:open={changing}
+        of={c.card.key}
+      />{/await}
   {/if}
 {:else if page.error}
   <EmptyState

@@ -7,7 +7,7 @@
   import { Progress, Select, Skeleton, Stepper, Switch } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { hours as inHours, minutes } from './units';
 
   /** The server's own disk: what is on it, how much it may hold, and when it fills itself. */

@@ -17,7 +17,7 @@ const TIMES = 3;
 class Push {
   state = $state<Told>();
   /** Looking failed, so there is no answer to wait for. */
-  lost = $state(false);
+  lost = $state.raw<Error>();
   #key = '';
   /** The latest press. The browser takes as long as the person does, and only the press that still stands counts. */
   #press = 0;
@@ -29,10 +29,10 @@ class Push {
     try {
       this.state = await this.#find();
     } catch (err) {
-      this.lost = true;
+      this.lost = err as Error;
       throw err;
     }
-    this.lost = false;
+    this.lost = undefined;
     return this.state;
   }
   async #find(): Promise<Told> {

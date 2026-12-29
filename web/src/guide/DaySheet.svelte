@@ -4,6 +4,7 @@
   import type { On } from '../lib/guide/programs.svelte';
   import { Button, EmptyState, Sheet, Skeleton } from '../lib/ui';
   import { router } from '../router';
+  import Unread from '../lib/ui/Unread.svelte';
   import Schedule from './Schedule.svelte';
 
   /** One channel's day in a sheet: what is over above, what comes below. */
@@ -38,9 +39,12 @@
       />
     {/if}
   {:else if answer?.error}
-    <EmptyState small title="Couldn't load the schedule" say={answer.error.message}>
-      <Button onclick={() => void answer.refresh()}>Try again</Button>
-    </EmptyState>
+    <Unread
+      title="Couldn't load the schedule"
+      why={answer.error.message}
+      busy={answer.busy}
+      again={() => answer.refresh()}
+    />
   {:else}
     {#each [0, 1, 2, 3, 4, 5] as i (i)}<p class="wait"><Skeleton w="{9 + ((i * 5) % 7)}rem" /></p>{/each}
   {/if}

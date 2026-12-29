@@ -60,8 +60,9 @@ describe('the order of the groups', () => {
       answers[i]!();
       await settle();
     }
-    await down('Three');
-    expect(sent.map((r) => r.keys!.join())).toEqual(['Two,One,Three', 'One,Two,Three', 'One,Two,Three']);
+    await down('Three'); // at the end already: nothing to write
+    await down('One'); // counted from the order the answers left
+    expect(sent.map((r) => r.keys!.join())).toEqual(['Two,One,Three', 'One,Two,Three', 'Two,One,Three']);
   });
 });
 

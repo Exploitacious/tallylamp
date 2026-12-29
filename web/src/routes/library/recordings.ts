@@ -164,7 +164,7 @@ function chooseAge(r: Recording): void {
     keepFor(r.goAfter ?? 0, true).map((o) => ({
       label: o.label,
       checked: (r.goAfter ?? 0) === o.value,
-      run: () => void setAge(r, o.value),
+      run: () => void ((r.goAfter ?? 0) !== o.value && setAge(r, o.value)),
     })),
     { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Auto-delete' },
   );
@@ -184,15 +184,16 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
   const grown = !session.kid;
   const own = r.state === 'done' || r.state === 'partial';
   const part = c.progress;
+  const seen = marks.seen(c);
   return [
     r.state === 'recording' && { label: 'Watch live', icon: 'tv', run: () => play({ key: r.channel }) },
     r.state === 'recording' && { label: 'Watch from beginning', icon: 'play', run: () => startOver(c) },
     own && { label: part ? 'Resume' : 'Play', icon: 'play', run: () => playCard(c) },
     own && part && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
     own && {
-      label: marks.seen(c) ? 'Mark as unwatched' : 'Mark as watched',
+      label: seen ? 'Mark as unwatched' : 'Mark as watched',
       icon: 'check',
-      run: () => setSeen(c.key, !marks.seen(c), c.title),
+      run: () => setSeen(c.key, !seen, c.title),
     },
     grown &&
       own &&

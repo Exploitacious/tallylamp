@@ -2,7 +2,8 @@
   import { data, marks, type Scope } from '../lib/api';
   import { many } from '../lib/format/words';
   import { addList, renameList, setInList } from '../lib/guide/scopes.svelte';
-  import { Button, EmptyState, Field, Icon, Pending, Sheet } from '../lib/ui';
+  import { Button, Field, Icon, Pending, Sheet, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   interface Props {
     open: boolean;
@@ -38,7 +39,8 @@
   }
   async function send(to: string): Promise<boolean> {
     if (list) {
-      const done = await renameList(list.id, to);
+      // Left as it was, nothing is written: the list may have another name by now.
+      const done = to === list.name || (await renameList(list.id, to));
       if (done) open = false;
       return done;
     }
@@ -78,10 +80,15 @@
         </button>
       {/each}
     </div>
-  {:else if channel && lists?.error && !lists.data}
-    <EmptyState small title="Couldn't load your channel lists" say={lists.error.message}>
-      <Button onclick={() => void lists.refresh()}>Try again</Button>
-    </EmptyState>
+  {:else if lists && !lists.data && lists.error}
+    <Unread
+      title="Couldn't load your channel lists"
+      why={lists.error.message}
+      busy={lists.busy}
+      again={() => lists.refresh()}
+    />
+  {:else if lists && !lists.data}
+    <Skeleton w="60%" />
   {/if}
   {#if ask}
     <form onsubmit={save}>

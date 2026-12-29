@@ -55,11 +55,14 @@
       ...(p ? { on: { title: p.t, start: p.s, stop: p.e, ...(row[at + 1] ? { next: row[at + 1]!.t } : {}) } } : {}),
     };
   }
+  const favorites = $derived(
+    library.favorites.filter((c) => marks.fav({ key: c.key, fav: true }) && !marks.hidden(c.key)),
+  );
   const answer = $derived(
     list && resource(`guide/cards/${list.id}`, (o) => channels(list.id, o.signal), { keep: 'later', fresh: 60_000 }),
   );
   const cards = $derived.by((): Card[] | undefined => {
-    if (!list) return library.favorites.filter((c) => marks.fav({ key: c.key, fav: true }) && !marks.hidden(c.key));
+    if (!list) return favorites;
     const by = new Map(answer?.data?.map((c) => [c.key, c]));
     if (!answer?.data) return undefined;
     // The list says who is on it and in what order, at once; the guide only knows them a moment later.
@@ -68,7 +71,7 @@
 
   // ---- changes ----
 
-  async function order(seen: string[]) {
+  async function order(list: Scope | undefined, seen: string[]) {
     if (list) {
       // Only the order was changed: it is laid over the list as it is by then, so that what another screen added stays,
       // and what one took off is not put back.
@@ -97,7 +100,7 @@
       invalidate('library');
     }
   }
-  async function takeOff(gone: string[], what: string) {
+  async function takeOff(list: Scope | undefined, gone: string[], what: string) {
     if (list) {
       const had = list.keys ?? [];
       const from: Scope = list;
@@ -131,26 +134,40 @@
 
   let choosing = $state(false);
   const chosen = new SvelteSet<string>();
-  const count = $derived(chosen.size);
-  const what = $derived(count === 1 ? (cards?.find((c) => chosen.has(c.key))?.title ?? '') : many(count, 'channel'));
+  const seen = $derived((cards ?? []).map((c) => c.key));
+  /** Those chosen that are still here: one taken off elsewhere is neither counted nor touched. */
+  const picked = $derived(seen.filter((k) => chosen.has(k)));
+  const count = $derived(picked.length);
+  const what = $derived(count === 1 ? cards!.find((c) => c.key === picked[0])!.title : many(count, 'channel'));
   function stop() {
     choosing = false;
     chosen.clear();
   }
+  // Another list on screen, by a press or because this one is gone: what was chosen was chosen on that one.
+  const shownId = $derived(list?.id);
   $effect(() => {
-    void asked;
+    void [asked, shownId];
     return stop;
   });
   onMount(() => keys.bind('global', { back: () => (choosing && router.layers === 0 ? stop() : false) }));
 
-  const seen = $derived((cards ?? []).map((c) => c.key));
+  /** This one channel, moved in the order as it is when pressed: what was moved elsewhere meanwhile stays moved. */
+  function move(on: Scope | undefined, key: string, to: (at: number) => number) {
+    const at = seen.indexOf(key);
+    void order(on, moveTo(seen, at, to(at)));
+  }
   function menuFor(c: Card): MenuItems {
     const i = seen.indexOf(c.key);
+    const on = list;
+    const moved = () =>
+      list?.id === on?.id && seen.includes(c.key)
+        ? undefined
+        : `${c.title} is not on ${on?.name ?? 'Favorites'} anymore.`;
     return [
-      i > 0 && { label: 'Move to top', icon: 'toTop', run: () => void order(moveTo(seen, i, 0)) },
-      i > 0 && { label: 'Move up', icon: 'up', run: () => void order(moveTo(seen, i, i - 1)) },
-      i < seen.length - 1 && { label: 'Move down', icon: 'down', run: () => void order(moveTo(seen, i, i + 1)) },
-      list && { label: `Remove from ${list.name}`, icon: 'close', run: () => void takeOff([c.key], c.title) },
+      i > 0 && { label: 'Move to top', icon: 'toTop', moved, run: () => move(on, c.key, () => 0) },
+      i > 0 && { label: 'Move up', icon: 'up', moved, run: () => move(on, c.key, (at) => at - 1) },
+      i < seen.length - 1 && { label: 'Move down', icon: 'down', moved, run: () => move(on, c.key, (at) => at + 1) },
+      on && { label: `Remove from ${on.name}`, icon: 'close', moved, run: () => void takeOff(on, [c.key], c.title) },
       {
         label: 'Select multiple',
         icon: 'check',
@@ -162,6 +179,10 @@
     ];
   }
   const href = (id?: string) => router.href('library', { tab: 'favorites' }, { list: id });
+  const listMenu = (l: Scope): MenuItems => [
+    { label: 'Rename', icon: 'edit', run: () => (lists.naming = l) },
+    { label: 'Delete list', icon: 'trash', run: () => (removeList(l), router.go(href(), { replace: true })) },
+  ];
 </script>
 
 <Head title="Favorites">
@@ -169,18 +190,7 @@
     <IconButton
       icon="more"
       label="More for the list {list.name}"
-      onclick={(e) =>
-        menu.open(
-          [
-            { label: 'Rename', icon: 'edit', run: () => (lists.naming = list) },
-            {
-              label: 'Delete list',
-              icon: 'trash',
-              run: () => (removeList(list), router.go(href(), { replace: true })),
-            },
-          ],
-          { at: e.currentTarget, title: list.name },
-        )}
+      onclick={(e) => menu.open(listMenu(list), { at: e.currentTarget, title: list.name })}
     />
   {/if}
   {#if cards && cards.length > 1 && !choosing}
@@ -193,13 +203,11 @@
   <div class="bar" role="toolbar" aria-label="Selected channels" data-nav="row">
     <span class="t-label num cut">{count ? `${many(count, 'channel')} selected` : 'Select channels'}</span>
     <span class="acts">
-      <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(toTop(seen, chosen)), stop())}>
+      <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(list, toTop(seen, chosen)), stop())}>
         Move to top
       </Button>
-      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add([...chosen], what)}>
-        Add to list
-      </Button>
-      <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff([...chosen], what), stop())}>
+      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add(picked, what)}>Add to list</Button>
+      <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff(list, picked, what), stop())}>
         Remove
       </Button>
     </span>
@@ -214,11 +222,12 @@
 
 <nav class="which" aria-label="Lists" data-nav="row" data-enter="current">
   <a class="t-label" href={href()} aria-current={list ? undefined : 'page'}>
-    <Icon name="starOn" size={1} />Favorites<span class="n t-small num">{library.favorites.length}</span>
+    <Icon name="starOn" size={1} />Favorites<span class="n t-small num">{favorites.length}</span>
   </a>
   {#each own as l (l.id)}
     <a class="t-label" href={href(l.id)} aria-current={list?.id === l.id ? 'page' : undefined}>
-      <span class="cut">{l.name}</span><span class="n t-small num">{l.count}</span>
+      <span class="cut">{l.name}</span>
+      <span class="n t-small num">{l.id === list?.id && cards ? cards.length : l.count}</span>
     </a>
   {/each}
   <button type="button" class="t-label" onclick={() => (lists.adding = { keys: [], what: '' })}>
@@ -237,7 +246,14 @@
     </div>
   {/if}
 {:else if cards.length}
-  <Order {cards} label={list?.name ?? 'Favorites'} onorder={(k) => void order(k)} {menuFor} bind:choosing {chosen} />
+  <Order
+    {cards}
+    label={list?.name ?? 'Favorites'}
+    onorder={(k) => void order(list, k)}
+    {menuFor}
+    bind:choosing
+    {chosen}
+  />
 {:else if list}
   <EmptyState title="{list.name} is empty" say="Open a channel's menu and choose Add to list." icon="channels">
     <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>

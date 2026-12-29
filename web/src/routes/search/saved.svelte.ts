@@ -15,7 +15,14 @@ export function toggleSaved(c: Card): void {
 }
 
 /** The menu of an answer: that of its card, and for a program the watchlist. */
-export const answerMenu = (c: Card): MenuItems => [
-  ...cardMenu(c),
-  canSave(c) && { label: saveLabel(c), icon: isSaved(c) ? 'check' : 'plus', run: () => toggleSaved(c) },
-];
+export function answerMenu(c: Card): MenuItems {
+  const saved = isSaved(c);
+  return [
+    ...cardMenu(c),
+    canSave(c) && {
+      label: saveLabel(c),
+      icon: saved ? 'check' : 'plus',
+      run: () => void saveProgram(c.key, c.starts ?? 0, c.title, !saved),
+    },
+  ];
+}

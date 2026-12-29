@@ -96,7 +96,8 @@ class Games {
         if (!r) return;
         const said = canceledSaid(r, spanOf(e), session.prefs.clock24);
         // Only as the button knew it: a menu that stayed open may offer to delete what has been stopped and kept meanwhile.
-        await later.removeRecording(r.id, made?.stamp);
+        // One drawn before the list was read knows none, and goes by what is here now.
+        await later.removeRecording(r.id, r.stamp);
         data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
         gone = said;
         return;

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -884,7 +885,9 @@ func (s *Store) SaveList(ctx context.Context, profile string, id int64, name str
 			if id, err = res.LastInsertId(); err != nil {
 				return fmt.Errorf("store: list: %w", err)
 			}
-		} else {
+			return s.fillList(ctx, tx, id, items)
+		}
+		return noting(ctx, tx, profile, id, func() error {
 			res, err := tx.ExecContext(ctx, "UPDATE lists SET name = ? WHERE id = ? AND profile = ?", name, id, profile)
 			if err != nil {
 				return fmt.Errorf("store: list: %w", err)
@@ -895,20 +898,48 @@ func (s *Store) SaveList(ctx context.Context, profile string, id int64, name str
 			if _, err := tx.ExecContext(ctx, "DELETE FROM list_items WHERE list = ?", id); err != nil {
 				return fmt.Errorf("store: list: %w", err)
 			}
-		}
-		for i, it := range items {
-			snap, err := encodeSnap(it.Snap)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO list_items (list, key, pos, snap) VALUES (?, ?, ?, ?)", id, s.Resolve(it.Key), i, snap); err != nil {
-				return fmt.Errorf("store: list: %w", err)
-			}
-		}
-		return nil
+			return s.fillList(ctx, tx, id, items)
+		})
 	})
 	return id, s.touched(profile, err)
 }
+
+func (s *Store) fillList(ctx context.Context, tx *sql.Tx, id int64, items []Item) error {
+	for i, it := range items {
+		snap, err := encodeSnap(it.Snap)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO list_items (list, key, pos, snap) VALUES (?, ?, ?, ?)", id, s.Resolve(it.Key), i, snap); err != nil {
+			return fmt.Errorf("store: list: %w", err)
+		}
+	}
+	return nil
+}
+
+// noting makes one change of a person's list in its transaction and remembers what it made of it, for a deletion that
+// follows (model.Wrote).
+func noting(ctx context.Context, tx *sql.Tx, profile string, id int64, change func() error) error {
+	stamp := func() (string, error) {
+		l, err := listNow(ctx, tx, ownList, id, profile)
+		return l.Stamp(false), err
+	}
+	was, err := stamp()
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	now, err := stamp()
+	if err == nil {
+		model.Wrote(ctx, "list/"+strconv.FormatInt(id, 10), was, now)
+	}
+	return err
+}
+
+// ownList reads a list of a profile for listNow.
+const ownList = "SELECT l.name, i.key FROM lists l LEFT JOIN list_items i ON i.list = l.id WHERE l.id = ? AND l.profile = ? ORDER BY i.pos, i.key"
 
 // Stamp is what a person can change of the list: its name, its channels and their order, and a group's lock.
 func (l List) Stamp(locked bool) string {
@@ -924,11 +955,11 @@ func (l List) Stamp(locked bool) string {
 func (s *Store) DeleteList(ctx context.Context, profile string, id int64, stamp string) (name string, err error) {
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		if stamp != "" {
-			l, err := listNow(ctx, tx, "SELECT l.name, i.key FROM lists l LEFT JOIN list_items i ON i.list = l.id WHERE l.id = ? AND l.profile = ? ORDER BY i.pos, i.key", id, profile)
+			l, err := listNow(ctx, tx, ownList, id, profile)
 			if err != nil {
 				return err
 			}
-			if name = l.Name; l.Stamp(false) != stamp {
+			if name = l.Name; model.Changed(ctx, "list/"+strconv.FormatInt(id, 10), stamp, l.Stamp(false)) {
 				return ErrStale
 			}
 		}

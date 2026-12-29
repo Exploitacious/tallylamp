@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { menusLater } from '../lib/actions';
-  import { again } from '../lib/again';
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
@@ -13,6 +12,7 @@
   import { bindMenus, menu } from '../lib/ui/menu.svelte';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
   import { tips } from '../lib/ui/tip.svelte';
+  import { part } from '../lib/part';
   import { loadLatest } from '../lib/update';
   import { afterFrame, whenQuiet } from '../lib/quiet';
   import { router } from '../router';
@@ -36,20 +36,12 @@
     letters: () => import('../routes/search/LetterPad.svelte'),
   };
   let wanted = $state<Record<string, boolean>>({});
-  /** Said for a part that did not come, with the way out for a browser that will not ask for it again. */
-  function missed() {
-    notices.say('The connection dropped, or a new version just arrived.', {
-      kind: 'warn',
-      action: { label: 'Load it again', run: () => void loadLatest() },
-    });
-  }
   /**
-   * A part for the screen. One that does not come is let go of, so that the next press asks for it again, and that it did
-   * not come is said: held on to, what was pressed did nothing until the page was reloaded.
+   * A part for the screen. One that does not come is let go of, so that the next press asks for it again: held on to, what
+   * was pressed did nothing until the page was reloaded.
    */
-  function come<M>(name: keyof typeof parts, load: () => Promise<M>): Promise<M> {
-    return again(load).catch((err: unknown) => {
-      console.warn(name, err);
+  const come = <M,>(name: keyof typeof parts, load: () => Promise<M>): Promise<M> =>
+    part(load, () => {
       wanted[name] = false;
       if (sheet === name) sheet = undefined;
       if (name === 'menu') {
@@ -59,10 +51,8 @@
       // What was asked of the list sheet goes with it: kept, it opened by itself at the next change the effect below read.
       if (name === 'lists') lists.adding = lists.naming = undefined;
       if (name === 'player' && early) early = { digits: '', commands: [] }; // what was typed then is stale later
-      if (name !== 'tips') missed(); // a hint that did not come is no loss
-      return new Promise<never>(() => {}); // its block is gone with `wanted`
+      return name !== 'tips'; // a hint that did not come is no loss
     });
-  }
   $effect(() => {
     if (sheet) wanted[sheet] = true;
     if (menu.now || menu.asked) wanted.menu = true;
@@ -213,7 +203,7 @@
 {#if wanted.prompt}{#await come('prompt', parts.prompt) then m}<m.default />{/await}{/if}
 {#if wanted.lists}{#await come('lists', parts.lists) then m}<m.default />{/await}{/if}
 {#if wanted.menu}{#await come('menu', parts.menu) then m}<m.default />{/await}{/if}
-<SearchLayer {missed} />
+<SearchLayer />
 <NoticeHost />
 {#if wanted.tips}{#await come('tips', parts.tips) then m}<m.default />{/await}{/if}
 

@@ -7,7 +7,8 @@
   import { games, playGame, spanOf } from '../lib/guide/games.svelte';
   import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
-  import { Button, Icon, IconButton, Progress, Sheet } from '../lib/ui';
+  import { Button, Icon, IconButton, Progress, Sheet, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   interface Props {
     open: boolean;
@@ -29,8 +30,9 @@
   /** What the button says of what a press takes away. */
   const cancels = $derived(e && made ? cancelOf(made, spanOf(e), h24) : undefined);
   const sides = $derived(e ? [e.away, e.home].filter((s) => !!s) : []);
+  const library = data.library();
   $effect(() => {
-    if (open) void data.library().warm(); // who is followed
+    if (open) void library.warm(); // who is followed
   });
   const time = $derived.by(() => {
     if (!e) return '';
@@ -123,9 +125,19 @@
       {#if sides.some((s) => s.key)}
         <section>
           <h3 class="t-label ink-2">Follow a team to see its games first</h3>
-          {#each sides as s (s.name)}
-            {@render team(s)}
-          {/each}
+          <!-- Until it is read nobody can say which of them is followed. -->
+          {#if library.data}
+            {#each sides as s (s.name)}
+              {@render team(s)}
+            {/each}
+          {:else if library.error}
+            <Unread
+              title="Couldn't load the teams you follow"
+              why={library.error.message}
+              busy={library.busy}
+              again={() => library.refresh()}
+            />
+          {:else}<Skeleton w="60%" />{/if}
         </section>
       {/if}
       {#if game?.parts}

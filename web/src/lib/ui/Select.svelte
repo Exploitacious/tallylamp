@@ -45,6 +45,7 @@
   const shown = $derived(mine ?? value);
   const now = $derived(options.find((o) => o.value === shown));
   async function choose(to: V) {
+    if (to === shown) return; // chosen already: nothing changed, so nothing is written
     // Shown at once either way.
     if (save) mine = to;
     else value = to;

@@ -226,3 +226,27 @@ test('a recording due while somebody watches is asked about: they give way, or i
   await waitForPicture(app.page, 30_000);
   expect(await panel.ours()).toHaveLength(1);
 });
+
+test('a menu left open deletes the episodes it counted, not those watched since', async ({ app, otherScreen }) => {
+  const old = await recorded(app, 'Porch Hour', true);
+  const fresh = await recorded(app, 'Porch Hour', true);
+  await app.api('PUT', `seen/r:${old}`);
+  await app.visit('library/recordings');
+  await app.page
+    .getByRole('link', { name: /Porch Hour/ })
+    .first()
+    .click();
+  const main = app.page.getByRole('main');
+  await expect(main).toContainText('1 unwatched');
+  await app.page.getByRole('button', { name: words.recordings.moreFor('Porch Hour') }).click();
+  const offered = menuItem(app, 'Delete 1 watched episode');
+  await expect(offered).toBeVisible();
+
+  const phone = await otherScreen('Phone', 'phone');
+  await phone.api('PUT', `seen/r:${fresh}`);
+  await expect(main).toContainText('all watched'); // under the menu that is open
+  await offered.click();
+  await expect.poll(() => ids(app), { timeout: 15_000 }).toEqual([fresh]);
+  await passed(app);
+  expect(await ids(app)).toEqual([fresh]);
+});

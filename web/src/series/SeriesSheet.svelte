@@ -24,7 +24,21 @@
   import { clockTime, duration, hourTime, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
-  import { Button, Chips, Field, Icon, Pending, Plate, Select, Sheet, Stepper, Switch, TimeField } from '../lib/ui';
+  import {
+    Button,
+    Chips,
+    Field,
+    Icon,
+    Pending,
+    Plate,
+    Select,
+    Sheet,
+    Skeleton,
+    Stepper,
+    Switch,
+    TimeField,
+  } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
   import { router } from '../router';
   import type { Seed } from './open';
 
@@ -43,7 +57,8 @@
       nights: r?.nights ?? [],
       at: r?.at ?? (at ? `${two(at.getHours())}:${two(at.getMinutes())}` : ''),
       names: r?.names?.join(', ') ?? '',
-      either: r ? !!r.either : true,
+      // Without days the server keeps no "either": adding days then reads as the hint promises.
+      either: r?.nights?.length ? !!r.either : true,
       fresh: !r?.every,
       keep: keepValue(r?.keep, r?.keepN),
       must: !!r?.must,
@@ -81,6 +96,8 @@
   const now = $derived(clock.minute);
   const editing = $derived(seed.series?.id);
 
+  /** Counted up by "Try again": everything that is asked here is asked once more. */
+  let tries = $state(0);
   /** Asks a little after the last change, and forgets the answer to a question that has changed. */
   function later<T>(
     wait: number,
@@ -88,6 +105,7 @@
     got: (v: T | undefined, err?: Error) => void,
   ) {
     $effect(() => {
+      void tries;
       const run = make();
       if (!run) return got(undefined);
       const stop = new AbortController();
@@ -105,19 +123,24 @@
 
   // ---- the name, and where it is on ----
   let found = $state.raw<SeriesFind>();
+  let unfound = $state('');
+  const finding = $derived(!clocked && title.trim().length > 1 && !channel);
   later(
     180,
-    () =>
-      !clocked && title.trim().length > 1 && !channel ? (signal) => ask.find(title.trim(), { signal }) : undefined,
-    (v) => (found = v),
+    () => (finding ? (signal) => ask.find(title.trim(), { signal }) : undefined),
+    (v, err) => ((found = v), (unfound = err?.message ?? '')),
   );
-  let channels = $state.raw<Card[]>([]);
+  let channels = $state.raw<Card[]>();
+  let unsearched = $state('');
+  const searching = $derived(where.trim().length > 1 && !channel);
   later(
     180,
-    () => (where.trim().length > 1 && !channel ? (signal) => api.search(where.trim(), false, { signal }) : undefined),
-    (v) => {
+    () => (searching ? (signal) => api.search(where.trim(), false, { signal }) : undefined),
+    (v, err) => {
+      unsearched = err?.message ?? '';
       const list = v?.groups.find((g) => g.id === 'channels')?.cards ?? [];
-      channels = (v?.top?.kind === 'channel' ? [v.top, ...list.filter((c) => c.key !== v.top!.key)] : list).slice(0, 5);
+      const top = v?.top?.kind === 'channel' ? v.top : undefined;
+      channels = v && (top ? [top, ...list.filter((c) => c.key !== top.key)] : list).slice(0, 5);
     },
   );
   /** "Daily Show with John Stewart" is a show and a wish. */
@@ -156,8 +179,6 @@
           names: clocked ? [] : namesOf(names),
           either: !clocked && either && nights.length > 0,
           must,
-          // One by the clock (made on a TV) stays one: its name is no show to look for.
-          ...(at && seed.series?.rule.minutes ? { minutes: seed.series.rule.minutes } : {}),
           ...(before === undefined ? {} : { padStart: before }),
           ...(after === undefined ? {} : { padStop: after }),
           ...keepOf(keep),
@@ -188,6 +209,8 @@
   function save(e: SubmitEvent) {
     e.preventDefault();
     if (!rule || busy || exists) return;
+    // Nothing was changed: nothing is written.
+    if (editing !== undefined && JSON.stringify(rule) === JSON.stringify(first)) return void (open = false);
     void pending.track(send(rule));
   }
   async function send(rule: SeriesRule): Promise<boolean> {
@@ -331,7 +354,7 @@
         {#if exists}
           <p class="t-label">{tried?.rule.title} on {channel.title} is already set to record.</p>
         {:else if wrong}
-          <p class="t-label wrong">{wrong}</p>
+          <Unread title="Couldn't check what would be recorded" why={wrong} again={() => tries++} />
         {:else if tried}
           <p class="t-label say">{tried.say}</p>
           {#if coming.length}
@@ -346,7 +369,7 @@
           {#each leftOut as s (s.start)}
             <p class="t-small ink-2 num">Not {midway(day(s))}: {s.why}.</p>
           {/each}
-        {:else}<p class="t-small ink-2">&nbsp;</p>{/if}
+        {:else}<Skeleton w="70%" />{/if}
       </section>
 
       {#if more}
@@ -379,6 +402,10 @@
         </button>
       {/if}
     {:else}
+      {#if finding && !found}
+        {#if unfound}<Unread title="Couldn't search the listings" why={unfound} again={() => tries++} />
+        {:else}<Skeleton w="60%" />{/if}
+      {/if}
       {#if !clocked && found?.shows.length}
         <div class="list" data-nav="list">
           {#each found.shows as s (`${s.channel.key}/${s.title}`)}
@@ -414,8 +441,12 @@
           placeholder="Search channels"
           autocomplete="off"
         />
+        {#if searching && !channels}
+          {#if unsearched}<Unread title="Couldn't search the channels" why={unsearched} again={() => tries++} />
+          {:else}<Skeleton w="50%" />{/if}
+        {/if}
         <div class="list" data-nav="list">
-          {#each channels as c (c.key)}
+          {#each channels ?? [] as c (c.key)}
             <button type="button" class="hit" onclick={() => chooseChannel(c)}>
               <Plate name={c.title} logo={c.logo} plate={c.plate} hue={c.hue} width={4} />
               <span class="what">
@@ -543,13 +574,5 @@
   .would ul {
     display: grid;
     gap: 0.125rem;
-  }
-  .wrong::before {
-    content: '';
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-right: 0.5em;
-    background: var(--warn);
   }
 </style>

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api, ApiError, data, events, marks, session, type GuideChannel } from '../../lib/api';
   import { Button, Field, Icon, Plate, Skeleton } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   /** Step 4: a wall of channel plates to put stars on, while the rest of the lists comes in. */
   interface Props {
@@ -68,7 +69,7 @@
   {#if ready}<Field bind:value={q} label="Find a channel" quiet icon="search" placeholder="Find a channel" clear />{/if}
 </div>
 {#if problem && !list}
-  <p class="t-body">{problem}</p>
+  <Unread title="Couldn't load the channels" why={problem} again={() => made++} />
 {:else if list}
   <div class="wall" data-nav="grid" role="group" aria-label="Channels">
     {#each list as c (c.key)}

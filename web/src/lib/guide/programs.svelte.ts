@@ -197,7 +197,8 @@ class Programs {
       // By what it is now: once it has gone it is in no list.
       other = canceledSaid(r, p, session.prefs.clock24);
       // Only as the button knew it: a menu that stayed open may offer to delete what has been stopped and kept meanwhile.
-      await later.removeRecording(id, made?.stamp);
+      // One drawn before the list was read knows none, and goes by what is here now.
+      await later.removeRecording(id, r.stamp);
       data.recordings().patch((all) => all.filter((x) => x.id !== id));
     });
     try {

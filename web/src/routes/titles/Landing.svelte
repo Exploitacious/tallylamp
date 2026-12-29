@@ -6,6 +6,7 @@
   import { router } from '../../router';
   import BrowseSwitch from './BrowseSwitch.svelte';
   import { wallWords } from './filters';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   interface Props {
     shelf: ShelfKind;
@@ -44,7 +45,15 @@
 <BrowseSwitch {shelf} />
 <div class="ways">
   {#if first.data}<Chips label="Browse by" chips={ways} value={undefined} />
-  {:else if !first.error}<Skeleton kind="cell" w="22rem" h="2.125rem" />{/if}
+  {:else if !first.error}<Skeleton kind="cell" w="22rem" h="2.125rem" />
+  {:else if !failed}
+    <Unread
+      title="Couldn't load the ways to browse"
+      why={first.error.message}
+      busy={first.busy}
+      again={() => first.refresh()}
+    />
+  {/if}
 </div>
 
 {#if shelves.data?.length || (bare && total)}

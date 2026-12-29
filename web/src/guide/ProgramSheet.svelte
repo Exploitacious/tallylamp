@@ -7,7 +7,7 @@
   import { actsOf, flagOf, phaseOf, programs, whenOf, type On } from '../lib/guide/programs.svelte';
   import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
-  import { Art, Button, Plate, Progress, RowCard, Sheet } from '../lib/ui';
+  import { Art, Button, Plate, Progress, RowCard, Sheet, Skeleton } from '../lib/ui';
   import { router } from '../router';
 
   interface Props {
@@ -79,9 +79,11 @@
       {/if}
       <p class="t-body desc">
         {#if about?.desc}{about.desc}
-        {:else if answer?.error && !about}Couldn't load the description. {answer.error.message}
+        {:else if answer?.error && !about}
+          Couldn't load the description. {answer.error.message}
+          <Button size="s" kind="quiet" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
         {:else if about}No further description.
-        {:else}&nbsp;{/if}
+        {:else}<Skeleton w="80%" />{/if}
       </p>
       <div class="do" data-nav="grid">
         {#each acts as a, i (a.id)}

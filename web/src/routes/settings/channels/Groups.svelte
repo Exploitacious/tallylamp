@@ -7,7 +7,7 @@
   import { read, standsWhile } from '../../../lib/holds.svelte';
   import { Button, Field, Icon, menu, Select, Skeleton, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
-  import Unread from '../Unread.svelte';
+  import Unread from '../../../lib/ui/Unread.svelte';
 
   /** The household's groups, how the provider's are named, and the order of all of them. */
   const page = laterData.groups();
@@ -46,8 +46,11 @@
   }
   let renaming = $state<string>();
   let name = $state('');
+  /** The name the field opened with: left alone, nothing is written. */
+  let was = '';
   async function rename(g: Group) {
-    if (await run(() => later.changeGroup(g.id, { name: name.trim() }))) renaming = undefined;
+    const to = name.trim();
+    if (to === was || (await run(() => later.changeGroup(g.id, { name: to })))) renaming = undefined;
   }
   /**
    * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
@@ -85,12 +88,13 @@
     const i = ids.indexOf(g.id);
     ids.splice(i, 1);
     ids.splice(by < -1 ? 0 : by > 1 ? ids.length : Math.max(0, i + by), 0, g.id);
-    await setRules({ by: 'hand', keys: ids });
+    // At an end already: the order, and what orders it, stay.
+    if (ids.join() !== groups.map((x) => x.id).join()) await setRules({ by: 'hand', keys: ids });
   }
   function more(g: Group, at: Element) {
     menu.open(
       [
-        { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = g.name)) },
+        { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = was = g.name)) },
         g.named && {
           label: `Restore name “${g.was}”`,
           run: () => void run(() => later.changeGroup(g.id, { name: '' })),
@@ -136,12 +140,12 @@
   /** Only what somebody changed here: the server keeps the rest as it is by now. */
   const changed = $derived<GroupRules>({
     ...(clean !== undefined && { clean }),
-    ...(strip !== undefined && { strip: words }),
+    ...(strip !== undefined && words.join() !== (rules?.strip ?? []).join() && { strip: words }),
   });
   let preview = $state.raw<GroupName[]>();
   $effect(() => {
-    if (clean === undefined && strip === undefined) return void (preview = undefined);
     const ask = changed;
+    if (!Object.keys(ask).length) return void (preview = undefined);
     let on = true;
     const wait = setTimeout(async () => {
       try {
@@ -218,7 +222,7 @@
               </span>
               <span class="t-small ink-2">{holds(g)}</span>
             </span>
-            <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `Removed ${g.name}.`)}>
+            <Button size="s" onclick={() => void run(() => later.dropGroup(g.id, g.stamp), `Removed ${g.name}.`)}>
               {g.locked ? 'Unlock' : 'Remove'}
             </Button>
           </li>
@@ -244,7 +248,7 @@
       checked={cleanNow}
       label="Remove country codes and symbols"
       note="USA | SPORTS HD becomes Sports HD."
-      onchange={(on) => (clean = on)}
+      onchange={(on) => (clean = on === rules?.clean ? undefined : on)}
     />
     <Field
       value={stripNow}

@@ -1,7 +1,7 @@
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
-import { later, pressedOn, type ListEdit } from './later';
+import { later, type ListEdit } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
@@ -113,14 +113,12 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
 }
 export function removeList(list: T.Scope): void {
   const changed = () => `${list.name} was changed meanwhile, so it was not deleted.`;
-  const was = { ...list }; // a copy, whose stamp a write of this screen's own may still move along (later.ts)
-  pressedOn.set(list.id, was);
   remove({
     id: `list/${list.id}`,
     say: `Deleting the list ${list.name}.`,
-    send: (o) => later.removeList(list.id, was.stamp, o),
+    send: (o) => later.removeList(list.id, list.stamp, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
-    moved: since(data.library(), (all) => all.lists, [was], changed),
+    moved: since(data.library(), (all) => all.lists, [list], changed),
   });
 }
 
@@ -159,6 +157,9 @@ const GUIDE = /favsFirst|groups|watchedFrom/;
  * refusal goes back to that and not to what is on screen.
  */
 export function setPrefs(change: Partial<T.Prefs>, server?: T.Prefs): Promise<boolean> {
+  // Chosen again is no change, unless the screen is ahead of the server (`server`).
+  const said = (k: string, v: unknown) => JSON.stringify(session.prefs[k as keyof T.Prefs]) === JSON.stringify(v);
+  if (!server && Object.entries(change).every(([k, v]) => said(k, v))) return Promise.resolve(true);
   const who = session.profile?.id ?? '';
   const waiting = queues.get(who);
   const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };
@@ -289,9 +290,9 @@ export async function answerPrompt(p: T.Prompt, option: T.PromptOption): Promise
     notices.fail(err);
   }
 }
-export async function stopLine(): Promise<void> {
+export async function stopLine(holder: string | undefined): Promise<void> {
   try {
-    await later.stopLine(house.line.holder);
+    await later.stopLine(holder);
   } catch (err) {
     notices.fail(err);
   }

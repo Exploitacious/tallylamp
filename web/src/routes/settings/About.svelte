@@ -6,18 +6,21 @@
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import { KeyHint, Progress, Wordmark } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { later } from '../../lib/api/later';
 
   let version = $state<string>();
-  $effect(() => {
-    // Only a name on a page: without it the build still says which one this is.
-    later.health().then(
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.health().then(
       (h) => (version = h.version),
-      () => (version = undefined),
+      (e: Error) => (unread = e.message),
     );
-  });
+  };
+  $effect(() => void read());
   const c = $derived(session.boot?.catalog);
   const w = $derived(c?.work);
   /** What went in and what came out: the reason the lists are short. */
@@ -85,7 +88,8 @@
   <Item id="version" read>
     <div class="mark"><Wordmark size={1.5} /></div>
     <!-- prettier-ignore -->
-    <p class="t-body num">{version ? `Version ${version}` : 'Version unknown'}<span class="ink-2">, build {session.boot?.build ?? 'unknown'}</span></p>
+    <p class="t-body num">{version ? `Version ${version}` : unread ? 'Version unknown' : 'Loading the version'}<span class="ink-2">, build {session.boot?.build ?? 'unknown'}</span></p>
+    {#if unread}<Unread title="Couldn't load the version" why={unread} again={read} />{/if}
   </Item>
   <Item id="curator" read title="Catalog summary">
     <CatalogLine />

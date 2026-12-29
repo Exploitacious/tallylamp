@@ -27,6 +27,8 @@ interface Write {
 }
 /** Not answered yet, oldest first. */
 const line: Write[] = [];
+/** The latest writes of this tab, by what they are about and the name each went out under. */
+export const sent: { about: string[]; press: string }[] = [];
 /** What the server just took, while more about it waits: it is not told the same again, and the press gets the same answer. */
 const took = new Map<string, { value: unknown; answer: unknown }>();
 
@@ -56,7 +58,7 @@ export interface Turn<R> {
 
 export function queue<R>(
   about: string | string[],
-  send: () => Promise<R>,
+  send: (press: string) => Promise<R>,
   {
     value,
     wide = false,
@@ -72,6 +74,8 @@ export function queue<R>(
 ): Turn<R> {
   // It waits its turn as this person's: the server would give it to whoever is here by then.
   const who = session.profile?.id;
+  // The name it goes out under, for a deletion that is pressed after it (followed).
+  const press = Math.random().toString(36).slice(2, 10);
   let skipped = false;
   let yes!: (answer: R) => void;
   let no!: (err: unknown) => void;
@@ -111,7 +115,7 @@ export function queue<R>(
       if (had && had.value === value) return answered(had.answer as R);
       for (const k of [...took.keys()]) if (meets([k], w.about)) took.delete(k);
       // Called here and now: a page that is being left has no later.
-      new Promise<R>((resolve) => resolve(send())).then(answered, refused);
+      new Promise<R>((resolve) => resolve(send(press))).then(answered, refused);
     },
   };
   // A new press on a thing: what was said of the one before goes. A write about a whole kind, such as `history`, is no
@@ -122,13 +126,27 @@ export function queue<R>(
     x.overtaken = true;
     if (!x.going && value !== undefined && x.value !== undefined) x.skip();
   }
+  if (!reads && sent.push({ about: w.about, press }) > 64) sent.shift();
   line.push(w);
   pump();
   return { done, skipped: () => skipped, latest: () => !w.overtaken };
 }
 
 /** A write that only has to keep its turn. */
-export const inTurn = <R>(about: string | string[], send: () => Promise<R>): Promise<R> => queue(about, send).done;
+export const inTurn = <R>(about: string | string[], send: (press: string) => Promise<R>): Promise<R> =>
+  queue(about, send).done;
+
+/** What changes many things at once goes by a name of its own: a deletion of one of them follows that too. */
+const MANY: Record<string, string> = { recording: 'series', list: 'channel', group: 'channel' };
+/**
+ * The writes this tab has sent, or is about to, that can have changed these things (`Removal.id`), by their names. A
+ * deletion says that it was pressed after them, and the server does not hold against it what they made of the thing
+ * (internal/model/stamp.go): one's own change never stands in the way, answered or not, also from a page that is left.
+ */
+export function followed(things: string): string[] {
+  const about = things.split(' ').flatMap((t) => [t, MANY[t.split('/')[0]!] ?? t]);
+  return sent.filter((w) => meets(w.about, about)).map((w) => w.press);
+}
 
 /** Every write is answered: asked for before somebody else is put on this device. */
 export async function written(): Promise<void> {
@@ -355,8 +373,11 @@ export interface Removal {
   id: string;
   /** The sentence beside Undo. */
   say: string;
-  /** Of what somebody else can change while this waits, with the stamp it was pressed on: the server keeps one that differs. */
-  send: (o: { keepalive: boolean }) => Promise<void>;
+  /**
+   * Of what somebody else can change while this waits, with the stamp it was pressed on: the server keeps one that differs.
+   * `after`: what this tab had written of it by the press (followed).
+   */
+  send: (o: { keepalive: boolean; after: string[] }) => Promise<void>;
   /** What is old once it is gone. */
   stale: string[];
   /**
@@ -391,6 +412,7 @@ export function remove(removal: Removal): void {
   const who = session.profile?.id;
   marks.keep(id); // one that was waiting already starts over
   marks.taken.set(id, true);
+  const after = followed(id);
   const action = { label: 'Undo', run: () => marks.keep(id) };
   const note = notices.say(removal.say, { stay: 6000, about: [id], action });
   const send = async (leaving: boolean) => {
@@ -402,7 +424,7 @@ export function remove(removal: Removal): void {
       // It waited as this person's, who may have been switched away from in another tab: as in `queue`.
       if (session.profile?.id !== who)
         throw new ApiError(0, 'profile', "Your change wasn't saved, because the profile changed.");
-      await removal.send({ keepalive: leaving });
+      await removal.send({ keepalive: leaving, after });
       if (!leaving) invalidate(...removal.stale);
     } catch (err) {
       marks.taken.delete(id);
@@ -414,12 +436,18 @@ export function remove(removal: Removal): void {
   const timer = setTimeout(() => void send(false), 6200);
   marks.unsent.set(id, { timer, send });
   if (!moved) return;
+  // Changed since the press, or by a write of this tab's own that it was pressed after: the server knows which. Only that
+  // all of it is gone can be told from here then.
+  const told = () => {
+    const why = moved();
+    return why && after.length ? undefined : why;
+  };
   // This removal, and not one that was asked for again since.
   const waits = () => marks.taken.has(id) && marks.unsent.get(id)?.timer === timer;
   holds(
-    () => waits() && moved() === undefined,
+    () => waits() && told() === undefined,
     () => {
-      const why = waits() ? moved() : undefined;
+      const why = waits() ? told() : undefined;
       if (why === undefined) return;
       marks.keep(id);
       if (why) notices.say(why);

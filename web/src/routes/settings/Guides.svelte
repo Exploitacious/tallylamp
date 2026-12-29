@@ -5,7 +5,7 @@
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
   const answer = $derived(laterData.guides());
@@ -59,6 +59,19 @@
     return [found, s.channels && s.until ? `until ${within(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
   }
   const remove = (s: GuideSource) => void ask(s.id, () => later.removeGuide(s.id), `Removed ${s.name}.`);
+  const sourceMenu = (s: GuideSource, at: Element) =>
+    menu.open(
+      [
+        {
+          label: 'Check for updates',
+          icon: 'refresh',
+          run: () => void ask(s.id, () => later.checkGuide(s.id), `Checking ${s.name} for updates.`),
+        },
+        null,
+        { label: 'Remove', note: 'Its listings go with it.', icon: 'trash', run: () => remove(s) },
+      ],
+      { at, title: s.name },
+    );
 </script>
 
 {#if g}
@@ -90,19 +103,7 @@
                   icon="more"
                   label={`More for ${s.name}`}
                   size="s"
-                  onclick={(e: MouseEvent) =>
-                    menu.open(
-                      [
-                        {
-                          label: 'Check for updates',
-                          icon: 'refresh',
-                          run: () => void ask(s.id, () => later.checkGuide(s.id), `Checking ${s.name} for updates.`),
-                        },
-                        null,
-                        { label: 'Remove', note: 'Its listings go with it.', icon: 'trash', run: () => remove(s) },
-                      ],
-                      { at: e.currentTarget as HTMLElement, title: s.name },
-                    )}
+                  onclick={(e: MouseEvent) => sourceMenu(s, e.currentTarget as Element)}
                 />
               </div>
               {#if s.problem && s.on}<p class="t-small trouble" role="status">{s.problem}</p>{/if}

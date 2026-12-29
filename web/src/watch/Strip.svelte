@@ -7,6 +7,7 @@
   import { cardOf } from '../lib/player/lineup.svelte';
   import { Button, Chips, EmptyState, Field, IconButton, Skeleton, VirtualRows } from '../lib/ui';
   import { router } from '../router';
+  import Unread from '../lib/ui/Unread.svelte';
   import { stage } from './stage.svelte';
   import StripRow from './StripRow.svelte';
 
@@ -94,6 +95,15 @@
   <header>
     {#if chips.length}
       <div class="chips"><Chips label="Channel list" {chips} value={list.scope} onchange={scope} /></div>
+    {:else if !scopes.data && scopes.error}
+      <Unread
+        title="Couldn't load your lists"
+        why={scopes.error.message}
+        busy={scopes.busy}
+        again={() => scopes.refresh()}
+      />
+    {:else if !scopes.data}
+      <Skeleton w="14rem" />
     {/if}
     <div class="find">
       <Field
@@ -162,7 +172,14 @@
         name="strip"
       >
         {#snippet row(l, { tabindex, index })}
-          <StripRow of={l} current={l?.channel.key === here} {tabindex} onpress={() => tune(index)} />
+          <StripRow
+            of={l}
+            current={l?.channel.key === here}
+            {tabindex}
+            onpress={() => tune(index)}
+            failed={list.problem?.message}
+            again={() => list.need(index, index + 1)}
+          />
         {/snippet}
       </VirtualRows>
     {/if}

@@ -4,6 +4,7 @@
   import { dayName, within } from '../lib/format/time';
   import { Button, EmptyState, Field, Pending, Sheet, Skeleton } from '../lib/ui';
   import { later, laterData } from '../lib/api/later';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** Where a channel's listings come from beside the provider, and the way to say that it is wrong. */
   interface Props {
@@ -102,7 +103,12 @@
         {/each}
       </div>
     {:else if answer?.error}
-      <EmptyState small title="Couldn't search the program guides" say={answer.error.message} />
+      <Unread
+        title="Couldn't search the program guides"
+        why={answer.error.message}
+        busy={answer.busy}
+        again={() => answer.refresh()}
+      />
     {:else if answer?.data}
       <EmptyState
         small

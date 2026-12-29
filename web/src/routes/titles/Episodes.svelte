@@ -64,6 +64,7 @@
     const resumes = !seen && e.progress;
     const before = upTo(seasons, e.key, (x) => marks.seen(x));
     const card = cardOf(e);
+    const [show, title] = [page.title.key, page.card.title];
     return [
       { label: resumes ? 'Resume' : 'Play', icon: 'play', run: () => play(card.play!, card) },
       resumes && { label: 'Start over', icon: 'restart', run: () => play({ ...card.play!, at: 0 }, card) },
@@ -82,10 +83,7 @@
       {
         label: 'Subtitles',
         icon: 'captions',
-        run: () => (
-          (subbed = { key: e.key, name: `${page.card.title}, ${e.name || `episode ${e.number}`}` }),
-          (subs = true)
-        ),
+        run: () => ((subbed = { key: e.key, name: `${title}, ${e.name || `episode ${e.number}`}` }), (subs = true)),
       },
       !e.inHouse && {
         label: 'Save to server',
@@ -93,7 +91,7 @@
         run: () =>
           void later.fetchTitle(e.key).then(
             () => {
-              invalidate(`title/${page.title.key}`);
+              invalidate(`title/${show}`);
               notices.say(`Saving ${e.name || `Episode ${e.number}`} to server.`, { kind: 'good' });
             },
             (err: unknown) => notices.fail(err),

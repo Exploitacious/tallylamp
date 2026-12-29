@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, invalidate, notices, type Card, type ChannelDetail } from '../lib/api';
-  import { Button, EmptyState, Field, Pending, Plate, Sheet } from '../lib/ui';
+  import { Button, EmptyState, Field, Pending, Plate, Sheet, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
   import { router } from '../router';
   import { later } from '../lib/api/later';
 
@@ -69,10 +70,12 @@
           </button>
         {/each}
       </div>
-    {:else if q && answer?.data}
+    {:else if answer?.data}
       <EmptyState small title="No matching channels" say="Try part of the name." />
     {:else if answer?.error}
-      <EmptyState small title="Search failed" say={answer.error.message} />
+      <Unread title="Search failed" why={answer.error.message} busy={answer.busy} again={() => answer.refresh()} />
+    {:else if answer}
+      <Skeleton w="60%" />
     {/if}
   </div>
   {#snippet actions()}

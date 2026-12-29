@@ -4,7 +4,7 @@
   import { ago, midway } from '../../lib/format/time';
   import { Button, Field, IconButton, Select, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /** API keys an adult gives to other programs at home. A key is shown once, right after it was made. */

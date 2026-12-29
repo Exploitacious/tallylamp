@@ -4,6 +4,7 @@
   import { scopeMenu } from '../lib/channels/scopeMenu';
   import { slice } from '../lib/guide/scopes.svelte';
   import { contextMenu, Icon, Skeleton, type MenuItems } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   interface Props {
     value: string;
@@ -71,6 +72,13 @@
       </button>
       {#if groups}{#each parts.groups as s (s.id)}{@render one(s)}{/each}{/if}
     {/if}
+  {:else if scopes.error}
+    <Unread
+      title="Couldn't load your lists"
+      why={scopes.error.message}
+      busy={scopes.busy}
+      again={() => scopes.refresh()}
+    />
   {:else}
     {#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as i (i)}<span class="wait"><Skeleton w="{5 + ((i * 3) % 5)}rem" /></span>
     {/each}

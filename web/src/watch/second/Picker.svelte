@@ -1,35 +1,36 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { notices, type Card, type Row } from '../../lib/api';
+  import type { Card, Row } from '../../lib/api';
   import { later } from '../../lib/api/later';
   import { player } from '../../lib/player';
   import { Sheet, Skeleton } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { stage } from '../stage.svelte';
   import { second } from './second.svelte';
 
   /** What can stand beside what plays. The house only offers what it would not refuse. */
   let rows = $state.raw<Row[]>();
   let full = $state('');
+  let unread = $state('');
   let asked = 0;
 
-  $effect(() => {
-    if (stage.panel !== 'second') return;
-    const id = untrack(() => player.session?.id);
+  function ask() {
+    const id = player.session?.id;
     if (!id) return;
     const n = ++asked;
     rows = undefined;
-    full = '';
+    full = unread = '';
     later.beside(id).then(
       (b) => {
         if (n !== asked) return;
         rows = b.rows;
         full = b.full ?? '';
       },
-      (err: unknown) => {
-        notices.fail(err);
-        stage.panel = '';
-      },
+      (err: Error) => n === asked && (unread = err.message),
     );
+  }
+  $effect(() => {
+    if (stage.panel === 'second') untrack(ask);
   });
 
   function pick(card: Card) {
@@ -39,7 +40,9 @@
 </script>
 
 <Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second video" over>
-  {#if !rows}
+  {#if unread}
+    <Unread title="Couldn't load what can stand beside it" why={unread} again={ask} />
+  {:else if !rows}
     <Skeleton w="70%" /><Skeleton w="55%" />
   {:else if full}
     <p class="t-body">{full}</p>

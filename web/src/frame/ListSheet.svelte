@@ -3,7 +3,8 @@
   import { many } from '../lib/format/words';
   import { createList, editList } from '../lib/api/acts';
   import { lists } from '../lib/lists.svelte';
-  import { Button, Field, Icon, Pending, Sheet } from '../lib/ui';
+  import { Button, Field, Icon, Pending, Sheet, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** Two small questions about lists: which one a channel goes on, and what a list is called. */
   const library = data.library();
@@ -69,7 +70,16 @@
   size="s"
   settle={pending.settle}
 >
-  {#if adding?.keys.length && all.length}
+  {#if adding?.keys.length && !library.data}
+    {#if library.error}
+      <Unread
+        title="Couldn't load your channel lists"
+        why={library.error.message}
+        busy={library.busy}
+        again={() => library.refresh()}
+      />
+    {:else}<Skeleton w="60%" />{/if}
+  {:else if adding?.keys.length && all.length}
     <div class="all" data-nav="list">
       {#each all as l (l.id)}
         <button type="button" class="list" role="checkbox" aria-checked={mark(l)} onclick={() => toggle(l)}>

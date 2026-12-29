@@ -6,7 +6,8 @@
   import { clock } from '../../lib/clock.svelte';
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
-  import { Button, Row, Select, Switch } from '../../lib/ui';
+  import { Button, Row, Select, Skeleton, Switch } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { shows } from './facts.svelte';
   import Item from './Item.svelte';
 
@@ -64,7 +65,18 @@
       <Button onclick={() => void count()}>Reset</Button>
     </Row>
   </Item>
-  {#if shows('hidden-lists') && hidden.data}
+  {#if !hidden.data && hidden.error}
+    <Item id="hidden-lists" title="Hidden groups">
+      <Unread
+        title="Couldn't load the hidden groups"
+        why={hidden.error.message}
+        busy={hidden.busy}
+        again={() => hidden.refresh()}
+      />
+    </Item>
+  {:else if !hidden.data}
+    <Skeleton w="40%" />
+  {:else if shows('hidden-lists')}
     <Item id="hidden-lists" title="Hidden groups">
       <ul data-nav="list">
         {#each hidden.data.groups as g (g.key)}
