@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -249,6 +250,9 @@ type fakeCatalog struct {
 	kept     map[model.SourceID]model.SourceID // rows with another number
 	house    []api.Card                        // what InHouse lists, when set
 	grownUps map[string][]model.Stretch        // by channel: when what is on is not for a child
+	cuts     map[string]int                    // by title: the minutes the table of lengths has
+	answers  map[model.SourceID]int            // seconds: what asking about lengths finds out
+	asked    []string                          // the titles whose lengths were asked about
 }
 
 func (c *fakeCatalog) Kept(src model.SourceID) model.SourceID {
@@ -414,6 +418,13 @@ func newStore() *fakeStore {
 
 func (s *fakeStore) Picked(context.Context, string, string) (model.SourceID, error) {
 	return s.picked, nil
+}
+
+func (s *fakeStore) SavePicked(_ context.Context, _, _ string, src model.SourceID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.picked = src
+	return nil
 }
 
 func (s *fakeStore) Tracks(_ context.Context, profile, key string) (api.TracksChoice, error) {
@@ -815,6 +826,7 @@ type fakeFilms struct {
 	speak   map[model.SourceID][]string // what their headers say; English when nothing is set
 	credits float64
 	remade  map[model.SourceID]bool // their picture has to be converted
+	long    map[model.SourceID]int  // minutes their headers say; 100 when nothing is set
 	wg      sync.WaitGroup
 }
 
@@ -856,7 +868,7 @@ func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	if err := f.bad[ask.Source]; err != nil {
 		return nil, err
 	}
-	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source]}
+	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source], minutes: cmp.Or(f.long[ask.Source], 100)}
 	if l, ok := f.speak[ask.Source]; ok {
 		film.speaks = l
 	}
@@ -901,10 +913,11 @@ type fakeFilm struct {
 	from    float64
 	speaks  []string
 	remade  bool
+	minutes int
 }
 
 func (f *fakeFilm) Info() model.FilmInfo {
-	i := model.FilmInfo{Container: "mp4", Seconds: 6000, Tracks: []model.Track{{ID: 1, Kind: "video"}}}
+	i := model.FilmInfo{Container: "mp4", Seconds: float64(f.minutes) * 60, Tracks: []model.Track{{ID: 1, Kind: "video"}}}
 	for n, l := range f.speaks {
 		i.Tracks = append(i.Tracks, model.Track{ID: 2 + n, Kind: "audio", Lang: l})
 	}

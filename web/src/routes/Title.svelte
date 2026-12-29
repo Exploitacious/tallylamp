@@ -170,7 +170,9 @@
         </Button>
       {/if}
       {#if t.speech}<p class="told spoken t-small ink-2">{t.speech}.</p>{/if}
-      {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
+      {#if copy?.way === 'changed' || copy?.way === 'no' || copy?.odd}<p class="told t-small ink-2">
+          {copy.here}.
+        </p>{/if}
       {#if t.note}<p class="told t-small ink-2">
           {t.note.say}
           <button type="button" class="link" onclick={() => void other(t.note!.source)}>Play it anyway</button>

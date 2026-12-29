@@ -176,6 +176,7 @@ type session struct {
 	here  float64   // seconds watched since the last jump
 	stood *Spot     // the last place they really watched
 
+	aside   bool           // another movie plays: the kept place is in the right one, and stays (length.go)
 	away    bool           // nobody has heard of the screen for awayAfter
 	next    bool           // the next episode was sent for
 	asked   bool           // "Still there?" is on its screen
@@ -240,11 +241,18 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if req.External {
 		view.Caps, view.Quality, view.Safe = outside(req.Caps), "original", false
 	}
+	p.askLengths(ctx, who, req.Target)
 	it, err := p.resolve(ctx, who, req.Target, view)
 	if err != nil {
 		return nil, nil, err
 	}
 	p.upTo(who, it)
+	if req.Choice == chooseAnyway {
+		p.pickedAnyway(ctx, who, it)
+	}
+	if req.Beside != "" && len(it.tries) == 0 && len(it.far) > 0 {
+		return nil, nil, errNotBeside
+	}
 	if req.Beside != "" && !p.inHouseOnly(who.Screen, it) {
 		return nil, nil, errNeedsLine
 	}
@@ -256,6 +264,9 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	p.mu.Unlock()
 	if req.Beside == "" {
 		p.dropWait(who.Screen) // they are doing something else now
+	}
+	if len(it.tries) == 0 && len(it.far) > 0 {
+		return nil, p.mayBeAnother(who, it), nil // nothing that may start by itself
 	}
 	take := false
 	switch req.Choice {

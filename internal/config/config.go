@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -42,11 +43,38 @@ type Config struct {
 	Provider       Provider
 	Ear            Ear
 	Services       Services
+	Lengths        Lengths
 }
 
 // Services are stand-ins for the services the house can use, for tests: the addresses are trusted
 // wherever they lead. Empty, as they always are outside a test, means the real ones.
 type Services struct{ SubtitlesURL, TraktURL string }
+
+// Lengths stand in for the table of film lengths, for the tests and the demo, whose films are
+// invented: by name in small letters, the shortest and the longest cut in minutes.
+type Lengths map[string][2]int
+
+// lengths reads "Name=90;Other Name=144-190".
+func lengths(s string) (Lengths, error) {
+	out := Lengths{}
+	for _, part := range strings.Split(s, ";") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+		name, minutes, ok := strings.Cut(part, "=")
+		a, b, two := strings.Cut(minutes, "-")
+		if !two {
+			b = a
+		}
+		least, errA := strconv.Atoi(strings.TrimSpace(a))
+		most, errB := strconv.Atoi(strings.TrimSpace(b))
+		if !ok || errA != nil || errB != nil || least <= 0 || most < least {
+			return nil, fmt.Errorf("TALLYLAMP_LENGTHS needs Name=minutes, not %q.", part)
+		}
+		out[strings.ToLower(strings.TrimSpace(name))] = [2]int{least, most}
+	}
+	return out, nil
+}
 
 // Ear are the programs films are listened to with: hear (hear/), its model and tesseract. The
 // container image sets them; with one of them empty no film is listened to.
@@ -141,6 +169,11 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 			}
 		}
 	}
+	stated, err := lengths(env("LENGTHS", ""))
+	if err != nil {
+		return Config{}, nil, err
+	}
+	c.Lengths = stated
 	c.AppDir = *appDir
 	if c.AppDir == "" {
 		c.AppDir = filepath.Join(c.DataDir, "app")
@@ -165,7 +198,6 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 		}
 		c.Hosts = append(c.Hosts, h)
 	}
-	var err error
 	if c.TrustedProxies, err = prefixes(*proxies); err != nil {
 		fail("Trusted proxies: %w", err)
 	}

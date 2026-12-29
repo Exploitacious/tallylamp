@@ -453,7 +453,7 @@ func (v *view) inHouse(key string) bool {
 		v.here = map[string]bool{}
 		for _, f := range v.b.house.Films() {
 			if f.Complete {
-				if key, ok := v.keyOf(f.Source); ok {
+				if key, ok := v.keyOf(f.Source); ok && !v.notTheFilm(context.Background(), f.Source, key) {
 					v.here[key] = true
 				}
 			}

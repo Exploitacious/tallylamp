@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed: pressing Play on a movie no longer starts another movie that is listed under its name, or a cut-off piece of it, where the running times give it away. A version that runs far longer or shorter than the movie never starts by itself; when nothing else is there in your language you are asked first, and "Play it anyway" plays it. The movie's page says how long the movie runs and which version does not fit, and a place kept in a version of another length is not gone on from.
 - A copy in SD no longer comes before a sharper one in the same language because the sharper one has to be converted for a phone or a computer, unless saving data is chosen. Copies in 720p and up still play as they are.
 - A rating the guide gives only after a recording is over counts too: a child no longer gets a recording that turns out, also in the minutes in front or behind, to hold what is for grown-ups.
 - A recording is held to what the guide already says as soon as any of it can be played, also one kept after the fact, and not only from the next guide on.

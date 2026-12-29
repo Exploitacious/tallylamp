@@ -216,7 +216,7 @@ func (v *view) goings(ctx context.Context) ([]going, error) {
 			if g, ok := v.goingLive(ctx, p); ok {
 				out = append(out, g)
 			}
-		case !p.Holds():
+		case !p.Holds(), v.elsewhere(ctx, root, p.Dur):
 		default:
 			c, ok := v.card(ctx, root)
 			if !ok {
@@ -406,7 +406,7 @@ func (v *view) houseCards(ctx context.Context, limit int) []api.Card {
 			continue
 		}
 		key, ok := v.keyOf(f.Source)
-		if !ok || have[key] || v.forAdults(key) {
+		if !ok || have[key] || v.forAdults(key) || v.notTheFilm(ctx, f.Source, key) {
 			continue
 		}
 		have[key] = true

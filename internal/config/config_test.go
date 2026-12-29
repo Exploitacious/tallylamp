@@ -70,12 +70,20 @@ func TestRefusals(t *testing.T) {
 		"short password":   {"TALLYLAMP_PASSWORD": "short", "TALLYLAMP_SOURCE_URL": "http://engine", "TALLYLAMP_SOURCE_USERNAME": "u", "TALLYLAMP_SOURCE_PASSWORD": "p"},
 		"bad source":       {"TALLYLAMP_PASSWORD": "longenough", "TALLYLAMP_SOURCE_URL": "engine:9191", "TALLYLAMP_SOURCE_USERNAME": "u", "TALLYLAMP_SOURCE_PASSWORD": "p"},
 		"missing the file": {"TALLYLAMP_PASSWORD_FILE": "/no/such/file"},
+		"a length":         {"TALLYLAMP_LENGTHS": "Tin Harbor=90-80"},
 	} {
 		if _, err := load(t, env); err == nil {
 			t.Errorf("%s: accepted", name)
 		} else if strings.Contains(err.Error(), "hunter22") {
 			t.Errorf("%s: the error repeats a password: %v", name, err)
 		}
+	}
+}
+
+func TestLengthsStandInByName(t *testing.T) {
+	c, err := load(t, map[string]string{"TALLYLAMP_LENGTHS": "Tin Harbor=48; Copper Meridian =144-190;"})
+	if err != nil || !maps.Equal(c.Lengths, Lengths{"tin harbor": {48, 48}, "copper meridian": {144, 190}}) {
+		t.Fatalf("%v %v", c.Lengths, err)
 	}
 }
 

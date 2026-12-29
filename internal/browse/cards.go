@@ -371,7 +371,7 @@ func (v *view) places(ctx context.Context, cards ...[]api.Card) error {
 	}
 	for _, list := range cards {
 		for i := range list {
-			if p, ok := at[list[i].Key]; ok && hasPlace(&list[i]) {
+			if p, ok := at[list[i].Key]; ok && hasPlace(&list[i]) && !v.elsewhere(ctx, list[i].Key, p.Dur) {
 				list[i].Progress = place(p)
 			}
 		}

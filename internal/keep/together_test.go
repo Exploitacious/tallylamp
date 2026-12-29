@@ -207,7 +207,8 @@ func (houseCatalog) InHouse(profile string, limit int) []api.Card { return nil }
 
 type houseStore struct{}
 
-func (houseStore) Picked(context.Context, string, string) (model.SourceID, error) { return "", nil }
+func (houseStore) Picked(context.Context, string, string) (model.SourceID, error)   { return "", nil }
+func (houseStore) SavePicked(context.Context, string, string, model.SourceID) error { return nil }
 func (houseStore) Tracks(context.Context, string, string) (api.TracksChoice, error) {
 	return api.TracksChoice{}, nil
 }

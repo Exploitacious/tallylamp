@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
@@ -110,7 +111,7 @@ func (s *session) placeNow(now bool, at time.Time) (Place, bool) {
 		pl.Dur, pl.Done = 0, !it.to.IsZero() && w.pos >= float64(it.to.Unix())-pastDone
 	}
 	switch {
-	case !w.beaten, w.live && !past, s.later:
+	case !w.beaten, w.live && !past, s.later, s.aside:
 		return pl, false
 	case s.acts == 0 && w.watched < startedThere && !w.done:
 		return pl, false // opened, and nothing else: closing it again at once changes nothing
@@ -209,7 +210,7 @@ func (p *Player) about(s *session, out *api.Session) *api.Session {
 			p.log.Error("play: reading where they were", "error", err) // it plays without
 		}
 	}
-	if ok && math.Abs(at.Pos-it.at) >= longWay {
+	if ok && math.Abs(at.Pos-it.at) >= longWay && !(it.timed && copies.OtherLength(at.Dur, out.Duration)) {
 		out.Before = &api.Progress{Pos: math.Round(at.Pos), Dur: math.Round(at.Dur), Updated: at.At.Unix(), Where: at.Where}
 	}
 	return out
