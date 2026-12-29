@@ -3,6 +3,7 @@
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Recording } from '../../lib/api';
+import { clearCache } from '../../lib/api/cache.svelte';
 import Coming from './Coming.svelte';
 import Recordings from './Recordings.svelte';
 
@@ -114,5 +115,22 @@ describe('Recorded', () => {
     expect(said).toMatch(/Beacon \w{3} Nov 1\d 2023 [\d:]+ \wM, 30 minutes/);
     expect(said).toMatch(/Missed Beacon \w{3} Nov 1\d/);
     expect(said).not.toContain('Beacon, ');
+  });
+});
+
+describe('A weekly schedule', () => {
+  it('says its hour once, in its name, and only the day of the next one', async () => {
+    const next = recording(1, { start: new Date().setHours(23, 0, 0, 0) / 1000 });
+    const rule = { channel: 'c:us:beacon', title: 'Beacon', at: '23:00', minutes: 60 };
+    const weekly = { id: 3, title: 'Beacon', channelName: 'Beacon', card: next.card, rule, coming: [], next };
+    vi.stubGlobal('fetch', async (url: unknown) =>
+      String(url).includes('series') ? new Response(JSON.stringify([weekly])) : new Promise(() => undefined),
+    );
+    clearCache(); // an earlier page still waits for its schedules
+    open(Recordings, { recordings: [] });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Beacon at 11:00 PM'), { timeout: 20_000 });
+    const said = document.body.textContent!.replace(/\s+/g, ' ');
+    expect(said).toContain('Next today');
+    expect(said.match(/11:00 PM/g)).toHaveLength(1);
   });
 });

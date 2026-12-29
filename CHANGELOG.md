@@ -7,7 +7,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed: what is being recorded is named by its booking everywhere (the lamp, Home, Activity, the channel page, the guide, the player), and says when it ends, its extra minutes included. `Recording` has `until` and `part`, and `Line` has `recording`.
 - Fixed: a booking that keeps only a part of a program no longer reads as if the whole show was being recorded. It says that it records a part.
 - Fixed: a recording that ended early (stopped and kept, or broken off) no longer says more is left than there is. Everybody's place in it takes its real length, and what is past the end by then counts as watched. Places kept before this are put right when the server starts.
-- Fixed in the web app: a recording nobody named has its hour over its menu, shows the watched mark, and says its channel once in Activity and while it runs.
+- Fixed in the web app: a recording nobody named has its hour over its menu, shows the watched mark, and says its channel once in Activity and while it runs. A weekly one says its hour once among the series.
 - Fixed in the web app: a weekly recording by time is ended by "Stop recording this time slot" in every menu, not "this series" in one of them.
 - Fixed in the web app: recordings that wait say their day, so two at the same hour can be told apart.
 - Fixed in the web app: a late word about a change of a recording no longer follows its cancellation.

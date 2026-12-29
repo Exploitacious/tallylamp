@@ -84,8 +84,9 @@
         ? `${many(g.unseen, 'episode')} to watch`
         : `${many(g.episodes.length, 'episode')}, all watched`
       : '';
+    // A schedule named with its hour says only the day of the next one.
     const then = next
-      ? `next ${atClock(when(next.start, now, h24))}`
+      ? `next ${g.title === g.series!.title ? atClock(when(next.start, now, h24)) : midway(dayName(next.start, now))}`
       : g.series
         ? g.series.coming.length
           ? ''
