@@ -96,7 +96,7 @@ Two ideas carry the design:
 | `internal/ear` | what a listen to a film and a look at its pictures say, and by which rules. Pure | do I/O |
 | `internal/recognize` | running `hear` (`hear/`, C++ on whisper.cpp) and tesseract over sound and pictures, with limits | touch the line or the disk |
 | `internal/child` | how a program the server runs is kept: its own group, ended with us, lowest priority | |
-| `internal/origin` | in which language a film or show was made: a table from Wikidata, made by `cmd/origins`, by hashes of names | ask the network |
+| `internal/origin` | in which language a film or show was made and how long a film runs: two tables from Wikidata, made by `cmd/origins`, by hashes of names | ask the network |
 | `internal/text` | one comparable form of a name, shared by keys, grouping and search | know about channels or titles |
 | `internal/catalog` | sync, the snapshot, its persistence, details on demand, how far each profile sees | block a reader |
 | `internal/guide` | XMLTV stream parser, per-channel programs, window queries, comparing and merging two sets of listings | |
@@ -358,6 +358,10 @@ clearly at three of four places with nothing written there, one sound track and 
 with English subtitles in the picture"). The best copy counts, and what was made in their language is never lost. Which copy plays goes by the same (`copies.Order`), and a later episode of a show by what
 was heard in the first of its row. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is left out is counted and one press away,
 and nothing that a person saved, watched or marked is ever left out.
+
+How long a film runs comes from a second table beside it (`origin.Minutes`, `lengths.bin`): name and year to the shortest and longest cut in minutes, from
+Wikidata's durations, for films only. Years count as they do for languages. Films that share a name and a year and differ by more than a cut does have none; a
+film under 40 minutes does not count beside a longer one of its name, and nothing under 20 minutes is in it at all. A damaged file says nothing.
 
 What is spoken on a channel (`model.Channel.Lang`) is data too: `internal/curate/rules/spoken.txt`, by name, code, group and country. Music and channels that change their language have none.
 
