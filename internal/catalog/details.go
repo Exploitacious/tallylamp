@@ -366,6 +366,8 @@ func (d *details) pump() {
 		x := d.later[n]
 		d.later = d.later[:n]
 		d.running++
+		d.looking[x.src] = true // from here on: whoever asks next must find it on its way
+		d.lookingAt[x.key]++
 		go d.look(x)
 	}
 }
@@ -406,10 +408,6 @@ func (c *Catalog) Looking(key string) bool {
 func (d *details) look(x look) {
 	ctx, cancel := context.WithTimeout(context.Background(), detailLimit)
 	defer cancel()
-	d.mu.Lock()
-	d.looking[x.src] = true
-	d.lookingAt[x.key]++
-	d.mu.Unlock()
 	err := d.lookOnce(ctx, x.src)
 	d.mu.Lock()
 	d.running--
@@ -448,6 +446,9 @@ func (d *details) lookOnce(ctx context.Context, src model.SourceID) error {
 		return err
 	}
 	d.learn(ctx, src, measured(info))
+	d.mu.Lock()
+	d.timed[src] = true // whoever answered is not asked again for its length: a record that says none will say none tomorrow
+	d.mu.Unlock()
 	return nil
 }
 

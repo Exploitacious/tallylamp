@@ -58,10 +58,12 @@ func measured(info model.RawFilmInfo) *model.Facts {
 	return info.Facts
 }
 
-// AskLengths asks for the records of the copies of a film whose length nobody knows, all at once,
-// those in one of these languages first, and waits a short while for the answers. What comes later is
-// kept for the next time. It asks for records, never for a stream. An engine that makes one film of
-// the copies it is asked about is not asked: the file says it when it is opened.
+// AskLengths asks for the records of the copies of a film whose length nobody knows, those in one of
+// these languages first. It asks for records, never for a stream. With no time to wait it is a page that
+// asks, which takes its turn behind whoever is waiting for something: opening page after page must not
+// use up what may be asked of the provider. A press asks for them at once and waits a short while for the
+// answers. What comes later is kept for the next time. An engine that makes one film of the copies it is
+// asked about is not asked: the file says it when it is opened.
 func (c *Catalog) AskLengths(ctx context.Context, t *model.Title, languages []string, wait time.Duration) {
 	if t.Kind != model.Film || c.joins() {
 		return
@@ -73,25 +75,45 @@ func (c *Catalog) AskLengths(ctx context.Context, t *model.Title, languages []st
 		return 1
 	}
 	list := slices.SortedStableFunc(slices.Values(t.Copies), func(a, b model.Copy) int { return cmp.Compare(theirs(a), theirs(b)) })
+	var unknown []model.SourceID
+	for _, x := range list[:min(len(list), lengthMost)] {
+		if c.Seconds(&x) == 0 {
+			unknown = append(unknown, x.Source)
+		}
+	}
 	d := &c.details
 	var coming, mine []model.SourceID
-	for _, x := range list[:min(len(list), lengthMost)] {
-		if c.Seconds(&x) > 0 {
-			continue
-		}
-		d.mu.Lock()
-		switch until, rests := d.resting[string(x.Source)]; {
-		case d.looking[x.Source]: // a page has asked already
-			coming = append(coming, x.Source)
-		case d.timed[x.Source] || rests && c.now().Before(until):
+	d.mu.Lock()
+	for _, src := range unknown {
+		until, rests := d.resting[string(src)]
+		switch {
+		case d.looking[src]: // somebody has asked already
+			coming = append(coming, src)
+		case d.timed[src] || rests && c.now().Before(until):
 		default:
-			d.looking[x.Source] = true
-			d.lookingAt[t.Key]++
-			d.later = slices.DeleteFunc(d.later, func(l look) bool { return l.src == x.Source })
-			mine, coming = append(mine, x.Source), append(coming, x.Source)
+			mine = append(mine, src)
 		}
-		d.mu.Unlock()
 	}
+	if wait <= 0 {
+		for _, src := range slices.Backward(mine) { // the queue takes the newest first
+			if it := (look{t.Key, src}); !slices.Contains(d.later, it) {
+				d.later = append(d.later, it)
+			}
+		}
+		if n := len(d.later) - detailQueue; n > 0 {
+			d.later = slices.Delete(d.later, 0, n)
+		}
+		d.pump()
+		d.mu.Unlock()
+		return
+	}
+	for _, src := range mine {
+		d.looking[src] = true
+		d.lookingAt[t.Key]++
+		d.later = slices.DeleteFunc(d.later, func(l look) bool { return l.src == src })
+	}
+	d.mu.Unlock()
+	coming = append(coming, mine...)
 	// Few enough at once that a page somebody opens meanwhile does not wait long for its turn.
 	jobs := make(chan model.SourceID, len(mine))
 	for _, src := range mine {
@@ -105,7 +127,7 @@ func (c *Catalog) AskLengths(ctx context.Context, t *model.Title, languages []st
 			}
 		}()
 	}
-	if wait <= 0 || len(coming) == 0 {
+	if len(coming) == 0 {
 		return
 	}
 	over := time.NewTimer(wait)
@@ -129,8 +151,7 @@ func (c *Catalog) AskLengths(ctx context.Context, t *model.Title, languages []st
 	}
 }
 
-// howLong asks about one copy that was marked as being looked at. Whoever answered is not asked again
-// for its length: a record that says none will say none tomorrow.
+// howLong asks about one copy that was marked as being looked at.
 func (d *details) howLong(key string, src model.SourceID) {
 	ctx, cancel := context.WithTimeout(context.Background(), detailLimit)
 	defer cancel()
@@ -142,8 +163,6 @@ func (d *details) howLong(key string, src model.SourceID) {
 	}
 	if err != nil {
 		d.resting[string(src)] = d.c.now().Add(troubleRest)
-	} else {
-		d.timed[src] = true
 	}
 	d.mu.Unlock()
 	if err != nil {

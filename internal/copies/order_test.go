@@ -155,6 +155,17 @@ func TestMerge(t *testing.T) {
 	if got := Merge(&file, word); got.Video != "h264" {
 		t.Errorf("a later word of the provider won: %+v", got)
 	}
+	// A record may say how long the file runs and nothing else: that is added, and takes nothing away.
+	length := model.Facts{From: model.FromProvider, Seconds: 4800}
+	for _, old := range []model.Facts{{From: model.FromProvider}, word} {
+		if got := Merge(&old, length); got.Seconds != 4800 || got.Video != old.Video {
+			t.Errorf("the length was not taken: %+v", got)
+		}
+	}
+	file.Seconds = 5000
+	if got := Merge(&file, length); got.Seconds != 5000 {
+		t.Errorf("the record won over the header: %+v", got)
+	}
 }
 
 // TestRealOrder counts what the order makes of facts saved from a real provider, for three

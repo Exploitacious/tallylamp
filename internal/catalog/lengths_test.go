@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -68,5 +69,134 @@ func TestAskingHowLongTheCopiesRun(t *testing.T) {
 	w.c.AskLengths(ctx, other, []string{"en"}, time.Second)
 	if n := w.e.Calls("info"); n != 3 {
 		t.Errorf("asked %d times", n)
+	}
+}
+
+// copiesOf lists a film in so many copies whose records say how long they run, 0 for nothing.
+func copiesOf(w *world, name string, seconds ...int) {
+	for _, sec := range seconds {
+		w.e.Movie("VOD | EN - DRAMA", "EN - "+name+" - 2024", 2024, 7, w.at)
+		w.e.Film[len(w.e.Films_)] = model.RawFilmInfo{RuntimeSec: sec}
+	}
+}
+
+func (w *world) film(key string) *model.Title {
+	w.t.Helper()
+	x, ok := w.c.Current().Title(key)
+	if !ok {
+		w.t.Fatalf("no %s", key)
+	}
+	return x
+}
+
+// Opening page after page asks in its turn: a few at once however many pages there are, so that what
+// somebody is waiting for does not come last. A press does not wait behind them.
+func TestPagesAskInTheirTurnHowLongCopiesRun(t *testing.T) {
+	w := newWorld(t)
+	for i := range 3 {
+		copiesOf(w, fmt.Sprintf("Copper Meridian %d", i+1), 80*60, 80*60, 80*60, 0)
+	}
+	copiesOf(w, "Tin Harbor", 90*60, 90*60)
+	w.all()
+	w.e.Wait = make(chan struct{})
+	pages := []string{"m:copper-meridian-1-2024", "m:copper-meridian-2-2024", "m:copper-meridian-3-2024"}
+	for _, key := range pages {
+		for range 2 { // a page is read again when something arrives
+			w.c.AskLengths(ctx, w.film(key), []string{"en"}, 0)
+		}
+	}
+	for over := time.Now().Add(20 * time.Second); w.e.Calls("info") < detailJobs-1 && time.Now().Before(over); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if most := w.e.MostAtOnce(); most != detailJobs-1 || !w.c.Looking(pages[0]) {
+		t.Errorf("%d questions at once for three pages", most)
+	}
+	pressed := make(chan struct{})
+	go func() {
+		w.c.AskLengths(ctx, w.film("m:tin-harbor-2024"), []string{"en"}, 30*time.Second)
+		close(pressed)
+	}()
+	for over := time.Now().Add(20 * time.Second); w.e.Calls("info") < detailJobs+1 && time.Now().Before(over); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if n := w.e.Calls("info"); n != detailJobs+1 {
+		t.Errorf("the press waits behind the pages: %d questions out", n)
+	}
+	close(w.e.Wait)
+	<-pressed
+	for over := time.Now().Add(30 * time.Second); slices.ContainsFunc(pages, w.c.Looking) && time.Now().Before(over); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := w.e.Calls("info"); n != 14 {
+		t.Errorf("%d questions for 14 copies", n)
+	}
+	// A record that says no length will say none tomorrow: it is asked about once.
+	for _, key := range pages {
+		w.c.AskLengths(ctx, w.film(key), []string{"en"}, 0)
+		w.c.AskLengths(ctx, w.film(key), []string{"en"}, 10*time.Second)
+	}
+	if n := w.e.Calls("info"); n != 14 || slices.ContainsFunc(pages, w.c.Looking) {
+		t.Errorf("asked again: %d questions", n)
+	}
+}
+
+// The person's languages are asked about first, also where the household's copies stand in front: the press
+// does not wait for the rest.
+func TestTheirLanguagesAreAskedAboutFirst(t *testing.T) {
+	w := newWorld(t)
+	for i := range 12 {
+		lang := "EN"
+		if i >= 6 {
+			lang = "FR"
+		}
+		w.e.Movie("VOD | EN - DRAMA", lang+" - Copper Meridian - 2024", 2024, 7, w.at)
+		w.e.Film[len(w.e.Films_)] = model.RawFilmInfo{RuntimeSec: 80 * 60}
+	}
+	w.all()
+	film := w.film("m:copper-meridian-2024")
+	w.e.Wait = make(chan struct{})
+	w.c.AskLengths(ctx, film, []string{"fr"}, time.Millisecond)
+	for over := time.Now().Add(20 * time.Second); len(w.e.Asked())+w.e.Calls("info") < lengthJobs && time.Now().Before(over); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(w.e.Wait)
+	w.c.AskLengths(ctx, film, []string{"fr"}, 30*time.Second)
+	for over := time.Now().Add(30 * time.Second); w.c.Looking(film.Key) && time.Now().Before(over); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	asked := w.e.Asked()
+	if len(asked) != 12 {
+		t.Fatalf("asked about %v", asked)
+	}
+	for _, id := range asked[:lengthJobs] {
+		i := slices.IndexFunc(film.Copies, func(x model.Copy) bool { return x.Source == model.SourceID(fmt.Sprintf("movie:%d", id)) })
+		if i < 0 || film.Copies[i].Lang != "fr" {
+			t.Errorf("asked first about %v, a %d of which is not in their language: %v", asked[:lengthJobs], id, film.Copies)
+			break
+		}
+	}
+}
+
+// A copy that was asked about before lengths were kept has a note that says nothing. What the provider says
+// now is taken in all the same, and kept.
+func TestALengthIsKeptForACopyAskedAboutBefore(t *testing.T) {
+	w := newWorld(t)
+	copiesOf(w, "Copper Meridian", 80*60, 80*60)
+	w.all()
+	film := w.film("m:copper-meridian-2024")
+	for i := range film.Copies {
+		w.c.Learn(ctx, film.Copies[i].Source, model.Facts{From: model.FromProvider})
+	}
+	w.c.AskLengths(ctx, film, []string{"en"}, 30*time.Second)
+	for range 2 {
+		for i := range film.Copies {
+			if got := w.c.Seconds(&film.Copies[i]); got != 80*60 {
+				t.Errorf("it runs %d", got)
+			}
+		}
+		w.open() // also after a restart
+		w.all()
+		film = w.film("m:copper-meridian-2024")
 	}
 }
