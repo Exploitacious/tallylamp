@@ -14,9 +14,10 @@ import {
   titleHref,
   type EventLike,
 } from './actions';
-import { marks, notices, type Card } from './api';
+import { marks, notices, session, type Card } from './api';
 import { removeProgress, setFollow, setHidden, setSeen } from './api/acts';
 import { clock } from './clock.svelte';
+import { calledOf } from './format/words';
 import { lists } from './lists.svelte';
 import { router } from '../router';
 import type { MenuItems } from './ui/menu.svelte';
@@ -77,13 +78,13 @@ export function cardMenu(c: Card, watch = 'Watch'): MenuItems {
     {
       label: seen ? 'Mark as unwatched' : 'Mark as watched',
       icon: 'check',
-      run: () => setSeen(c.key, !seen, c.title),
+      run: () => setSeen(c.key, !seen, calledOf(c, session.prefs.clock24)),
     },
     c.progress && {
       label: 'Remove from Continue watching',
       icon: 'close',
       // A show in progress stands for the episode it would play.
-      run: () => removeProgress(c.kind === 'show' ? (c.play?.key ?? c.key) : c.key, c.title),
+      run: () => removeProgress(c.kind === 'show' ? (c.play?.key ?? c.key) : c.key, calledOf(c, session.prefs.clock24)),
     },
     ...(c.kind === 'recording' ? [] : tasteItems(c)),
   ];

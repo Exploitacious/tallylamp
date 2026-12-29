@@ -584,13 +584,11 @@ describe('what another screen changes of the same kind', () => {
     await elsewhere('reminders', 'c:a@1');
     expect(said()).toEqual([]);
   });
-  it('takes the Undo of a channel list and of an emptied watchlist', async () => {
+  it('takes the Undo of a channel list', async () => {
     tell('Removed Lumen from Sunday.', () => undefined, ['list/list:1/c:a']);
-    tell('Removed all items from your watchlist.', () => undefined, ['emptied']);
     await elsewhere('lists', 'list:2');
-    expect(said()).toHaveLength(2);
+    expect(said()).toHaveLength(1);
     await elsewhere('lists', 'list:1');
-    await elsewhere('watchlist');
     expect(said()).toEqual([]);
   });
   it('takes the Undo of a channel edit once the channel is edited again', async () => {

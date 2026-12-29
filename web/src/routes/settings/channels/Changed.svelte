@@ -1,8 +1,7 @@
 <script lang="ts">
-  import type { ChannelEdit, ChannelWas } from '../../../lib/api';
-  import { tell } from '../../../lib/api/turns';
-  import { later, laterData } from '../../../lib/api/later';
-  import { change, doing } from '../../../lib/channels/edit';
+  import type { ChannelWas } from '../../../lib/api';
+  import { laterData } from '../../../lib/api/later';
+  import { restore } from '../../../lib/channels/edit';
   import { read, standsWhile } from '../../../lib/holds.svelte';
   import { changes } from '../../../lib/channels/words';
   import { Button, EmptyState, Plate, Skeleton } from '../../../lib/ui';
@@ -15,14 +14,12 @@
   let open = $state(false);
   let one = $state<string>();
 
-  /** Back to what the provider has. Undo puts the edit back, unless it had a picture of its own, which goes with it. */
-  async function back(key: string, edit: ChannelEdit | undefined, was: ChannelWas) {
-    if (!(await doing(() => later.restoreChannel(key)))) return;
-    const say = `Restored the defaults of ${was.name}.`;
-    const undo = edit && edit.logo !== 'own' ? () => void change(key, edit) : undefined;
-    const note = tell(say, undo, [`channel/${key}`], undo ? undefined : 'good');
-    // Edited again since, by anybody: the Undo would write over that.
-    standsWhile(note, () => read(laterData.channelEdits(), (now) => !now.channels.some((c) => c.card.key === key)));
+  /** Back to what the provider has, with Undo: the edit comes back whole, a picture of its own too. */
+  async function back(key: string, was: ChannelWas) {
+    const note = await restore(key, was.name, `Restored the defaults of ${was.name}.`);
+    // Edited again since, by anybody: there is nothing left to give back.
+    if (note)
+      standsWhile(note, () => read(laterData.channelEdits(), (now) => !now.channels.some((c) => c.card.key === key)));
   }
 </script>
 
@@ -54,7 +51,7 @@
         </span>
       </span>
       {#if !c.gone}<Button size="s" onclick={() => ((one = c.card.key), (open = true))}>Edit</Button>{/if}
-      <Button size="s" kind="quiet" onclick={() => void back(c.card.key, c.edit, c.was)}>Restore defaults</Button>
+      <Button size="s" kind="quiet" onclick={() => void back(c.card.key, c.was)}>Restore defaults</Button>
     </li>
   {/each}
 </ul>

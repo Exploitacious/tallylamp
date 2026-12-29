@@ -85,6 +85,12 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   await app.page.goto(`${app.url}/settings/channels?at=changed`);
   await app.page.getByRole('button', { name: 'Restore defaults' }).click();
   await expect(app.says(`Restored the defaults of ${news.name}.`)).toBeVisible();
+  // Undo gives the edit back whole, and it can be restored again.
+  const named = async () => (await lineup()).channels.find((c) => c.key === was.key)!.name;
+  await app.page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(named).not.toBe(news.name);
+  await app.page.getByRole('button', { name: 'Restore defaults' }).click();
+  await expect.poll(named).toBe(news.name);
   const after = (await lineup()).channels;
   expect(after.find((c) => c.key === was.key)).toMatchObject({ name: news.name, number: was.number });
   expect(after.find((c) => c.key === had.key)!.number).toBe(had.number);

@@ -4,7 +4,7 @@
   import { clockRange, dayName } from '../../lib/format/time';
   import { recordingWords, stateOfRecording } from '../../lib/record';
   import { contextMenu, Icon, IconButton, menu } from '../../lib/ui';
-  import { channelOf, recordingMenu, remove } from './recordings';
+  import { channelOf, nameOf, recordingMenu, remove } from './recordings';
 
   /** What is going to be recorded: when, what, and what stands in its way. */
   interface Props {
@@ -30,14 +30,14 @@
     <li
       {@attach contextMenu(
         () => items(r),
-        () => r.card.title,
+        () => nameOf(r),
       )}
     >
       <button
         type="button"
         class="line"
         data-fk={r.card.key}
-        onclick={(e) => menu.open(items(r), { at: e.currentTarget, title: r.card.title })}
+        onclick={(e) => menu.open(items(r), { at: e.currentTarget, title: nameOf(r) })}
       >
         <span class="time t-label num">
           {r.state === 'waiting' ? 'Waiting' : dayName(r.start, now)}
@@ -63,7 +63,7 @@
       </button>
       {#if !session.kid}<IconButton
           icon="close"
-          label="Cancel {r.card.title}, {dayName(r.start, now)}"
+          label="Cancel {nameOf(r)}, {dayName(r.start, now)}"
           size="s"
           tabindex={-1}
           onclick={() => void remove(r)}

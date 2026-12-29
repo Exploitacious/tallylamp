@@ -165,8 +165,8 @@
   // ---- what it would do ----
   /** The time in the field, by this person's clock: the browser writes its field by its own language. */
   const chosen = $derived(at ? clockTime(timeOfDay(at), h24) : '');
-  /** What the recordings are called when nobody says. */
-  const usual = $derived(channel && at ? `${channel.title} at ${chosen}` : 'Optional');
+  /** What the recordings are called when nobody says: after the channel, their hours stand beside them everywhere. */
+  const usual = $derived(channel?.title ?? 'Optional');
   const rule = $derived<SeriesRule | undefined>(
     channel && (clocked ? at : title.trim())
       ? {
@@ -352,7 +352,11 @@
 
       <section class="would" aria-live="polite">
         {#if exists}
-          <p class="t-label">{tried?.rule.title} on {channel.title} is already set to record.</p>
+          <p class="t-label">
+            {clocked && tried?.rule.title === channel.title
+              ? `${channel.title} is already set to record at that time.`
+              : `${tried?.rule.title} on ${channel.title} is already set to record.`}
+          </p>
         {:else if wrong}
           <Unread title="Couldn't check what would be recorded" why={wrong} again={() => tries++} />
         {:else if tried}

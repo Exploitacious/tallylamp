@@ -7,7 +7,7 @@
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
   import { over } from './over';
   import { answerMenu, canSave, isSaved, saveLabel, toggleSaved } from './saved.svelte';
-  import { teamCode } from '../../lib/format/words';
+  import { subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import {
     Button,
@@ -54,7 +54,7 @@
     if (card.kind === 'program' || event) {
       const begins = event?.begins ?? card.starts ?? 0;
       return [
-        card.sub ?? KIND[card.kind]!,
+        subOf(card, now, h24) ?? KIND[card.kind]!,
         begins
           ? on && begins <= now
             ? `Started ${clockTime(begins, h24)}`

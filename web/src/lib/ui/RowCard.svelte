@@ -5,7 +5,7 @@
   import { clock } from '../clock.svelte';
   import { onNow } from '../format/onair';
   import { around, left, midway, through } from '../format/time';
-  import { episodeCode, facts } from '../format/words';
+  import { episodeCode, facts, subOf } from '../format/words';
   import { cardMenu } from '../menus';
   import Icon from './Icon.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -54,7 +54,7 @@
     const p = card.progress;
     const rest = p && p.dur > p.pos && card.kind !== 'show' ? left(p.dur - p.pos) : '';
     if (card.kind === 'episode') return [episodeCode(card.key), rest || card.sub].filter(Boolean).join(', ');
-    return [rest || facts(card), card.speech, card.sub].filter(Boolean).join(', ');
+    return [rest || facts(card), card.speech, subOf(card, now, session.prefs.clock24)].filter(Boolean).join(', ');
   });
 </script>
 

@@ -77,7 +77,8 @@
     e.preventDefault();
     if (wrong || busy) return;
     busy = true;
-    const name = title.trim() || `${on.name}, ${clockTime(start, h24)}`;
+    // Unnamed it goes by its channel: every place that shows it has its hours beside it, also once they are changed.
+    const name = title.trim() || on.name;
     const done = await pending.track(programs().record(on, { s: start, e: stop, t: name }));
     busy = false;
     if (done) open = false; // else the day, the times and the name stay as they were typed

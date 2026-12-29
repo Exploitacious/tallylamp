@@ -24,7 +24,8 @@
   import Coming from './Coming.svelte';
   import Head from './Head.svelte';
   import OneSeries from './OneSeries.svelte';
-  import { channelOf, isGone, lengthOf, recordingMenu, remove, stopNow } from './recordings';
+  import { channelOf, isGone, lengthOf, nameOf, recordingMenu, remove, stopNow } from './recordings';
+  import { hourOf } from '../../lib/format/words';
 
   let { recordings }: { recordings: Recording[] } = $props();
 
@@ -46,7 +47,7 @@
   const ruleOf = (r: Recording): Series | undefined => series.find((s) => s.id === r.series);
 
   const seen = (r: Recording) => marks.seen(r.card);
-  const shelves = $derived(shelve(here, series, seen));
+  const shelves = $derived(shelve(here, series, seen, h24));
   const show = $derived(router.match?.query.get('show'));
   const one = $derived(show ? shelves.groups.find((g) => g.id === show) : undefined);
 
@@ -55,14 +56,15 @@
   const grown = $derived(!session.kid);
   const items = (r: Recording) => recordingMenu(r, ruleOf(r));
   const openMenu = (r: Recording) => (e: MouseEvent) =>
-    menu.open(items(r), { at: e.currentTarget as Element, title: r.card.title });
+    menu.open(items(r), { at: e.currentTarget as Element, title: nameOf(r) });
 
   /** A word that stands alone elsewhere, further along in a list: "7.0 GB, protected". */
   const after = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
   const about = (r: Recording): string =>
     [
       channelOf(r),
-      midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
+      // Its name says nothing of when, so the day and the hour stand here whole.
+      midway(hourOf(r.card, now, h24) ?? (daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now))),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
       after(r.keep ? 'Protected' : (r.goes ?? '')),
@@ -137,7 +139,7 @@
         aria-label="Recording now"
         {@attach contextMenu(
           () => items(r),
-          () => r.card.title,
+          () => nameOf(r),
         )}
       >
         <div class="words">
@@ -162,7 +164,7 @@
           {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>
               {r.since ? 'Stop and keep' : 'Cancel recording'}
             </Button>{/if}
-          <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
+          <IconButton icon="more" label="More for {nameOf(r)}" onclick={openMenu(r)} />
         </div>
       </section>
     {/each}
@@ -237,13 +239,7 @@
             <div>
               <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
                 {#snippet trailing()}
-                  <IconButton
-                    icon="more"
-                    label="More for {r.card.title}"
-                    size="s"
-                    tabindex={-1}
-                    onclick={openMenu(r)}
-                  />
+                  <IconButton icon="more" label="More for {nameOf(r)}" size="s" tabindex={-1} onclick={openMenu(r)} />
                 {/snippet}
               </RowCard>
               <!-- Whole and in words, under its row: a finger finds no tooltip, and beside the name it was cut or gone. -->
@@ -269,7 +265,7 @@
               </button>
               {#if grown}<IconButton
                   icon="close"
-                  label="Remove {r.card.title} from the list"
+                  label="Remove {nameOf(r)} from the list"
                   size="s"
                   tabindex={-1}
                   onclick={() => void remove(r)}

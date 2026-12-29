@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Card, Row } from '../../lib/api';
+  import { session, type Card, type Row } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { hourOf } from '../../lib/format/words';
   import { later } from '../../lib/api/later';
   import { player } from '../../lib/player';
   import { Sheet, Skeleton } from '../../lib/ui';
@@ -60,7 +62,9 @@
             <li>
               <button type="button" onclick={() => pick(card)}>
                 <span class="t-body">{card.title}</span>
-                {#if card.sub || card.on}<span class="t-small ink-2">{card.on?.title ?? card.sub}</span>{/if}
+                {#if card.sub || card.on}<span class="t-small ink-2">
+                    {hourOf(card, clock.minute, session.prefs.clock24) ?? card.on?.title ?? card.sub}
+                  </span>{/if}
               </button>
             </li>
           {/each}

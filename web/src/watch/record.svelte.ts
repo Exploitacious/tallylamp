@@ -4,6 +4,7 @@ import { cancelOf, covers } from '../lib/guide/covers';
 import { programs } from '../lib/guide/programs.svelte';
 import { gameKey, toldRecording } from '../lib/record';
 import { clockTime, span as length } from '../lib/format/time';
+import { calledOf } from '../lib/format/words';
 import type { Program } from '../lib/api/model';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
@@ -58,8 +59,9 @@ export function stopRecording(r: Recording): void {
   later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate('recordings', 'library');
-      if (secs) notices.say(`Saved ${length(secs)} of ${r.card.title} to your recordings.`, { kind: 'good' });
-      else notices.say(`Nothing was recorded yet, so ${r.card.title} wasn't saved.`);
+      const what = calledOf(r.card, h24());
+      if (secs) notices.say(`Saved ${length(secs)} of ${what} to your recordings.`, { kind: 'good' });
+      else notices.say(`Nothing was recorded yet, so ${what} wasn't saved.`);
     },
     (err: unknown) => notices.fail(err),
   );
@@ -79,7 +81,8 @@ export function recordMenu(now: Recording | undefined): MenuItems {
   const whole = !!now && keepsIt(now);
   const on = { key, name: player.card?.title ?? '' };
   // Another booking than the program's own goes by its name, in quotes.
-  const named = now && (p && covers(now, p) !== 'own' ? `“${now.card.title}”` : now.card.title);
+  const called = now && calledOf(now.card, h24());
+  const named = now && (p && covers(now, p) !== 'own' ? `“${called}”` : called);
   return [
     !whole && {
       label: p ? `Record ${p.t}` : 'Record from now',

@@ -1,4 +1,6 @@
 import type { Recording, Series } from '../api/types';
+import { clockTime } from '../format/time';
+import { calledOf } from '../format/words';
 
 /** The recordings of one show, newest first, with the ones still to be watched before the rest. */
 export interface Group {
@@ -25,13 +27,19 @@ const plain = (title: string) =>
 export type Seen = (r: Recording) => boolean;
 const asSaid: Seen = (r) => !!r.card.seen;
 
+/** A weekly one that nobody named goes by its channel: the hour it is set for tells it from another on that channel. */
+export function seriesName(s: Series, h24: boolean): string {
+  const [h, m] = (s.rule?.minutes && s.title === s.channelName && s.rule.at?.split(':')) || [];
+  return m ? `${s.title} at ${clockTime(new Date(2026, 0, 1, Number(h), Number(m)).getTime() / 1000, h24)}` : s.title;
+}
+
 /** Puts what was recorded on shelves: every series, then any show recorded on two days or more. The others stand alone. */
-export function shelve(all: readonly Recording[], series: readonly Series[], seen: Seen = asSaid) {
+export function shelve(all: readonly Recording[], series: readonly Series[], seen: Seen = asSaid, h24 = false) {
   const groups = new Map<string, Group>();
   for (const s of series)
     groups.set(`${s.id}`, {
       id: `${s.id}`,
-      title: s.title,
+      title: seriesName(s, h24),
       channel: s.channelName,
       series: s,
       episodes: [],
@@ -44,7 +52,8 @@ export function shelve(all: readonly Recording[], series: readonly Series[], see
     const mine = r.series ? groups.get(`${r.series}`) : undefined;
     if (mine) mine.episodes.push(r);
     else {
-      const key = `${plain(r.card.title)}@${r.channel}`;
+      // One by hand that nobody named is one show only with those of its hour, as its name says with the hour.
+      const key = `${plain(calledOf(r.card, h24))}@${r.channel}`;
       rest.set(key, [...(rest.get(key) ?? []), r]);
     }
   }
@@ -57,7 +66,7 @@ export function shelve(all: readonly Recording[], series: readonly Series[], see
     else
       groups.set(id, {
         id,
-        title: first.card.title,
+        title: calledOf(first.card, h24),
         channel: first.channelName ?? '',
         series: undefined,
         episodes: list,

@@ -6,7 +6,7 @@
   import { focus, navHost } from '../../lib/focus';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
-  import { episodeCode, teamCode } from '../../lib/format/words';
+  import { episodeCode, subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { afterFrame } from '../../lib/quiet';
   import {
@@ -52,7 +52,7 @@
         event.begins ? (live ? `Started ${clockTime(event.begins, h24)}` : around(event.begins, now, h24)) : '',
       ];
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub ?? ''];
-    if (card.kind === 'recording') return [card.sub ?? ''];
+    if (card.kind === 'recording') return [subOf(card, now, h24) ?? ''];
     return [card.year ? String(card.year) : ''];
   });
   /** What stands where the picture would be, for the things that come without one. */

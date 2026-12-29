@@ -3,6 +3,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFS, session } from '../lib/api';
+import { programs } from '../lib/guide/programs.svelte';
 import RecordByTime from './RecordByTime.svelte';
 
 let close: () => void;
@@ -32,6 +33,19 @@ async function type(at: number, value: string) {
 }
 
 describe('Schedule a recording', () => {
+  it('calls one that nobody names after its channel, without an hour', async () => {
+    const record = vi.spyOn(programs(), 'record').mockResolvedValue(true);
+    const sheet = mount(RecordByTime, {
+      target: document.querySelector('main')!,
+      props: { open: true, on: { key: 'c:us:beacon', name: 'Beacon' } },
+    });
+    close = () => void unmount(sheet);
+    flushSync();
+    await tick();
+    document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(record.mock.lastCall![1]).toMatchObject({ t: 'Beacon' });
+  });
+
   for (const [clock24, hour, earlier] of [
     [false, '6:30 PM to 7:30 PM', '4:00 PM to 5:00 PM'],
     [true, '18:30 to 19:30', '16:00 to 17:00'],

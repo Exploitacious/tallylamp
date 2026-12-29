@@ -12,6 +12,8 @@ import {
   type Series,
 } from '../../lib/api';
 import { span } from '../../lib/format/time';
+import { calledOf } from '../../lib/format/words';
+import { seriesName } from '../../lib/series/shelf';
 import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
 import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
@@ -40,8 +42,10 @@ export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
 const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
   of.card.lock !== 'shut' || asked({ code: 'locked', message: '', key: of.channel }, 'DELETE', undefined);
 
-/** What it is called in a sentence: one of a locked channel goes by that. */
-const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channelOf(r)}` : r.card.title);
+/** What it is called in a sentence and over its menu: with its hour where its name is its channel's. */
+export const nameOf = (r: Recording): string => calledOf(r.card, session.prefs.clock24);
+/** One of a locked channel goes by that. */
+const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channelOf(r)}` : nameOf(r));
 
 /** Set, and nothing of it is here: it is canceled, not deleted. */
 const unbegun = (r: Recording) => ['scheduled', 'waiting', 'recording'].includes(r.state) && !begun(r);
@@ -116,10 +120,11 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
 /** Whether it was ended: a locked one needs the PIN. */
 export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
-  const changed = () => `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
+  const name = seriesName(s, session.prefs.clock24);
+  const changed = () => `The rule of ${name} was changed meanwhile, so it was not ended.`;
   takeAway({
     id: `series/${s.id}`,
-    say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
+    say: `${s.rule.minutes ? name : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
     send: (o) => later.endSeries(s.id, s.stamp, o),
     stale: STALE,
     moved: since(laterData.series(), (all) => all, [s], changed),
@@ -193,7 +198,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     own && {
       label: seen ? 'Mark as unwatched' : 'Mark as watched',
       icon: 'check',
-      run: () => setSeen(c.key, !seen, c.title),
+      run: () => setSeen(c.key, !seen, nameOf(r)),
     },
     grown &&
       own &&

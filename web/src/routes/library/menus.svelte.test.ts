@@ -238,7 +238,7 @@ describe('a channel list on its page', () => {
 describe('the menu that empties the watchlist', () => {
   const card = (key: string): T.Card => ({ key, kind: 'film', title: key, listed: true });
   it('closes once the watchlist is not what it counted', async () => {
-    const empty = vi.spyOn(later, 'emptyList');
+    const empty = vi.spyOn(later, 'takeOff');
     const props = $state({ cards: [card('m:a')], programs: [] });
     show(Watchlist, props);
     [...document.querySelectorAll('button')].find((b) => b.textContent!.includes('Clear watchlist'))!.click();
@@ -249,6 +249,27 @@ describe('the menu that empties the watchlist', () => {
     expect(menu.now).toBeNull();
     expect(said()).toEqual(['Your watchlist was changed meanwhile.']);
     expect(empty).not.toHaveBeenCalled();
+  });
+
+  it('sends the things it counted, and its Undo names that removal', async () => {
+    const empty = vi.spyOn(later, 'takeOff').mockResolvedValue({ titles: 1, programs: 1, reminders: 0, undo: 'once' });
+    const back = vi.spyOn(api, 'undo').mockResolvedValue(undefined);
+    const saved = { key: 'c:a@9', channel: 'c:a', start: 9, stop: 10, state: 'coming', card: card('Gazette') };
+    show(Watchlist, { cards: [card('m:a'), { ...card('s:b'), kind: 'show' }], programs: [saved] });
+    const open = async () => {
+      [...document.querySelectorAll('button')].find((b) => b.textContent!.includes('Clear watchlist'))!.click();
+      await settle();
+    };
+    await open();
+    await choose('1 movie');
+    expect(empty.mock.lastCall![0]).toEqual({ titles: ['m:a'], programs: [] });
+    expect(said()).toEqual(['Removed the movies from your watchlist.']);
+    notices.items[0]!.action!.run();
+    await settle();
+    expect(back).toHaveBeenCalledWith('once');
+    await open();
+    await choose('All items');
+    expect(empty.mock.lastCall![0]).toEqual({ titles: ['m:a', 's:b'], programs: ['c:a@9'] });
   });
 });
 

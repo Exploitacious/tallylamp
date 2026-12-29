@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearCache, invalidate } from '../../../lib/api/cache.svelte';
 import { api } from '../../../lib/api/client';
+import { later } from '../../../lib/api/later';
 import { notices } from '../../../lib/api/stores.svelte';
 import type * as T from '../../../lib/api/types';
 import { menu } from '../../../lib/ui';
@@ -33,6 +34,27 @@ afterEach(async () => {
 });
 
 describe('a menu over all channels of a list', () => {
+  it('offers Undo of what it changed, by the name the change gave itself', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => undefined));
+    vi.spyOn(api, 'guide').mockImplementation(
+      async () => ({ total: 2, channels: [], rows: [] }) as unknown as T.GuideWindow,
+    );
+    vi.spyOn(later, 'changeChannels').mockResolvedValue({ count: 2, undo: 'once' });
+    const back = vi.spyOn(later, 'undoChannels').mockResolvedValue({ count: 2 });
+    made.push(mount(MenuHost, { target: document.body }), mount(Many, { target: document.body }));
+    await settle();
+    [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Select all 2')!.click();
+    await settle();
+    [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'More')!.click();
+    await settle();
+    menu.choose(menu.now!.items.find((i) => i?.label === 'Move listings 1 hour later')!);
+    await settle();
+    expect(notices.items.map((n) => [n.say, n.action?.label])).toEqual([['Moved the listings of 2 channels.', 'Undo']]);
+    notices.items[0]!.action!.run();
+    await settle();
+    expect(back).toHaveBeenCalledWith('once');
+  });
+
   for (const [button, title] of [
     ['More', '2 channels'],
     ['Add to', 'Add to'],

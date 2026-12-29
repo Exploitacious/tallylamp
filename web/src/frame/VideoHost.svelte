@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { session } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { hourOf } from '../lib/format/words';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import TuningCard from '../lib/ui/TuningCard.svelte';
@@ -113,7 +116,11 @@
   }
   const sub = $derived.by(() => {
     if (!card) return undefined;
-    return card.on?.title ?? (card.kind === 'channel' ? undefined : card.sub);
+    return (
+      hourOf(card, clock.minute, session.prefs.clock24) ??
+      card.on?.title ??
+      (card.kind === 'channel' ? undefined : card.sub)
+    );
   });
 </script>
 

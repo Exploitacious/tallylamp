@@ -301,7 +301,6 @@ function elsewhere(what: string, key?: string): void {
   const said = [...marks.over.keys(), ...(marks.under?.had.keys() ?? [])].filter(
     (k) => !HELD.test(k) && (what === 'all' || (mark && meets([k], [key ? `${mark}/${key}` : mark]))),
   );
-  if (what === 'watchlist' || what === 'all') said.push('emptied');
   if (what === 'lists' || what === 'all') said.push(key ? `list/${key}` : 'list');
   notices.withdraw(said);
   forget(what, key);

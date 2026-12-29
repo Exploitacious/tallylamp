@@ -3,7 +3,7 @@
   import { session } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { clockRange, left } from '../lib/format/time';
-  import { episodeCode } from '../lib/format/words';
+  import { episodeCode, subOf } from '../lib/format/words';
   import { player } from '../lib/player';
   import { Plate } from '../lib/ui';
   import Bars from './Bars.svelte';
@@ -45,7 +45,7 @@
       <p class="t-title cut two">
         {channel
           ? (on?.title ?? 'No program information')
-          : [episodeCode(card.key), card.sub].filter(Boolean).join(', ')}
+          : [episodeCode(card.key), subOf(card, clock.minute, h24)].filter(Boolean).join(', ')}
       </p>
       <div class="foot">
         <Bars

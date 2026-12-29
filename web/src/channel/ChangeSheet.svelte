@@ -281,7 +281,11 @@
   {/if}
   {#snippet actions()}
     {#if of && (c?.edit || told.length)}
-      <Button kind="quiet" {busy} onclick={() => void run(() => restore(of, c?.was?.name ?? title))}>
+      <Button
+        kind="quiet"
+        {busy}
+        onclick={() => void run(async () => (await restore(of, c?.was?.name ?? title)) !== false)}
+      >
         Reset to provider default
       </Button>
     {/if}

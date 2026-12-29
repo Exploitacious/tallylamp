@@ -6,8 +6,8 @@
   import { setPrefs } from '../../lib/api/acts';
   import { remove } from '../../lib/api/turns';
   import { clock } from '../../lib/clock.svelte';
-  import { clockTime, left, span } from '../../lib/format/time';
-  import { episodeCode } from '../../lib/format/words';
+  import { clockTime, left, midway, span } from '../../lib/format/time';
+  import { calledOf, episodeCode, hourOf } from '../../lib/format/words';
   import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch, type MenuItems } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
@@ -113,9 +113,14 @@
     return () => watch.disconnect();
   };
 
+  const recorded = (h: HistoryItem) => {
+    const at = hourOf(h.card, clock.minute, h24);
+    return at ? `Recorded ${midway(at)}` : '';
+  };
   const say = (h: HistoryItem) =>
     [
       h.then ?? '',
+      recorded(h),
       h.card.kind === 'episode' ? episodeCode(h.card.key) : '',
       `${span(h.secs)}${h.where && h.where !== session.screen?.name ? ` on ${h.where}` : ''}`,
     ]
@@ -138,7 +143,7 @@
   function forget(h: HistoryItem) {
     remove({
       id: `history/${h.id}`,
-      say: `Removing ${h.card.title} from your history.`,
+      say: `Removing ${calledOf(h.card, h24)} from your history.`,
       send: (o) => later.forgetHistory(h.id, o),
       stale: ['history'],
     });

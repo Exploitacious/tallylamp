@@ -1,9 +1,9 @@
 <script lang="ts">
   import { cardHref, cardPress, laterMenu, pressPlay, watchHref } from '../actions';
-  import type { Card } from '../api';
+  import { session, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { left } from '../format/time';
-  import { episodeCode } from '../format/words';
+  import { episodeCode, subOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
@@ -27,7 +27,7 @@
     const rest = p && p.dur > p.pos ? left(p.dur - p.pos) : '';
     const what = card.kind === 'episode' ? episodeCode(card.key) : '';
     if (rest) return [what, rest].filter(Boolean).join(', ');
-    return card.sub || [what, card.year].filter(Boolean).join(', ');
+    return subOf(card, clock.minute, session.prefs.clock24) || [what, card.year].filter(Boolean).join(', ');
   });
   const live = $derived(card.kind === 'recording' && !!card.on && card.on.stop > clock.minute);
   /** A film somebody is in the middle of goes on where it was; one nobody started opens its page. */

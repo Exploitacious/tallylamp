@@ -8,6 +8,7 @@ import type {
   RecordRequest,
   SeriesRule,
   ReminderRequest,
+  WatchlistRemove,
   ResultGroup,
   Results,
   Services,
@@ -848,6 +849,24 @@ const ROUTES: Route[] = [
     },
   ],
   ['POST', /^watchlist\/restore$/, () => ({ count: 0 })],
+  [
+    'POST',
+    /^watchlist\/remove$/,
+    (c) => {
+      const back = snapshot(c.room);
+      const q = c.body as unknown as WatchlistRemove;
+      const off = (from: { delete(k: string): boolean }, keys: string[] = []) => keys.filter((k) => from.delete(k)).length;
+      const out = {
+        titles: off(c.room.watchlist, q.titles),
+        programs: off(c.room.programs, q.programs),
+        reminders: off(c.room.reminders, q.reminders),
+        undo: id('u'),
+      };
+      c.room.undos.set(out.undo, back);
+      c.room.send('changed', { what: 'watchlist' });
+      return out;
+    },
+  ],
   ['GET', /^logs$/, () => []],
   // The pretend house has neither online service: their pages say so, and no title has subtitles of the house.
   ['GET', /^services$/, () => ({ subtitles: { on: false }, trakt: { on: false, people: [] } }) satisfies Services],

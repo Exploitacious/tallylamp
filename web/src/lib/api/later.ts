@@ -77,8 +77,8 @@ export const later = {
   // My list's programs, by channel@start, and a whole kind of the list at once.
   saveProgram: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
-  emptyList: (kind: ListKind) => inTurn('listed', () => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`)),
-  restoreList: (kind: ListKind) => inTurn('listed', () => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`)),
+  /** Exactly what is named leaves the Watchlist page, in one step with one id to take it back. */
+  takeOff: (what: T.WatchlistRemove) => post<T.WatchlistRemoved>('watchlist/remove', what),
   goAfter: (rid: number, days: number) =>
     inTurn(`recording/${rid}`, (n) => put<T.Recording>(by(`recordings/${rid}/goes`, n), { days }).then(held)),
   searchPage: (q: string, all: boolean, kind: string, offset: number) =>
@@ -159,9 +159,12 @@ export const later = {
     inTurn(`locks/${screen}`, () => put<T.LockRules>(`screens/${id(screen)}/locks`, l)),
   changeChannel: (k: string, c: T.ChannelChange) =>
     inTurn(`channel/${k}`, () => put<T.ChannelsChanged>(`channels/${key(k)}`, c, { deadline: 30_000 })),
-  restoreChannel: (k: string) => inTurn(`channel/${k}`, () => del<T.ChannelsChanged>(`channels/${key(k)}`)),
+  restoreChannel: (k: string) => inTurn(`channel/${k}`, () => del<T.ChannelsChanged>(`channels/${key(k)}?undo=1`)),
   changeChannels: (c: T.ChannelsChange) =>
-    inTurn('channel', (n) => post<T.ChannelsChanged>(by('channels/edit', n), c, { deadline: 60_000 })),
+    inTurn('channel', (n) => post<T.ChannelsChanged>(`${by('channels/edit', n)}&undo=1`, c, { deadline: 60_000 })),
+  /** Gives each channel that a change wrote over what it had. */
+  undoChannels: (press: string) =>
+    inTurn('channel', () => post<T.ChannelsChanged>(`channels/undo/${id(press)}`, undefined, { deadline: 60_000 })),
   channelEdits: () => get<T.ChannelEdits>('channels/edits'),
   groups: () => get<T.Groups>('groups'),
   setGroupRules: (r: T.GroupRules) => inTurn('groups', () => put<T.Groups>('groups', r)),
@@ -255,7 +258,6 @@ export const later = {
   importAll: (file: unknown, o?: CallOptions) => post<void>('import', file, { deadline: 120_000, ...o }),
 };
 
-export type ListKind = 'films' | 'shows' | 'programs' | 'all';
 /** What an edit makes of a list: its new name, its new channels, or both. */
 export type ListEdit = (now: T.Scope) => { name?: string; keys?: string[] };
 /** A screen's log, as text to read or a file to keep. */

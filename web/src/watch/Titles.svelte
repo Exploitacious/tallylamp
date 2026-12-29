@@ -2,7 +2,8 @@
   import { session } from '../lib/api';
   import { titleHref } from '../lib/actions';
   import { clockRange, left } from '../lib/format/time';
-  import { episodeCode } from '../lib/format/words';
+  import { episodeCode, subOf } from '../lib/format/words';
+  import { clock } from '../lib/clock.svelte';
   import { player } from '../lib/player';
   import { Plate, Poster } from '../lib/ui';
   import { router } from '../router';
@@ -27,7 +28,9 @@
     if (card.kind === 'event') return [card.sub, on ? '' : 'No program information'].filter(Boolean).join(', ');
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
     const spec = player.session?.here ? '' : player.session?.line?.split(', ').slice(0, 2).join(', ');
-    return card.kind === 'film' && card.year ? [card.year, spec].filter(Boolean).join(', ') : (card.sub ?? '');
+    return card.kind === 'film' && card.year
+      ? [card.year, spec].filter(Boolean).join(', ')
+      : (subOf(card, clock.minute, h24) ?? '');
   });
   const third = $derived.by(() => {
     if (!on || card?.kind !== 'channel') return '';

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { cardHref, laterMenu, playCard } from '../actions';
-  import { marks, type Card } from '../api';
+  import { marks, session, type Card } from '../api';
+  import { clock } from '../clock.svelte';
+  import { hourOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -18,6 +20,7 @@
     twoLines?: boolean;
   }
   let { card, width = 168, eager = false, href, menu, tabindex, twoLines = false }: Props = $props();
+  const why = $derived(card.why ?? hourOf(card, clock.minute, session.prefs.clock24));
   const listed = $derived(marks.listed(card));
   const seen = $derived(marks.seen(card));
   /** The two buttons are made when a mouse first comes near: on a long wall most posters never need them. */
@@ -42,7 +45,7 @@
     <span class={['title t-label', twoLines ? 'cut-2' : 'cut']}>{card.title}</span>
     <span class="facts t-small num">
       <!-- A pick says why it is here. Else: the year, what is spoken when it is not theirs, and whatever fits after. -->
-      {#if card.why}<span class="cut">{card.why}</span>{:else}
+      {#if why}<span class="cut">{why}</span>{:else}
         {#if card.year}<span>{card.year}</span>{/if}
         {#if card.speech}<span class="said">{card.speech}</span>{/if}
         {#if card.rating}<span class="rate stars">
