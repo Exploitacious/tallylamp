@@ -249,6 +249,7 @@ test("Home's lead card says all of its words where another app has the channel",
       await expect(left, at).toBeVisible();
       expect(await lost(left), `the time left ${at}`).toBeLessThanOrEqual(1);
       expect(await cut(card.locator('.facts > span, .reason > span:last-child')), at).toEqual([]);
+      expect(await over(card.locator('.stand'), card.locator('.reason')), `the words over the plate ${at}`).toBe(false);
       // The title's lines are all there: a few px of the link's own padding are all that may be outside.
       expect(await lost(card.locator('#lead-title a')), `the title ${at}`).toBeLessThanOrEqual(8);
       const buttons = card.getByRole('button');
