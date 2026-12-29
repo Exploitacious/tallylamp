@@ -21,7 +21,8 @@ const mostOffers = 3 // more buttons than that are a list to study
 // without is the sheet for it.
 func (p *Player) without(who model.Viewer, it *item, title string) *api.Conflict {
 	langs, _ := it.offers(it.others)
-	return p.sheet(who, title, sayOtherCopies(len(it.others), langs), append([]api.ConflictOption{again}, it.ways()...)...) // the first one is the big one
+	body, options := it.andTheFar(sayOtherCopies(len(it.others), langs), append([]api.ConflictOption{again}, it.ways()...))
+	return p.sheet(who, title, body, options...) // the first one is the big one
 }
 
 // ways are the buttons that play the other copies.
@@ -111,7 +112,7 @@ func (*otherSound) Error() string { return "play: the copy is in another languag
 // surprises says whether a copy that was just opened is in a language its person doesn't understand though nothing
 // has said so before. What they picked themselves plays, and so does the only copy there is.
 func (it *item) surprises(x try, header model.FilmInfo, ask copies.Ask) (now copies.Choice, odd bool) {
-	if it.explicit || x.choice.Picked || x.choice.Foreign || len(it.tries)+len(it.others) < 2 {
+	if it.explicit || x.choice.Picked || x.choice.Foreign || len(it.tries)+len(it.others)+len(it.far) < 2 {
 		return now, false
 	}
 	now = x.choice.Opened(copies.Of(header), it.wish, ask)
@@ -142,5 +143,6 @@ func (p *Player) unexpected(who model.Viewer, it *item) *api.Conflict {
 		options = append([]api.ConflictOption{again}, options...)
 	}
 	more, _ := it.offers(rest)
-	return p.sheet(who, saySpeaks(it.title, label, langs), sayOtherCopies(len(rest), more), options...)
+	body, options := it.andTheFar(sayOtherCopies(len(rest), more), options)
+	return p.sheet(who, saySpeaks(it.title, label, langs), body, options...)
 }

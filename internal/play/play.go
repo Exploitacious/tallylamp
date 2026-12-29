@@ -260,11 +260,18 @@ func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away boo
 	if req.External {
 		view.Caps, view.Quality, view.Safe = outside(req.Caps), "original", false
 	}
+	p.askLengths(ctx, who, req.Target)
 	it, err := p.resolve(ctx, who, req.Target, view)
 	if err != nil {
 		return nil, nil, err
 	}
 	p.upTo(who, it)
+	if req.Choice == chooseAnyway {
+		p.pickedAnyway(ctx, who, it)
+	}
+	if second && len(it.tries) == 0 && len(it.far) > 0 {
+		return nil, nil, errNotBeside
+	}
 	if second && !p.inHouseOnly(who.Screen, it) {
 		return nil, nil, errNeedsLine
 	}
@@ -279,6 +286,10 @@ func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away boo
 	p.mu.Unlock()
 	if !second {
 		p.dropWait(who.Screen) // they are doing something else now
+	}
+	if len(it.tries) == 0 && len(it.far) > 0 {
+		c, err := p.mayBeAnother(who, it) // nothing that may start by itself
+		return nil, c, err
 	}
 	take := false
 	switch req.Choice {

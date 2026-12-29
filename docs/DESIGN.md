@@ -240,13 +240,17 @@ that will play ("4K HDR, 5.1, English subtitles") that opens *Copies*. An adult 
 are: "Save to server", how far it has come, or "Saved on server. Plays without using your provider connection." When somebody else has the connection, a sentence says that a question will come first.
 *Copies* compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
 "This screen gets 1080p without HDR"). The one that plays is filled and says why. Pressing another plays it and keeps it for this title; "Choose for me again" goes back. What nobody has looked at says so, and a
-label that is wrong is named: "Labelled 4K, really 1080p". When this screen cannot show a better copy as it is, a sentence under the buttons offers it. A show says it once for a season whose episodes are alike;
+label that is wrong is named: "Labeled 4K, really 1080p". A version whose length does not fit the movie says so in the same place, before what the screen makes of it, and also on the movie's page when it is the first one: "Runs 1 h 56 min instead of 1 h 23 min: probably another movie", "Runs 19 min instead of 1 h 32 min: probably not the whole movie", "Runs 2 h 42 min instead of 2 h 2 min: a longer cut or another movie", "Runs 1 h 24 min instead of 1 h 59 min: it may be cut short", and where nobody can tell which is right, "Runs 1 h 23 min, another version 1 h 56 min: one of them may be another movie". The page's length is the one the movie should run. When this screen cannot show a better copy as it is, a sentence under the buttons offers it. A show says it once for a season whose episodes are alike;
 an episode that differs says so itself.
 Plot, cast (each name searches), "On TV" when the guide will air it, more like it. Shows: season tabs with the specials last, episode rows with still, number and name, runtime, plot, progress, and a watched toggle. The page opens on the season
 of the next episode, which is marked, and three or more watched episodes before it fold into one line, so the next one is at the top without the page moving. Marks work on an episode, a season, a show and everything up to here, and always offer Undo.
 Details that arrive late find their room kept: nothing jumps.
 
 ## Player
+
+A version that runs far longer or shorter than its movie never starts by itself. Where it is all there is, a question comes first, the sheet that other questions about copies use: **"This may be another movie"**, "The only version of Copper Meridian runs 2 h 8 min, but the movie is 48 min long.", with "Play it anyway". Whatever else is offered there plays the movie, so it comes first and "Play it anyway" last. A child has no such button, and reads "This may be another movie. An adult can play it." In the list of versions such a row says the sentence and nothing about picture or size, which would push it out of sight on a TV.
+
+Each length of a movie keeps its own place: what was half seen in one version is still there after another one, of a far different length, was watched.
 
 The video is alone until the pointer moves, a key is pressed or the screen is tapped. Controls fade after 3 s, never while the pointer is on them or a menu is open.
 

@@ -855,7 +855,8 @@ type TitlePage struct {
 	Pending bool        `json:"pending,omitempty"`
 	// Looking: the facts of some copies are being asked for; a "title" event says when there are more.
 	Looking bool `json:"looking,omitempty"`
-	// Line is the copy that will play in a few plain words; for a show what most episodes have.
+	// Line is the copy that will play in a few plain words; for a show what most episodes have. For a movie
+	// whose first version is of another length, and plays as it is, the sentence about that.
 	Line string `json:"line,omitempty"`
 	// Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
 	// "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
@@ -936,6 +937,9 @@ type CopyLine struct {
 	Picked   bool         `json:"picked,omitempty"` // this person chose it
 	// Theater: a camera in a movie theater made it. A screen says so beside it, and Label says it in words.
 	Theater bool `json:"theater,omitempty"`
+	// Odd: it runs longer or shorter than the movie does, or than another version and nobody can say which is
+	// right. Here begins with the sentence about it. One that is far off is never Best unless it was picked.
+	Odd bool `json:"odd,omitempty"`
 }
 
 // ---- search ----
@@ -1555,7 +1559,8 @@ type Conflict struct {
 type ConflictOption struct {
 	// ID is sent back as PlayRequest.Choice: "join", "switch", "ask", "start-now", "after", "notify",
 	// "from-start", "live", "stop-recording", "again", "copy-1" and so on (with a Target: other copies of
-	// the same title; "again" is missing when asking again would bring nothing else). When Target is set it replaces the request's target. "ask" keeps the request open until the answer, 20 s at most. "after" and "notify" answer
+	// the same title; "again" is missing when asking again would bring nothing else), "anyway" (with a Target: a version
+	// that runs far longer or shorter than the movie; it is kept as the one they picked). When Target is set it replaces the request's target. "ask" keeps the request open until the answer, 20 s at most. "after" and "notify" answer
 	// with a Conflict without options that says what will happen.
 	ID      string  `json:"id"`
 	Label   string  `json:"label"`

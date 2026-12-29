@@ -31,7 +31,8 @@
   const facts = (v: CopyLine) =>
     [
       v.line || (v.source === playing && s ? measured(s.quality) || v.spec : v.spec),
-      v.way && v.source !== playing ? v.here : '',
+      // Of the one that plays, only what is odd about it: the line above says what changed.
+      v.way && (v.source !== playing || v.odd) ? v.here : '',
       v.inHouse ? 'saved on server' : '',
       v.source === playing ? 'playing now' : v.best && !live ? 'picked for you' : '',
     ]

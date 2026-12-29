@@ -71,6 +71,8 @@ const server = start('tallylamp', [], {
   TALLYLAMP_DATA: path.join(work, 'data'),
   TALLYLAMP_MEDIA: path.join(work, 'media'),
   TALLYLAMP_DEMO: '1',
+  // The films are invented: how long they run is stated, or the table would be asked about real ones of the same name.
+  TALLYLAMP_LENGTHS: 'The Tin Meridian=2;Small Hours in Vell=2',
   TALLYLAMP_PASSWORD: password,
   TALLYLAMP_PROFILE: 'Sam',
   TALLYLAMP_SOURCE_URL: panel,

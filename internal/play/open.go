@@ -39,7 +39,7 @@ func (p *Player) tune(s *session) {
 		if left <= 0 {
 			break
 		}
-		if (i > 0 || it.odd > 0) && !joinedInstead {
+		if (i > 0 || it.odd+it.shut > 0) && !joinedInstead {
 			p.stageTo(s, "opening", other)
 		}
 		last := i == len(it.tries)-1
@@ -66,6 +66,14 @@ func (p *Player) tune(s *session) {
 		if errors.Is(err, errCrowded) {
 			p.settled(s, try{}, nil, errCrowded)
 			return
+		}
+		if odd, is := errors.AsType[*wrongLength](err); is {
+			p.gave(quiet) // the provider is there, so whoever was silent has nothing to send
+			quiet, err = nil, before
+			p.log.Info("play: a copy is far longer or shorter than the film", "source", src, "seconds", odd.choice.Run.Seconds)
+			it.setAside(i, odd.choice)
+			i--
+			continue
 		}
 		if odd, is := errors.AsType[*otherSound](err); is {
 			// The provider is there, so whoever was silent has nothing to send.
@@ -151,6 +159,11 @@ func (p *Player) tune(s *session) {
 		if _, busy := errors.AsType[*model.Busy](err); !busy {
 			err = cannot // the one thing that can be said for sure
 		}
+	}
+	if err == nil && it.shut > 0 {
+		c, no := p.mayBeAnother(s.who, &it)
+		p.settled(s, try{}, c, no)
+		return
 	}
 	p.settled(s, try{}, p.troubleFor(s.ctx, s.who, &it, err), nil)
 }
@@ -243,12 +256,17 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 
 	if it.way == wayFilm {
+		p.begin(s, it, x.runs())
 		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant,
 			Original: s.external})
 		if err != nil {
 			return fail(err)
 		}
 		info := film.Info()
+		if now, far := it.ofAnotherLength(x, info.Seconds); far {
+			film.Close() // as below
+			return fail(&wrongLength{now})
+		}
 		if now, odd := it.surprises(x, info, p.asks(s.view)); odd {
 			film.Close() // before anybody hears it, and before the next one asks for the line
 			return fail(&otherSound{now})
@@ -256,6 +274,12 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		if err := p.makes(s, film.Path()); err != nil {
 			film.Close()
 			return fail(err)
+		}
+		if i := slices.IndexFunc(it.tries, func(t try) bool { return t.src == x.src }); i >= 0 {
+			p.opens(it, i, info.Seconds)
+		}
+		if info.Seconds > 0 {
+			p.begin(s, it, info.Seconds)
 		}
 		p.mu.Lock()
 		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked.Load()
@@ -632,14 +656,14 @@ func (p *Player) answer(s *session) *api.Session {
 		if out.Next != nil && out.Credits == 0 {
 			out.Credits = guessCredits(it.dur)
 		}
-		for i, t := range slices.Concat(it.tries, it.others) {
+		for i, t := range slices.Concat(it.tries, it.others, it.far) {
 			c := *t.choice
 			if t.src == x.src && film != nil { // open by now, so its header is known
 				c = c.Opened(copies.Of(film.Info()), it.wish, p.asks(s.view))
 			}
 			line := api.CopyOf(&c, it.wish)
 			line.RawName, line.Best = t.rawName, i == 0
-			out.Variants = append(out.Variants, line)
+			out.Variants = append(out.Variants, asRow(line))
 			if t.src == x.src {
 				out.Line = line.Line
 				if line.Way == "changed" || c.Way.Path == "audio converted" || c.Facts.HDR() && !s.view.Caps.HDR {

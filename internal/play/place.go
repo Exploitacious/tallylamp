@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
@@ -249,7 +250,7 @@ func (p *Player) about(s *session, out *api.Session) *api.Session {
 			p.log.Error("play: reading where they were", "error", err) // it plays without
 		}
 	}
-	if ok && math.Abs(at.Pos-it.at) >= longWay {
+	if ok && math.Abs(at.Pos-it.at) >= longWay && !(it.timed && copies.OtherLength(at.Dur, out.Duration)) {
 		out.Before = &api.Progress{Pos: math.Round(at.Pos), Dur: math.Round(at.Dur), Updated: at.At.Unix(), Where: at.Where}
 	}
 	return out
@@ -267,6 +268,9 @@ func (p *Player) whereFrom(ctx context.Context, profile string, it *item, at *fl
 		it.at = max(0, *at)
 	} else if it.had {
 		it.at = pl.Pos
+	}
+	if ok {
+		return p.otherPlaces(ctx, profile, it, pl)
 	}
 	return nil
 }

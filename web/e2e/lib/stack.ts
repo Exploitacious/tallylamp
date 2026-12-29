@@ -96,7 +96,7 @@ function spawnImage(name: string, env: Record<string, string>) {
 /**
  * The Tallylamp server, set up from the environment against a panel. `bare` leaves everything about the
  * household out of the environment, as for somebody who installs it and opens it in a browser: it shows
- * the first run and prints its setup token.
+ * the first run and prints its setup token. `env` is what a spec tells it besides.
  */
 export async function startServer(
   panelUrl: string,
@@ -129,6 +129,8 @@ export async function startServer(
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // The films are invented: how long they run is stated, in the place of the table of real ones.
+    TALLYLAMP_LENGTHS: 'The Tin Meridian=2;Small Hours in Vell=2',
     ...extra,
   };
   const child = image ? spawnImage(image, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });

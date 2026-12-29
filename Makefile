@@ -114,8 +114,9 @@ notices: $(WEB_DEPS) ## regenerate THIRD_PARTY_NOTICES.md from the dependency tr
 	node scripts/notices.mjs
 
 .PHONY: origins
-origins: ## ask Wikidata again in which languages films and shows were made (about half an hour)
+origins: ## ask Wikidata again for the languages of films and shows and the lengths of films (about 45 minutes)
 	go run ./cmd/origins
+	go run ./cmd/origins -lengths
 
 .PHONY: ear
 ear: ## listen and look with the real recognizers in a built image (needs Docker): make ear IMAGE_TAG=tallylamp:ear

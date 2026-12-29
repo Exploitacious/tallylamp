@@ -142,7 +142,7 @@ const page = [
     `| The web app | ${[...inBundle].sort().join(', ')} |`,
     '| Its typeface | Archivo, SIL Open Font License 1.1 |',
     '| The container image, to listen and look at night | whisper.cpp and ggml (MIT), OpenAI Whisper model weights (MIT), Tesseract (Apache 2.0) |',
-    '| The languages films and shows were made in (`internal/origin`) | Wikidata, public domain (CC0 1.0), https://www.wikidata.org |',
+    '| The languages films and shows were made in and how long films run (`internal/origin`) | Wikidata, public domain (CC0 1.0), https://www.wikidata.org |',
     '| The demo provider only | Nine display faces for its drawn posters and logos, SIL Open Font License 1.1 |',
   ].join('\n'),
   [

@@ -49,6 +49,14 @@ func CopyOf(c *copies.Choice, w copies.Wish) CopyLine {
 	if f != nil && f.Video != "" || c.Way.Mode == "" { // before that it would be a guess
 		out.Here = copies.Here(f, c.Way)
 	}
+	// The sentence about its length stands where both apps show a few words beside every version; the period
+	// is the list's to set.
+	if say := c.Run.Says(); say != "" {
+		here := out.Here
+		if out.Odd, out.Here = true, strings.TrimSuffix(say, "."); here != "" && here != copies.Here(nil, copies.Decision{Mode: "file"}) { // that all is well would read oddly after it
+			out.Here += ". " + here
+		}
+	}
 	return out
 }
 
