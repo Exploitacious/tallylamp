@@ -239,7 +239,7 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
 
 /**
  * They leave the page at once. The watchlist and the reminders go in one request, favorite channels by their own; one sentence says how many went, also when some did not, and one Undo brings back exactly
- * those. [said]: what the sentence names instead of the number.
+ * those. [said]: what the sentence names instead of the number, where all of them went.
  */
 private fun takeOff(acts: Acts, rows: List<Row>, picks: Set<String>, said: String? = null) {
     val marks = acts.catalogue.marks
@@ -280,10 +280,11 @@ private fun takeOff(acts: Acts, rows: List<Row>, picks: Set<String>, said: Strin
         }
         changed()
         val went = presses.size + (removed?.let { it.titles + it.programs + it.reminders } ?: 0)
-        if (went == 0) return@launch no?.let { acts.tv.notices.say(it.say, Notices.Kind.WARN) } ?: Unit
+        val words = Taking.said(went, picks.size, one, stayed, no?.say.orEmpty())
+        if (went == 0) return@launch acts.tv.notices.say(no?.say ?: words, if (no == null) Notices.Kind.INFO else Notices.Kind.WARN)
         val undo = listOfNotNull(removed?.undo?.ifEmpty { null }) + presses.map { it.second }.filter { it.isNotEmpty() }
         acts.tv.notices.show(
-            Taking.said(went, one, stayed, no?.say.orEmpty()), if (no == null) Notices.Kind.INFO else Notices.Kind.WARN, if (undo.isEmpty()) null else Notices.UNDO, {
+            words, if (no == null) Notices.Kind.INFO else Notices.Kind.WARN, if (undo.isEmpty()) null else Notices.UNDO, {
                 acts.tv.scope.launch {
                     val refused = undo.mapNotNull { client.undo(it) as? Failed }.firstOrNull()
                     back(listedToo = true)

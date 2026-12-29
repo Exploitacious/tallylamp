@@ -296,10 +296,20 @@ private fun ChangeSheet(at: Where, c: ChannelRow) {
     SideSheet(Menus.EDIT_CHANNEL, "${c.name}, ${Menus.FOR_HOUSEHOLD}") { Entries(remember { Menus.changes(at.nowOf(c, m)) }, begins = true) { at.does(it, c, null) } }
 }
 
-/** The stamp of a group of the house as the menu opens on it: the guide's own entry has none to delete it by. */
+/**
+ * The stamp of a group of the house as the menu opens on it: the guide's own entry has none to delete it by. Null where it could not be read. "" where the settings are locked here: nobody is asked for a
+ * PIN because a menu has opened.
+ */
 @Composable
 private fun stampOf(at: Where, g: Scope?): Deferred<String?> = remember {
-    at.room.scope.async { g?.takeIf { it.kind == "house" && at.room.grownUp }?.let { at.room.hub.client.groups().orNull()?.groups?.firstOrNull { x -> x.id == it.id }?.stamp } }
+    at.room.scope.async {
+        g?.takeIf { it.kind == "house" && at.room.grownUp }?.let {
+            when (val a = at.room.hub.client.groups()) {
+                is Good -> a.value.groups.firstOrNull { x -> x.id == it.id }?.stamp
+                is Failed -> "".takeIf { _ -> a.code == Failed.SETTINGS_LOCKED }
+            }
+        }
+    }
 }
 
 /** The same for a group, from the column of groups. */

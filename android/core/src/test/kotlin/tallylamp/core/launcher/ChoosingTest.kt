@@ -154,6 +154,7 @@ class ChoosingTest {
         val tile = choose(house(library = Library(recordings = listOf(own)))).row.single { it.kind == Kind.RECORDING }
         assertTrue(tile.title, Regex("Lumen at \\d{1,2}:\\d\\d [AP]M").matches(tile.title))
         assertEquals("on its picture too", tile.title, tile.face.title)
+        assertTrue("the channel is said once: ${tile.face.line} / ${tile.about}", "Lumen" !in tile.face.line && "Lumen" !in tile.about)
         val named = choose(house(library = Library(recordings = listOf(recording(7))))).row.single { it.kind == Kind.RECORDING }
         assertEquals("one with a name of its own needs none", "Taped 7", named.title)
     }

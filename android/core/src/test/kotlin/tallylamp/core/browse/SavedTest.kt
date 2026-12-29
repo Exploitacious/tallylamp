@@ -68,9 +68,12 @@ class SavedTest {
 
     @Test
     fun `one sentence says how many went, and what stayed and why`() {
-        assertEquals("Removed Quiz from your watchlist.", Taking.said(1, "Quiz", 0, ""))
-        assertEquals("Removed 3 from your watchlist.", Taking.said(3, null, 0, ""))
-        assertEquals("Removed 2 from your watchlist. 1 was not removed. Your server is busy.", Taking.said(2, null, 1, "Your server is busy"))
-        assertEquals("Removed 1 from your watchlist. 2 were not removed. No.", Taking.said(1, null, 2, "No."))
+        assertEquals("Removed Quiz from your watchlist.", Taking.said(1, 1, "Quiz", 0, ""))
+        assertEquals("Removed 3 from your watchlist.", Taking.said(3, 3, null, 0, ""))
+        assertEquals("Removed 2 from your watchlist. 1 was not removed. Your server is busy.", Taking.said(2, 3, null, 1, "Your server is busy"))
+        assertEquals("Removed 1 from your watchlist. 2 were not removed. No.", Taking.said(1, 3, null, 2, "No."))
+        assertEquals("what was counted is named where all of it went", "Removed 2 movies from your watchlist.", Taking.said(2, 2, "2 movies", 0, ""))
+        assertEquals("and not where another screen has taken some off", "Removed 1 from your watchlist.", Taking.said(1, 2, "2 movies", 0, ""))
+        assertEquals("Already removed from your watchlist.", Taking.said(0, 2, "2 movies", 0, ""))
     }
 }

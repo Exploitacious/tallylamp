@@ -124,7 +124,9 @@ internal fun PictureSheet(desk: PicturesDesk, p: Picture) {
     val card = p.state.card ?: p.card
     // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
     val entries = remember { desk.now(p).let { if (p === desk.small) PictureMenu.corner(it) else PictureMenu.tile(it) } }
-    SideSheet(card?.title.orEmpty(), p.state.program?.t ?: card?.let(Say::part).orEmpty()) {
+    // One that goes by its channel has no hours beside it here: the heading says the hour, and under it stands the day.
+    val day = card?.takeIf(Say::byChannel)?.let { tv.keeping.says.day(it.starts, System.currentTimeMillis() / 1000) }
+    SideSheet(card?.let(tv.keeping.says::called).orEmpty(), day ?: p.state.program?.t ?: card?.let(Say::part).orEmpty()) {
         entries.forEachIndexed { i, e ->
             ListRow(e.label, {
                 tv.sheets.close("picture")

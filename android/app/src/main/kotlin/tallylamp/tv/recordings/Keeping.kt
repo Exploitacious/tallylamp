@@ -432,7 +432,9 @@ class Keeping(private val tv: Tv) {
             when (val it = hub.client.remind(id, ReminderRequest(channel, start, title, before, ifNone = unread))) {
                 is Good -> {
                     done()
-                    good(alertSays(title, start, before, now, says), listOf("$REMINDERS/$id"))
+                    // One that was there stands with its own minutes: where that was not known, they are read before they are said.
+                    val stands = if (!unread) before else (hub.client.reminders() as? Good)?.value?.firstOrNull { r -> r.key == id }?.before
+                    good(stands?.let { m -> alertSays(title, start, m, now, says) } ?: "A reminder for $title is set.", listOf("$REMINDERS/$id"))
                 }
                 is Failed -> {
                     told = told.filter { r -> r.key != id } + listOfNotNull(had)
@@ -612,7 +614,7 @@ class Keeping(private val tv: Tv) {
             if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
         }
         tv.notices.undo(
-            "Ending the series ${calledSeries(s)}. What was recorded stays.", back = { ended -= s.id }, about = listOf(RECORDINGS), lost = ::leaves,
+            if (s.rule.minutes > 0) "${calledSeries(s)} won't be recorded anymore. What was recorded stays." else "Ending the series ${calledSeries(s)}. What was recorded stays.", back = { ended -= s.id }, about = listOf(RECORDINGS), lost = ::leaves,
             moved = { (hub?.client?.series() as? Good)?.value?.let { since(it) } },
             gone = {
                 does { hub ->

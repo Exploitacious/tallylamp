@@ -38,20 +38,24 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the web app: "Test and save" saves exactly what it tested, also when a field changes during the test.
 - Fixed in the web app: a sheet or part of a page that needs your server shows that it is loading, and when it can't, why, with "Try again".
 - Fixed in the web app: when you move quickly to later hours of the guide, the bar below names the program and offers "Remind me" as soon as its listing arrives. It could stay with the channel's name.
-- Fixed in the TV app: a menu, a sheet or a question does only what its words said when it was opened. What another device has changed meanwhile is left as it is and you are told so: a channel group, a series rule, ticked recordings, a program guide, a booking that has begun since, an episode you marked as unwatched, or a watchlist with something new on it. A favorite star goes the way the line said.
+- Fixed in the TV app: a menu, a sheet or a question does only what its words said when it was opened. What another device has changed meanwhile is left as it is and you are told so: a channel group, a series rule, ticked recordings, a program guide, a booking that has begun since, or an episode you marked as unwatched. A favorite star goes the way the line said.
 - Fixed in the TV app: a deletion or a cancel pressed while your own change to the same thing is still on its way waits for it, instead of saying that it was changed meanwhile.
 - Fixed in the TV app: Hidden channels and groups and Locked channels and groups follow what another device changes while they are open, and say so, with "Try again", when they could not be read anew.
 - Fixed in the TV app: "Save" on a recording, a series or a setting that you left as it was writes nothing, and with something changed only that is sent. What another device set meanwhile, such as how long a series keeps episodes, a new end time, a profile's name, a PIN rule or a household default, is no longer put back.
 - Fixed in the TV app: editing a series that is recorded by the clock no longer resets how long its episodes are kept.
 - Fixed in the TV app: "Change listing times" for a group or several channels no longer writes anything when you press OK without turning the dial; "Use original" resets them all.
 - Fixed in the TV app: "Select multiple" on the Watchlist tells a saved program from the reminder of the same broadcast, so removing one keeps the other. One message says how many went, and its "Undo" brings back exactly those.
-- Fixed in the TV app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays.
+- Fixed in the TV app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays. The message says how many went when some were already gone.
 - In the TV app "Remove" and the number of ticked things stay on the screen while you move among the cards of the Watchlist.
 - Fixed in the TV app: "Default" for start early and end late is offered again when a recording is changed, and means the household's minutes. A series rule shows those minutes beside "Default" too.
 - In the TV app a recording by time that nobody names is called after its channel. Rows show its day and hour beside it; headings, menus, sentences and tiles say the hour with the name, so lists, the player, other devices and the home screen tell two of them apart.
 - Fixed in the TV app: "Undo" of a canceled reminder no longer writes over one that was set since.
-- Fixed in the TV app: "Undo" after a change to channels, such as listing times, gives back exactly what that change took and leaves what was changed since. Resetting channels and changing a logo you added have "Undo" too.
-- Fixed in the TV app: a household group is not deleted when your server did not say what was in it as its menu opened.
+- Fixed in the TV app: "Undo" after a change to channels, such as listing times, gives back exactly what that change took and leaves what was changed since. Resetting channels and changing a logo you added have "Undo" too, and the question before a reset no longer says that it can't be undone.
+- Fixed in the TV app: a household group is not deleted when what was in it could not be read as its menu opened.
+- Fixed in the TV app: "Change listing times" of a group moves the channels that were in it when you opened it, and not one added since.
+- In the TV app the menus of a recording by time say "Stop recording this time slot", and no longer "this series".
+- Fixed in the TV app: "Remind me" while reminders could not be read no longer names a warning time that a reminder which was already there does not have.
+- Fixed in the TV app: where the settings are locked, "Try again" under "Start early" and "End late" asks for the PIN.
 - Fixed in the TV app: "View all episodes" leads to where the episodes stand after their series has ended, or is left out, and "Stop recording this series" says why when it cannot.
 - Fixed in the TV app: a series rule takes its old dates away as soon as you change it, while the new ones load.
 - Fixed in the TV app: when recordings, household settings, Trakt or OpenSubtitles cannot be read again, the page says so, with "Try again".
@@ -84,7 +88,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: Undo, and a deletion that waits for its Undo, act on what is there now. A recording, series or list that another device changed in those seconds is left as it is and you are told so, a sentence with Undo goes once what it speaks of was changed elsewhere, and a "Cancel recording" drawn earlier no longer takes a booking made since.
 - Fixed in the TV app: a stretch booked by hand, such as the last fifteen minutes of a program, no longer passes for all of it. The guide marks it as a part and says which hours and by which booking, Record books the whole program, and what cancels a booking names what goes.
 - Fixed in the TV app: after you take something off the Watchlist, the top of the page no longer keeps naming it over an empty list, and it counts again after Undo.
-- Fixed in the TV app: a saved recording that is named after its channel and time says the time once when you open its form, and takes its new time when you move it.
+- Fixed in the TV app: a saved recording that is named after its channel and time says the time once when you open its form, and saving a change takes the old time out of its name.
 - Fixed in the TV app: the sheet for "Buttons as in TiviMate" or "Default buttons" says that a long press with nothing of its own was the same as a short press, not "nothing".
 - In the TV app that sheet shows every change also with large text: press Down on its buttons to see the rest.
 - The TV app says of a saved movie what the web app says, and names your provider connection.

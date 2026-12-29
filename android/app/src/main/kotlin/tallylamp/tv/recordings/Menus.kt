@@ -28,6 +28,7 @@ import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Recording
+import tallylamp.core.wire.Series
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -64,7 +65,10 @@ private fun Does.icon() = when (this) {
     Does.DELETE, Does.DROP -> Icon.TRASH
 }
 
-private fun Does.label(r: Recording) = when (this) {
+/** A rule by the clock records a time slot and no series. One rule has one name, in every menu of what it records. */
+internal fun stopsRule(s: Series?) = if (s != null && s.rule.minutes > 0) "Stop recording this time slot" else "Stop recording this series"
+
+private fun Does.label(r: Recording, rule: Series?) = when (this) {
     Does.LIVE -> "Watch live"
     Does.FROM_START -> if (r.state == "recording") "Watch from beginning" else "Start over"
     Does.RESUME -> "Resume"
@@ -82,7 +86,7 @@ private fun Does.label(r: Recording) = when (this) {
     Does.STOP -> "Stop and keep"
     Does.SHOW -> "View all episodes"
     Does.AGAIN -> "Other airings"
-    Does.END_SERIES -> "Stop recording this series"
+    Does.END_SERIES -> stopsRule(rule)
     Does.CANCEL -> "Cancel recording"
     Does.OFF_LIST -> "Remove from list"
     Does.DELETE -> "Delete"
@@ -126,7 +130,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
         val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { (it != Does.END_SERIES || rule != null || !known) && (it != Does.SHOW || page.isNotEmpty() || !known) }
         if (lines.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
         for ((i, d) in lines.withIndex()) ListRow(
-            d.label(r), {
+            d.label(r, rule), {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r, rule, page)
             },
@@ -211,7 +215,7 @@ internal fun ShowMenu(s: Show) {
         if (!keeping.grown) return@SideSheet
         s.series?.let { of ->
             ListRow("Edit recording rule", act { if (of.rule.minutes > 0) keeping.ownTime(OwnTime.of(of, System.currentTimeMillis() / 1000, keeping.says, keeping.home)) else keeping.show(of) }, Modifier.focusName("show/rule"), icon = Icon.EDIT)
-            ListRow("Stop recording this series", act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
+            ListRow(stopsRule(of), act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
         }
         val done = s.episodes.filter { it.card.seen && !it.keep }
         if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, episodes = s.title, watched = true) }, Modifier.focusName("show/seen"), icon = Icon.TRASH)

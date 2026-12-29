@@ -51,7 +51,11 @@ object Taking {
         return WatchlistRemove((on(FILMS) + on(SHOWS)).map { it.key }, on(PROGRAMS).map { it.id }, on(REMINDERS).map { it.id }) to on(CHANNELS).map { it.key }
     }
 
-    /** The one sentence about a removal: how many [went], or what where [one] was ticked alone, and of those that [stayed] why the server said they did. */
-    fun said(went: Int, one: String?, stayed: Int, why: String): String =
-        "Removed ${one ?: Say.count(went)} from your watchlist." + if (stayed == 0) "" else " ${Say.count(stayed)} ${if (stayed == 1) "was" else "were"} not removed. ${Say.sentence(why)}"
+    /**
+     * The one sentence about a removal: how many [went] of those [asked] for, and of those that [stayed] why the server said they did. [name] (a title ticked alone, or what "Clear" counted) is said only
+     * where all of them went: another screen may have taken some off meanwhile, or all.
+     */
+    fun said(went: Int, asked: Int, name: String?, stayed: Int, why: String): String =
+        if (went == 0 && stayed == 0) "Already removed from your watchlist."
+        else "Removed ${name?.takeIf { went == asked } ?: Say.count(went)} from your watchlist." + if (stayed == 0) "" else " ${Say.count(stayed)} ${if (stayed == 1) "was" else "were"} not removed. ${Say.sentence(why)}"
 }

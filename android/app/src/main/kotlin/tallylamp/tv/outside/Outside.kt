@@ -165,8 +165,8 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
             }, Modifier.focusName("app/${a.pack}", begins = a == last || last == null && i == 0), if (a == last) "Used last time" else "", icon = Icon.OUTSIDE)
         }
         MenuPart("From now on")
-        // What holds for this one, said as it will happen: an exception of its own, or what all others do.
-        val whose = card?.title?.ifEmpty { null } ?: name.ifEmpty { "this" }
+        // What holds for this one, said as it will happen: an exception of its own, or what all others do. That of an episode holds for its show.
+        val whose = (if (card?.kind == "episode") card.title else name).ifEmpty { "this" }
         val mine = settings.apart(All.Picture.elsewhere, key)
         val goes = mine ?: if (of.wants(card, target)) Elsewhere.ALWAYS else Elsewhere.NEVER
         val usual = if (of.wants(card, target)) "another app" else "Tallylamp"

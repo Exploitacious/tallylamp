@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
@@ -82,9 +83,17 @@ private const val TURNS = "Up and Down change the value. Left and Right move bet
 private fun Minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, House?) -> String, sheet: String = PICK, onChoose: (Int?) -> Unit) {
     val tv = LocalTv.current
     val house = rememberRead { tv.hub.value?.client?.houseSettings() }
+    // Behind the lock on the settings the read is refused until a PIN is entered, and a press on "Try again" is what asks for one.
+    fun again() {
+        val client = tv.hub.value?.client ?: return
+        tv.scope.launch {
+            client.past { client.houseSettings() }
+            house.again()
+        }
+    }
     Pick(title, of, chosen, ::early, { says(it, house.value) }, {
         if (house.value == null) house.no.let { no ->
-            if (no == null) Waiting("Loading the shared setting") else Unavailable(no.say, begins = false, again = house.again)
+            if (no == null) Waiting("Loading the shared setting") else Unavailable(no.say, begins = false, again = ::again)
         }
     }, sheet, onChoose)
 }
@@ -190,7 +199,8 @@ internal fun lateRepeat(form: OwnTime, screen: ZoneId, home: ZoneId, now: Long):
 internal const val LATE_ABOUT = "Late-night series get at least 10 extra minutes by default."
 private fun isLate(householdMinutes: Int) = householdMinutes >= 22 * 60 || householdMinutes < 5 * 60
 
-private const val ENDS_ELSEWHERE = "To end this series, use Stop recording this series."
+/** Only a rule by the clock has this form. */
+private const val ENDS_ELSEWHERE = "To end this time slot, use Stop recording this time slot."
 
 private val BEFORE = listOf(0, 1, 2, 5, 10, 15, 30)
 private val AFTER = listOf(0, 1, 5, 10, 15, 30, 60, 120)

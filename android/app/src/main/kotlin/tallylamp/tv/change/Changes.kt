@@ -13,7 +13,6 @@ import tallylamp.core.house.Good
 import tallylamp.core.house.Stamped
 import tallylamp.core.house.orNull
 import tallylamp.core.wire.ChannelChange
-import tallylamp.core.wire.ChannelFilter
 import tallylamp.core.wire.ChannelsChange
 import tallylamp.core.wire.ChannelsChanged
 import tallylamp.core.wire.GroupChange
@@ -159,8 +158,22 @@ internal class Changes(private val at: Where) {
         ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }, looks = groupNow(id)) { if (on) "Locked $name and everything in it." else "Unlocked $name for everyone." }
     }
 
-    /** Everything in it by the same, whatever each was moved by before; Undo gives each of them its own back. */
-    fun shiftGroup(g: Scope, minutes: Int) = edit(ChannelsChange(where = ChannelFilter(scope = g.id, all = true), set = ChannelChange(shift = minutes)), {}) { moved(Say.many(it, "channel"), minutes) }
+    /** What is in a group, in its order, hidden ones too. */
+    suspend fun members(g: Scope): Answer<List<String>> {
+        val out = LinkedHashSet<String>()
+        while (true) {
+            val part = when (val it = client.guide(g.id, out.size, 100, hours = 0.5, all = true)) {
+                is Good -> it.value
+                is Failed -> return it
+            }
+            if (part.channels.isEmpty() || !out.addAll(part.channels.map { it.key }) || out.size >= part.total) return Good(out.toList())
+        }
+    }
+
+    /**
+     * [keys]: the group's [members] as the sheet opened, and not whatever is in it by the time OK is pressed. All of them by the same, whatever each was moved by before; Undo gives each of them its own back.
+     */
+    fun shiftGroup(keys: List<String>, minutes: Int) = many(keys, ChannelChange(shift = minutes), {}) { moved(Say.many(it, "channel"), minutes) }
 
     fun newGroup(name: String, keys: List<String>, forAll: Boolean, form: Sending, done: () -> Unit) {
         if (!forAll) return at.deeds.newList(name, keys, form) { done() }
@@ -169,22 +182,23 @@ internal class Changes(private val at: Where) {
 
     /**
      * Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. [opened]: its stamp as the menu was
-     * opened on it. Where that could not be read it is not known that the group is still what the menu named, and it stays.
+     * opened on it. Where that could not be read it is not known that the group is still what the menu named, and it stays. "" where only the PIN stood in the way: then it goes by the name and the lock the
+     * menu said.
      */
     fun removeGroup(g: Scope, opened: Deferred<String?>) = does {
         val seen = opened.await()
         // First what this TV is still writing to it, so that the group is read with that.
-        val mine = seen?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
-        when (val a = client.past { client.groups() }) {
-            is Failed -> warn(a)
-            is Good -> run {
-            val was = a.value.groups.firstOrNull { it.id == g.id } ?: return@run at.tv.notices.say("${g.name} was already deleted.")
-            if (seen == null) return@run at.tv.notices.say("Your server didn't say what was in ${g.name} when the menu opened, so it was not deleted. Try again.", Notices.Kind.WARN)
-            if (was.stamp != seen && was.stamp != mine) return@run at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
-            // Somebody who has made one of that name meanwhile has it.
-            ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
-            }
+        val mine = seen?.ifEmpty { null }?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
+        val all = when (val a = client.past { client.groups() }) {
+            is Good -> a.value.groups
+            is Failed -> return@does warn(a)
         }
+        val was = all.firstOrNull { it.id == g.id } ?: return@does at.tv.notices.say("${g.name} was already deleted.")
+        if (seen == null) return@does at.tv.notices.say("Your server didn't say what was in ${g.name} when the menu opened, so it was not deleted. Try again.", Notices.Kind.WARN)
+        val changed = if (seen.isEmpty()) was.name != g.name || was.locked != g.lock.isNotEmpty() else was.stamp != seen && was.stamp != mine
+        if (changed) return@does at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
+        // Somebody who has made one of that name meanwhile has it.
+        ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
     }
 
     /** [keys] into one and out of the other. Undo puts these alone back where they were, at their places. */
