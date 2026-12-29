@@ -45,6 +45,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The TV app no longer says in a sentence what the screen already shows, such as the time left on the sleep timer's button or a switch you just turned.
 - Fixed in the TV app: the menu at the side dims every page alike.
 - Fixed in the TV app: a small picture in the corner is no longer seen through a menu that lies over it.
+- Fixed in the TV app: on Android 16 the remote's Back button works everywhere again, such as from the full screen to the guide.
 - Fixed in the TV app: with the picture in the box's own corner (after Home), a reminder always stands over the app in front. On a busy box it could end up inside the small picture.
 - Fixed in the TV app: a long menu comes to rest on a whole line.
 - Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text. The one that was heard and the large one are so again.

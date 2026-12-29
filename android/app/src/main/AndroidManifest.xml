@@ -39,11 +39,12 @@
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- Nothing is backed up: the sign-in is as good as the household's password, and what was chosen is kept by the house. -->
+    <!-- Nothing is backed up: the sign-in is as good as the household's password, and what was chosen is kept by the house. Back is a key here, and Android 16 only passes it on as one when it is told so. -->
     <application
         android:name="tallylamp.tv.box.TvApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/nothing_leaves"
+        android:enableOnBackInvokedCallback="false"
         android:banner="@drawable/banner"
         android:icon="@mipmap/icon"
         android:label="@string/app_name"
