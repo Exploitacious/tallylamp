@@ -28,6 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.guide.PageRequest
 import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.ChannelsChange
+import tallylamp.core.wire.GroupChange
+import tallylamp.core.wire.SeriesRule
+import tallylamp.core.keep.RecordWrite
 import tallylamp.core.wire.Beat
 import tallylamp.core.wire.Caps
 import tallylamp.core.wire.PlayRequest
@@ -118,6 +122,105 @@ class HouseClientTest {
         house.removeRecording(7)
         assertEquals("Evenings was changed meanwhile, so it was not deleted.", no.say)
         assertEquals(listOf("/api/lists/list:1?stamp=4e03", "/api/recordings/7?stamp=a9cd", "/api/series/2?stamp=d047", "/api/recordings/7"), seen.map { it.path })
+    }
+
+    /** A house with one thing of each kind, whose stamp is [at]: a write gives it the next one, and a deletion goes through only with the one it has. */
+    private inner class Stamps {
+        @Volatile var at = "a"
+        @Volatile var left = "b"
+        var slow = CountDownLatch(0)
+
+        fun answers(s: Seen): Reply {
+            val recording = """{"id":7,"card":{"key":"r:7","kind":"recording","title":"X"},"channel":"c:a","start":0,"stop":1,"state":"scheduled","stamp":"$at"}"""
+            val series = """{"id":2,"title":"X","channel":"c:a","channelName":"A","card":{"key":"c:a","kind":"channel","title":"A"},"kept":0,"rule":{"channel":"c:a","title":"X"},"say":"","stamp":"$at"}"""
+            val list = """{"id":"list:1","name":"Evenings","kind":"personal","count":0,"stamp":"$at"}"""
+            val group = """{"id":"house:3","name":"Late","kind":"house","count":0,"stamp":"$at"}"""
+            fun all() = when {
+                "recordings" in s.path -> "[$recording]"
+                "series" in s.path -> "[$series]"
+                "lists" in s.path -> "[$list]"
+                else -> """{"groups":[$group],"rules":{}}"""
+            }
+            return when {
+                s.method == "GET" -> Reply(200, all())
+                s.method == "DELETE" -> if (s.path.endsWith("stamp=$at")) Reply(204, "") else Reply(409, """{"error":{"code":"changed","message":"It was changed meanwhile."}}""")
+                else -> {
+                    slow.await(5, TimeUnit.SECONDS)
+                    at = left
+                    Reply(200, when {
+                        "channels/edit" in s.path -> """{"count":1}"""
+                        "recordings" in s.path -> """{"id":7,"card":{"key":"r:7","kind":"recording","title":"X"},"channel":"c:a","start":0,"stop":1,"state":"scheduled","stamp":"$left"}"""
+                        "series" in s.path -> """{"id":2,"title":"X","channel":"c:a","channelName":"A","card":{"key":"c:a","kind":"channel","title":"A"},"kept":0,"rule":{"channel":"c:a","title":"X"},"say":"","stamp":"$left"}"""
+                        "lists" in s.path -> """{"id":"list:1","name":"Evenings","kind":"personal","count":0,"stamp":"$left"}"""
+                        else -> """{"id":"house:3","name":"Late","kind":"house","count":0,"stamp":"$left"}"""
+                    })
+                }
+            }
+        }
+    }
+
+    private fun deletions() = seen.filter { it.method == "DELETE" }.map { it.path.substringAfter("stamp=") }
+
+    @Test
+    fun `a deletion pressed while this screen's own write is on its way waits for it, and goes with the version that made`() = test {
+        val it = Stamps().apply { slow = CountDownLatch(1) }
+        reply = it::answers
+        val write = launch(kotlinx.coroutines.Dispatchers.IO) { house.keepRecording(7, true) }
+        while (seen.none { s -> s.method == "PUT" }) delay(5)
+        var answer: Answer<Unit>? = null
+        val delete = launch(kotlinx.coroutines.Dispatchers.IO) { answer = house.removeRecording(7, "a") }
+        delay(200)
+        assertEquals("nothing is deleted while the write is on its way", emptyList<String>(), deletions())
+        it.slow.countDown()
+        write.join()
+        delete.join()
+        assertEquals(listOf("b"), deletions())
+        assertTrue("$answer", answer is Good)
+    }
+
+    @Test
+    fun `each kind of thing goes with the version this screen's write made of it`() = test {
+        val writes = listOf<Pair<suspend () -> Answer<*>, suspend () -> Answer<Unit>>>(
+            suspend { house.saveRecording(7, RecordWrite("c:a", 0, 0, "X", must = true)) } to suspend { house.removeRecording(7, "a") },
+            suspend { house.recordingGoes(7, 3) } to suspend { house.removeRecording(7, "a") },
+            suspend { house.saveSeries(2, SeriesRule("c:a", "X")) } to suspend { house.endSeries(2, "a") },
+            suspend { house.editList("list:1", "Nights") { it } } to suspend { house.removeList("list:1", "a") },
+            suspend { house.saveGroup("house:3", GroupChange(locked = true)) } to suspend { house.removeGroup("house:3", "a") },
+            suspend { house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange(), into = listOf("house:3"))) } to suspend { house.removeGroup("house:3", "a") },
+            suspend { house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange(), outOf = listOf("list:1"))) } to suspend { house.removeList("list:1", "a") },
+        )
+        for ((write, delete) in writes) {
+            reply = Stamps()::answers
+            seen.clear()
+            assertTrue(write() is Good)
+            val answer = delete()
+            assertTrue("$answer after ${seen.map { s -> s.method + " " + s.path }}", answer is Good)
+            assertEquals("b", deletions().first())
+        }
+    }
+
+    @Test
+    fun `what somebody else has changed is left, before this screen's write and after it`() = test {
+        val it = Stamps()
+        reply = it::answers
+        // Theirs first: what the write found is not what was pressed on.
+        it.at = "theirs"
+        house.keepRecording(7, true)
+        assertEquals("It was changed meanwhile.", (house.removeRecording(7, "a") as Failed).say)
+        assertEquals(listOf("a"), deletions())
+        // Theirs afterwards: neither version is the one the house has.
+        seen.clear()
+        it.at = "c"
+        it.left = "d"
+        house.keepRecording(7, true)
+        it.at = "theirs"
+        assertTrue(house.removeRecording(7, "c") is Failed)
+        assertEquals(listOf("d", "c"), deletions())
+        // They made it the pressed one again, and then that one is what there is.
+        seen.clear()
+        it.at = "c"
+        assertTrue(house.removeRecording(7, "c") is Good)
+        assertEquals(listOf("d", "c"), deletions())
     }
 
     @Test
