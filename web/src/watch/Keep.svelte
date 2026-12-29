@@ -262,12 +262,15 @@
     inset-block: 0.375rem;
     display: flex;
     align-items: center;
-    padding: 0 var(--s12);
     border-radius: var(--cell);
     background: var(--glass-2);
     color: var(--ink-2);
     overflow: hidden;
     font-style: normal;
+  }
+  /* The room beside the name is the name's: a program that has just begun is no wider than its seconds. */
+  .piece > span {
+    padding: 0 var(--s12);
   }
   .chosen {
     position: absolute;

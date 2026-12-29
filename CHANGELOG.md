@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app: while something is recorded, the search field in the bar of a desktop window says "Search" where its whole hint has no room, instead of ending in dots.
+- Fixed in the web app: when saving a clip, a program that has just begun no longer sticks out of the strip.
 - Fixed: what is being recorded is named by its booking everywhere (the lamp, Home, Activity, the channel page, the guide, the player), and says when it ends, its extra minutes included. `Recording` has `until` and `part`, and `Line` has `recording`.
 - Fixed: a booking that keeps only a part of a program no longer reads as if the whole show was being recorded. It says that it records a part.
 - Fixed: a recording that ended early (stopped and kept, or broken off) no longer says more is left than there is. Everybody's place in it takes its real length, and what is past the end by then counts as watched. Places kept before this are put right when the server starts.

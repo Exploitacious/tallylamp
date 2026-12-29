@@ -76,7 +76,7 @@
     {#if look.frame === 'desktop'}
       <button type="button" class="find-box t-label" onclick={find} aria-label="Search" aria-keyshortcuts="/ Control+K">
         <Icon name="search" size={1.25} />
-        <span class="cut">Search channels, games, movies</span>
+        <span class="all">Search channels, games, movies</span><span class="word">Search</span>
         <KeyHint keys="/" />
       </button>
       <LampButton onpress={onhouse} />
@@ -199,13 +199,27 @@
     color: var(--ink-2);
     cursor: text;
   }
-  .find-box > .cut {
+  .find-box > :is(.all, .word) {
     flex: 1;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .find-box > .word {
+    display: none;
   }
   /* What is playing is a name, and the field's words are a hint: the field gives way first, down to its magnifier. */
   .find-box {
     flex-shrink: 10000; /* one px taken from the name ends it in dots */
     container-type: inline-size;
+  }
+  /* Beside a long name the hint is one word, and not the beginning of a sentence. */
+  @container (min-width: 9.001rem) and (max-width: 17.75rem) {
+    .find-box > .all {
+      display: none;
+    }
+    .find-box > .word {
+      display: block;
+    }
   }
   @container (max-width: 9rem) {
     .find-box > :global(:not(svg)) {
