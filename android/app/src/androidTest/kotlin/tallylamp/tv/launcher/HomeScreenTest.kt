@@ -279,12 +279,14 @@ class HomeScreenTest {
         return false
     }
 
-    /** The menu of the launcher for the tile with focus, which holding OK opens there too. [down]: which of its lines that is. */
-    private fun chooses(what: String, down: Int = 0) {
+    /** The menu of the launcher for the tile with focus, which holding OK opens there too. */
+    private fun chooses(what: String) {
         Hands.shell("input keyevent --longpress $KEYCODE_DPAD_CENTER")
         Hands.sees(what)
-        Thread.sleep(500)
-        for (i in 0 until down) shell(KEYCODE_DPAD_DOWN)
+        Hands.eventually("on \"$what\"") { // a press can get lost while the menu opens, and the first line plays the tile
+            Thread.sleep(500)
+            (what in Hands.focused).also { if (!it) shell(KEYCODE_DPAD_DOWN) }
+        }
         shell(KEYCODE_DPAD_CENTER)
         Thread.sleep(1500)
     }
@@ -311,7 +313,7 @@ class HomeScreenTest {
 
         val tile = row().first { it.id.startsWith("c:") }
         goTo(tile)
-        chooses("Remove", down = 1)
+        chooses("Remove")
         Hands.until("the same with a tile of the row", 10_000) { row().none { it.id == tile.id && it[PreviewPrograms.COLUMN_BROWSABLE] != "0" } }
         make()
         assertTrue(row().none { it.id == tile.id })

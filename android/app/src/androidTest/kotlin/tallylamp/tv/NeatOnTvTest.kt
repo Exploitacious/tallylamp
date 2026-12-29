@@ -572,7 +572,9 @@ class NeatOnTvTest {
 
     @Test
     fun g_onlyWhatCanBeTakenOffIsChosenOnTheWatchlist() {
-        val c = Evening.channels[0]
+        // One without catch-up: where a few seconds are missing, the house would wait with them until nobody watches.
+        val once = ask { phone.guide("mine", limit = 100) }.channels.filter { it.catchup == 0 }.map { it.key }
+        val c = Evening.channels.first { it.key in once }
         for (r in ask { phone.recordings() }) ask { phone.removeRecording(r.id) }
         for (x in ask { phone.library() }.watchlist) ask { phone.watchlist(x.key, false) }
         for (x in ask { phone.library() }.favorites) ask { phone.favorite(x.key, false) }

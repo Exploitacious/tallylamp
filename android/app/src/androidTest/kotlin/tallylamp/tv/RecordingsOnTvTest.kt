@@ -516,7 +516,8 @@ class RecordingsOnTvTest {
         // A show the pretend guide really has: any with two showings ahead.
         val p = house { h.phone.guide(scope = "mine", limit = 20, hours = 12.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.filter { it.s > now }.groupBy { it.t }.values.firstOrNull { it.size > 1 }?.first()?.let { g.channels[i] to it } } }
         open()
-        h.goTo("Record a series", KEYCODE_DPAD_UP)
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP) // to the row of buttons, and there to the one that was pressed last
+        h.goTo("Record a series", KEYCODE_DPAD_LEFT, 2)
         h.ok()
         Hands.sees("Show title")
         h.shot("r-30-find")

@@ -218,6 +218,10 @@ class UndoGroupsTest {
         return generateSequence(l.first()) { l.beside(it.key, 1) }.take(6).map { it.key }.toList()
     }
 
+    /** The next test signs in as Sam, and knows of no PIN. */
+    @After
+    fun noPin() = phone { boot() }.profiles.first { it.name == "Sam" }.let { p -> if (p.hasPin) phone { past { savePerson(p.id, ProfileRequest(pin = "")) } } }
+
     @Test
     fun z_aLockedGroupThatIsDeletedAndBroughtBack() {
         val keys = begin(pin = true)
@@ -275,11 +279,11 @@ class UndoGroupsTest {
         Hands.until("Undo is offered") { tv.notices.now?.action == "Undo" }
         say("hidden: ${hid()}")
         Hands.onMain { tv.notices.act() }
-        Thread.sleep(3000)
-        val now = hid()
-        say("hidden after Undo: $now")
-        phone { hidden(keys, false) }
-        assertEquals("as it was", listOf(hidden), now)
+        try {
+            Hands.eventually("as it was") { hid() == listOf(hidden) }
+        } finally {
+            phone { hidden(keys, false) }
+        }
     }
 }
 
