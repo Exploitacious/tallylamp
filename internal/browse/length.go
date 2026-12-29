@@ -43,7 +43,7 @@ func pageLine(first api.CopyLine, run copies.Run) string {
 }
 
 // film is a film with what is said about the length of each copy, and the copy this person picked
-// for it: -1 when they did not, or it is none of these.
+// for it: -1 when they did not, it is none of these, or it does not play for them.
 func (v *view) film(ctx context.Context, key string) (*model.Title, copies.Length, int, bool) {
 	t, ok := v.s.Title(key)
 	if !ok || t.Kind != model.Film {
@@ -53,6 +53,7 @@ func (v *view) film(ctx context.Context, key string) (*model.Title, copies.Lengt
 	if err != nil {
 		v.b.log.Warn("browse: the chosen copy was not read", "err", err) // as if none were
 	}
+	picked = v.theirPick(t, picked)
 	at := slices.IndexFunc(t.Copies, func(x model.Copy) bool { return picked != "" && x.Source == picked })
 	return t, v.b.cat.Lengths(t), at, true
 }

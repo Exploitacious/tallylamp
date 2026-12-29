@@ -55,6 +55,9 @@
     <Button kind="primary" icon="play" {size} onclick={resume}>Resume</Button>
     {#if !small}<Button kind="over" {size} onclick={() => void player.stop()}>Close</Button>{/if}
   {/if}
+{:else if f?.code === 'may_be_another'}
+  <!-- Another movie under this name, which only an adult can play: asking again brings the same answer. -->
+  {#if !small}<Button kind="primary" {size} onclick={() => void player.stop()}>Close</Button>{/if}
 {:else}
   <Button kind="primary" {size} onclick={player.retry}>Try again</Button>
   {#if !small}

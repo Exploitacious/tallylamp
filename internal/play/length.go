@@ -50,7 +50,7 @@ type lengths struct {
 
 var (
 	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then save it."}
-	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. An adult can play it."}
+	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", copies.SayAsksAdult}
 	errNotBeside    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it on the whole screen first."}
 )
 

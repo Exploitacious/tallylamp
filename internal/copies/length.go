@@ -210,6 +210,9 @@ func many(n int, of string) string {
 	return strconv.Itoa(n) + " " + of
 }
 
+// SayAsksAdult is what a child is told who picks another movie, or has nothing else to play.
+const SayAsksAdult = "This may be another movie. An adult can play it."
+
 // Says is the sentence on a copy whose length does not fit, "" when there is nothing to say.
 func (r Run) Says() string {
 	if r.Than == 0 {

@@ -527,6 +527,7 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	if err != nil {
 		return nil, err
 	}
+	picked = v.theirPick(&t, picked)
 	var measure []func([]copies.Copy)
 	if t.Kind == model.Film {
 		measure = append(measure, v.runs(ctx, &t, have))

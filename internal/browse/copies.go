@@ -124,6 +124,19 @@ func (v *view) say(seasons []api.Season, picked model.SourceID, ask copies.Ask) 
 	return out
 }
 
+// theirPick is the copy somebody picked, as far as it plays for them: a child gets no other movie, whoever picked it
+// and whatever was known of its length by then.
+func (v *view) theirPick(t *model.Title, src model.SourceID) model.SourceID {
+	if src == "" || v.who.Adult || t.Kind != model.Film {
+		return src
+	}
+	i := slices.IndexFunc(t.Copies, func(x model.Copy) bool { return x.Source == src })
+	if i >= 0 && v.b.cat.Lengths(t).Copies[i].Fit == copies.Far {
+		return ""
+	}
+	return src
+}
+
 // Pick remembers which copy of a film, or which row of a show, somebody wants; "" goes back
 // to choosing by their preferences.
 func (b *Browse) Pick(ctx context.Context, who model.Viewer, key string, src model.SourceID) error {
@@ -139,6 +152,9 @@ func (b *Browse) Pick(ctx context.Context, who model.Viewer, key string, src mod
 	src = b.cat.Kept(src) // the page may be older than the lists
 	if src != "" && !slices.ContainsFunc(t.Copies, func(x model.Copy) bool { return x.Source == src }) {
 		return bad("This version belongs to another title. Choose a different version.")
+	}
+	if src != "" && v.theirPick(t, src) != src {
+		return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "may_be_another", Message: copies.SayAsksAdult}
 	}
 	return b.st.SavePicked(ctx, who.Profile, root, src)
 }

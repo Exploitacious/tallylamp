@@ -4,6 +4,8 @@
  */
 import { expect, test } from '../lib/test.ts';
 import { waitForPicture } from '../lib/picture.ts';
+import { api } from '../lib/house.ts';
+import { news } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
 import type { Panel } from '../lib/panel.ts';
 
@@ -54,4 +56,54 @@ test('where another movie is all there is, it asks, and plays after "Play it any
   await sheet.getByRole('button', { name: 'Play it anyway' }).click();
   await waitForPicture(page);
   expect(await runs(app)).toBeGreaterThan(400);
+});
+
+test('what somebody else does with the connection changes nothing about the question', async ({ app, otherScreen }) => {
+  await app.addPerson('Mila');
+  const sofa = await otherScreen('Sofa', 'desktop', 'Mila');
+  await sofa.watch(news.name);
+  await app.open('Small Hours in Vell');
+  let asked = 0;
+  app.page.on('request', (r) => {
+    if (r.method() === 'POST' && api('play').test(r.url())) asked++;
+  });
+  await playOnPage(app);
+  const sheet = app.page.getByRole('dialog', { name: 'This may be another movie' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).not.toContainText(/Mila|Sofa|Meridian/);
+  await sofa.close();
+  await expect.poll(async () => (await app.api<{ state: string }>('GET', 'line')).state).toBe('free');
+  await app.page.waitForTimeout(2_000); // longer than the page takes to hear of it
+  await expect(sheet).toBeVisible();
+  expect(asked).toBe(1);
+});
+
+test('a child who picks the other movie is told so, and nothing is picked', async ({ app, otherScreen, panel }) => {
+  await app.addPerson('June', 'kid', 'family');
+  const june = await otherScreen("June's tablet", 'tablet', 'June');
+  const page = june.page;
+  const no = 'This may be another movie. An adult can play it.';
+  await june.open('The Tin Meridian');
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /2 versions/i })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Versions' });
+  await sheet.getByRole('button').filter({ hasText: SAYS }).click();
+  await expect(june.says(no)).toBeVisible();
+  await expect(sheet.getByText('You selected this version.')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Use automatic selection' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await june.settled();
+
+  // Where it is all there is, asking again would bring the same answer: it is not offered.
+  await june.open('Small Hours in Vell');
+  await expect(page.getByRole('main').getByText(SAYS)).toBeVisible();
+  await playOnPage(june);
+  await expect(page.getByText(no).last()).toBeVisible();
+  await expect(june.button('Try again')).toHaveCount(0);
+  await june.button('Close').click();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Small Hours in Vell' })).toBeVisible();
+  expect(await opened(panel)).toEqual([]);
 });
