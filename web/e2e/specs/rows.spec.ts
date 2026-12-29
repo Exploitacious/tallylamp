@@ -60,6 +60,7 @@ test('a recent search is removed from its menu, with a way back', async ({ app }
     localStorage.setItem(`tl:recent:${boot.profile.id}`, '["harbor","lumen"]');
   });
   await page.reload();
+  await expect(page.getByRole('main')).toBeVisible(); // before that nothing listens for a key
   await page.keyboard.press('/');
   const asked = (words: string) => app.searchPanel.getByRole('button', { name: words, exact: true });
   await asked('harbor').click({ button: 'right' });
@@ -78,6 +79,7 @@ test('a search that led somewhere is offered again, and one that did not is not'
   await page.keyboard.press('Escape');
   await app.open(title);
   await page.reload();
+  await expect(page.getByRole('main')).toBeVisible(); // before that nothing listens for a key
   await page.keyboard.press('/');
   await app.searchPanel.getByRole('searchbox').fill('');
   await expect(app.searchPanel.getByRole('button', { name: title, exact: true })).toBeVisible();
