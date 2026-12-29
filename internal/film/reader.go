@@ -70,8 +70,9 @@ func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at t
 	brief, quit := how.brief, how.quit
 	of := 0
 	if here, some := s.here(src); s.opt.Which != nil && !how.came && (some || brief) {
-		if of = s.opt.Which(ctx, src, here); brief && of == model.UnsureFile {
-			return nil, ErrUnsure // a look is for keeping what it finds
+		// A look is for keeping what it finds, and throws nothing away that somebody fetched.
+		if of = s.opt.Which(ctx, src, here); brief && (of == model.UnsureFile || some && of > 0 && of != here) {
+			return nil, ErrUnsure
 		}
 	}
 	s.mu.Lock()

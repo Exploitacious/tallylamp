@@ -149,14 +149,15 @@ stays over refreshes. So every opening of a movie or an episode names its file: 
   second more. It plays where it is found. While it is among the other copies, it stays one of the choices until the lists are read again. A movie whose entry was joined into that of a movie of another name is found
   by neither, and is said to be not there until the next refresh.
 - **An entry that holds only other files** than the one whose number was kept counts as not there: another movie in its place would be worse.
-- **A copy in the house** keeps the number of the file it is of. Before anything of it is read, one that is of another file than the row's, or of nobody knows which, is thrown away and fetched again. One of the very
-  number that is kept for the row needs no asking, and whoever is watching a copy keeps it.
+- **A copy in the house** keeps the number of the file it is of. Before it is played, one that is of another file than the row's, or of nobody knows which, is thrown away and fetched again. One of the very number that
+  is kept for the row needs no asking, and whoever is watching a copy keeps it. A glance or a listen at night leaves such a copy as it is and keeps nothing about it.
 - **What is known about a file** is asked about that file: the provider by the file's own number. Without the provider's login Dispatcharr answers for the file it would hand out, and what it says of another one than the
   row's is not kept. Neither is what a header says of a file that nobody can name.
 
 What was kept before this could be about another file.
 
-- **Movies and episodes already in the house** don't say which file they are of. Each is fetched once more when it is next opened and Dispatcharr says which file its row means.
+- **Movies and episodes already in the house** don't say which file they are of. Each is fetched once more when it is next played and Dispatcharr says which file its row means. Until then it is not there to watch
+  without the provider's connection.
 - **Lengths** decide what plays by itself, so the update forgot those of all movies once. They come again from the provider when somebody opens the movie's page or presses Play (with its login), or from the file's
   header when it plays.
 - **Picture, sound and subtitles** that came from the header of a wrong file are replaced when that copy is next played (it can be picked in the movie's list of versions). A lookup does not replace them: what a header

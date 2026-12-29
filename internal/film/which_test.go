@@ -43,6 +43,11 @@ func TestWhatIsHereOfAnotherFileIsThrownAway(t *testing.T) {
 	if watch(0, 0) == 0 || watch(0, 0) != 0 {
 		t.Fatal("a copy that is here is played from here")
 	}
+	// A look, at night say, neither reads it for the row's nor throws it away.
+	means.Store(5)
+	if _, err := s.Glance(t.Context(), src, "mkv", l.claim); !errors.Is(err, ErrUnsure) || !s.Status(src).Complete {
+		t.Errorf("a glance: %v, %+v", err, s.Status(src))
+	}
 	if watch(5, 5) == 0 {
 		t.Error("a copy of nobody knows which file was taken for the row's")
 	}
