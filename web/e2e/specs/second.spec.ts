@@ -85,6 +85,24 @@ test('a second picture stands beside the channel, and takes nothing from it', as
   await expect(small).toBeHidden();
 });
 
+test('the way back to the last channel does not stand on the second picture', async ({ app, panel }) => {
+  const title = await film(panel, 'mp4');
+  await fetched(app, title);
+  const corner = await secondPicture(app, title, await keyOf(app, news.name));
+  await app.wake();
+  await corner.getByRole('button', { name: 'Move to another corner' }).click(); // from the upper right to the lower right
+  await app.wake();
+  await app.page.getByRole('button', { name: 'Channel up' }).click();
+  const back = app.page.getByRole('button', { name: `Back to ${news.name}` });
+  await expect(back).toBeVisible();
+  await expect(corner).toBeVisible();
+  // With the controls up the way back is raised over them, to where that corner is.
+  await app.wake();
+  await app.page.waitForTimeout(500);
+  const [a, b] = [(await back.boundingBox())!, (await corner.boundingBox())!];
+  const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  expect(apart, `the way back ${JSON.stringify(a)} and the second picture ${JSON.stringify(b)}`).toBe(true);
+});
 test('watching privately says that something is on, not what', async ({ app, otherScreen }) => {
   const channel = await keyOf(app, news.name);
   await app.page.goto(`${app.url}/watch/${encodeURIComponent(channel)}`);

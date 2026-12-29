@@ -766,6 +766,12 @@
   .tv .last.raised {
     transform: translateY(-8.5rem);
   }
+  /* A way back or a skip, raised over the controls, stands where the second video's lower right corner is: while one is
+     offered, that video is in the upper right. */
+  .page:not(.stacked) .over:has(.last, .skip) ~ .over > :global(.second.c2) {
+    top: 5rem;
+    bottom: auto;
+  }
 
   /* A phone held upright: a bar, the picture, and the rest of the room for everything else. */
   .stacked {
