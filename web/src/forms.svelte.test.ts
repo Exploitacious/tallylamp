@@ -929,7 +929,7 @@ describe('typed back, or chosen again', () => {
     await setPrefs({ theme: DEFAULT_PREFS.theme, languages: [...DEFAULT_PREFS.languages] });
     expect(sent).toEqual([]);
   });
-  it('writes no feed that is tried first already, and no version that was picked', async () => {
+  it('writes no feed that is tried first already', async () => {
     const c = {
       card: { key: 'c:a', kind: 'channel', title: 'Lumen' },
       first: 1,
@@ -946,15 +946,18 @@ describe('typed back, or chosen again', () => {
     await open(Variants, { c: c as never, onplay: () => undefined });
     document.querySelectorAll<HTMLElement>('button[role=radio]')[1]!.click(); // after "Automatic"
     await settle();
-    await shut();
+    expect(sent).toEqual([]);
+  });
+  it('plays the version that is pressed, also where another device has picked since', async () => {
+    server = { 'PUT titles/t:1/copy': () => ({}) };
     const played = vi.fn();
     const copy = { source: 1, label: 'HD', rawName: 'H', best: true, picked: true };
     const page = { title: { key: 't:1' }, card: { kind: 'film' }, copies: [copy] };
     await open(CopySheet, { open: true, page: page as never, onplay: played });
     document.querySelector<HTMLElement>('button.copy')!.click();
     await settle();
+    expect(sent).toEqual([['PUT titles/t:1/copy', { source: 1 }]]);
     expect(played).toHaveBeenCalledOnce();
-    expect(sent).toEqual([]);
   });
   it('writes no order of a list and no age of a recording that stand', async () => {
     const list = { id: 'genre:news', kind: 'genre', name: 'News', count: 1, sort: 'name' } as Scope;
