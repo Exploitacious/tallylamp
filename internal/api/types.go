@@ -1575,7 +1575,7 @@ type BeatReply struct {
 
 // Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
 type Conflict struct {
-	ID    string `json:"id"`    // names the exact holder this answer is about
+	ID    string `json:"id"`    // names the exact holder this answer is about; "" when it is about a film or the provider and holder says no more than its state
 	Title string `json:"title"` // "The living room TV is watching ESPN"
 	// TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>".
 	TitleTimed string           `json:"titleTimed,omitempty"`

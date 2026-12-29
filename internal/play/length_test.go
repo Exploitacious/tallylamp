@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -200,8 +201,8 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			h.play(mila, espn)
 			c := h.sheet(sam, heat)
 			expect(t, c, "This may be another movie", "The only version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long.", anyway)
-			if c.Holder.Holder == "" || c.Holder.Card != nil || c.Holder.Since != 0 {
-				t.Errorf("%+v", c.Holder)
+			if c.ID != "" || !reflect.DeepEqual(c.Holder, api.Line{State: "busy"}) {
+				t.Errorf("%q, %+v", c.ID, c.Holder)
 			}
 		})
 	})

@@ -69,12 +69,15 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 	return c
 }
 
-// aside is a sheet about a film or the provider and not about who has the line: what they watch has no place in it.
+// aside is a sheet about a film or the provider and not about who has the line: it names nobody, and what they do
+// next changes nothing about it.
 func (p *Player) aside(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
 	c := p.sheet(who, title, body, options...)
-	c.Holder.Card, c.Holder.Since, c.Holder.Until = nil, 0, 0
+	c.ID, c.Holder = "", nobody(c.Holder)
 	return c
 }
+
+func nobody(l api.Line) api.Line { return api.Line{State: l.State} }
 
 // which is an aside about which version to play. The film is here, so nothing else is offered in its place.
 func (p *Player) which(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {

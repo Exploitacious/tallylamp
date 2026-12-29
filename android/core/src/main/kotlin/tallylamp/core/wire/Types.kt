@@ -2229,7 +2229,7 @@ data class BeatReply(
 /** Conflict is 409 from POST /api/play. The words are final: the app shows them as they are. */
 @Serializable
 data class Conflict(
-    /** names the exact holder this answer is about */
+    /** names the exact holder this answer is about; "" when it is about a film or the provider and holder says no more than its state */
     val id: String,
     /** "The living room TV is watching ESPN" */
     val title: String,

@@ -1846,7 +1846,7 @@ export interface BeatReply {
  * Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
  */
 export interface Conflict {
-  id: string; // names the exact holder this answer is about
+  id: string; // names the exact holder this answer is about; "" when it is about a film or the provider and holder says no more than its state
   title: string; // "The living room TV is watching ESPN"
   /**
    * TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>".

@@ -533,7 +533,7 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 		if replied {
 			if no, is := errors.AsType[*Problem](failed); trouble == nil && is {
 				// A second picture that was refused after its screen had the session: the sentence, and nothing to press.
-				trouble = &api.Conflict{Title: no.Message, Holder: p.LineFor(s.who), Options: []api.ConflictOption{}}
+				trouble = &api.Conflict{Title: no.Message, Holder: nobody(p.LineFor(s.who)), Options: []api.ConflictOption{}}
 			}
 			if trouble != nil {
 				p.send(s.who.Screen, "stage", api.Stage{Session: s.id, Stage: "failed", Ms: time.Since(s.began).Milliseconds(), Say: trouble.Title, Trouble: trouble})
