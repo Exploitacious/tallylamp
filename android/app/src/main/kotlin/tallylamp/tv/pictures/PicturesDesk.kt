@@ -58,6 +58,9 @@ sealed interface Ringed {
     data object LastTime : Ringed
 }
 
+/** What the sentence that sends somebody to Multiview speaks of. */
+private const val SENDS_BACK = "multiview"
+
 /**
  * Several pictures on one screen: a small one in a corner of the full picture, or up to four beside each other on a page. The app's own picture is always among them, and is what the bar, the guide and the phone are about; the others have
  * a tuner and a player each ([SecondPicture]). One of them is heard. What nobody sees stands still, and after a while goes.
@@ -446,7 +449,7 @@ class PicturesDesk(private val tv: Tv) {
         }
         for (o in others) close(o, forgets = false)
         tv.stays(Pages(tv.pages.all.filter { it != Page.Pictures && it != Page.Watching } + Page.Watching))
-        if (had) say("Closed the other pictures" + if (kept) ". Choose Multiview to bring them back" else "")
+        if (had) tv.notices.say("Closed the other pictures" + if (kept) ". Choose Multiview to bring them back" else "", about = listOf(SENDS_BACK))
     }
 
     // ---- what is seen, and heard ----
@@ -627,6 +630,7 @@ class PicturesDesk(private val tv: Tv) {
         if (main?.state?.session == null) return say("Play something first, then add a picture")
         ring = Ringed.On(list.indexOfFirst { it === small }.coerceAtLeast(0))
         tv.open(Page.Pictures)
+        tv.notices.heard(SENDS_BACK) // they are here: the page itself says now what the sentence said
         follows()
         if (!several) {
             ring = Ringed.More

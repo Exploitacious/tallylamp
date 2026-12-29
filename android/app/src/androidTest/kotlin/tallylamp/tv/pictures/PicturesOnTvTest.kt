@@ -14,6 +14,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runners.MethodSorters
 import tallylamp.core.house.Good
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyOutcome
+import tallylamp.core.keys.Press
 import tallylamp.core.pages.Page
 import tallylamp.core.pictures.LastSet
 import tallylamp.core.settings.All
@@ -465,6 +469,32 @@ class PicturesOnTvTest {
         } finally {
             Hands.onMain { Evening.hub.tuner.stop() }
             runBlocking(Dispatchers.Main) { Evening.hub.privately(false, quietly = true) }
+        }
+    }
+
+    @Test
+    fun l_nothingThatIsSaidLiesOnTheNames() {
+        together()
+        Hands.until("written down") { kept() == keys }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT)
+        ringOn(names[0])
+        // Back, and at once Multiview again, as a quick thumb does: what sends somebody there has nothing left to say.
+        val still = Hands.onMain {
+            desk.takes(KeyOutcome.Run(Action.BACK, Key.BACK, Press.SHORT))
+            desk.beside()
+            tv.notices.now?.say.orEmpty()
+        }
+        assertFalse(still, "bring them back" in still)
+        Hands.sees("Same as last time")
+        for ((size, big) in listOf(Size.NORMAL to "", Size.LARGE to "-large")) {
+            Hands.onMain { tv.settings.choose(All.Look.text, size) }
+            val said = "That picture is still loading"
+            Hands.onMain { tv.notices.say(said) }
+            Hands.sees(said)
+            Hands.picture("p75-a-sentence-on-the-page$big")
+            val at = checkNotNull(Hands.stands(said))
+            val button = checkNotNull(Hands.heard("Same as last time"))
+            assertTrue("the sentence at $at stands above the buttons, this one at $button", at.bottom < button.top)
         }
     }
 
