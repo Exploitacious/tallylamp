@@ -4,7 +4,7 @@
   import { setHidden } from '../lib/api/acts';
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, dayName, left, through, within } from '../lib/format/time';
+  import { clockTime, dayName, left, midway, through } from '../lib/format/time';
   import { many } from '../lib/format/words';
   import { play } from '../lib/actions';
   import { midnight } from '../lib/guide/axis';
@@ -199,9 +199,12 @@
                   : 'You can still watch this channel, or schedule a recording.'}
             </p>
           {/if}
-          {#if on && current}
-            {#each programs().partsSaid(on.key, current) as part (part)}<p class="t-label">
-                {part}
+          {#if on}
+            <!-- What is booked of a part of it, and what runs now: by its booking, and until when. -->
+            {#each [...(current ? programs().partsSaid(on.key, current) : []), ...programs().runningSaid(on.key, current)] as said (said)}<p
+                class="t-label"
+              >
+                {said}
               </p>{/each}
           {/if}
           <div class="do" data-nav="row">
@@ -250,7 +253,7 @@
           </div>
           {#if past && !showPast}
             <Button kind="quiet" icon="up" onclick={() => void earlier()}>
-              Earlier programs, back to {within(dayName(days[0] ?? now, now))}
+              Earlier programs, back to {midway(dayName(days[0] ?? now, now))}
             </Button>
           {/if}
           <Schedule

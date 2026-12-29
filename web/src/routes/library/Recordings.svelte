@@ -1,9 +1,10 @@
 <script lang="ts">
   import { play, playCard } from '../../lib/actions';
-  import { data, marks, session, type Recording, type Series } from '../../lib/api';
+  import { data, house as line, marks, session, type Recording, type Series } from '../../lib/api';
   import { laterData } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
-  import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
+  import { atClock } from '../../lib/format/before';
+  import { ago, clockTime, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
   import { shelve, upNext, type Group } from '../../lib/series/shelf';
   import {
@@ -46,6 +47,8 @@
   const series = $derived((rules.data ?? []).filter((s) => !marks.gone(`series/${s.id}`)));
   const ruleOf = (r: Recording): Series | undefined => series.find((s) => s.id === r.series);
 
+  /** What a running one keeps only a part of: the line is told as that changes, a list is as old as its reading. */
+  const partOf = (r: Recording) => (line.line.recording?.id === r.id ? line.line.recording.part : r.part);
   const seen = (r: Recording) => marks.seen(r.card);
   const shelves = $derived(shelve(here, series, seen, h24));
   const show = $derived(router.match?.query.get('show'));
@@ -81,8 +84,9 @@
         ? `${many(g.unseen, 'episode')} to watch`
         : `${many(g.episodes.length, 'episode')}, all watched`
       : '';
+    // A schedule named with its hour says only the day of the next one.
     const then = next
-      ? `next ${midway(when(next.start, now, h24))}`
+      ? `next ${g.title === g.series!.title ? atClock(when(next.start, now, h24)) : midway(dayName(next.start, now))}`
       : g.series
         ? g.series.coming.length
           ? ''
@@ -135,6 +139,8 @@
 
   <div class="stack">
     {#each running as r (r.id)}
+      {const end = $derived(r.until ?? r.stop)}
+      {const part = $derived(partOf(r))}
       <section
         class="now"
         data-hue={r.card.hue}
@@ -147,17 +153,20 @@
         <div class="words">
           <p class="t-label state">
             <!-- The channel's name is read whole: on a second line where the card has not the width for one. -->
+            <!-- One that is called after its channel says it once, below. -->
             <span class="lamp"></span><span>
-              {r.since ? 'Recording on' : 'Waiting to record'}
-              {channelOf(r)}
+              {r.since ? 'Recording' : 'Waiting to record'}
+              {r.card.title === channelOf(r) ? '' : `${r.since ? 'on ' : ''}${channelOf(r)}`}
             </span>
           </p>
           <h2 class="t-title cut-2">{r.card.title}</h2>
+          {#if part}<p class="t-label">Part of {part}</p>{/if}
           {#if r.note}<p class="t-label ink-2">{r.note}</p>{/if}
+          <!-- The booked hour, whenever it really began, and when it ends. -->
           <div class="rail t-small num">
-            <span>{when(r.since ?? r.start, now, h24)}</span>
-            <Progress value={through(r.start, r.stop, now)} hue label={left(r.stop - now)} />
-            <span>{left(r.stop - now)}</span>
+            <span>{when(r.start, now, h24)}</span>
+            <Progress value={through(r.start, end, now)} hue label={left(end - now)} />
+            <span>until {clockTime(end, h24)}</span>
           </div>
         </div>
         <div class="do" data-nav="row">

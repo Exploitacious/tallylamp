@@ -6,7 +6,8 @@
   import { setPrefs } from '../../lib/api/acts';
   import { remove } from '../../lib/api/turns';
   import { clock } from '../../lib/clock.svelte';
-  import { clockTime, left, midway, span } from '../../lib/format/time';
+  import { atClock } from '../../lib/format/before';
+  import { clockTime, left, span } from '../../lib/format/time';
   import { calledOf, episodeCode, hourOf } from '../../lib/format/words';
   import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch, type MenuItems } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
@@ -115,7 +116,7 @@
 
   const recorded = (h: HistoryItem) => {
     const at = hourOf(h.card, clock.minute, h24);
-    return at ? `Recorded ${midway(at)}` : '';
+    return at ? `Recorded ${atClock(at)}` : '';
   };
   const say = (h: HistoryItem) =>
     [
@@ -232,7 +233,7 @@
                       </Button>
                       <IconButton
                         icon="close"
-                        label="Remove {h.card.title} from history"
+                        label="Remove {calledOf(h.card, h24)} from history"
                         size="s"
                         tabindex={-1}
                         onclick={() => forget(h)}

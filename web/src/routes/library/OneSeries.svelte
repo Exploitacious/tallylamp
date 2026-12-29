@@ -34,6 +34,8 @@
       .filter(Boolean)
       .join(', ');
   const card = (r: Recording) => ({ ...r.card, title: named(r) || date(r), seen: seen(r) });
+  /** Over a menu nothing stands beside the day: the hour goes with it, as two can be of one day. */
+  const headed = (r: Recording) => named(r) || `${date(r)} at ${clockTime(r.start, h24)}`;
   /** "Resume Ada Park, 24 minutes left". With one episode its name says nothing. */
   const verb = (r: Recording) => {
     const p = r.card.progress;
@@ -159,17 +161,16 @@
       <div class="rows" data-nav="list">
         {#each group.episodes as r (r.id)}
           <div class="episode">
-            <RowCard card={card(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
+            <RowCard card={card(r)} heading={headed(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
               {#snippet trailing()}
                 {#if r.goes || r.keep}<span class="t-small ink-2 fate cut">{r.keep ? 'Protected' : r.goes}</span>{/if}
                 {#if seen(r)}<span class="t-small ink-2">Watched</span>{/if}
                 <IconButton
                   icon="more"
-                  label="More for {named(r) || date(r)}"
+                  label="More for {headed(r)}"
                   size="s"
                   tabindex={-1}
-                  onclick={(e) =>
-                    menu.open(recordingMenu(r, s), { at: e.currentTarget as Element, title: named(r) || date(r) })}
+                  onclick={(e) => menu.open(recordingMenu(r, s), { at: e.currentTarget as Element, title: headed(r) })}
                 />
               {/snippet}
             </RowCard>

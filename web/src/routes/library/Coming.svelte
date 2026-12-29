@@ -43,7 +43,7 @@
         onclick={(e) => menu.open(items(r), { at: e.currentTarget, title: nameOf(r) })}
       >
         <span class="time t-label num">
-          {r.state === 'waiting' ? 'Waiting' : dayName(r.start, now)}
+          {dayName(r.start, now)}
           <span class="t-small ink-2">{clockRange(r.start, r.stop, h24)}</span>
         </span>
         <span class="what">
@@ -57,9 +57,10 @@
             </span>
           {:else if r.later}<span class="t-small ink-2">{r.plan}</span>{/if}
         </span>
-        {#if r.series && !own}<span class="ink-2" title="Part of a series">
-            <Icon name="loop" size={1.125} /><span class="vh">Part of a series</span>
-          </span>{/if}
+        {#if r.series && !own}
+          {const set = $derived(ruleOf(r)?.rule?.minutes ? 'Part of a weekly schedule' : 'Part of a series')}
+          <span class="ink-2" title={set}><Icon name="loop" size={1.125} /><span class="vh">{set}</span></span>
+        {/if}
         {#if r.must}<span class="ink-2" title="Records even if someone is watching">
             <Icon name="lock" size={1.125} /><span class="vh">Records even if someone is watching</span>
           </span>{/if}

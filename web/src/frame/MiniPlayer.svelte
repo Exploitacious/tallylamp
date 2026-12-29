@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import { session } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { look } from '../lib/look.svelte';
@@ -55,6 +56,58 @@
     const watch = new ResizeObserver(() => root.style.setProperty('--corner', `${set.offsetHeight}px`));
     watch.observe(set);
     return () => (watch.disconnect(), root.style.removeProperty('--corner'));
+  };
+
+  // ---- a remote: out of the way of the ring ----
+
+  /** Where it stands for now; undefined: where it belongs. */
+  let spot = $state<string>();
+  const home = $derived(look.tv ? 'br' : at.corner);
+  /**
+   * What a remote's ring is on is whole and readable: the picture goes to a corner clear of it, and of its words, and back
+   * home once that is clear.
+   */
+  const dodge = (set: HTMLElement) => {
+    if (!look.remote) return;
+    const [v, h] = home;
+    const [other, across] = [v === 't' ? 'b' : 't', h === 'l' ? 'r' : 'l'];
+    const corners = [home, other + h, v + across, other + across];
+    let frame = 0;
+    const place = () => {
+      const on = document.activeElement;
+      // With the tile or row it is in: its words are there.
+      const what =
+        on && on !== document.body && !set.contains(on) && !on.closest('[data-layer]')
+          ? (on.closest('li') ?? on).getBoundingClientRect()
+          : undefined;
+      const clear = (corner: string) => {
+        spot = corner;
+        flushSync();
+        const it = set.getBoundingClientRect();
+        const ring = 8;
+        return (
+          !what ||
+          what.right + ring <= it.left ||
+          what.left - ring >= it.right ||
+          what.bottom + ring <= it.top ||
+          what.top - ring >= it.bottom
+        );
+      };
+      if (!corners.some(clear)) spot = home;
+    };
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    soon();
+    addEventListener('focusin', soon);
+    addEventListener('scroll', soon, { passive: true, capture: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener('focusin', soon);
+      removeEventListener('scroll', soon, { capture: true });
+      spot = undefined;
+    };
   };
 
   // ---- a desktop: carried to a corner, or pulled larger by its inner one ----
@@ -190,7 +243,7 @@
   {:else}
     <section
       aria-label="Mini player"
-      class={['corner', at.corner, look.frame, { drag, sizing: sizing !== undefined }]}
+      class={['corner', spot ?? home, look.frame, { drag, sizing: sizing !== undefined }]}
       style:transform={drag ? `translate(${drag.x}px, ${drag.y}px)` : null}
       style:--wide={look.tv ? null : at.wide}
       onpointerdown={down}
@@ -201,6 +254,7 @@
       data-dock
       data-fixed
       {@attach clear}
+      {@attach dodge}
     >
       <div class={['set', { through: player.failure }]} data-mini {@attach player.asSlot}>
         {#if !look.tv && !player.failure}
@@ -264,8 +318,16 @@
     inset: calc(var(--bar) + var(--s16)) auto auto var(--s24);
   }
   .tv {
-    inset: auto var(--gutter) 1.8334rem auto;
     width: 18rem;
+  }
+  .tv:is(.br, .bl) {
+    bottom: 1.8334rem;
+  }
+  .tv:is(.br, .tr) {
+    right: var(--gutter);
+  }
+  .tv:is(.bl, .tl) {
+    left: var(--gutter);
   }
   .set,
   .cap,

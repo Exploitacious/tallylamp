@@ -531,6 +531,10 @@ func (p *Player) filmItem(ctx context.Context, who model.Viewer, it *item, list 
 		p.log.Error("play: reading the chosen sound", "error", err) // their languages are known without it
 	}
 	it.wish, it.sound = prefs.Wish(), tracks.Audio
+	// What was picked once does not count for a child where it is another movie.
+	if i := slices.Index(it.srcs, picked); it.child && i >= 0 && it.runs.Copies[i].Fit == copies.Far {
+		picked = ""
+	}
 	for _, c := range p.order(list, it.wish, picked, v, it.measure) {
 		x := list[slices.IndexFunc(list, func(x model.Copy) bool { return x.Source == c.Source })]
 		it.tries = append(it.tries, try{src: c.Source, row: cmp.Or(x.Of, x.Source), ext: c.Ext, rawName: x.RawName, choice: &c})

@@ -2,6 +2,7 @@
 import { expect, test } from '../lib/test.ts';
 import { waitForPicture } from '../lib/picture.ts';
 import { news, other } from '../lib/catalog.ts';
+import { shaped } from '../lib/shape.ts';
 
 const key = (name: string) => `c:us:${name.toLowerCase().replace(' ', '-')}`;
 interface Rows {
@@ -248,4 +249,19 @@ test('"Add to favorites" in an open guide menu adds, also when another device ha
   await expect.poll(favorites).toEqual([channel]);
   await app.page.waitForTimeout(500);
   expect(await favorites()).toEqual([channel]);
+});
+
+// Under one another the buttons for a selection fill a small phone at large text: they must not stay over the list.
+test('a selection leaves the list in sight at large text, and one can be taken out of all', async ({
+  browser,
+  app,
+  mistakes,
+}) => {
+  const page = await shaped(browser, app, { width: 320, height: 640, text: 32, touch: true }, mistakes);
+  await page.goto(`${app.url}/settings/channels`);
+  await page.getByRole('button', { name: /^Select all/ }).click();
+  const row = page.getByRole('checkbox', { name: new RegExp(news.name) });
+  await row.scrollIntoViewIfNeeded();
+  await row.click({ timeout: 5000 });
+  await expect(row).not.toBeChecked();
 });

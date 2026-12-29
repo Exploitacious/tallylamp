@@ -20,6 +20,45 @@
     }
     return [...by];
   });
+  /** The buttons of a remote by the names on them, for the keys of the map that are one. */
+  const BUTTONS: Record<string, string> = {
+    MediaRewind: 'Rewind',
+    MediaFastForward: 'Fast forward',
+    MediaRecord: 'Record',
+    MediaTrackNext: 'Next',
+    MediaTrackPrevious: 'Previous',
+    ChannelUp: 'Channel up',
+    ChannelDown: 'Channel down',
+    Guide: 'Guide',
+    Info: 'Info',
+    Last: 'Last',
+    Search: 'Search',
+    Subtitle: 'Subtitles',
+    ColorRed: 'Red',
+    ColorGreen: 'Green',
+    ColorYellow: 'Yellow',
+    ColorBlue: 'Blue',
+    AudioVolumeMute: 'Mute',
+  };
+  /** In TV mode a remote comes first: the arrows, OK and Back, then what else this page does with its buttons. */
+  const remote = $derived.by((): [string, string][] => {
+    if (!open || !look.remote) return [];
+    const video = keys.active('player');
+    const rows: [string, string][] = [
+      ['Arrows', video ? 'Move. With the controls hidden: skip, or change channel' : 'Move from one item to the next'],
+      ['OK', video ? 'Select. With the controls hidden: show them' : 'Select'],
+      ['Long press OK', 'Options for the selected item'],
+      ['Back', 'Back, or close what is open'],
+      ['Play/Pause', 'Play or pause'],
+      ['Stop', 'Stop'],
+    ];
+    // In the order the keys are answered in, so a button that means two things is said as what it does here.
+    for (const b of keys.help()) {
+      const name = b.id === 'digit' ? '0 to 9' : b.keys.flatMap((k) => BUTTONS[k] ?? []).join(' or ');
+      if (name && !rows.some(([had]) => had === name)) rows.push([name, keyLabel(b.id as ActionId, session.prefs)]);
+    }
+    return rows;
+  });
   const FINGERS = [
     ['Tap', 'Show or hide the controls'],
     ['Double-tap a side', 'Skip; tap again to skip further'],
@@ -45,6 +84,20 @@
   size={groups.length > 2 ? 'l' : 'm'}
 >
   <div class="cols">
+    {#if remote.length}
+      <section>
+        <h3 class="t-head">Remote</h3>
+        <dl>
+          {#each remote as [button, what] (button)}
+            <div class="finger">
+              <dt class="t-label">{button}</dt>
+              <dd class="t-small">{what}</dd>
+            </div>
+          {/each}
+        </dl>
+      </section>
+      <h3 class="t-head kb">With a keyboard</h3>
+    {/if}
     {#if fingers}
       <section>
         <h3 class="t-head">Touch gestures</h3>
@@ -89,6 +142,9 @@
   }
   h3 {
     margin-bottom: var(--s4);
+  }
+  .kb {
+    column-span: all;
   }
   dl > div {
     display: flex;

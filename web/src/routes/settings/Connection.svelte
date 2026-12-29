@@ -1,7 +1,7 @@
 <script lang="ts">
   import { many } from '../../lib/format/words';
   import { ApiError, api, notices, session, type SourceSettings } from '../../lib/api';
-  import { fullDate } from '../../lib/format/time';
+  import { shortDate } from '../../lib/format/time';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
@@ -145,7 +145,12 @@
       </Button>
     </div>
     {#if house.now?.expires}
-      <p class="t-label">Subscription expires {fullDate(house.now.expires)}.</p>
+      <!-- The day with its year: this can be far off. -->
+      <p class="t-label">
+        Subscription expires {shortDate(house.now.expires).slice(4)}, {new Date(
+          house.now.expires * 1000,
+        ).getFullYear()}.
+      </p>
     {/if}
     {#if house.now?.connections}
       <p class="t-label">The provider allows {many(house.now.connections, 'connection')} at once.</p>

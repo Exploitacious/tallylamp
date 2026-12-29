@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { session as person } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, midway } from '../lib/format/time';
+  import { atClock } from '../lib/format/before';
+  import { clockTime } from '../lib/format/time';
   import { episodeCode, hourOf } from '../lib/format/words';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
@@ -27,7 +28,7 @@
           ? `, ${clockTime(next.starts, person.prefs.clock24)}`
           : ''
         : hour
-          ? `, ${midway(hour)}`
+          ? `, ${atClock(hour)}`
           : `: ${episodeCode(next.key)}`,
   );
   let box = $state<HTMLElement>();

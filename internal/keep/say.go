@@ -77,7 +77,11 @@ func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot, at 
 	title := k.called(r, out.Card.Title, at)
 	// While it runs, until when: the same moment the sheet names that asks another screen about the provider connection.
 	running := func() string {
-		return title + " is being recorded until " + at(s.to) + "."
+		say := title + " is being recorded until " + at(s.to)
+		if part := k.partOf(who, r); part != "" {
+			say += ", a part of " + part
+		}
+		return say + "."
 	}
 	switch r.State {
 	case Done:

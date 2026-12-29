@@ -31,6 +31,8 @@
   const card = $derived(player.card);
   const tune = $derived(player.tune);
   let drawn = false;
+  /** A question about something else: the last picture is not behind it. */
+  const asked = $derived(player.status === 'conflict' && player.elsewhere);
   /** Something else is on its way and the last picture waits under it. */
   const dim = $derived(player.failure || player.zapping || (tune && tune.how !== 'card') || player.status === 'ended');
 
@@ -135,6 +137,7 @@
     {
       stacked,
       dim,
+      asked,
       entering: player.entering,
       pulled: player.pull > 0,
       capped: player.slot?.hasAttribute('data-mini'),
@@ -150,7 +153,7 @@
   <video bind:this={video} playsinline preload="auto" disableremoteplayback={false}></video>
   <canvas bind:this={canvas} class={{ show: player.still }} aria-hidden="true"></canvas>
   {#if view === 'full'}<div class="glass" {@attach touches(onPicture)}></div>{/if}
-  <Subtitles {video} />
+  {#if !asked}<Subtitles {video} />{/if}
   <TuningCard
     name={card?.title ?? ''}
     {sub}
@@ -161,7 +164,7 @@
     actions={ways}
   />
   <Trouble full={view === 'full'} {bare} {ways} />
-  {#if player.tapForSound}
+  {#if player.tapForSound && !asked}
     <div class="sound" data-over-picture>
       {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Unmute</Button>
       {:else if look.frame !== 'desktop' || !player.slot?.hasAttribute('data-mini')}<Button
@@ -260,6 +263,9 @@
   /* The last picture stays, dimmed, with one sentence and at most two buttons. */
   .dim > :is(video, canvas) {
     opacity: 0.32;
+  }
+  .asked > :is(video, canvas) {
+    visibility: hidden;
   }
   video::cue {
     background: var(--over);

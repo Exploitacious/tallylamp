@@ -66,10 +66,6 @@ export function stopRecording(r: Recording): void {
     (err: unknown) => notices.fail(err),
   );
 }
-/** What a running recording has so far. */
-export const recorded = (r: Recording): string =>
-  r.since ? `Since ${clockTime(r.since, h24())}` : 'Waiting for video';
-
 export function recordMenu(now: Recording | undefined): MenuItems {
   const p = player.program;
   const live = player.live;
@@ -97,7 +93,9 @@ export function recordMenu(now: Recording | undefined): MenuItems {
       !session.kid && {
         label: `${now.since ? 'Stop' : 'Cancel'} recording ${named}`,
         icon: 'stop',
-        note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
+        note: now.since
+          ? `Until ${clockTime(now.until || now.stop, h24())}. What's recorded so far is kept`
+          : 'Waiting for video',
         run: () => stopRecording(now),
       },
     // Stretches of this program that are booked for later.

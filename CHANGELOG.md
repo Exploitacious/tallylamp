@@ -4,10 +4,27 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed: what is being recorded is named by its booking everywhere (the lamp, Home, Activity, the channel page, the guide, the player), and says when it ends, its extra minutes included. `Recording` has `until` and `part`, and `Line` has `recording`.
+- Fixed: a booking that keeps only a part of a program no longer reads as if the whole show was being recorded. It says that it records a part.
+- Fixed: a recording that ended early (stopped and kept, or broken off) no longer says more is left than there is. Everybody's place in it takes its real length, and what is past the end by then counts as watched. Places kept before this are put right when the server starts.
+- Fixed in the web app: a recording nobody named has its hour over its menu, shows the watched mark, and says its channel once in Activity and while it runs. A weekly one says its hour once among the series.
+- Fixed in the web app: a weekly recording by time is ended by "Stop recording this time slot" in every menu, not "this series" in one of them.
+- Fixed in the web app: recordings that wait say their day, so two at the same hour can be told apart.
+- Fixed in the web app: a late word about a change of a recording no longer follows its cancellation.
+- Fixed in the web app: a clock time in the middle of a sentence has its "at" ("Recording tomorrow at 8:00 PM").
+- Fixed: a child who picks another movie from "Versions" is told that an adult can play it. Nothing is kept as picked, one picked earlier does not count for a child, and no "Try again" is offered.
+- Fixed in the web app in TV mode: the small picture moves out of the way of what you are on, so it no longer hides a title or its time.
+- Fixed in the web app in TV mode: "Return to player" and "Stop" are in Activity also when nothing uses your provider's connection, and the player's "More" has "Stop".
+- Fixed in the web app in TV mode: "Remote buttons" says what your remote's keys do, before any keyboard key.
+- Fixed in the web app in TV mode: arrows read to the end of a sheet or page that ends in words.
+- Fixed in the web app: the question before "Stop stream" closes, and says so, once another stream has the connection, also when its words stay the same, as after that device changed channels.
+- Fixed in the web app: a message with "Undo" no longer lies on the buttons of an open sheet or menu. It stands beside or above it, or at the top of the window where there is no room, and the sheet does not move. With large text on a small phone it is read from its first words, which could stand above the window or be scrolled past.
+- Fixed in the web app: closing a question without an answer, such as "This may be another movie", who has the connection or the PIN pad, leaves everything as it was. What was paused stays paused at its speed, in the corner or in full, you are back on the page you asked from, and nothing of the other picture shows behind the question. A second video made full screen stays until the main picture has it.
+- Fixed in the web app: after "Select all", pressing a checked channel takes that one out, where it used to keep that one alone. The number and what you do next are all but these, also for channels you have not scrolled to. `POST /api/channels/edit` takes `except` beside `where`, and with `try` says how many of them the list has (`excepted`).
+- Fixed in the web app: with large text on a small phone, choosing channels in Settings no longer puts the buttons for them over the whole screen, so the list stays in sight.
 - Fixed in the web app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays. Its Undo brings back that removal and no other. `POST /api/watchlist/remove` takes named titles, saved programs and reminders in one step, so an app can remove a saved program and keep the reminder of the same broadcast.
 - Fixed: "Default" for start early and end late means the household's minutes also when a recording or a series is changed. `padStart` and `padStop` of -1 say so, and 0 is none.
-- Fixed: a question about a movie, such as "This may be another movie", no longer shows the picture and name of what somebody else is watching or recording at that moment. It also stays as it is when somebody else starts or stops meanwhile.
-- Fixed: a child who picks another movie from "Versions" is told that an adult can play it. It was kept as the selected version although it never played.
+- Fixed: a question about a movie or the provider, such as "This may be another movie", no longer shows the picture and name of what somebody else is watching or recording at that moment. Nothing about it is sent with the question, which stays as it is when somebody else starts, stops or changes channels.
 - A recording by time that nobody names is called after its channel ("Marigold"), a weekly one too, without an hour that goes wrong when the times are changed. Every place shows its hours beside it, and the server's sentences add them ("Marigold at 6:15 PM will be recorded."). Names given before stay. Its rows and a schedule's sentence say the channel once.
 - Fixed: a recording by time, such as a weekly one, no longer moves a recording of the same name that you booked for other hours that evening. Both are recorded.
 - Changes to many channels at once, such as listing times, locks, hidden channels and groups, have "Undo" in the web app, and so does resetting one channel. Each channel gets back what it had, and one that was changed again since stays as it is (`?undo=1`, `POST /api/channels/undo/{id}`).

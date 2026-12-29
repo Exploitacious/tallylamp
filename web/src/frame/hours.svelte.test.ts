@@ -74,7 +74,7 @@ describe('a recording that goes by its channel', () => {
     expect(await show(End, {})).toContain('Marigold at 12:05 AM');
   });
   it('says which one comes next', async () => {
-    expect(await show(NextUp, { raised: false })).toContain('Next, yesterday 12:05 AM');
+    expect(await show(NextUp, { raised: false })).toContain('Next, yesterday at 12:05 AM');
   });
   it('has its hour in Continue watching, also beside what is left of it', async () => {
     expect(await show(Continue, { cards: [halfway] })).toContain('12:05 AM, 1 minute left');

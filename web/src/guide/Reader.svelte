@@ -5,7 +5,6 @@
   import { actsOf, flagOf, phaseOf, programs, watch, whenOf } from '../lib/guide/programs.svelte';
   import { session } from '../lib/api';
   import { player } from '../lib/player';
-  import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
   import { Button, IconButton, menu, Skeleton, type MenuItems } from '../lib/ui';
   import PictureTools from '../frame/PictureTools.svelte';
@@ -52,7 +51,7 @@
     if (!p) return '';
     if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
     // What is planned leads the line: in the markup the space after its comma was trimmed away.
-    const words = planned ? [recordingWords(planned)] : [];
+    const words = planned ? [programs().recordWords(p.channel.key, program)] : [];
     words.push(p.channel.name, whenOf(program, now, session.prefs.clock24));
     if (phaseOf(program, now) === 'on') words.push(left(program.e - now));
     return words.join(', ');

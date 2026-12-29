@@ -46,8 +46,7 @@ export function play(target: Target, card?: Card, from?: Card[], how: { again?: 
   const since = performance.now();
   const start = ({ player }: NonNullable<typeof loaded>) => {
     starting.key = '';
-    if (from) player.lineup = from;
-    void player.play(target, { card, since, ...how });
+    void player.play(target, { card, since, from, ...how });
   };
   const here = router.match?.name === 'watch';
   if (loaded) {

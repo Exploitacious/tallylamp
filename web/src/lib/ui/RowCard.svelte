@@ -5,7 +5,7 @@
   import { clock } from '../clock.svelte';
   import { onNow } from '../format/onair';
   import { around, left, midway, through } from '../format/time';
-  import { episodeCode, facts, subOf } from '../format/words';
+  import { calledOf, episodeCode, facts, subOf } from '../format/words';
   import { cardMenu } from '../menus';
   import Icon from './Icon.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -19,6 +19,8 @@
     card: Card;
     /** Replaces the second line. */
     sub?: string | undefined;
+    /** Heads its menu, where the name alone would not say which one it is. */
+    heading?: string;
     href?: string;
     menu?: () => MenuItems;
     tabindex?: number;
@@ -30,7 +32,7 @@
     star?: boolean;
     trailing?: Snippet;
   }
-  let { card, sub, href, menu, tabindex, active = false, shape, star = true, trailing }: Props = $props();
+  let { card, sub, heading, href, menu, tabindex, active = false, shape, star = true, trailing }: Props = $props();
   const now = $derived(clock.minute);
   const on = $derived(onNow(card.on, now));
   const art = $derived(
@@ -69,7 +71,7 @@
     draggable="false"
     {@attach contextMenu(
       () => menu?.() ?? cardMenu(card),
-      () => card.title,
+      () => heading ?? calledOf(card, session.prefs.clock24),
     )}
   >
     <span class="art-box {art}">

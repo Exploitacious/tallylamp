@@ -12,6 +12,7 @@
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { clockTime, place } from '../lib/format/time';
+  import { calledOf } from '../lib/format/words';
   import { Button, IconButton, menu } from '../lib/ui';
   import { router } from '../router';
   import Banner from '../watch/Banner.svelte';
@@ -48,6 +49,13 @@
   const noFoot = $derived(!shown || stage.panel === 'keep' || (stage.low && player.tune?.how === 'card'));
   /** Nothing to press on a card that says why there is no picture, except the way out and other channels. */
   const usable = $derived(!!player.session && player.status !== 'failed' && !player.tune && !player.zapping);
+  /**
+   * Another than what is loaded is asked about, over its name: nothing of the old one's picture, place and details
+   * belongs beside that.
+   */
+  const away = $derived(
+    !!player.session && player.elsewhere && (player.status === 'conflict' || player.tune?.how === 'card'),
+  );
   const skipTo = $derived(
     player.session && !live ? skippable(player.position, player.duration, player.session.chapters) : undefined,
   );
@@ -96,7 +104,7 @@
 
   /** Opened by its address: a reload, a bookmark, a link from another screen. Anything pressed in the app has started already. */
   function begin() {
-    if (!key || player.target?.key === key || starting.key === key) return;
+    if (leaving || !key || player.target?.key === key || starting.key === key) return;
     const left = takeLeft();
     if (left && left.target.key === key) return player.restore(left);
     void player.play({ key }, { again: byItself(key) });
@@ -112,10 +120,16 @@
     const e = page?.seasons?.flatMap((s) => s.episodes).find((x) => x.key === k);
     return page && (e ? { ...page.card, key: k, kind: 'episode', ...(e.name ? { sub: e.name } : {}) } : page.card);
   }
-  // Surfing and the next episode change what this page is about.
+  // Surfing and the next episode change what this page is about. A closed question may send it back instead, also one
+  // that was closed while this page was still on its way.
+  let leaving = false;
   $effect(() => {
     const on = player.target?.key;
-    if (on && untrack(() => on !== key && router.match?.name === 'watch'))
+    if (player.back) {
+      player.back = false;
+      leaving = true;
+      untrack(() => router.back());
+    } else if (on && untrack(() => on !== key && router.match?.name === 'watch'))
       router.go(router.href('watch', { key: on }), { replace: true });
   });
   // Another address on the same page: Forward, or a link.
@@ -128,7 +142,7 @@
     });
   });
   $effect(() => {
-    if (player.card) router.title = player.card.title;
+    if (player.card) router.title = calledOf(player.card, session.prefs.clock24);
   });
   $effect(() => {
     if (player.changedAt < 0 || !player.previous || player.previous.key === player.card?.key || !player.session) {
@@ -160,10 +174,13 @@
 
   // ---- what follows a stretch of the past, the disk, and the second picture ----
 
-  // A stretch of the archive is over: on into the next one, up to where live is.
+  // A stretch of the archive is over: on into the next one, up to where live is. Once: a question it ran into, closed
+  // without an answer, leaves it at its end.
+  let went: typeof player.session;
   $effect(() => {
     const next = player.live?.after;
-    if (player.status !== 'ended' || !next || upNext.shown || player.tune) return;
+    if (player.status !== 'ended' || !next || upNext.shown || player.tune || player.session === went) return;
+    went = player.session;
     untrack(() => void player.play(next.target, { how: 'still', card: player.card }));
   });
   $effect(() => {
@@ -366,7 +383,7 @@
 />
 
 <div
-  class={['page', { stacked, bare: !shown && !stage.panel, tv: look.tv }]}
+  class={['page', { stacked, bare: !shown && !stage.panel, tv: look.tv, away }]}
   data-theme="dark"
   style:opacity={player.pull ? Math.max(0, 1 - player.pull / 260) : null}
 >
@@ -649,6 +666,12 @@
   }
   .over > :global(*) {
     pointer-events: none;
+  }
+  /* Hidden and not taken away: a second video goes on under the question. */
+  .away > :global(:not(header, .under, .pane)),
+  .away > .under > :global(:not(.lead)),
+  .away .right > :global(:not(.clock)) {
+    visibility: hidden;
   }
   .skip,
   .last {

@@ -126,6 +126,13 @@ export function moreMenu(at: Element, helped: () => void): void {
       run: () => (stage.panel = 'screens'),
     },
     { label: 'Playback statistics', icon: 'info', hint: 'i', run: () => (stage.nerd = !stage.nerd) },
+    // A remote has no corner to close it in, and may have no button for it.
+    look.remote && {
+      label: 'Stop',
+      icon: 'stop',
+      moved: still(() => player.target?.key),
+      run: () => void player.stop(),
+    },
     {
       label:
         look.touch && !look.remote ? 'Gestures and shortcuts' : look.remote ? 'Remote buttons' : 'Keyboard shortcuts',

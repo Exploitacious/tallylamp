@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../lib/api/stores.svelte';
 import { menu } from '../lib/ui';
+import { look } from '../lib/look.svelte';
 import { later } from '../lib/api/later';
 
 const playing = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const playing = vi.hoisted(() => ({
     nightSound: false,
     setNight: vi.fn(),
     seek: vi.fn(),
+    stop: vi.fn(),
   },
 }));
 vi.mock('../lib/player', () => playing);
@@ -54,4 +56,14 @@ describe("the player's More", () => {
     playing.player.program = { s: 2, e: 3, t: 'The next one' };
     expect(end.moved!()).toBe('Something else is playing now.');
   });
+});
+
+it('has "Stop" in TV mode, where nothing else stops what plays', () => {
+  look.setTv(true);
+  open();
+  line('Stop').run!();
+  expect(playing.player.stop).toHaveBeenCalled();
+  look.setTv(undefined);
+  open();
+  expect(line('Stop')).toBeUndefined();
 });

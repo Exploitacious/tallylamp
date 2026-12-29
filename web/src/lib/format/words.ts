@@ -1,10 +1,11 @@
 import type { Card } from '../api/types';
-import { clockTime, when } from './time';
+import { clockRange, clockTime, when } from './time';
 
 /** A recording by hand that nobody named goes by its channel, which is what stands under it as well. */
 const byChannel = (c: Card) => c.kind === 'recording' && c.sub === c.title && !!c.starts;
-/** Of such a one, its day and hour: they are what tells it from the next. */
-export const hourOf = (c: Card, now: number, h24: boolean) => (byChannel(c) ? when(c.starts!, now, h24) : undefined);
+/** Of such a one, its day and hour: they are what tells it from the next. While it runs, with when it ends. */
+export const hourOf = (c: Card, now: number, h24: boolean) =>
+  byChannel(c) ? (c.on ? clockRange(c.starts!, c.on.stop, h24) : when(c.starts!, now, h24)) : undefined;
 /** What stands under a card's name. */
 export const subOf = (c: Card, now: number, h24: boolean) => hourOf(c, now, h24) ?? c.sub;
 /** What a sentence or a menu calls it, where no hours stand beside it: "Marigold at 6:15 PM". */
@@ -62,14 +63,4 @@ export function teamCode(name: string): string {
 export function episodeCode(key: string): string {
   const [, s, e] = key.split('/');
   return s && e ? `S${s} E${e}` : '';
-}
-
-/**
- * A wall of posters draws four episodes of one show alike: the line under each says which it is. A pick's line already says why it
- * is there, and keeps saying that.
- */
-export function toldApart<C extends { kind: string; key: string; sub?: string; why?: string }>(card: C): C {
-  if (card.kind !== 'episode' || card.why) return card;
-  const why = [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
-  return why ? { ...card, why } : card;
 }

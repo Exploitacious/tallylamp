@@ -147,6 +147,7 @@ func (k *Keeper) Meet(p People) { k.d.People = p }
 // it can when Run is called again after a restart.
 func (k *Keeper) Run(ctx context.Context) {
 	defer k.wg.Wait()
+	k.wg.Go(func() { k.measureAll(ctx) })
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -340,12 +341,62 @@ func (k *Keeper) close(ctx context.Context, r Rec, why string) {
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		k.log.Error("keep: putting a recording away", "id", r.ID, "state", state, "error", err)
 	}
+	if secs := length(r, kept); secs > 0 {
+		k.d.People.Measured(ctx, r.ID, secs)
+	}
 	k.mu.Lock()
 	delete(k.asked, r.ID)
 	delete(k.hunts, r.ID)
 	k.tidied = time.Time{} // one more may be one too many
 	delete(k.begun, r.ID)
 	k.mu.Unlock()
+}
+
+// length is how long a recording that is over is to a player, in seconds: what there is of it from its first picture, the
+// part in front of the program included, up to where the program ends. What is missing in between is no time in it.
+func length(r Rec, k Kept) float64 {
+	spans := slices.Clone(k.Stretches)
+	slices.SortFunc(spans, func(a, b model.Stretch) int { return a.From.Compare(b.From) })
+	var sum time.Duration
+	var last time.Time
+	for _, s := range spans {
+		if from, to := latest(s.From, last), earliest(s.To, r.Stop); from.Before(to) {
+			sum, last = sum+to.Sub(from), to
+		}
+	}
+	return sum.Seconds()
+}
+
+// Length is length for one that is over, by its number. It is play.Recordings.
+func (k *Keeper) Length(ctx context.Context, id int64) (float64, bool) {
+	r, err := k.find(id)
+	if err != nil || r.State != Done && r.State != Partial {
+		return 0, false
+	}
+	kept, err := k.d.Reel.Kept(ctx, id)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			k.log.Error("keep: looking at a recording", "id", id, "error", err)
+		}
+		return 0, false
+	}
+	secs := length(r, kept)
+	return secs, secs > 0
+}
+
+// measureAll tells the player how long each recording that is over is. Places that were kept in one before this was
+// done, or while the server went down, are put right by it.
+func (k *Keeper) measureAll(ctx context.Context) {
+	for _, r := range k.all() {
+		if ctx.Err() != nil {
+			return
+		}
+		k.world.RLock()
+		if secs, ok := k.Length(ctx, r.ID); ok {
+			k.d.People.Measured(ctx, r.ID, secs)
+		}
+		k.world.RUnlock()
+	}
 }
 
 // ---- what people do with recordings ----
@@ -905,7 +956,7 @@ func veiled(r api.Recording) api.Recording {
 	r.ClashTimed, r.PlanTimed, r.NoteTimed = "", "", "" // the same sentences, for an app with a clock of its own
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
-	r.Event, r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", clash, plan, ""
+	r.Event, r.Code, r.Aired, r.About, r.Part, r.Clash, r.Plan, r.Note = "", "", "", "", "", clash, plan, ""
 	return r
 }
 
@@ -956,6 +1007,13 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	}
 	if r.open() {
 		out.PadStart, out.PadStop = int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
+	}
+	if r.State == Recording {
+		to := s.to
+		if to.IsZero() {
+			to = r.Stop.Add(r.PadStop)
+		}
+		out.Until, out.Part = to.Unix(), k.partOf(who, r)
 	}
 	if s.clash != nil {
 		over, first, overTimed := "Overlaps another recording", "the other one", ""
@@ -1042,21 +1100,62 @@ func (k *Keeper) Open(ctx context.Context, id int64) (model.LiveReader, error) {
 	return k.d.Reel.OpenKept(ctx, id)
 }
 
-// Running is the recording being made now.
-func (k *Keeper) Running() (api.Recording, bool) {
-	k.mu.Lock()
-	var r Rec
-	on := false
-	for id, j := range k.jobs {
-		if j.src != "" && (!on || k.recs[id].Start.Before(r.Start)) {
-			r, on = k.recs[id], true
+// partOf is what the channel shows now, where the recording keeps only a part of it. A game's recording is the game's.
+func (k *Keeper) partOf(who model.Viewer, r Rec) string {
+	if r.Event != "" {
+		return ""
+	}
+	now := time.Now()
+	for _, p := range k.d.Guide.Listings(r.Channel, now, now.Add(time.Second)) {
+		named := strings.EqualFold(r.Title, p.Title)
+		switch {
+		case model.Covers(r.Start.Unix(), r.Stop.Unix(), p.Start, p.Stop, r.OfProgram && named, named) != model.CoversPart:
+		case !k.d.Guide.Suits(who.Profile, p):
+			return "a program"
+		default:
+			return p.Title
 		}
 	}
-	k.mu.Unlock()
-	if !on {
+	return ""
+}
+
+// leading is the running recording that says what the recorder is doing: of those being made, on one source or on any, the
+// one that goes on longest, with its slot. of picks whose.
+func (k *Keeper) leading(src model.SourceID, of func(Rec) bool) (lead Rec, at slot, ok bool) {
+	all := k.all()
+	slots := plan(all, k.fromArchive(all))
+	if of != nil {
+		all = slices.DeleteFunc(all, func(r Rec) bool { return !of(r) })
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, r := range all { // the earliest first, which stays where two end at once
+		if j := k.jobs[r.ID]; j == nil || j.src == "" || src != "" && j.src != src {
+			continue
+		}
+		if s := slots[r.ID]; !ok || s.to.After(at.to) {
+			lead, at, ok = r, s, true
+		}
+	}
+	return lead, at, ok
+}
+
+// Running is the recording being made now.
+func (k *Keeper) Running() (api.Recording, bool) {
+	r, s, ok := k.leading("", nil)
+	if !ok {
 		return api.Recording{}, false
 	}
-	return k.wire(model.Viewer{}, r, slot{}), true
+	return k.wire(model.Viewer{}, r, s), true
+}
+
+// Heard is the one this person may hear of, as they read it. It is play.Recordings.
+func (k *Keeper) Heard(who model.Viewer) (api.Recording, bool) {
+	r, s, ok := k.leading("", func(r Rec) bool { return k.sees(who, r) && !k.closed(who, r) })
+	if !ok {
+		return api.Recording{}, false
+	}
+	return k.wire(who, r, s), true
 }
 
 // Upcoming is the next one on the schedule that will be recorded at its hour: what says "Recording at 8" must not name one

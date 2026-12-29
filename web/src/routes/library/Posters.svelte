@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { marks, type Card } from '../../lib/api';
-  import { many, toldApart } from '../../lib/format/words';
+  import { many } from '../../lib/format/words';
+  import { toldApart } from './places';
   import { look } from '../../lib/look.svelte';
   import { Button, Chips, EmptyState, PosterCard, Select, VirtualGrid } from '../../lib/ui';
   import { router } from '../../router';

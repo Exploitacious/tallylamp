@@ -114,6 +114,23 @@ func TestAChildGetsNoOtherMovie(t *testing.T) {
 			refused(h, from("movie:other"))
 		})
 	})
+	t.Run("choosing it from the versions says who can play it, though another is left", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
+			refused(h, from("movie:other"))
+			h.hasOpened()
+		})
+	})
+	t.Run("one that was picked before does not count", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			// In another language: had it counted, only copies in that one would play without asking.
+			heatIs(h, 48, "movie:other fr 128", "movie:right en 48")
+			h.store.picked = "movie:other"
+			if s := h.play(mila, heat); s.Source != "movie:right" {
+				t.Errorf("plays %s", s.Source)
+			}
+		})
+	})
 	t.Run("the movie in another language is offered, and nothing else", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
@@ -195,15 +212,27 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			}
 		})
 	})
+	// Nothing of it, also not in what a screen is sent and does not draw, and no holder whose change would ask again.
+	nobody := func(h *home, c *api.Conflict) {
+		h.t.Helper()
+		if c.ID != "" || !reflect.DeepEqual(c.Holder, api.Line{State: c.Holder.State}) {
+			h.t.Errorf("%q: %+v", c.ID, c.Holder)
+		}
+	}
 	t.Run("what somebody else watches meanwhile has no place in the question", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128")
 			h.play(mila, espn)
 			c := h.sheet(sam, heat)
 			expect(t, c, "This may be another movie", "The only version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long.", anyway)
-			if c.ID != "" || !reflect.DeepEqual(c.Holder, api.Line{State: "busy"}) {
-				t.Errorf("%q, %+v", c.ID, c.Holder)
-			}
+			nobody(h, c)
+		})
+	})
+	t.Run("nor what is recorded", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128")
+			defer h.record(abc, "Jeopardy", time.Now().Add(20*time.Minute))()
+			nobody(h, h.sheet(sam, heat))
 		})
 	})
 	t.Run("a private screen plays it and writes nothing down", func(t *testing.T) {

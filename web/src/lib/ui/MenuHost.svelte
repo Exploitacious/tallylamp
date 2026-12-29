@@ -3,6 +3,7 @@
   import { notices } from '../api';
   import { count } from '../format/words';
   import { look } from '../look.svelte';
+  import { noticesClear } from './clear';
   import Icon from './Icon.svelte';
   import KeyHint from './KeyHint.svelte';
   import { menu, type MenuItem } from './menu.svelte';
@@ -96,6 +97,7 @@
 {#if open}
   <dialog
     bind:this={box}
+    {@attach noticesClear}
     class={['menu', { sheet }]}
     data-layer
     data-over-picture

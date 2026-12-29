@@ -3,6 +3,7 @@
   import { data, session, type EventCard } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { focusFirst } from '../lib/focus';
+  import { atClock } from '../lib/format/before';
   import { around } from '../lib/format/time';
   import { columnsOf, fit, isLive, type Game, type When } from '../lib/guide/board';
   import { gameMenu, games, playGame } from '../lib/guide/games.svelte';
@@ -198,7 +199,7 @@
       <EmptyState
         title="No games right now"
         say={next
-          ? `Next is ${next.title}, ${around(next.begins, now, session.prefs.clock24)}.`
+          ? `Next is ${next.title}, ${atClock(around(next.begins, now, session.prefs.clock24))}.`
           : inWeek
             ? "See what's coming up this week."
             : 'Games appear here when your provider lists them.'}

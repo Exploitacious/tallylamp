@@ -201,6 +201,9 @@ func (p *Player) lateBeat(ctx context.Context, epoch int, who model.Viewer, b ap
 			return fmt.Errorf("play: looking for what a late place is in: %w", err)
 		}
 		pl.Dur = it.dur
+		if it.way == wayKept { // known once it is over, without opening it
+			pl.Dur, _ = p.d.Recordings.Length(ctx, it.rec.ID)
+		}
 	}
 	pl.Done = b.State == "ended" || b.Act == "next" || (pl.Dur > 0 && pl.Pos >= seenFrom(pl.Dur, 0))
 	// Only now, not while the title is looked up: a file waits for whoever holds this.

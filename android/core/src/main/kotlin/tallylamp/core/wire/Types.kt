@@ -644,6 +644,8 @@ data class ChannelsChange(
     val reset: Boolean = false,
     /** only say how many that would be */
     val `try`: Boolean = false,
+    /** Except are channels of Where that are not meant: all of the list but these. */
+    val except: List<String> = emptyList(),
 )
 
 /** ChannelFilter is a list of the guide as GET /api/guide has it. */
@@ -669,6 +671,8 @@ data class ChannelsChanged(
      * ?undo=1 and left something to give back.
      */
     val undo: String = "",
+    /** Excepted is how many channels of the list ChannelsChange.Except took out of it; said when only asked (try). */
+    val excepted: Int = 0,
 )
 
 @Serializable
@@ -1597,6 +1601,13 @@ data class Recording(
      * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
      */
     val stamp: String = "",
+    /**
+     * Until is when a running one ends, its extra minutes included. They give way where another recording needs the
+     * provider connection, so it is not always Stop and PadStop added up.
+     */
+    val until: Long = 0L,
+    /** Part is what the channel shows now, where a running one keeps only a part of it. */
+    val part: String = "",
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -2299,6 +2310,11 @@ data class Line(
     val taken: LineTaken? = null,
     /** Unnamed is another app's device nobody has named yet, for the first grown-up who sees it. */
     val unnamed: Unnamed? = null,
+    /**
+     * Recording is the booking being recorded on the line, for whoever may hear of it: every screen calls it by its title,
+     * and says it ends at its until.
+     */
+    val recording: Recording? = null,
 )
 
 /** LineTaken is the line while it is kept from the TV it was taken from. The words are final. */

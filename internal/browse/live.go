@@ -886,7 +886,7 @@ func (v *view) cancels(r api.Recording, p model.Program) api.Action {
 	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title), strings.EqualFold(r.Card.Title, p.Title)) == model.CoversOwn {
 		return a
 	}
-	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, r.Stop)
+	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, cmp.Or(r.Until, r.Stop))
 	if running {
 		a.Label = "Stop and delete “" + r.Card.Title + "”"
 	}

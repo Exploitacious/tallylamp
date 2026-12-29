@@ -17,9 +17,9 @@
   const card = $derived(player.card);
   const channel = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const p = $derived(player.program);
-  const on = $derived(
-    p ? { title: p.t, start: p.s, stop: p.e } : player.session?.key === card?.key ? undefined : card?.on,
-  );
+  /** Of what is named here, and not of what was on before while this one is on its way or asked about. */
+  const own = $derived(player.elsewhere ? undefined : player.session);
+  const on = $derived(p ? { title: p.t, start: p.s, stop: p.e } : own?.key === card?.key ? undefined : card?.on);
   const h24 = $derived(session.prefs.clock24);
   const second = $derived.by(() => {
     if (!card) return '';
@@ -27,7 +27,7 @@
     // A game is a slot of the provider's: what the guide says of it is mostly nothing, and that is said.
     if (card.kind === 'event') return [card.sub, on ? '' : 'No program information'].filter(Boolean).join(', ');
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
-    const spec = player.session?.here ? '' : player.session?.line?.split(', ').slice(0, 2).join(', ');
+    const spec = own?.here ? '' : own?.line?.split(', ').slice(0, 2).join(', ');
     return card.kind === 'film' && card.year
       ? [card.year, spec].filter(Boolean).join(', ')
       : (subOf(card, clock.minute, h24) ?? '');
@@ -35,7 +35,7 @@
   const third = $derived.by(() => {
     if (!on || card?.kind !== 'channel') return '';
     const range = clockRange(on.start, on.stop, h24);
-    const spec = player.session?.here ? undefined : player.session?.line;
+    const spec = own?.here ? undefined : own?.line;
     return [
       range,
       player.atEdge && player.live ? left(on.stop - player.live.edge) : '',

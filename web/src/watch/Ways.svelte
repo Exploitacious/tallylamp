@@ -55,12 +55,11 @@
     <Button kind="primary" icon="play" {size} onclick={resume}>Resume</Button>
     {#if !small}<Button kind="over" {size} onclick={() => void player.stop()}>Close</Button>{/if}
   {/if}
-{:else if f?.code === 'may_be_another'}
-  <!-- Another movie under this name, which only an adult can play: asking again brings the same answer. -->
-  {#if !small}<Button kind="primary" {size} onclick={() => void player.stop()}>Close</Button>{/if}
 {:else}
-  <Button kind="primary" {size} onclick={player.retry}>Try again</Button>
-  {#if !small}
+  <!-- That an adult can play it is the end of it: asking again brings nothing. -->
+  {const final = $derived(f?.code === 'may_be_another')}
+  {#if !final}<Button kind="primary" {size} onclick={player.retry}>Try again</Button>{/if}
+  {#if !small || final}
     {#if f?.code === 'broken' && copies}
       <Button kind="over" {size} onclick={() => (stage.panel = 'quality')}>
         {player.session?.live ? 'Other feeds' : 'Other versions'}
@@ -70,7 +69,7 @@
     {:else if back}
       <Button kind="over" {size} onclick={() => player.tuneTo(back)}>Back to {back.title}</Button>
     {:else}
-      <Button kind="over" {size} onclick={() => void player.stop()}>Close</Button>
+      <Button kind={final ? 'primary' : 'over'} {size} onclick={() => void player.stop()}>Close</Button>
     {/if}
   {/if}
 {/if}

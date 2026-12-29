@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../api/types';
-import { calledOf, size, subOf, toldApart } from './words';
+import { toldApart } from '../../routes/library/places';
+import { calledOf, size, subOf } from './words';
 
 describe('episodes of one show on a wall', () => {
   const episode = (n: number, sub?: string): { kind: string; key: string; sub: string | undefined; why?: string } => ({

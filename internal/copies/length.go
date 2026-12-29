@@ -10,6 +10,9 @@ import (
 // says so: each copy's own, by the provider's record or the file's header, against what the film
 // should run.
 
+// AsksAdult is what a child is told of a version that is Far: who can play it.
+const AsksAdult = "This may be another movie. An adult can play it."
+
 // Fit is how a copy's length goes with its film's.
 type Fit uint8
 
@@ -209,9 +212,6 @@ func many(n int, of string) string {
 	}
 	return strconv.Itoa(n) + " " + of
 }
-
-// SayAsksAdult is what a child is told who picks another movie, or has nothing else to play.
-const SayAsksAdult = "This may be another movie. An adult can play it."
 
 // Says is the sentence on a copy whose length does not fit, "" when there is nothing to say.
 func (r Run) Says() string {

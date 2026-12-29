@@ -28,7 +28,10 @@
   {#await part(() => import('../../frame/Taken.svelte')) then m}<m.default taken={line.taken} />{/await}
 {:else if words}
   <button type="button" class="t-label" onclick={() => keys.press('h')}>
-    <Lamp state={lampOf(line, house.prompts)} size={0.75} /><span class="cut num">{words}</span>
+    <!-- When a recording ends is read whole. -->
+    <Lamp state={lampOf(line, house.prompts)} size={0.75} /><span class={['num', 'grow', { cut: !line.recording }]}>
+      {words}
+    </span>
     <Icon name="right" size={1} />
   </button>
 {/if}
@@ -49,7 +52,7 @@
     background: var(--glass-2);
     text-align: left;
   }
-  .cut {
+  .grow {
     flex: 1;
   }
 </style>

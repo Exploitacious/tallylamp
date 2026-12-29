@@ -53,9 +53,20 @@ func (v *view) film(ctx context.Context, key string) (*model.Title, copies.Lengt
 	if err != nil {
 		v.b.log.Warn("browse: the chosen copy was not read", "err", err) // as if none were
 	}
-	picked = v.theirPick(t, picked)
+	l := v.b.cat.Lengths(t)
+	picked = v.counts(t, l, picked)
 	at := slices.IndexFunc(t.Copies, func(x model.Copy) bool { return picked != "" && x.Source == picked })
-	return t, v.b.cat.Lengths(t), at, true
+	return t, l, at, true
+}
+
+// counts is what this person picked of a film, "" where that does not count: a child's pick of another movie, since a
+// wrong file can be any movie.
+func (v *view) counts(t *model.Title, l copies.Length, picked model.SourceID) model.SourceID {
+	i := slices.IndexFunc(t.Copies, func(x model.Copy) bool { return x.Source == picked })
+	if !v.who.Adult && i >= 0 && i < len(l.Copies) && l.Copies[i].Fit == copies.Far {
+		return ""
+	}
+	return picked
 }
 
 // notTheFilm says whether a copy of a film is another movie, or a piece of one, that nobody picked.

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { recordProgram, remindEvent, remindProgram, reminderKey } from '../../lib/actions';
-  import { marks, type Card } from '../../lib/api';
+  import { marks, session, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
+  import { calledOf } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { IconButton, menu } from '../../lib/ui';
   import { answerMenu, canSave, isSaved, saveLabel, toggleSaved } from './saved.svelte';
@@ -67,7 +68,8 @@
       tabindex={-1}
       icon="more"
       label="More for {card.title}"
-      onclick={(e) => menu.open(answerMenu(card), { at: e.currentTarget, title: card.title })}
+      onclick={(e) =>
+        menu.open(answerMenu(card), { at: e.currentTarget, title: calledOf(card, session.prefs.clock24) })}
     />
   </span>
 {/if}

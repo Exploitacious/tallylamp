@@ -12,7 +12,7 @@ import {
   through,
   when,
   dateOf,
-  within,
+  midway,
 } from './time';
 
 const at = (s: string) => Math.floor(new Date(s).getTime() / 1000);
@@ -66,7 +66,7 @@ describe('times in words', () => {
 it('days and times inside a sentence', () => {
   expect(dateOf('2019-12-04')).toBe('Dec 4, 2019');
   expect(dateOf('soon')).toBe('soon');
-  expect(within('Tomorrow')).toBe('tomorrow');
-  expect(within('Saturday')).toBe('Saturday');
-  expect(within('5:06 PM')).toBe('5:06 PM');
+  expect(midway('Tomorrow')).toBe('tomorrow');
+  expect(midway('Saturday')).toBe('Saturday');
+  expect(midway('5:06 PM')).toBe('5:06 PM');
 });

@@ -144,6 +144,8 @@ type People interface {
 	Move(screen, channel string)
 	// Watches reports whether a key is on some screen here now.
 	Watches(key string) bool
+	// Measured is told how long a recording that is over is to a player, in seconds.
+	Measured(ctx context.Context, id int64, secs float64)
 }
 
 // Viewing is how far one person has come with one recording.

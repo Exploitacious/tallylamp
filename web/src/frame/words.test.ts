@@ -19,6 +19,21 @@ describe('what the lamp says', () => {
         'Saving an episode to server, 1 minute',
       );
     expect(lineWords(line({ use: 'recording', say: 'Recording something' }), NOW)).toBe('Recording something');
+    // A booking goes by its own name, not by what the channel has on.
+    const on = { title: 'Harbor News', start: NOW - 60, stop: NOW + 60 };
+    const until = new Date(2027, 0, 1, 21, 5).getTime() / 1000;
+    const recording = { card: card('Marigold', 'recording'), until };
+    const said = lineWords(
+      line({
+        use: 'recording',
+        say: 'Recording Marigold',
+        card: { ...card('Marigold', 'channel'), on },
+        recording,
+        until,
+      } as never),
+      NOW,
+    );
+    expect(said).toBe('Recording Marigold until 9:05 PM');
     expect(lineWords(line({ use: 'external', where: 'Living room TV', say: 'Living room TV: something' }), NOW)).toBe(
       'Living room TV: something',
     );

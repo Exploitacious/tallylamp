@@ -66,7 +66,7 @@
                 state={planned}
                 said
               />
-              {recordingWords(planned)}{/if}
+              {recordingWords(planned)}{made?.until ? ` until ${clockTime(made.until, h24)}` : ''}{/if}
           </p>{/if}
         <!-- Only a stretch of it is booked: which one, and by what. -->
         {#if planned && parts.length}<p class="t-label" role="status">

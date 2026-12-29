@@ -78,7 +78,8 @@ export const record = {
   name: 'Name',
   /** The player's button, before and while it records. */
   recordOrKeep: 'Recording options',
-  playerRecording: (title: string) => `Recording ${title}`,
+  playerRecording: (title: string) =>
+    new RegExp(`^Recording ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} until \\d`),
 };
 
 /** Library, Favorites: the menu of one of a person's own lists, and the sheet that renames it. */

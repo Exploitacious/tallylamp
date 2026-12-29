@@ -21,7 +21,8 @@
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
   import { mustSays } from '../lib/format/choices';
-  import { clockTime, duration, hourTime, midway, when } from '../lib/format/time';
+  import { atClock } from '../lib/format/before';
+  import { clockTime, duration, hourTime, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
   import {
@@ -387,7 +388,7 @@
             </ul>
           {:else if would.wait}<p class="t-small ink-2">{would.wait}</p>{/if}
           {#each leftOut as s (s.start)}
-            <p class="t-small ink-2 num">Not {midway(day(s))}: {s.why}.</p>
+            <p class="t-small ink-2 num">Not {atClock(day(s))}: {s.why}.</p>
           {/each}
         {:else}<Skeleton w="70%" />{/if}
       </section>

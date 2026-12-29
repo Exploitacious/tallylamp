@@ -3,6 +3,7 @@
   import { focusFirst } from '../focus';
   import { look } from '../look.svelte';
   import { router } from '../../router';
+  import { noticesClear } from './clear';
   import IconButton from './IconButton.svelte';
 
   interface Props {
@@ -143,6 +144,7 @@
 {#if shown}
   <dialog
     bind:this={box}
+    {@attach noticesClear}
     class={['sheet', frame, size, { leaving, pulling: pull > 0, over }]}
     data-theme={over ? 'dark' : undefined}
     data-over-picture={over ? '' : undefined}
@@ -235,6 +237,10 @@
     padding: var(--s4) var(--s24) var(--s24);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  /* With nothing to press in it the browser gives the focus to the part that scrolls: its ring is drawn inside, whole. */
+  .content:focus-visible {
+    outline-offset: calc(-1 * var(--focus));
   }
   /* A row in it reaches to the sheet's edges (chips, a shelf), and no further: that made the sheet go sideways. */
   .desktop .content {

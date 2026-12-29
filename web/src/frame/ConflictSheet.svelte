@@ -7,6 +7,7 @@
   import { player } from '../lib/player';
   import { Button, Lamp, Plate, Poster, Sheet } from '../lib/ui';
   import FreeNow from './FreeNow.svelte';
+  import { upNext } from '../watch/upnext.svelte';
 
   // The question of who gets the line. Every word in it was written by the server.
   let shown = $state.raw<Conflict>();
@@ -80,7 +81,10 @@
 
   function closed() {
     if (answered || !player.conflict) return;
+    // Asked because the next episode was to begin: left alone, it does not ask again every ten seconds.
+    const next = player.target?.key === player.next?.key;
     player.dismissConflict(); // with nothing left to play the player page leaves by itself
+    if (next) upNext.refuse();
   }
 </script>
 
@@ -107,7 +111,9 @@
             </span>
           {/if}
           <div>
-            {#if card}<p class="t-label cut-2">{card.on?.title ?? card.title}</p>{/if}
+            {#if card}<p class="t-label cut-2">
+                {shown.holder.recording?.card.title ?? card.on?.title ?? card.title}
+              </p>{/if}
             {#if card?.kind === 'episode' && card.sub}<p class="t-small ink-2 cut num">{card.sub}</p>{/if}
             {#if since}<p class="t-small ink-2 num">{since}</p>{/if}
             {#if shown.body}<p class="t-body ink-2">{shown.body}</p>{/if}

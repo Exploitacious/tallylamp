@@ -18,12 +18,6 @@ export function shortDate(t: number): string {
   return `${DAYS[d.getDay()]!.slice(0, 3)} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** "Jan 9, 2027": the day a moment falls on here. */
-export function fullDate(t: number): string {
-  const d = date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
 /** A calendar day as the guide writes it, "2019-12-04": "Dec 4, 2019". It is a day, not a moment, so no time zone moves it. */
 export function dateOf(day: string): string {
   const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)/.exec(day) ?? [];
@@ -100,9 +94,9 @@ export function around(t: number, now: number, h24 = false): string {
   return when(t, now, h24);
 }
 
-/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "Records tomorrow 8:00 PM". */
+/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "until Saturday", "ends today at 5:06 PM". */
 export const midway = (s: string) =>
-  s.replace(/^(?:Started|Starting|Just|Tomorrow|Yesterday|Today)/, (w) => w.toLowerCase());
+  s.replace(/^(Started|Starting|Just|Today|Tomorrow|Yesterday|Tonight|In)\b/, (w) => w.toLowerCase());
 
 /** Long ago in few words: "5 min ago", "2 h ago", "Yesterday", "Tue Dec 1". */
 export function ago(t: number, now: number): string {
@@ -121,22 +115,7 @@ export function place(secs: number): string {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-/** "1 hour 14 minutes": the same, for a screen reader. */
-export function placeSpoken(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
-  const say = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'} ` : '');
-  const h = Math.floor(s / 3600);
-  return (
-    (say(h, 'hour') + say(Math.floor((s % 3600) / 60), 'minute') + (h ? '' : say(s % 60, 'second'))).trim() ||
-    '0 seconds'
-  );
-}
-
 /** How far through something that has a start and an end, 0 to 1. */
 export function through(start: number, stop: number, now: number): number {
   return stop > start ? Math.min(1, Math.max(0, (now - start) / (stop - start))) : 0;
 }
-
-/** A day or time in the middle of a sentence: "until tomorrow", "until Saturday", "ends today at 5:06 PM". */
-export const within = (words: string): string =>
-  words.replace(/^(Today|Tomorrow|Yesterday|Tonight|In|Just)\b/, (w) => w.toLowerCase());

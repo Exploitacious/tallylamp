@@ -122,7 +122,7 @@ test("the player's button records what plays and stops it again, keeping it", as
   const { on } = await programs(app);
   await app.watch(news.name);
   const recordButton = () => app.page.getByRole('button', { name: words.record.recordOrKeep, exact: true });
-  const recording = app.page.getByRole('button', { name: words.record.playerRecording(on.t), exact: true });
+  const recording = app.page.getByRole('button', { name: words.record.playerRecording(on.t) });
   /** The first item of its menu is the program: record it, or stop. */
   const first = async (of: ReturnType<typeof recordButton>) => {
     await app.wake();

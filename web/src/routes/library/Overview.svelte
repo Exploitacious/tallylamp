@@ -3,7 +3,8 @@
   import { look } from '../../lib/look.svelte';
   import { Button, CardShelf, EmptyState, Icon } from '../../lib/ui';
   import { router } from '../../router';
-  import { many, toldApart } from '../../lib/format/words';
+  import { many } from '../../lib/format/words';
+  import { toldApart } from './places';
   import Coming from './Coming.svelte';
   import { PLACES } from './places';
   import { isGone } from './recordings';

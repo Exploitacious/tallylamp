@@ -492,6 +492,17 @@ func (s *fakeStore) KeptApart(context.Context, string, string) ([]Spot, error) {
 	defer s.mu.Unlock()
 	return slices.Clone(s.apart), nil
 }
+func (s *fakeStore) Measure(_ context.Context, key string, dur float64, seen func(float64) bool) (moved []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for at, pl := range s.places {
+		if pl.Key == key && pl.Dur != dur {
+			pl.Pos, pl.Dur, pl.Done = min(pl.Pos, dur), dur, pl.Done || seen(pl.Pos)
+			s.places[at], moved = pl, append(moved, strings.TrimSuffix(at, key))
+		}
+	}
+	return moved, nil
+}
 func (s *fakeStore) Leave(context.Context, string, string, Spot) error { return nil }
 func (s *fakeStore) Before(context.Context, string, string) (Spot, bool, error) {
 	return Spot{}, false, nil
@@ -1002,6 +1013,8 @@ type fakeRecs struct {
 	all     map[int64]api.Recording
 	hidden  map[int64]bool // from a child, by the recorder's own rule
 	stop    func()
+	next    *api.Recording
+	lengths map[int64]float64 // of those that are over
 }
 
 func (f *fakeRecs) May(who model.Viewer, id int64) bool {
@@ -1032,7 +1045,24 @@ func (f *fakeRecs) Running() (api.Recording, bool) {
 	}
 	return *f.running, true
 }
-func (f *fakeRecs) Upcoming() (api.Recording, bool) { return api.Recording{}, false }
+func (f *fakeRecs) Heard(who model.Viewer) (api.Recording, bool) {
+	r, ok := f.Running()
+	return r, ok && f.May(who, r.ID)
+}
+func (f *fakeRecs) Length(_ context.Context, id int64) (float64, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	secs, ok := f.lengths[id]
+	return secs, ok
+}
+func (f *fakeRecs) Upcoming() (api.Recording, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.next == nil {
+		return api.Recording{}, false
+	}
+	return *f.next, true
+}
 func (f *fakeRecs) StopRunning(context.Context) error {
 	f.mu.Lock()
 	f.running = nil
@@ -1090,7 +1120,7 @@ func (h *home) record(channel, title string, until time.Time) (stop func()) {
 		h.t.Fatal(err)
 	}
 	h.under(func() {
-		h.recs.running = &api.Recording{ID: 7, Channel: channel, State: "recording"}
+		h.recs.running = &api.Recording{ID: 7, Channel: channel, State: "recording", Card: api.Card{Key: "r:7", Kind: "recording", Title: title}, Until: until.Unix()}
 		h.recs.stop = func() {
 			h.line.Recording(src, nil)
 			r.Close()

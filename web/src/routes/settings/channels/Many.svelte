@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { api, data, notices, type GuideChannel } from '../../../lib/api';
-  import { laterData } from '../../../lib/api/later';
+  import { later, laterData } from '../../../lib/api/later';
   import { Pages } from '../../../lib/api/pages.svelte';
   import { Choice } from '../../../lib/channels/choice.svelte';
   import { changeMany } from '../../../lib/channels/edit';
@@ -57,6 +57,25 @@
     void [scope, q, bare];
     untrack(() => (choice.leave(), load.need(0, 20)));
   });
+  // A line that was taken out of "all" can leave the list, and then it takes nothing off the number. Which of them are
+  // still in it only the server knows, also of lines nobody has scrolled to: it is asked after each reading of the list.
+  $effect(() => {
+    void load.total;
+    if (!load.behind) untrack(() => void recount());
+  });
+  async function recount() {
+    const which = choice.said;
+    if (!which.except) return;
+    try {
+      const r = await later.countChannels({ ...which, set: {} });
+      // Not for another list, chosen while the answer was on its way.
+      if (JSON.stringify(choice.said.where) === JSON.stringify(which.where))
+        choice.away = which.except.length - (r.excepted ?? 0);
+    } catch (err) {
+      choice.clear(); // a number that may be wrong is not offered
+      notices.fail(err);
+    }
+  }
   let changing = $state(false);
   let one = $state<string>();
   // The row with the focus can go, as one that no longer matches the filter does: the focus then stands on the one in its
@@ -76,7 +95,7 @@
   const groups = laterData.groups();
   const said = $derived(many(choice.count, 'channel'));
 
-  type Change = Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>;
+  type Change = Omit<Parameters<typeof changeMany>[0], 'keys' | 'where' | 'except'>;
   /**
    * The channels a menu was opened on, and how many its words say: more or fewer by then, and it closes. "All" goes by
    * the list, which may hold others in the same number once it has changed: then it closes too.
@@ -196,7 +215,7 @@
   />
   <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
-<div class="bar" data-sticks={choice.count ? '' : undefined}>
+<div class="bar">
   <span class="t-label" role="status">
     {#if choice.count}{said} selected
     {:else if load.known}{many(load.total, 'channel')}
@@ -282,9 +301,10 @@
     order: 1;
     margin: 0;
   }
-  /* Large text on a narrow phone: it takes a third of the window, so it stays only while there is a selection. */
+  /* Large text on a narrow phone: with its buttons under one another it takes the whole window, and stuck there it would
+     leave no channel to be seen or taken out. */
   @media (max-width: 19rem) {
-    .bar:not([data-sticks]) {
+    .bar {
       position: static;
     }
   }
