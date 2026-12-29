@@ -855,7 +855,8 @@ const ROUTES: Route[] = [
     (c) => {
       const back = snapshot(c.room);
       const q = c.body as unknown as WatchlistRemove;
-      const off = (from: { delete(k: string): boolean }, keys: string[] = []) => keys.filter((k) => from.delete(k)).length;
+      const off = (from: { delete(k: string): boolean }, keys: string[] = []) =>
+        keys.filter((k) => from.delete(k)).length;
       const out = {
         titles: off(c.room.watchlist, q.titles),
         programs: off(c.room.programs, q.programs),
