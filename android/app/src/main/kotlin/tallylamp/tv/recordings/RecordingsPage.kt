@@ -143,6 +143,7 @@ fun RecordingsPage() {
                 }
                 // Without them a series would stand there without its rule, or not at all.
                 if (kept != null) keeping.noSeries?.let { no -> ListRow("Series didn't load", { hub.did("recordings") }, Modifier.focusName("series/again"), no.say, end = "Try again") }
+                if (kept != null) Stale(keeping, away)
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
                     // With the rules unread it is not known that there is nothing: the line above says why, and asks again.
@@ -172,6 +173,13 @@ fun RecordingsPage() {
         }
         Box(away) { MainRail(Page.Recordings) }
     }
+}
+
+/** A later read that did not come: what is on the page may be old, which it says, with the way to ask again. */
+@Composable
+internal fun Stale(keeping: Keeping, modifier: Modifier = Modifier) {
+    val hub = LocalHub.current
+    keeping.trouble?.let { no -> ListRow("Recordings didn't refresh", { hub.did("recordings") }, modifier.focusName("recordings/again"), no.say, end = "Try again") }
 }
 
 /** In which order shows and single ones stand. It is the setting, so it stays. */
@@ -222,7 +230,11 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
     val state = rememberLazyListState()
     val keys = (k.running + k.coming).map { "r/${it.id}" } + k.shows.map { "s/${it.id}" } + (k.single + k.missed).map { "r/${it.id}" }
     KeepsPlace(keys, state)
-    LazyColumn(modifier.fillMaxWidth(), state, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+    // A list holds on to its first line in sight, so what comes in above it pushes the first rows under the tabs. While the ring is not among its rows, it begins at its top.
+    var held by remember { mutableStateOf(false) }
+    val memory = LocalFocusMemory.current
+    LaunchedEffect(part, keys) { if (!held && memory?.last !in keys) state.scrollToItem(0) }
+    LazyColumn(modifier.fillMaxWidth().onFocusChanged { held = it.hasFocus }, state, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
         fun head(name: String) = item("h/$name") { Heading(name) }
         when (part) {
             Part.ALL -> {
@@ -328,7 +340,7 @@ internal fun Told(at: Looked) {
             val r = at.r
             Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 Words(r.card.title, style = look.type.head, lines = 3)
-                Words(listOf(r.channelName, "${Say.midway(says.day(r.start, now))} ${says.times(r.start, if (r.state == "recording") r.ends else r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 3)
+                Words(listOf(if (Say.byChannel(r.card)) "" else r.channelName, "${Say.midway(says.day(r.start, now))} ${says.times(r.start, if (r.state == "recording") r.ends else r.stop)}").filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }, style = look.type.small, color = look.tones.ink2, lines = 3)
                 val episode = listOf(tallylamp.core.keep.episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", ")
                 if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
                 for (say in listOf(r.clash, r.note, r.plan, r.goes).filter { it.isNotBlank() }.map(Say::sentence).distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
@@ -346,7 +358,7 @@ internal fun Told(at: Looked) {
 }
 
 /** The rule without the name, which stands above it. */
-internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: if (s.unsure) "On ${s.channel}." else "On ${s.channel}. New episodes are not recorded."
+internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.series!!.title}, ")?.replaceFirstChar { it.uppercase() } ?: if (s.unsure) "On ${s.channel}." else "On ${s.channel}. New episodes are not recorded."
 
 private fun hintOf(r: Recording, grown: Boolean) = when {
     r.card.lock == LockShut -> "OK asks for the PIN."

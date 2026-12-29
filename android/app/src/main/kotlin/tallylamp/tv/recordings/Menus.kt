@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -94,7 +96,7 @@ internal fun GoesAfter(r: Recording) {
     val hub = tv.hub.value ?: return
     // Only the label of the default needs it, so no pad comes for it: where it cannot be read, the default is not said to be anything.
     val house by produceState<Int?>(null) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays }
-    SideSheet("Auto-delete", r.goes.ifEmpty { "${r.card.title} is kept until someone deletes it." }) {
+    SideSheet("Auto-delete", r.goes.ifEmpty { "${tv.keeping.says.called(r.card)} is kept until someone deletes it." }) {
         for (d in goesChoices(r.goAfter)) ListRow(goesSay(d, house), { tv.sheets.close("goes"); tv.keeping.goes(r, d) }, Modifier.focusName("goes/$d", begins = d == r.goAfter), if (d > 0) "Counted from the end of the recording, or from today if that is later" else "", chosen = d == r.goAfter, subLines = 2)
     }
 }
@@ -106,22 +108,27 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val now = LocalNow.current
     val says = tv.keeping.says
     // The rule of its series as it is when the menu opens: "Stop recording this series" ends that version or is refused. What a page read earlier may be old by now.
+    // [known] while there is an answer to whether it has one: that there is none is an answer too.
+    var known by remember { mutableStateOf(tv.keeping.ruled) }
     val rule by produceState(tv.keeping.series.firstOrNull { it.id == r.series }) {
-        if (r.series > 0) (tv.hub.value?.client?.series() as? Good)?.value?.firstOrNull { it.id == r.series }?.let { value = it }
+        if (r.series > 0) (tv.hub.value?.client?.series() as? Good)?.value?.let { all -> value = all.firstOrNull { it.id == r.series }; known = true }
     }
+    // Where its episodes stand now, taken with the menu: a series that has ended has no page under its number any more.
+    val page = remember(known) { tv.keeping.kept()?.showOf(r).orEmpty() }
     // Deleted elsewhere while this stood: nothing in it offers anything any more.
     if (tv.keeping.all?.none { it.id == r.id } == true) LaunchedEffect(Unit) {
         tv.sheets.close("recording")
-        tv.notices.say("${calledOf(r)} was removed meanwhile.")
+        tv.notices.say("${calledOf(r, says)} was removed meanwhile.")
     }
-    SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
+    // The heading of one that goes by its channel has the channel and the hour: under it stands the day.
+    SideSheet(says.called(r.card), if (Say.byChannel(r.card)) says.day(r.start, now) else listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
         // A show that is not recorded anymore keeps its episodes, and there is nothing of it left to stop.
-        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || !tv.keeping.ruled }
+        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { (it != Does.END_SERIES || rule != null || !known) && (it != Does.SHOW || page.isNotEmpty() || !known) }
         if (lines.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
         for ((i, d) in lines.withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
-                tv.keeping.run(d, r, rule)
+                tv.keeping.run(d, r, rule, page)
             },
             // What OK does to whoever is watching stands on the line, before it is pressed.
             Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 9,
@@ -177,10 +184,10 @@ internal fun StopQuestion(r: Recording, stop: () -> Unit, close: () -> Unit) {
     // Stopped elsewhere, or over: there is nothing left to ask about.
     if (tv.keeping.all?.none { it.id == r.id && it.isOpen } == true) LaunchedEffect(Unit) {
         close()
-        tv.notices.say("${calledOf(r)} is not being recorded anymore.")
+        tv.notices.say("${calledOf(r, tv.keeping.says)} is not being recorded anymore.")
     }
     QuestionSheet(
-        "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
+        "Stop recording ${tv.keeping.says.called(r.card)}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
         listOf(Answer("Keep recording", primary = true, onPress = close), Answer("Stop and keep", icon = Icon.STOP) {
             close()
             stop()
@@ -238,7 +245,7 @@ internal fun OtherShowings(r: Recording) {
             is Failed -> a
         }
     }
-    SideSheet("Other airings", r.card.title) {
+    SideSheet("Other airings", says.called(r.card)) {
         when (val f = said.answer) {
             null -> SheetWaiting("Searching the guide") { tv.sheets.close("again") }
             is Failed -> Unavailable(f.say, { tv.sheets.close("again") }, again = said.again)

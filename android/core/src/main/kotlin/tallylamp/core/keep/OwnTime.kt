@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.HouseholdPad
 import tallylamp.core.wire.Program
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Series
@@ -32,7 +33,7 @@ data class RecordWrite(
  */
 data class OwnTime(
     val channel: Card? = null,
-    /** Empty: it is called after its channel and its hour. */
+    /** Empty: it is called after its channel. */
     val name: String = "",
     val day: LocalDate,
     /** Minutes after midnight. */
@@ -54,17 +55,14 @@ data class OwnTime(
     fun start(zone: ZoneId): Long = day.atStartOfDay().plusMinutes(from.toLong()).atZone(zone).toEpochSecond()
     fun stop(zone: ZoneId): Long = start(zone) + minutes * 60L
 
-    fun title(says: Say, reminds: Boolean = false): String = name.trim().ifEmpty {
-        // A recording without a name is told from the next by its hour. A reminder has its time beside it wherever it stands, so its channel is name enough.
-        if (reminds) channel?.title.orEmpty() else "${channel?.title.orEmpty()} ${says.ofDay(from)}".trim()
-    }
+    /** Without a name it is the channel's, without an hour: every screen says the hours beside it, also after they were changed. */
+    fun title(): String = name.trim().ifEmpty { channel?.title.orEmpty() }
 
     /**
-     * What the form says will happen: the name somebody typed or else the channel's, and when. The name that is made of the channel and the hour is not said here, which would give the hour twice
-     * over. What repeats says its hours once, and the next day it comes on.
+     * What the form says will happen: the name somebody typed or else the channel's, and when. What repeats says its hours once, and the next day it comes on.
      */
     fun comes(says: Say, now: Long, reminds: Boolean = false): String {
-        val what = name.trim().ifEmpty { channel?.title.orEmpty() }
+        val what = title()
         val days = nights ?: return "$what. ${says.day(start(says.zone), now)}, ${if (reminds) says.ofDay(from) else says.times(start(says.zone), stop(says.zone))}."
         val next = RuleClock.upcoming(Wall(from, days), says.zone, now)
         return "$what. ${Say.nights(days)}, ${says.range(next, next + minutes * 60L)}. Next: ${Say.midway(says.day(next, now))}."
@@ -77,23 +75,24 @@ data class OwnTime(
         else -> null
     }
 
-    fun write(says: Say) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(says), before, after, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
+    fun write(says: Say) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(), before ?: HouseholdPad, after ?: HouseholdPad, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
 
     /**
      * What to send for a recording that is there: only what is another than the form began with ([was]), so that nothing somebody else set meanwhile goes back. An hour of 0 and minutes that are left out stay as
-     * they are. Whether it must be had is taken for "no" when it is left out, so it is always said: as the house has it by [now], unless it was changed here.
+     * they are, so "Default" that was chosen is said as such. Whether it must be had is taken for "no" when it is left out, so it is always said: as the house has it by [now], unless it was changed here.
      */
     fun write(says: Say, was: OwnTime, now: Recording?): RecordWrite {
         val moved = day != was.day || from != was.from
+        fun chosen(n: Int?, had: Int?) = if (n == had) null else n ?: HouseholdPad
         return RecordWrite(
-            channel!!.key, if (moved) start(says.zone) else 0, if (moved || minutes != was.minutes) stop(says.zone) else 0, title(says), before.takeIf { it != was.before }, after.takeIf { it != was.after },
+            channel!!.key, if (moved) start(says.zone) else 0, if (moved || minutes != was.minutes) stop(says.zone) else 0, title(), chosen(before, was.before), chosen(after, was.after),
             if (must != was.must) must else now?.must ?: must,
         )
     }
 
     /** Again and again it is a rule by the clock, which is kept on the household's ([home]): what was chosen here is this screen's. */
     fun rule(says: Say, home: ZoneId, now: Long) = RuleClock.chosen(
-        SeriesRule(channel = channel!!.key, title = title(says), minutes = minutes, padStart = before, padStop = after, must = must), from, nights.orEmpty(), home, says.zone, now,
+        SeriesRule(channel = channel!!.key, title = title(), minutes = minutes, padStart = before, padStop = after, must = must), from, nights.orEmpty(), home, says.zone, now,
     )
 
     companion object {
@@ -122,16 +121,21 @@ data class OwnTime(
         }
 
         /**
-         * The name somebody gave it, or "". One that [title] made from the channel and an hour is none, also when it comes back from the server: taken for typed it would have the form say the hour
-         * twice, and keep the old hour in the name of a recording that is moved. Whatever clock it was written by.
+         * The name somebody gave it, or "". The channel's own name is none, and neither is one that was made of the channel and an hour, as before: taken for typed it would keep the old channel's name
+         * or hour when a rule is moved. Whatever clock it was written by.
          */
-        private fun typed(name: String, channel: String) = name.takeUnless { it.startsWith("$channel ") && MADE.matches(it.substring(channel.length + 1)) }.orEmpty()
+        private fun typed(name: String, channel: String) = name.takeUnless { it == channel || it.startsWith("$channel ") && MADE.matches(it.substring(channel.length + 1)) }.orEmpty()
 
         private val MADE = Regex("\\d{1,2}:\\d\\d([ \u00a0][AP]M)?")
 
         private fun minuteOf(t: Long, says: Say) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }
     }
 }
+
+/**
+ * The rule as it is sent: "Default" for the minutes is said (docs/API.md, "Extra minutes"). Left out would mean that too for a rule, but a form sends what it shows.
+ */
+fun SeriesRule.sent(): SeriesRule = copy(padStart = padStart ?: HouseholdPad, padStop = padStop ?: HouseholdPad)
 
 /**
  * One turn of a wheel of minutes: to the next five, up or down, and round the same hour. The hour stands on a wheel of its own, and somebody who has set it has set it: from 6:55 the next is 6:00.

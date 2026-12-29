@@ -101,4 +101,21 @@ class SayTest {
         assertEquals("Saving to server, 25%, about 1 hour 57 minutes left", Say.coming(1, 4, "2026-12-27T04:14:37Z", at(21, 18)))
         for (eta in listOf("", "0001-01-01T00:00:00Z", "2026-12-26T21:17:00-05:00", "soon")) assertEquals("Saving to server, 0%", Say.coming(0, 9, eta, at(21, 18)))
     }
+
+    @Test
+    fun `a recording that goes by its channel is told by its day and hour wherever it is named`() {
+        val says = Say(zone = java.time.ZoneId.of("GMT"))
+        val now = java.time.Instant.parse("2026-12-26T12:00:00Z").epochSecond
+        val own = tallylamp.core.wire.Card("r:1", "recording", "Lumen", sub = "Lumen", starts = now + 6 * 3600)
+        assertEquals("6:00 PM", says.under(own, now))
+        assertEquals("Tomorrow 6:00 PM", says.under(own.copy(starts = own.starts + 86400), now))
+        assertEquals("Lumen at 6:00 PM", says.called(own))
+        assertEquals("Lumen, tomorrow 6:00 PM", says.beside(own.copy(starts = own.starts + 86400), now))
+        // A name somebody typed, also an old one with an hour, stays; so does everything that is no recording.
+        for (other in listOf(own.copy(title = "Lumen 6:00 PM"), own.copy(title = "Porch Light"), own.copy(kind = "channel"), own.copy(starts = 0))) {
+            assertEquals(other.title, says.called(other))
+            assertEquals(other.sub, says.under(other, now))
+        }
+        assertEquals("S1 E2  Keys", says.beside(tallylamp.core.wire.Card("s:x/1/2", "episode", "Show", sub = "Keys"), now))
+    }
 }

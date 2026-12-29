@@ -87,7 +87,7 @@ internal fun BesideSheet(desk: PicturesDesk) {
             r.cards.forEachIndexed { i, c ->
                 key(names[i]) {
                     ListRow(
-                        c.title, { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c),
+                        c.title, { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c, tv.keeping.says),
                         before = { Box(Modifier.width(56.dp), Alignment.Center) { if (c.kind == "channel" || c.wide.isEmpty() && c.poster.isEmpty()) Plate(c.title, c.logo, c.plate, c.hue, 52.dp) else Wide(c, 56.dp) } },
                     )
                 }
@@ -104,7 +104,7 @@ private fun Nothing(say: String) {
     ListRow("Close", { tv.sheets.close("beside") }, Modifier.focusName("ok", begins = true))
 }
 
-private fun subOf(c: Card) = if (c.lock == LockShut) "Locked" else listOf(c.on?.title.orEmpty(), Say.part(c), if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
+private fun subOf(c: Card, says: Say) = if (c.lock == LockShut) "Locked" else if (Say.byChannel(c)) says.under(c, System.currentTimeMillis() / 1000) else listOf(c.on?.title.orEmpty(), Say.part(c), if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
 
 /** Where somebody was lately first, and then the list the arrows go through. */
 @Composable

@@ -48,7 +48,7 @@ private fun OnItsPicture(card: Card, content: @Composable ColumnScope.() -> Unit
 /** It is opened anew at its place, and nobody has pressed anything: one quiet line says so. */
 @Composable
 internal fun BoxScope.ComesBack(card: Card, say: String) = OnItsPicture(card) {
-    Words(card.title, style = look.type.display, lines = 2)
+    Words(LocalTv.current.keeping.says.called(card), style = look.type.display, lines = 2)
     Words(say, color = look.tones.ink2, lines = 2)
 }
 
@@ -57,7 +57,7 @@ internal fun BoxScope.ComesBack(card: Card, say: String) = OnItsPicture(card) {
 internal fun GoOnWith(s: TunerState, left: Card) = OnItsPicture(left) {
     val tv = LocalTv.current
     val hub = LocalHub.current
-    Words(left.title, style = look.type.display, lines = 2)
+    Words(tv.keeping.says.called(left), style = look.type.display, lines = 2)
     Words("Saved where you left off.", color = look.tones.ink2)
     Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12)) {
         Button("Resume", { hub.tuner.resume() }, Modifier.focusName("left/on", begins = true), Weight.PRIMARY, Icon.PLAY)

@@ -257,8 +257,10 @@ class ListsThatStayTest {
         phone { h.phone.watchlist(films[1].key, true) }
         h.goTo("Movies")
         h.ok()
-        Hands.sees("Your watchlist was changed meanwhile, so nothing was removed.")
-        assertEquals("both stay", setOf(films[0].key, films[1].key), on())
+        Hands.sees("Removed 1 movie from your watchlist")
+        Hands.eventually("what was counted is gone, and what came since stays") { on() == setOf(films[1].key) }
+        Hands.onMain { tv.notices.act() }
+        Hands.eventually("that one removal is given back") { on() == setOf(films[0].key, films[1].key) }
 
         // A line that said "Remove" adds nothing, also when another device has removed it meanwhile and this TV has heard.
         val other = films[2]

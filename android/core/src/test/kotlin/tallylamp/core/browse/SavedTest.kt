@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Row
+import tallylamp.core.wire.WatchlistRemove
 import tallylamp.core.wire.SavedProgram
 import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
@@ -49,18 +51,26 @@ class SavedTest {
     }
 
     @Test
-    fun `a watchlist that has more of a kind than the question named is not emptied of it`() {
+    fun `a saved program and a reminder of one broadcast are two things to tick and to take off`() {
+        val at = now + 600
+        val program = Card("c:a", "program", "Quiz", starts = at)
+        fun row(id: String, vararg cards: Card) = Row(id, id, "event", cards.toList())
         val film = Card("m:one", "film", "One")
-        val show = Card("s:two", "show", "Two")
-        val program = one("coming", now + 600)
-        val list = tallylamp.core.wire.Library(watchlist = listOf(film, show), programs = listOf(program))
-        assertFalse(Saved.holdsMore(list, "films", setOf("m:one")))
-        assertFalse("what is gone is no more", Saved.holdsMore(tallylamp.core.wire.Library(), "all", setOf("m:one")))
-        assertFalse("another kind came", Saved.holdsMore(list.copy(watchlist = list.watchlist + Card("s:new", "show", "New")), "films", setOf("m:one")))
-        assertTrue(Saved.holdsMore(list.copy(watchlist = list.watchlist + Card("m:new", "film", "New")), "films", setOf("m:one")))
-        assertTrue(Saved.holdsMore(list, "programs", emptySet()))
-        assertTrue(Saved.holdsMore(list, "shows", emptySet()))
-        assertTrue("everything is every kind", Saved.holdsMore(list, "all", setOf("m:one", "s:two")))
-        assertFalse(Saved.holdsMore(list, "all", setOf("m:one", "s:two", program.key)))
+        val star = Card("c:a", "channel", "Lumen")
+        val rows = listOf(row(Taking.PROGRAMS, program), row(Taking.FILMS, film), row(Taking.SHOWS, Card("s:two", "show", "Two")), row(Taking.REMINDERS, program, Card("e:game", "event", "Game")), row(Taking.CHANNELS, star))
+        val saved = Taking.pick(Taking.PROGRAMS, program)
+        assertEquals(WatchlistRemove(programs = listOf("c:a@$at")) to emptyList<String>(), Taking.of(rows, setOf(saved)))
+        assertEquals(WatchlistRemove(reminders = listOf("c:a@$at", "e:game")) to emptyList<String>(), Taking.of(rows, setOf(Taking.pick(Taking.REMINDERS, program), Taking.pick(Taking.REMINDERS, Card("e:game", "event", "Game")))))
+        val all = rows.flatMap { r -> r.cards.map { Taking.pick(r.id, it) } }.toSet()
+        assertEquals("six things, six ticks", 6, all.size)
+        assertEquals(WatchlistRemove(listOf("m:one", "s:two"), listOf("c:a@$at"), listOf("c:a@$at", "e:game")) to listOf("c:a"), Taking.of(rows, all))
+    }
+
+    @Test
+    fun `one sentence says how many went, and what stayed and why`() {
+        assertEquals("Removed Quiz from your watchlist.", Taking.said(1, "Quiz", 0, ""))
+        assertEquals("Removed 3 from your watchlist.", Taking.said(3, null, 0, ""))
+        assertEquals("Removed 2 from your watchlist. 1 was not removed. Your server is busy.", Taking.said(2, null, 1, "Your server is busy"))
+        assertEquals("Removed 1 from your watchlist. 2 were not removed. No.", Taking.said(1, null, 2, "No."))
     }
 }

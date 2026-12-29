@@ -261,17 +261,32 @@ class HouseClient(
 
     // ---- what the house changes about channels and groups, for grown-ups (docs/API.md, "What a household changes") ----
 
-    /** Any part of a channel: what is null stays as it is, and an empty name or logo and a 0 are the lists' own again. */
-    suspend fun changeChannel(key: String, set: ChannelChange): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "PUT", body(ChannelChange.serializer(), set), "channels", key)
+    /**
+     * Any part of a channel: what is null stays as it is, and an empty name or logo and a 0 are the lists' own again. This and [changeChannels] name their change (ChannelsChanged.undo) for [undoChannels].
+     */
+    suspend fun changeChannel(key: String, set: ChannelChange): Answer<ChannelsChanged> = named("PUT", body(ChannelChange.serializer(), set), "channels", key)
 
     /** Everything about it as the lists have it. */
     suspend fun restoreChannel(key: String): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "DELETE", null, "channels", key)
 
     /** Many at once, all of it or nothing. With [ChannelsChange.try] it only says how many that would be. */
     suspend fun changeChannels(what: ChannelsChange): Answer<ChannelsChanged> {
-        val send: suspend () -> Answer<ChannelsChanged> = { change(ChannelsChanged.serializer(), "POST", body(ChannelsChange.serializer(), what), "channels", "edit") }
-        val (own, house) = (what.into + what.outOf).partition { it.startsWith(OWN_LIST) }
-        if (what.`try`) return send()
+        val send: suspend () -> Answer<ChannelsChanged> = { named("POST", body(ChannelsChange.serializer(), what), "channels", "edit") }
+        return if (what.`try`) send() else writesInto(what, send)
+    }
+
+    /**
+     * Gives the channels of one change back what they had: the server leaves alone what was changed again since (409 `changed_since`), and forgets the id after a day (410 `gone`). [of]: the change, for the
+     * groups and lists it moved channels in, which this writes as well.
+     */
+    suspend fun undoChannels(id: String, of: ChannelsChange? = null): Answer<ChannelsChanged> = writesInto(of) { change(ChannelsChanged.serializer(), "POST", null, "channels", "undo", id) }
+
+    /** Asked once, like every press that is given an Undo: sent twice, the second would take the first one's doing for what was there. */
+    private suspend fun named(method: String, body: ByteArray, vararg path: String): Answer<ChannelsChanged> =
+        past { onItsWay { ask(change(method, body, url(*path, query = mapOf("undo" to true))), DEADLINE) { understand(ChannelsChanged.serializer(), it) } } }
+
+    private suspend fun writesInto(what: ChannelsChange?, send: suspend () -> Answer<ChannelsChanged>): Answer<ChannelsChanged> {
+        val (own, house) = (what?.into.orEmpty() + what?.outOf.orEmpty()).partition { it.startsWith(OWN_LIST) }
         val grouped: suspend () -> Answer<ChannelsChanged> = if (house.isEmpty()) send else ({ writes(Stamped.GROUP, ::groupStamps, { groupStamps().orNull().orEmpty() }, send) })
         return if (own.isEmpty()) grouped() else writes(Stamped.LIST, ::listStamps, { listStamps().orNull().orEmpty() }, grouped)
     }
@@ -353,6 +368,9 @@ class HouseClient(
     suspend fun watchlist(key: String, on: Boolean): Answer<Unit> = mark("watchlist", key, on)
 
     /** Everything of a kind at once: films, shows, programs or all. The house keeps for a day what that took. */
+    /** Exactly these leave the page, each in its own list, and [undo] of the answer's id brings back what went and nothing else. Asked once. */
+    suspend fun removeListed(what: WatchlistRemove): Answer<WatchlistRemoved> =
+        past { onItsWay { ask(change("POST", body(WatchlistRemove.serializer(), what), url("watchlist", "remove")), DEADLINE) { understand(WatchlistRemoved.serializer(), it) } } }
     suspend fun emptyWatchlist(kind: String): Answer<WatchlistEmptied> = send(WatchlistEmptied.serializer(), "DELETE", null, "watchlist", query = mapOf("kind" to kind))
     suspend fun restoreWatchlist(kind: String): Answer<WatchlistEmptied> = send(WatchlistEmptied.serializer(), "POST", null, "watchlist", "restore", query = mapOf("kind" to kind))
     suspend fun seen(key: String, on: Boolean): Answer<Unit> = mark("seen", key, on)

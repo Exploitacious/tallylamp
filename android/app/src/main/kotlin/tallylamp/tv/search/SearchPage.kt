@@ -57,6 +57,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
+import tallylamp.tv.cards.LocalSay
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardTile
 import tallylamp.tv.cards.Facts
@@ -452,7 +453,7 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
         if (sides != null) Column(verticalArrangement = Arrangement.spacedBy(space.s4)) { for (t in listOf(sides.first, sides.second)) Plate(Say.team(t), "", "", "general", 62.dp) }
         else if (c.kind in LIVE) Plate(if (c.kind == "program") c.sub.ifEmpty { c.title } else c.title, c.logo, c.plate, c.hue, 104.dp) else Poster(c.copy(progress = null), 74.dp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-            Words(nameOf(c), style = look.type.head, lines = 2)
+            Words(nameOf(c, LocalSay.current), style = look.type.head, lines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
                 Facts(c)
                 if (told && first.does == Do.REMIND) ReminderSet()

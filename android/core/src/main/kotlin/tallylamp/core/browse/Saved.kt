@@ -2,7 +2,9 @@ package tallylamp.core.browse
 
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Library
+import tallylamp.core.wire.Row
 import tallylamp.core.wire.SavedProgram
+import tallylamp.core.wire.WatchlistRemove
 import tallylamp.core.words.Say
 
 /** The programs of TV somebody has saved for later, as cards that say what can be done with each now. */
@@ -11,16 +13,6 @@ object Saved {
     fun key(channel: String, start: Long) = "$channel@$start"
 
     fun has(l: Library?, key: String): Boolean = l?.programs?.any { it.key == key } == true
-
-    /**
-     * Whether the watchlist has by now more of what "Clear" was to empty ([kind]: "films", "shows", "programs" or "all") than the question [named]: saved programs go by their key, the rest by the title's. The
-     * house empties a whole kind, so it is not asked to once something has come to it since.
-     */
-    fun holdsMore(now: Library, kind: String, named: Set<String>): Boolean {
-        val titles = now.watchlist.filter { kind == "all" || kind == "${it.kind}s" }.map { it.key }
-        val programs = if (kind == "all" || kind == "programs") now.programs.map { it.key } else emptyList()
-        return (titles + programs).any { it !in named }
-    }
 
     /** Something plays it now: it is on, it was recorded, or the archive has it. A word of a newer house is none of these. */
     fun plays(p: SavedProgram): Boolean = p.card.play != null && p.state in setOf("on", "recorded", "archive")
@@ -38,4 +30,28 @@ object Saved {
 
     /** What can be watched now first, then what is to come, the next one first; and what nobody can have any more at the end. */
     fun ordered(all: List<SavedProgram>): List<SavedProgram> = all.sortedWith(compareBy({ if (it.state == "on") 0 else if (plays(it)) 1 else if (it.state == "coming") 2 else 3 }, { if (it.state == "coming") it.start else -it.start }))
+}
+
+/**
+ * What is taken off the Watchlist page. A card there is told by its shelf and its item: a saved program and a reminder of one broadcast have the same key and are two things, so the ticks, their number and
+ * the removal all go by [pick].
+ */
+object Taking {
+    const val PROGRAMS = "list-programs"
+    const val FILMS = "list-films"
+    const val SHOWS = "list-shows"
+    const val REMINDERS = "list-told"
+    const val CHANNELS = "list-channels"
+
+    fun pick(shelf: String, c: Card) = "$shelf/${c.id}"
+
+    /** Of the [picks]: what the server takes off in one step, each in its own list, and the favorite channels, which go their own way. */
+    fun of(rows: List<Row>, picks: Set<String>): Pair<WatchlistRemove, List<String>> {
+        fun on(shelf: String) = rows.filter { it.id == shelf }.flatMap { r -> r.cards.filter { pick(shelf, it) in picks } }
+        return WatchlistRemove((on(FILMS) + on(SHOWS)).map { it.key }, on(PROGRAMS).map { it.id }, on(REMINDERS).map { it.id }) to on(CHANNELS).map { it.key }
+    }
+
+    /** The one sentence about a removal: how many [went], or what where [one] was ticked alone, and of those that [stayed] why the server said they did. */
+    fun said(went: Int, one: String?, stayed: Int, why: String): String =
+        "Removed ${one ?: Say.count(went)} from your watchlist." + if (stayed == 0) "" else " ${Say.count(stayed)} ${if (stayed == 1) "was" else "were"} not removed. ${Say.sentence(why)}"
 }

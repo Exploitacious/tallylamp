@@ -196,9 +196,11 @@ class Choosing(
         val where = r.channelName.ifEmpty { c.sub }
         // Never "yesterday": tomorrow the tile would still say so.
         val line = listOf(where, r.code.ifEmpty { say.shortDate(r.start) }).filter { it.isNotEmpty() }.joinToString(", ")
+        // A tile has no hours beside its name: of one that goes by its channel the name has them.
+        val name = say.called(c)
         return Tile(
-            place, c.key, Kind.RECORDING, c.title, sentences(if (place == Place.ROW) "Recorded ${say.shortDate(r.start)} on ${where.ifEmpty { "TV" }}" else line, r.about),
-            Face(c.title, line, wide = c.wide, poster = c.poster, logo = c.logo, channel = where, plate = c.plate, tone = c.tone, hue = c.hue), c.bare(c.play ?: Target(c.key)),
+            place, c.key, Kind.RECORDING, name, sentences(if (place == Place.ROW) "Recorded ${say.shortDate(r.start)} on ${where.ifEmpty { "TV" }}" else line, r.about),
+            Face(name, line, wide = c.wide, poster = c.poster, logo = c.logo, channel = where, plate = c.plate, tone = c.tone, hue = c.hue), c.bare(c.play ?: Target(c.key)),
             season = e?.component1()?.toIntOrNull() ?: 0, number = e?.component2()?.toIntOrNull() ?: 0, name = if (c.sub == where) "" else c.sub,
             secs = c.progress?.dur?.toLong() ?: r.secs.takeIf { it > 0 } ?: (r.stop - r.start), at = c.progress?.pos?.toLong() ?: 0, updated = c.progress?.updated ?: 0,
         )

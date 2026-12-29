@@ -1,5 +1,6 @@
 package tallylamp.core.keep
 
+import java.time.ZoneId
 import tallylamp.core.house.Failed
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Recording
@@ -45,6 +46,9 @@ class Kept(
     val isEmpty get() = running.isEmpty() && coming.isEmpty() && shows.isEmpty() && single.isEmpty() && missed.isEmpty()
 
     fun show(id: String): Show? = shows.firstOrNull { it.id == id }
+
+    /** Where "View all episodes" of [r] leads: its rule, or the show its episodes stand in now that the rule has ended. Null: there is no such page. */
+    fun showOf(r: Recording): String? = shows.firstOrNull { s -> s.series != null && s.series.id == r.series || s.episodes.any { it.id == r.id } }?.id
 }
 
 /** Something to watch: all of it, a part of it, or a part while the rest is still to be fetched. */
@@ -58,23 +62,32 @@ val Recording.ends: Long get() = stop + padStop * 60L
 
 private fun plain(title: String) = title.lowercase().removePrefix("the ").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
+/** A weekly one that nobody named goes by its channel: the hour it is set for, on this screen's clock, tells it from another on that channel. */
+fun seriesName(s: Series, says: Say, home: ZoneId, now: Long): String {
+    val wall = if (s.title == s.channelName && s.rule.minutes > 0) RuleClock.shown(s.rule, home, says.zone, now) else null
+    return if (wall == null) s.title else "${s.title} at ${says.ofDay(wall.at)}"
+}
+
 /**
  * Puts recordings on their shelves: every series, then any show recorded on two days or more; the others stand alone. [gone] and [ended] are what somebody has just taken away, before the house
- * has been told.
+ * has been told. Those that go by their channel ([Say.byChannel]) are one show only with those of their hour, as the server takes them; [named] is what a series is called here ([seriesName]).
  */
-fun shelve(all: List<Recording>, series: List<Series>, order: RecordingOrder = RecordingOrder.DATE, gone: Set<Long> = emptySet(), ended: Set<Long> = emptySet(), ruled: Boolean = true): Kept {
+fun shelve(
+    all: List<Recording>, series: List<Series>, order: RecordingOrder = RecordingOrder.DATE, gone: Set<Long> = emptySet(), ended: Set<Long> = emptySet(), ruled: Boolean = true,
+    says: Say = Say(), named: (Series) -> String = { it.title },
+): Kept {
     val here = all.filter { it.id !in gone }
     val rules = series.filter { it.id !in ended }
     val mine = rules.associate { it.id to ArrayList<Recording>() }
     val rest = LinkedHashMap<String, ArrayList<Recording>>()
-    for (r in here) if (r.isHere) (mine[r.series] ?: rest.getOrPut("${plain(r.card.title)}@${r.channel}") { ArrayList() }).add(r)
+    for (r in here) if (r.isHere) (mine[r.series] ?: rest.getOrPut("${plain(says.called(r.card))}@${r.channel}") { ArrayList() }).add(r)
     val watched = compareBy<Recording> { it.card.seen }.thenByDescending { it.start }
-    val shows = rules.mapTo(ArrayList()) { s -> Show("${s.id}", s.title, s.channelName, s, mine.getValue(s.id).sortedWith(watched)) }
+    val shows = rules.mapTo(ArrayList()) { s -> Show("${s.id}", named(s), s.channelName, s, mine.getValue(s.id).sortedWith(watched)) }
     val single = ArrayList<Recording>()
     for ((id, list) in rest) {
         // What an ended series left behind, or somebody records by hand every week. Two parts of one evening are no show.
         if (list.maxOf { it.start } - list.minOf { it.start } < 12 * 3600) single += list
-        else shows += Show(id, list[0].card.title, list[0].channelName, null, list.sortedWith(watched), unsure = !ruled)
+        else shows += Show(id, says.called(list[0].card), list[0].channelName, null, list.sortedWith(watched), unsure = !ruled)
     }
     val newest = compareByDescending<Show> { s -> s.episodes.maxOfOrNull { it.start } ?: 0L }.thenBy { it.title }
     return Kept(
@@ -225,11 +238,8 @@ private val GOES_AFTER = listOf(0, 1, 2, 3, 5, 7, 14, 30, 60, 90, -1)
 /** The choices, with the one that is set when it was chosen elsewhere and is none of them: otherwise nothing is marked, and what holds is not seen. */
 fun goesChoices(now: Int): List<Int> = if (now in GOES_AFTER) GOES_AFTER else (GOES_AFTER + now).sortedBy { if (it < 0) Int.MAX_VALUE else it }
 
-/**
- * Minutes to start early or to end late: null is the shared setting. A value that was set elsewhere stands among them, as with [goesChoices]. A recording that is [saved] has its minutes, and the house takes
- * "the shared setting" of it for "as they are": it is not offered there.
- */
-fun paddingChoices(usual: List<Int>, now: Int?, saved: Boolean = false): List<Int?> = (if (saved) emptyList() else listOf<Int?>(null)) + (usual + listOfNotNull(now)).distinct().sorted()
+/** Minutes to start early or to end late: null is "Default", the household's minutes. A value that was set elsewhere stands among them, as with [goesChoices]. */
+fun paddingChoices(usual: List<Int>, now: Int?): List<Int?> = listOf<Int?>(null) + (usual + listOfNotNull(now)).distinct().sorted()
 
 /** [house]: what the house does with those nobody has chosen anything for, 0 for nothing; null where that cannot be read, as before the settings' PIN. */
 fun goesSay(days: Int, house: Int? = 0): String = when (days) {

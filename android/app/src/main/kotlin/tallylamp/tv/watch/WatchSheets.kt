@@ -324,11 +324,11 @@ private fun ScreensSheet(s: TunerState) {
         if (all == null) return@SideSheet if (trouble.isEmpty()) SheetWaiting { tv.sheets.close() } else Unavailable(trouble, { tv.sheets.close() }) { trouble = ""; again++ }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
-            play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
+            play.forEachIndexed { i, x -> ListRow(tv.keeping.says.called(x.playing!!), { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
         }
         if (here != null && sends) {
-            MenuPart("Send ${here.title} to")
-            there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
+            MenuPart("Send ${tv.keeping.says.called(here)} to")
+            there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${tv.keeping.says.called(it)}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
         if (away.isNotEmpty()) {
             MenuPart("Offline devices")
@@ -354,7 +354,7 @@ private suspend fun sendTo(tv: Tv, x: Screen, s: TunerState, card: Card) {
         is Good -> {
             hub.tuner.stop()
             tv.sheets.close()
-            tv.notices.say("${card.title} continues on ${x.name}", Notices.Kind.GOOD)
+            tv.notices.say("${tv.keeping.says.called(card)} continues on ${x.name}", Notices.Kind.GOOD)
         }
         is Failed -> {
             if (!stood) hub.tuner.resume()

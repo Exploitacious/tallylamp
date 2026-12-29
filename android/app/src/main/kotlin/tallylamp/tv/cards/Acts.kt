@@ -161,7 +161,7 @@ class Acts(val tv: Tv, val hub: Hub) {
                     if (c.kind == "channel") listOf(Entry(Do.PLAY, if (more.any { it.first.does == Do.RESTART }) "Watch live" else "Watch"))
                     else Menus.of(c, m, at, mayOf(c), told, whole, parts, tv.keeping.says)
                 }
-                SideSheet(nameOf(c), factsOf(c, m, say, at).joinToString(", ")) {
+                SideSheet(nameOf(c, say), factsOf(c, m, say, at).joinToString(", ")) {
                     game?.let { GameSaid(it) }
                     Parts(entries) { does(it, c) }
                     if (more.isNotEmpty()) Box(Modifier.height(look.space.s8))
@@ -207,8 +207,8 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.UNRECORD -> if (c.kind == "event") tv.keeping.takes(e.of!!, Board.game(c).span) else OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
             Do.REMIND -> remind(Menus.reminder(c), c.key, c.title, c.starts, !e.on)
             Do.ANYWAY -> tv.watch(c.copy(play = c.play ?: Target(c.key)))
-            Do.LIST -> save(c.titleKey, nameOf(c), !e.on)
-            Do.SEEN -> seen(c.key, nameOf(c), !e.on, c.seen)
+            Do.LIST -> save(c.titleKey, spoken(c), !e.on)
+            Do.SEEN -> seen(c.key, spoken(c), !e.on, c.seen)
             Do.FORGET -> forget(c)
             Do.MORE -> judge(c, if (e.on) "" else Marked.MORE)
             Do.LESS -> judge(c, if (e.on) "" else Marked.LESS)
@@ -259,7 +259,9 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     // Nothing here says that something is done before the house has said yes, and nothing offers to undo it before then. The mark alone changes at once, and a refused one goes back by itself.
 
-    fun list(c: Card) = save(c.titleKey, nameOf(c), !marked.listed(c))
+    fun list(c: Card) = save(c.titleKey, spoken(c), !marked.listed(c))
+
+    private fun spoken(c: Card): String = nameOf(c, tv.keeping.says)
 
     /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). What is taken off can be put back where it stood: the server says how (POST /api/undo). */
     fun save(key: String, name: String, on: Boolean) =
@@ -306,11 +308,11 @@ class Acts(val tv: Tv, val hub: Hub) {
         when (verdict) {
             // Rated anew on another device while this waits, it is theirs that holds.
             Marked.LESS -> tv.notices.undo(
-                "Removing ${nameOf(c)} from your suggestions.", { marks.show(Of.TASTE, key, was) }, { tell(verdict) {} }, about(Of.TASTE, key),
+                "Removing ${spoken(c)} from your suggestions.", { marks.show(Of.TASTE, key, was) }, { tell(verdict) {} }, about(Of.TASTE, key),
                 moved = {
                     client.taste().orNull()?.let { t ->
                         val now = if (t.less.any { it.titleKey == key }) Marked.LESS else if (t.more.any { it.titleKey == key }) Marked.MORE else ""
-                        if (now == before) null else "${nameOf(c)} was rated meanwhile, so it was not removed."
+                        if (now == before) null else "${spoken(c)} was rated meanwhile, so it was not removed."
                     }
                 },
                 lost = { why ->
@@ -318,8 +320,8 @@ class Acts(val tv: Tv, val hub: Hub) {
                     if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
                 },
             )
-            Marked.MORE -> tell(verdict) { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD, about(Of.TASTE, key)) }
-            else -> tell("") { tv.notices.say("Rating removed: ${nameOf(c)}", about = about(Of.TASTE, key)) }
+            Marked.MORE -> tell(verdict) { tv.notices.say("You'll see more like ${spoken(c)}", Notices.Kind.GOOD, about(Of.TASTE, key)) }
+            else -> tell("") { tv.notices.say("Rating removed: ${spoken(c)}", about = about(Of.TASTE, key)) }
         }
     }
 
@@ -336,11 +338,11 @@ class Acts(val tv: Tv, val hub: Hub) {
         marks.show(Of.FORGOTTEN, key, Marked.YES)
         // Watched on elsewhere while this waits, the place is another one, and it stays.
         tv.notices.undo(
-            "Removing ${nameOf(c)} from Continue watching.", { marks.show(Of.FORGOTTEN, key, null) }, { marks.tell<Unit>(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }, about(Of.SEEN, key),
+            "Removing ${spoken(c)} from Continue watching.", { marks.show(Of.FORGOTTEN, key, null) }, { marks.tell<Unit>(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }, about(Of.SEEN, key),
             moved = {
                 client.library().orNull()?.let { l ->
                     val now = l.`continue`.firstOrNull { (it.play?.key ?: it.key) == key }
-                    if (now == null) "" else if (now.progress?.pos == c.progress?.pos) null else "${nameOf(c)} was watched meanwhile, so it was not removed."
+                    if (now == null) "" else if (now.progress?.pos == c.progress?.pos) null else "${spoken(c)} was watched meanwhile, so it was not removed."
                 }
             },
             lost = { why ->
@@ -393,8 +395,8 @@ internal fun about(of: Of, key: String) = listOf("${if (of == Of.FORGOTTEN) Of.S
 
 private fun listed(name: String, on: Boolean) = if (on) "Added $name to your watchlist" else "Removed $name from your watchlist"
 
-/** An episode by its show, because that is what it is called on a shelf. */
-fun nameOf(c: Card): String = if (c.kind == "episode") listOf(c.title, Say.episode(c.key)).filter { it.isNotEmpty() }.joinToString(" ") else c.title
+/** An episode by its show, because that is what it is called on a shelf; a recording that goes by its channel with its hour. */
+fun nameOf(c: Card, say: Say): String = if (c.kind == "episode") listOf(c.title, Say.episode(c.key)).filter { it.isNotEmpty() }.joinToString(" ") else say.called(c)
 
 /** The parts of a menu: watching, keeping, and what somebody thinks of it. */
 private fun partOf(d: Do) = when (d) {

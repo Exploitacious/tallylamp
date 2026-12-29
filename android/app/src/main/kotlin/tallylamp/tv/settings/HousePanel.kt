@@ -95,6 +95,7 @@ internal fun house(desk: Desk): List<Line> {
         )
         val house = shared.house
         if (house == null) add(if (shared.known.why.isNotEmpty()) shared.missing("house/missing", "Household settings") else Line.Says("house/waiting", "Loading household settings\u2026"))
+        shared.stale()?.let(::add)
         house?.expires?.takeIf { it > 0 }?.let { end ->
             val days = says.days(now, end) // by the calendar, as the house says it in its notice
             add(Line.Does("house/ends", "Subscription expires", says.full(end), sub = if (end < now) "Expired" else if (days > 14) "" else when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> "In $days days" }, about = "The date your provider reports.", phone = "settings/connection", onPress = phone("Connection", "settings/connection")))
@@ -161,7 +162,7 @@ internal fun house(desk: Desk): List<Line> {
             is Failed -> add(missing("screen/missing", "Devices", of) { hub.client.screens() })
             is Good -> for (it in of.value) add(
                 Line.Does(
-                    "screen/${it.id}", it.name, if (it.first) "Priority on" else "", listOfNotNull(if (it.`this`) "This TV" else null, if (it.playing != null) "watching ${it.playing!!.title}" else if (it.online) "on" else if (it.lastSeen > 0) "last seen ${Say.midway(says.ago(it.lastSeen, now))}" else null).joinToString(", ").replaceFirstChar { c -> c.uppercase() },
+                    "screen/${it.id}", it.name, if (it.first) "Priority on" else "", listOfNotNull(if (it.`this`) "This TV" else null, if (it.playing != null) "watching ${says.called(it.playing!!)}" else if (it.online) "on" else if (it.lastSeen > 0) "last seen ${Say.midway(says.ago(it.lastSeen, now))}" else null).joinToString(", ").replaceFirstChar { c -> c.uppercase() },
                     "Press OK to rename it or give it priority. Sign it out on a phone.", iconOf(it.kind), thing = true, phone = "settings/screens",
                 ) { tv.sheets.show("screen") { ScreenSheet(it) } },
             )

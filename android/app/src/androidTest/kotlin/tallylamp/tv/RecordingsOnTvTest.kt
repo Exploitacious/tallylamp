@@ -700,6 +700,8 @@ class RecordingsOnTvTest {
         Hands.sees("Stop and keep")
         Thread.sleep(1000)
         assertTrue(Hands.words, "Stop recording this series" !in Hands.words)
+        // One episode alone is on no page of a show: the number of the ended series leads nowhere.
+        assertTrue(Hands.words, "View all episodes" !in Hands.words)
     }
 
     @Test

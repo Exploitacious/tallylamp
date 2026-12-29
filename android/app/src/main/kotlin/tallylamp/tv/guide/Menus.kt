@@ -169,7 +169,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
         Do.SAVE -> closing { Acts(tv, room.hub).save(Saved.key(c.key, p!!.start), p.title, !e.on) }
-        Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).save(t.titleKey, nameOf(t), !e.on) } }
+        Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).save(t.titleKey, nameOf(t, tv.keeping.says), !e.on) } }
         Do.OPEN -> d?.title?.let { t -> closing { tv.open(Page.Title(t.key)) } }
         Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
         Do.ABOUT -> sheet("about") { ProgramSheet(this, c, p) }

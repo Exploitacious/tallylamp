@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.HouseholdPad
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Series
 import tallylamp.core.wire.SeriesRule
@@ -131,12 +132,22 @@ class FormsTest {
         val r = form.copy(nights = setOf(1, 5)).rule(says, ny, now)
         assertEquals(SeriesRule("c:a", "Porch", nights = listOf(1, 5), at = "20:15", minutes = 45, padStart = 0, padStop = 30, must = true), r)
         // A reminder is its channel, its moment and its name.
-        assertEquals(t("2026-03-04T20:15") to "Porch", form.start(ny) to form.title(says, reminds = true))
+        assertEquals(t("2026-03-04T20:15") to "Porch", form.start(ny) to form.title())
     }
 
     @Test
-    fun `a saved recording is not offered minutes it cannot be given`() {
-        assertNull(paddingChoices(listOf(0, 5), 2).first())
-        assertEquals(listOf<Int?>(0, 2, 5), paddingChoices(listOf(0, 5), 2, saved = true))
+    fun `Default is offered everywhere and said, and no extra minutes go out as 0`() {
+        assertEquals(listOf<Int?>(null, 0, 2, 5), paddingChoices(listOf(0, 5), 2))
+        val form = OwnTime(Card("c:a", "channel", "Lumen"), day = says.date(now).plusDays(2), from = 20 * 60, minutes = 45)
+        // Making: what nobody chose is the household's, and says so.
+        assertEquals(HouseholdPad to HouseholdPad, form.write(says).let { it.padStart to it.padStop })
+        val rule = form.copy(nights = emptySet()).rule(says, ny, now).sent()
+        assertEquals(HouseholdPad to HouseholdPad, rule.padStart to rule.padStop)
+        assertEquals(0 to 0, SeriesRule("c:a", "Quiz", padStart = 0, padStop = 0).sent().let { it.padStart to it.padStop })
+        // Changing: "Default" over the minutes it had is said, not left out, which would keep them; what was left alone stays out.
+        val had = form.copy(recording = 7, before = 30, after = 0)
+        assertEquals(HouseholdPad to null, had.copy(before = null).write(says, had, null).let { it.padStart to it.padStop })
+        assertEquals(null to HouseholdPad, had.copy(after = null).write(says, had, null).let { it.padStart to it.padStop })
+        assertEquals(0 to null, had.copy(before = 0).write(says, had, null).let { it.padStart to it.padStop })
     }
 }

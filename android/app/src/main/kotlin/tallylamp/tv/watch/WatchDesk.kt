@@ -797,7 +797,7 @@ class WatchDesk(private val tv: Tv) {
         return when {
             r.state != "recording" -> if (covers(r, span) == Cover.OWN) "Cancel recording" else cancelOf(r, span, tv.keeping.says).label
             covers(r, span) == Cover.OWN -> "Stop recording"
-            else -> "Stop recording \u201c${r.card.title}\u201d"
+            else -> "Stop recording \u201c${tv.keeping.says.called(r.card)}\u201d"
         }
     }
 

@@ -118,6 +118,9 @@ internal class HouseSettings(val known: Known<House>, private val tv: Tv, privat
 
     /** One line that says that it could not be had, and asks again. */
     fun missing(id: String, what: String): Line.Does = lacking(id, what, known.why, known.locked, ::again)
+
+    /** The same over values that are from an earlier read: they stay, and are not taken for what holds now. */
+    fun stale(): Line.Does? = if (house == null || known.why.isEmpty()) null else lacking("house/stale", "New household settings", known.why, known.locked, ::again)
 }
 
 /** The line that stands where something of the server's could not be had: locked, with the pad behind OK, or unavailable, with what the server said. */
@@ -349,7 +352,8 @@ private fun recordings(s: Settings): List<Line> {
     // The server's late evening is the household's: said here as this TV's clock has it.
     fun late(household: Int) = tv.keeping.let { k -> k.says.oclock(RuleClock.here(Wall(household, emptySet()), k.home, k.says.zone, System.currentTimeMillis() / 1000).at) }
     val shared = when {
-        h != null -> listOf(
+        h != null -> listOfNotNull(
+            house.stale(),
             Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
             Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Add time after the scheduled end. Series starting from ${late(22 * 60)} until just before ${late(5 * 60)} get at least 10 extra minutes unless you choose a different value for that series.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
@@ -399,6 +403,7 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
     return buildList {
         addAll(linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id, All.Channels.groupsBy.id, All.Channels.favoritesOnly.id)))
         val h = house.house
+        house.stale()?.let(::add)
         if (h != null) add(
             Line.Does("channel/numbers", "Use the provider's channel numbers", on = h.numbers == "provider", about = "When off, your server numbers channels in its own order. Numbers you set yourself stay. Two channels of a provider can share a number.", holds = Holds.EVERYONE) {
                 house.change { it.copy(numbers = if (it.numbers == "provider") "" else "provider") }

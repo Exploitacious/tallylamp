@@ -216,7 +216,7 @@ class PicturesDesk(private val tv: Tv) {
             if (p !in list || turns) return
             s.shut?.let { return asksFor(p, it) }
             val no = s.question?.conflict?.here(tv.keeping.says, System.currentTimeMillis() / 1000)?.let { c -> listOf(c.title.trimEnd('.'), c.body).filter { it.isNotEmpty() }.joinToString(". ") } ?: s.trouble?.say
-            if (no != null) return close(p, if (p.came || s.card == null) "${p.card?.title}: $no".takeIf { p.card != null } ?: no else no)
+            if (no != null) return close(p, if (p.came || s.card == null) "${p.card?.let(tv.keeping.says::called)}: $no".takeIf { p.card != null } ?: no else no)
             if (s.phase == Phase.ENDED && (s.place.live?.ends ?: 0) > 0) return p.tuner.onward()
             if (s.session != null && s.phase != Phase.TUNING && !p.came) {
                 p.came = true
@@ -303,7 +303,7 @@ class PicturesDesk(private val tv: Tv) {
         if (now.size < 2 || now.any { (_, s) -> s.private || s.session == null }) return
         val set = now.mapNotNull { (p, s) ->
             val t = s.target ?: return@mapNotNull null
-            Kept(Target(s.session!!.key, start = t.start, stop = t.stop, source = t.source), p.card?.title.orEmpty(), p.card?.kind.orEmpty())
+            Kept(Target(s.session!!.key, start = t.start, stop = t.stop, source = t.source), p.card?.let(tv.keeping.says::called).orEmpty(), p.card?.kind.orEmpty())
         }
         if (set.size == now.size) tv.settings.choose(All.Picture.besideLast, LastSet.write(set))
     }

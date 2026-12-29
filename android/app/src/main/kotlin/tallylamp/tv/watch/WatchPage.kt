@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import tallylamp.core.words.Say
 import tallylamp.core.keys.Key
 import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
@@ -132,7 +133,7 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     val covers = desk.over.shows != Shows.BAR
     // Nobody pressed for what comes back by itself, so there is no card that calls for attention: the picture of the title, and one line.
     if (covers && tuning != null && s.passing == null && tuning.again && tv.running == Running.TITLE && dark(player)) return ComesBack(on, tuning.say.ifEmpty { "Resuming where you left off" })
-    if (covers && tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
+    if (covers && tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(desk.times.called(on), if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = if (Say.byChannel(on)) "" else (lineup?.get(on.key) ?: on).on?.title.orEmpty())
 
     val card = desk.looks ?: s.passing ?: on
     val shows = desk.over.shows

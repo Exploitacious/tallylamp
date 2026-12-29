@@ -39,6 +39,7 @@ import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.keep.paddingChoices
+import tallylamp.core.keep.sent
 import tallylamp.core.keep.turnsMinutes
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.House
@@ -76,26 +77,26 @@ private val FORM = 400.dp
 /** What the keys do on a wheel. */
 private const val TURNS = "Up and Down change the value. Left and Right move between them. Press OK to confirm."
 
-/** The choices of minutes, with what "Default" comes to: the household is asked as the list opens. A child is not told, and records nothing. */
+/** The choices of minutes, with what "Default" comes to: the household is asked as the list opens. A child is not told, and records nothing. [sheet]: under which name the list lies. */
 @Composable
-private fun Minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, House?) -> String, onChoose: (Int?) -> Unit) {
+private fun Minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, House?) -> String, sheet: String = PICK, onChoose: (Int?) -> Unit) {
     val tv = LocalTv.current
-    val house = rememberRead { if (null in of) tv.hub.value?.client?.houseSettings() else null }
+    val house = rememberRead { tv.hub.value?.client?.houseSettings() }
     Pick(title, of, chosen, ::early, { says(it, house.value) }, {
-        if (null in of && house.value == null) house.no.let { no ->
+        if (house.value == null) house.no.let { no ->
             if (no == null) Waiting("Loading the shared setting") else Unavailable(no.say, begins = false, again = house.again)
         }
-    }, onChoose)
+    }, sheet, onChoose)
 }
 
 /** A list of choices in a sheet over the form it was opened from. */
 @Composable
-internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String, sub: (T) -> String = { "" }, under: @Composable () -> Unit = {}, onChoose: (T) -> Unit) {
+internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String, sub: (T) -> String = { "" }, under: @Composable () -> Unit = {}, sheet: String = PICK, onChoose: (T) -> Unit) {
     val tv = LocalTv.current
     SideSheet(title) {
         of.forEachIndexed { i, o ->
             ListRow(say(o), {
-                tv.sheets.close(PICK)
+                tv.sheets.close(sheet)
                 onChoose(o)
             }, Modifier.focusName("pick/$i", begins = o == chosen), sub(o), chosen = o == chosen, subLines = 3) // two sentences under "Default", with large words
         }
@@ -130,13 +131,13 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
                 if ((fixed || form.rule > 0) && form == first) tv.sheets.close("own-time")
                 else if (wrong != null) tv.notices.say("$wrong.")
                 // The form stays, with what was typed, until the house has said yes.
-                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says, reminds)) { tv.sheets.close("own-time") }
+                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title()) { tv.sheets.close("own-time") }
                 else keeping.save(first, form) { tv.sheets.close("own-time") }
             },
             Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.LAST, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
         )
     }
-    SideSheet(title, if (fixed) form.title(says, reminds) else "", foot = { save() }, width = FORM) {
+    SideSheet(title, if (fixed) form.title() else "", foot = { save() }, width = FORM) {
         if (!fixed) ChoiceRow("Channel", form.channel?.title ?: "Choose", {
             open { ChannelPicker(form.channel?.key.orEmpty()) { tv.sheets.close(PICK); form = form.copy(channel = it) } }
         }, Modifier.focusName("own/channel", begins = form.channel == null))
@@ -159,10 +160,10 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             // A rule that is there keeps repeating: "Never" would have made one recording and left the rule as it was. It is ended where that is said.
             if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights, once = form.rule == 0L, title = "Repeat") { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"), if (form.rule > 0) ENDS_ELSEWHERE else "")
         }
-        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), form.copy(name = "").title(says, reminds).let { if (it.isEmpty()) "Name" else "Name: $it" }, label = "Name: ")
+        if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), form.copy(name = "").title().let { if (it.isEmpty()) "Name" else "Name: $it" }, label = "Name: ")
         if (!reminds) {
-            ChoiceRow("Start early", early(form.before), { open { Minutes("Start early", paddingChoices(BEFORE, form.before, fixed), form.before, { it, house -> sharedSays(it, house?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Minutes("End late", paddingChoices(AFTER, form.after, fixed), form.after, { it, house -> afterSays(it, house?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
+            ChoiceRow("Start early", early(form.before), { open { Minutes("Start early", paddingChoices(BEFORE, form.before), form.before, { it, house -> sharedSays(it, house?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
+            ChoiceRow("End late", early(form.after), { open { Minutes("End late", paddingChoices(AFTER, form.after), form.after, { it, house -> afterSays(it, house?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), OwnTime.MUST_ABOUT)
         }
     }
@@ -382,8 +383,9 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val says = keeping.says
     // The rule is as the house keeps it, on the household's clock. What is shown and chosen is this screen's.
     var rule by draft("rule") { first }
-    var tried by remember { mutableStateOf<SeriesTry?>(null) }
-    var wrong by remember { mutableStateOf("") }
+    // A preview stands beside the choice it answered, and with another choice it goes at once.
+    var tried by remember(rule) { mutableStateOf<SeriesTry?>(null) }
+    var wrong by remember(rule) { mutableStateOf("") }
     val now = System.currentTimeMillis() / 1000
     val home = keeping.home
     val shown = RuleClock.shown(rule, home, says.zone, now)
@@ -392,7 +394,7 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     LaunchedEffect(rule, asked) {
         wrong = ""
         delay(200)
-        when (val a = hub.client.trySeries(rule)) {
+        when (val a = hub.client.trySeries(rule.sent())) {
             is Good -> { tried = a.value; wrong = "" }
             is tallylamp.core.house.Failed -> wrong = a.say
         }
@@ -440,9 +442,10 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         SwitchRow("Include reruns", rule.every, { rule = rule.copy(every = it) }, Modifier.focusName("rule/every"))
         val stays = Stays.of(rule)
         ChoiceRow("Keep episodes", stays.label, { pick("Keep episodes", Stays.choices(stays), stays, { it.label }) { rule = rule.copy(keep = it.keep, keepN = it.n) } }, Modifier.focusName("rule/keep"))
-        ChoiceRow("Start early", early(rule.padStart), { pick("Start early", paddingChoices(BEFORE, rule.padStart), rule.padStart, ::early) { rule = rule.copy(padStart = it) } }, Modifier.focusName("rule/before"))
+        fun minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, House?) -> String, onChoose: (Int?) -> Unit) = tv.sheets.show(PICK + open) { Minutes(title, of, chosen, says, PICK + open, onChoose) }
+        ChoiceRow("Start early", early(rule.padStart), { minutes("Start early", paddingChoices(BEFORE, rule.padStart), rule.padStart, { it, house -> sharedSays(it, house?.padStart) }) { rule = rule.copy(padStart = it) } }, Modifier.focusName("rule/before"))
         val late = RuleClock.minutes(rule.at)?.let(::isLate) == true
-        ChoiceRow("End late", early(rule.padStop), { pick("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, ::early, if (late) LATE_ABOUT else "") { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"), if (late && rule.padStop == null) LATE_ABOUT else "")
+        ChoiceRow("End late", early(rule.padStop), { minutes("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, { it, house -> afterSays(it, house?.padStop, late) }) { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"), if (late && rule.padStop == null) LATE_ABOUT else "")
         SwitchRow(MUST, rule.must, { rule = rule.copy(must = it) }, Modifier.focusName("rule/must"), OwnTime.MUST_ABOUT)
         tried?.takeIf { wrong.isEmpty() }?.let { t ->
             val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { says.written(t.waitTimed, t.wait, now) }

@@ -746,7 +746,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun tickFavorites() = through(group.id) { _, list ->
         Ticking("Favorites", list, { it.favorite }, room.scope, { all, on -> all.all { told(hub.client.favorite(it.key, on)) } }, {
             val order = (hub.client.library() as? Good)?.value?.favorites?.map { it.key }
-            if (order == null) null else suspend { told(hub.client.orderFavorites(order)).let { } }
+            if (order == null) ::orderUnknown else suspend { told(hub.client.orderFavorites(order)).let { } }
         }) { hub.did("favorites") }
     }
 
@@ -789,8 +789,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 val these = some.map { it.key }
                 told(hub.client.editList(list.id) { it - these.toSet() + if (on) these else emptyList() })
             }, {
-                val had = room.lists().firstOrNull { it.id.removePrefix(OWN_LIST) == list.id.removePrefix(OWN_LIST) }?.keys
-                if (had == null) null else suspend { told(hub.client.editList(list.id) { reordered(it, had) }).let { } }
+                val had = (room.askLists() as? Good)?.value?.firstOrNull { it.id.removePrefix(OWN_LIST) == list.id.removePrefix(OWN_LIST) }?.keys
+                if (had == null) ::orderUnknown else suspend { told(hub.client.editList(list.id) { reordered(it, had) }).let { } }
             }) { hub.did("lists") }
         }
     }
@@ -841,6 +841,9 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     }
 
     private var heldSince = 0L
+
+    /** What Undo says where the order could not be read before the change: ticks alone put them back at the end, which is not where they were. */
+    private suspend fun orderUnknown() = tv.notices.say("Your server didn't say what order they were in, so the order was not put back.", Notices.Kind.WARN)
 
     private fun told(it: tallylamp.core.house.Answer<*>): Boolean = when (it) {
         is Good -> true

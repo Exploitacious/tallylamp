@@ -129,7 +129,7 @@ class Outside(private val tv: Tv) {
         val at = ((target.at ?: s.start.takeIf { s.live == null } ?: 0.0) * 1000).toLong()
         val intent = Intent(Intent.ACTION_VIEW).setComponent(ComponentName(app.pack, app.activity)).setDataAndType(s.url.toUri(), if (list) LIST else FILM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Not what is watched privately: other apps keep lists too.
-        if (!s.private) intent.putExtra("title", listOf(s.card.title, tallylamp.core.words.Say.part(s.card)).filter { it.isNotEmpty() }.joinToString(", "))
+        if (!s.private) intent.putExtra("title", listOf(s.card.title, if (tallylamp.core.words.Say.byChannel(s.card)) tv.keeping.says.under(s.card, System.currentTimeMillis() / 1000) else tallylamp.core.words.Say.part(s.card)).filter { it.isNotEmpty() }.joinToString(", "))
         // Both of the well known ones take a place in milliseconds under this name, one as a long number and the other as a short one.
         if (at > 0 && s.live == null) if (app.pack.startsWith("org.videolan")) intent.putExtra("position", at) else intent.putExtra("position", at.toInt())
         for (type in listOf(intent.type, FILM)) try {
@@ -156,7 +156,7 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     val key = target.key.substringBefore('/')
-    val name = card?.let(::nameOf).orEmpty()
+    val name = card?.let { nameOf(it, tv.keeping.says) }.orEmpty()
     SideSheet("Play in another app", "While you watch there, Tallylamp can't save your place, play the next episode or show alerts.") {
         of.apps.forEachIndexed { i, a ->
             ListRow(a.name, {

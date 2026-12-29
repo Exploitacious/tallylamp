@@ -81,7 +81,7 @@ private fun Free(cards: List<Card>) {
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
         Words("Available without interrupting anyone", style = look.type.small, color = look.tones.ink2)
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            for (c in cards.take(3)) Pressable({ hub.tuner.play(c) }, Modifier.focusName("free/${c.key}"), says = tallylamp.tv.cards.nameOf(c)) {
+            for (c in cards.take(3)) Pressable({ hub.tuner.play(c) }, Modifier.focusName("free/${c.key}"), says = tallylamp.tv.cards.nameOf(c, LocalTv.current.keeping.says)) {
                 Column(Modifier.background(look.tones.glass2, RoundedCornerShape(look.space.control)).width(128.dp).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
                     Box(Modifier.height(THUMB), Alignment.CenterStart) {
                         when {
@@ -92,8 +92,8 @@ private fun Free(cards: List<Card>) {
                     }
                     // Two episodes of one show would be two buttons with the same words.
                     Column(Modifier.height(line + line)) {
-                        Words(c.title, style = look.type.label, lines = if (c.kind == "episode") 1 else 2)
-                        if (c.kind == "episode") Words(Say.part(c), style = look.type.small, color = look.tones.ink2)
+                        Words(c.title, style = look.type.label, lines = if (c.kind == "episode" || Say.byChannel(c)) 1 else 2)
+                        if (c.kind == "episode" || Say.byChannel(c)) Words(if (c.kind == "episode") Say.part(c) else LocalTv.current.keeping.says.under(c, LocalNow.current), style = look.type.small, color = look.tones.ink2)
                     }
                 }
             }
@@ -126,7 +126,7 @@ internal fun TroubleOf(s: TunerState) {
                 t.again -> "Trying again automatically. Up and Down change channels."
                 else -> "Up and Down change channels."
             }
-            Trouble(t.say, (if (channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.title.orEmpty(), hint = hint)
+            Trouble(t.say, (if (channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.let(tv.keeping.says::called).orEmpty(), hint = hint)
         }
     }
 }
@@ -141,7 +141,7 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
     if (s.phase != Phase.IDLE) return@Box
     if (slept == null && left != null) return@Box GoOnWith(s, left)
     when {
-        slept != null -> Empty("Sleep timer stopped ${slept.title}", "Nothing is streaming on this TV.", icon = Icon.MOON, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.play(slept) })
+        slept != null -> Empty("Sleep timer stopped ${tv.keeping.says.called(slept)}", "Nothing is streaming on this TV.", icon = Icon.MOON, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.play(slept) })
         else -> {
             // What somebody most likely wants is what they had, one press away. The arrows and the list lead to every other channel from here as from any picture.
             val last = tv.watch.lastOn()
@@ -173,7 +173,7 @@ internal fun OnlySound(s: TunerState, card: Card, /** Nothing lies over it that 
     Column(Modifier.widthIn(max = 620.dp).padding(bottom = if (alone) 0.dp else 120.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
         Plate(card.title, card.logo, card.plate, card.hue, 240.dp)
         if (!alone) return@Column
-        Words(card.title, style = look.type.title)
+        Words(LocalTv.current.keeping.says.called(card), style = look.type.title)
         val said = saidOf(s, card)
         if (said.title.isNotEmpty()) Words(said.title, color = look.tones.ink2)
         if (said.to > LocalNow.current) Words(Say.left((said.to - LocalNow.current).toDouble()), style = look.type.small, color = look.tones.ink2)

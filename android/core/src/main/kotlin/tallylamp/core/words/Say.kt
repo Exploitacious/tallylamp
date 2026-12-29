@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import tallylamp.core.browse.Episodes
 import tallylamp.core.guide.HOUR
+import tallylamp.core.wire.Card
 import tallylamp.core.wire.FlagLive
 import tallylamp.core.wire.FlagNew
 import tallylamp.core.wire.FlagPremiere
@@ -50,6 +51,15 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
 
     /** "8 PM", "8:30 PM": over a column, where the full hour needs no zeros. */
     fun hour(t: Long): String = clock(t).let { if (h24) it else it.replace(":00", "") }
+
+    /** What stands under a card's name. Of a recording that goes by its channel its day and hour: they alone tell it from the next. */
+    fun under(c: Card, now: Long): String = if (byChannel(c)) time(c.starts, now) else c.sub
+
+    /** What a sentence or a menu calls it, where no hours stand beside it: "Marigold at 6:15 PM", as the server says it. */
+    fun called(c: Card): String = if (byChannel(c)) "${c.title} at ${clock(c.starts)}" else c.title
+
+    /** What comes before or next to what plays: an episode by its number and name, a recording that goes by its channel by that and its day. */
+    fun beside(c: Card, now: Long): String = if (byChannel(c)) "${c.title}, ${midway(under(c, now))}" else part(c).ifEmpty { c.title }
 
     /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. What began and ended within one minute has one time. */
     fun range(from: Long, to: Long): String {
@@ -227,7 +237,10 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         fun episode(key: String): String = Episodes.parts(key)?.let { "S${it.season} E${it.number}" }.orEmpty()
 
         /** What something is beside its name: "S2 E4  What the River Took" for an episode, whose show has the name, and for everything else what the house says of it. */
-        fun part(c: tallylamp.core.wire.Card): String = if (c.kind == "episode") listOf(episode(c.key), c.sub).filter { it.isNotEmpty() }.joinToString("  ") else c.sub
+        fun part(c: Card): String = if (c.kind == "episode") listOf(episode(c.key), c.sub).filter { it.isNotEmpty() }.joinToString("  ") else c.sub
+
+        /** A recording by hand that nobody named is called after its channel, which stands under its name as well (internal/keep, byChannel). */
+        fun byChannel(c: Card): Boolean = c.kind == "recording" && c.title == c.sub && c.starts > 0
 
         /** The letters a scoreboard has for a team: "Lumberjacks" is LUM, "Marlow United" is MU. */
         fun team(name: String): String {

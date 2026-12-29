@@ -128,7 +128,7 @@ internal fun RenameSheet(at: Where, c: ChannelRow) {
     val read = rememberDetail(at, c.key)
     val d = read.value ?: return SideSheet("Rename", c.name) { NotYet(read) }
     val sending = rememberSending(at.tv)
-    NameEntry("Rename", c.name, d.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty(), sending) { name -> Changes(at).rename(c, d.changed, name, sending) { at.tv.sheets.clear() } }
+    NameEntry("Rename", c.name, d.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty(), sending) { name -> Changes(at).rename(c, name, sending) { at.tv.sheets.clear() } }
 }
 
 /** Digits straight from the remote, or from the pad for one that has none. Whose a number is already is said before it is taken. */
@@ -157,7 +157,7 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
     val memory = LocalFocusMemory.current
     var byKeys by remember { mutableStateOf(false) }
     LaunchedEffect(byKeys) { if (byKeys) memory?.go("digit/>") }
-    fun save(number: Int) = Changes(at).number(c, d.changed, number, sending) { at.tv.sheets.clear() }
+    fun save(number: Int) = Changes(at).number(c, number, sending) { at.tv.sheets.clear() }
     fun save() = when {
         n <= 0 -> sending.no = "Type a number first."
         n == c.number -> sending.no = "That is the current number."
@@ -216,7 +216,7 @@ internal fun LogoSheet(at: Where, c: ChannelRow) {
     val found = rememberRead(words) { at.room.hub.client.findChannels(words) }
     // The one it has already is not written again: the sheet just closes.
     fun take(logo: String) {
-        if (logo == d.changed.logo) at.tv.sheets.close() else at.closing { Changes(at).logo(c, d.changed, logo) }
+        if (logo == d.changed.logo) at.tv.sheets.close() else at.closing { Changes(at).logo(c, logo) }
     }
     SideSheet("Logo", on.ifEmpty { c.name }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
@@ -283,7 +283,7 @@ internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<P
 internal fun ShiftSheet(at: Where, c: ChannelRow) {
     val read = rememberDetail(at, c.key, A_DAY_BACK)
     val d = read.value ?: return SideSheet(Menus.SHIFT_TIMES, c.name) { NotYet(read) }
-    ShiftDial(c.name, c.name, d.changed.shift, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shift(c, d.changed, to) } }
+    ShiftDial(c.name, c.name, d.changed.shift, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shift(c, to) } }
 }
 
 /** Its own lock is not what keeps it closed. */

@@ -30,7 +30,6 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.ChannelChange
-import tallylamp.core.wire.ChannelEdit
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.SeriesRule
 import tallylamp.tv.change.Changes
@@ -299,14 +298,14 @@ class FormsOnTvTest {
         says("Loading program guides", "", "household-loading")
     }
 
-    /** Unread is not unchanged: Undo does not write where it cannot see what another device has done meanwhile. */
+    /** Unread is not unchanged: the server decides, and it writes nothing over what another device has done meanwhile. */
     @Test
-    fun anUndoThatCannotSeeHowTheThingStandsWritesNothing() {
+    fun anUndoWhereNothingCanBeReadWritesNothingOverALaterChange() {
         comesIn()
         val a = at
         phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 0)) }
         try {
-            Hands.onMain { Changes(a).shift(row, ChannelEdit(), 30) }
+            Hands.onMain { Changes(a).shift(row, 30) }
             Hands.sees("Listings for")
             Thread.sleep(1000) // it has been looked at as the change left it
             Hands.press(KEYCODE_DPAD_DOWN)
@@ -314,8 +313,7 @@ class FormsOnTvTest {
             refuses("GET /api/channels/[^?]*")
             phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 60)) }
             h.ok()
-            says("so nothing was undone", shot = "undo-unread")
-            Thread.sleep(2000)
+            Thread.sleep(3000)
             assertEquals("theirs stands", 60, phone { h.phone.channel(channel.key) }.edit?.shift)
         } finally {
             phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 0)) }
