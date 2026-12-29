@@ -83,10 +83,7 @@
       {
         label: 'Subtitles',
         icon: 'captions',
-        run: () => (
-          (subbed = { key: e.key, name: `${title}, ${e.name || `episode ${e.number}`}` }),
-          (subs = true)
-        ),
+        run: () => ((subbed = { key: e.key, name: `${title}, ${e.name || `episode ${e.number}`}` }), (subs = true)),
       },
       !e.inHouse && {
         label: 'Save to server',
