@@ -10,12 +10,15 @@ import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -304,6 +307,12 @@ class LookOnTvTest {
             Hands.onMain { tv.watch.sleeps(SleepAt.Time(BoxClock.now + 50_000, 1)) }
             Hands.sees("Sleep timer ending soon")
             apart("Sleep timer ending soon")
+            // Its ring runs down and it is drawn anew for that: where it lies is stored once, and not with every drawing, which would draw the picture's layer anew each time.
+            val stored = AtomicInteger()
+            val watches = Snapshot.registerApplyObserver { changed, _ -> if (changed.any { it is SnapshotStateMap<*, *> }) stored.incrementAndGet() }
+            Thread.sleep(2000)
+            watches.dispose()
+            assertEquals("where a card that stands still lies, stored again", 0, stored.get())
             Hands.shot("look-captions-sleep$big")
             Hands.onMain { tv.watch.sleeps(SleepAt.Never) }
         }

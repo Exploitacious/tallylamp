@@ -108,7 +108,11 @@ fun Modifier.offTheCaptions(): Modifier {
     val lies = LocalPictureRoom.current.lies
     val by = remember { Any() }
     DisposableEffect(lies) { onDispose { lies.remove(by) } }
-    return onGloballyPositioned { at -> at.boundsInWindow().let { lies[by] = android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) } }
+    return onGloballyPositioned { at ->
+        val here = at.boundsInWindow().let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+        // Told only when it has moved: each telling draws the picture anew, and that lays out again what would tell it once more, without end.
+        if (lies[by] != here) lies[by] = here
+    }
 }
 
 /** What is drawn here has a hole with the corners of a tube where [picture] says that the picture is: whatever a page draws lies over it. */
