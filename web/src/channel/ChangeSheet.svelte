@@ -74,6 +74,11 @@
   let asked: { key?: string; name?: string; number?: number } = {};
   /** What the server did not take and is still in the fields. */
   let refused = $state<{ name?: boolean; number?: boolean }>({});
+  /** Typed back to what the field says without it, a draft is none: it follows the card again, another device's too. */
+  function draft(field: 'name' | 'number', typed: string): string | undefined {
+    const sent = asked.key === of ? asked[field] : undefined;
+    return typed === String(sent ?? (field === 'name' ? title : (c?.card.number ?? ''))) ? undefined : typed;
+  }
   let nameField = $state<HTMLInputElement>();
   let numberField = $state<HTMLInputElement>();
   /** One save after another: what is left while one is on its way goes after it, and is not dropped. */
@@ -196,7 +201,7 @@
       <div class="fields" onfocusout={left} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
         <Field
           value={nameNow}
-          oninput={(e) => (name = e.currentTarget.value)}
+          oninput={(e) => (name = draft('name', e.currentTarget.value))}
           bind:el={nameField}
           label="Name"
           maxlength={60}
@@ -204,7 +209,7 @@
         />
         <Field
           value={numberNow}
-          oninput={(e) => (number = e.currentTarget.value.replace(/\D/g, ''))}
+          oninput={(e) => (number = draft('number', e.currentTarget.value.replace(/\D/g, '')))}
           bind:el={numberField}
           label="Number"
           inputmode="numeric"

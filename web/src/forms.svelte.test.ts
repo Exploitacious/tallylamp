@@ -873,6 +873,47 @@ describe('typed back, or chosen again', () => {
     await item('Shared');
     expect(sent).toEqual([]);
   });
+  it('follows another device again, in a field that says what it said', async () => {
+    const card = (title: string, number: number) => ({
+      card: { key: 'c:a', kind: 'channel', title, number },
+      channel: { variants: [] },
+    });
+    server = { 'GET channels/c:a': () => card('Lumen', 4) };
+    await open(ChangeSheet, { open: true, of: 'c:a' });
+    await type('Name', 'Lumenx');
+    await type('Name', 'Lumen');
+    await type('Number', '45');
+    await type('Number', '4');
+    data.channel('c:a').put(card('Sheds', 9) as never);
+    await settle();
+    expect([value('Name')(), value('Number')()]).toEqual(['Sheds', '9']);
+    await press('Done');
+    await shut();
+
+    const me = { id: 's1', name: 'Kitchen iPad', kind: 'tablet', this: true };
+    server = { 'GET screens': () => [me] };
+    await open(ThisScreen);
+    await type('Device name', 'Kitchen iPadx');
+    await type('Device name', 'Kitchen iPad');
+    house.screens = [{ ...me, name: 'Den laptop' }] as never;
+    await settle();
+    expect([value('Device name')(), buttons('Save')]).toEqual(['Den laptop', []]);
+    expect(sent).toEqual([]);
+  });
+  it('signs nobody out for a username that was typed and erased', async () => {
+    const services = (username: string) => ({
+      subtitles: { hasKey: true, username },
+      trakt: { people: [], clientId: '' },
+    });
+    server = { 'GET services': () => services(''), 'PUT services/trakt': () => services('second-login') };
+    await open(Online);
+    await type('Username', 'x');
+    await type('Username', '');
+    await type('Client ID', 'abc');
+    await press('Save'); // the answer brings the login that another device has added
+    expect(value('Username')()).toBe('second-login');
+    expect(buttons('Save and test')[0]!.disabled).toBe(true);
+  });
   it('writes no logo that is there already', async () => {
     server = {
       'GET channels/c:a': () => ({ card: { key: 'c:a', kind: 'channel', title: 'Lumen' }, channel: { variants: [] } }),
