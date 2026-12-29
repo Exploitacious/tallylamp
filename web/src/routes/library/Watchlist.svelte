@@ -104,7 +104,11 @@
         icon: 'shows',
         run: () => void empty('shows', shows, 'the shows'),
       },
-      { label: 'All items', icon: 'trash', run: () => void empty('all', [...programs, ...films, ...shows], 'all items') },
+      {
+        label: 'All items',
+        icon: 'trash',
+        run: () => void empty('all', [...programs, ...films, ...shows], 'all items'),
+      },
     ];
     menu.open(
       lines.map((line) => line && { ...line, moved }),

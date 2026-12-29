@@ -553,7 +553,9 @@ describe('what has no read of its own', () => {
     const offer = { id: 'o', name: 'Herons found', lang: 'en' };
     vi.stubGlobal('fetch', (url: string) => {
       if (!url.includes('t%3A1')) return new Promise(() => undefined);
-      const answer = url.includes('/find') ? { items: [offer] } : { items: [item], change: true, find: true, languages: [] };
+      const answer = url.includes('/find')
+        ? { items: [offer] }
+        : { items: [item], change: true, find: true, languages: [] };
       return new Promise<Response>((done) => late.push(() => done(new Response(JSON.stringify(answer)))));
     });
     const props = $state({ open: true, key: 't:1', title: 'Heron' });
