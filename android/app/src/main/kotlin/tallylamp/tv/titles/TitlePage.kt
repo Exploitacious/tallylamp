@@ -170,7 +170,7 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
             // From the top, at a fixed step: pushed to the foot of the stage they stood a third of a screen below a name of one line.
             Box(Modifier.height(space.s8))
             Buttons(key, page)
-            Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "Getting episodes from your provider." else "Getting details from your provider." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
+            Words(page?.title?.plot.orEmpty().ifEmpty { if (page == null) "Loading details" else if (page.pending) if (show) "Getting episodes from your provider." else "Getting details from your provider." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
         }
     }
 }

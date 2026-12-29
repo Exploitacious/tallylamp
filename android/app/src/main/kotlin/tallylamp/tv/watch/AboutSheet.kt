@@ -26,6 +26,7 @@ import tallylamp.tv.guide.programOf
 import tallylamp.tv.guide.rowOf
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -72,6 +73,7 @@ private fun TitleAbout(s: TunerState, card: Card) {
         if (cast.isNotEmpty()) Words("Cast: ${cast.take(6).joinToString(", ")}", Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
         val line = s.session?.line.orEmpty()
         if (line.isNotEmpty()) Words(listOf(line, s.session?.here.orEmpty()).filter { it.isNotEmpty() }.joinToString(". "), Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        if (!recording && page == null && no.isEmpty()) Waiting("Loading details")
         if (recording) ListRow("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("page", begins = true), icon = Icon.RECORD)
         else ListRow("View details", { tv.open(Page.Title(show)) }, Modifier.focusName("page", begins = true), icon = Icon.INFO)
         if (no.isNotEmpty()) ListRow("Try again", { again++ }, Modifier.focusName("read/again"), icon = Icon.REFRESH)

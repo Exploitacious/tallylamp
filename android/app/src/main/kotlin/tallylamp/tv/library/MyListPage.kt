@@ -139,11 +139,15 @@ private fun TheList() {
             )
         }
     }
-    val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
+    // The reminders are a read of their own: while they are not here it is not known that there are none.
+    val unread = if (tv.keeping.toldRead) emptyList() else listOf(StackRow("unread", "unread/again") {
+        tv.keeping.noTold?.let { ListRow("Reminders didn't load", { hub.did("reminders") }, Modifier.padding(horizontal = space.gutterX - space.s12).focusName("unread/again"), it.say, end = "Try again") } ?: Waiting("Loading reminders")
+    })
+    val none = if (rows.isEmpty() && tv.keeping.toldRead) listOf(StackRow("none", "empty") {
         // Its button is no card: the head names the page again, and not what was taken off last.
         Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8).onFocusChanged { if (it.hasFocus) head.rests() }, icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
-    Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
+    Stack(Page.MyList, listOf(doors) + shelves + unread + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()
 }
 

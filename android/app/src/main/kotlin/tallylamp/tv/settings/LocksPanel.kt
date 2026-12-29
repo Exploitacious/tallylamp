@@ -104,7 +104,7 @@ private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules, done: () ->
     val screen = hub.boot.value?.screen?.id ?: return
     hub.unlocked(was.copy(minutes = next.minutes, start = next.start, settings = next.settings), "rules")
     tv.scope.launch {
-        (hub.client.saveLocks(screen, next) as? Failed)?.let {
+        (hub.client.saveLocks(screen, next, LockRules(was.minutes, was.start, was.settings)) as? Failed)?.let {
             hub.unlocked(was, "rules")
             tv.notices.say(it.say, Notices.Kind.WARN)
         }

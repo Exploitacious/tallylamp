@@ -197,4 +197,16 @@ class PagesTest {
         assertEquals("not after an hour", Pages(Home), start(home, left = page.copy(at = 1_000_000 - 3600_000)).pages)
         assertEquals("who has to say who they are does that first", Pages(People), start(home, person = false).pages)
     }
+
+    @Test
+    fun `what was typed into a form is there after a long absence, unless the TV has to ask who they are`() {
+        val left = LeftAt(Pages(Home, Page.Recordings), 0, boot = 3)
+        fun up(s: Settings, typed: Boolean, closed: Boolean = false) = Start.of(s, known = true, person = true, last = true, left = left, now = 9 * 3600_000L, boot = 3, closed = closed, typed = typed)
+        val usual = Settings() // it opens on Home
+        assertEquals("after hours it begins at Home", Pages(Home), up(usual, typed = false).pages)
+        assertEquals(Start(left.pages, Start.Plays.AsItWas), up(usual, typed = true))
+        assertEquals("the PIN comes first", Pages(Page.Closed), up(usual, typed = true, closed = true).pages)
+        assertEquals("and so does who is watching", Pages(Page.People), up(usual.with(All.Locks.ask, true), typed = true).pages)
+    }
 }
+

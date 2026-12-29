@@ -29,6 +29,7 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchMark
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -118,6 +119,7 @@ fun GuidesSheet(at: Where) {
             Modifier.focusName("refresh", begins = true), icon = Icon.REFRESH,
         )
         val sources = all?.sources.orEmpty()
+        if (all == null && why.isEmpty()) Waiting("Loading program guides")
         if (why.isNotEmpty()) {
             Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
             ListRow("Try again", { why = ""; turn++ }, Modifier.focusName("again"), icon = Icon.REFRESH)

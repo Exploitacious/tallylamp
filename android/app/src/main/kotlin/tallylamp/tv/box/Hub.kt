@@ -540,7 +540,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         val minutes = (tv.settings.now.entries["lock.open"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in setOf(-1, 10, 30, 60, 120) } ?: 0
         val screen = boot.screen?.id ?: return
         scope.launch {
-            if (had.toString() == "true" && !l.settings && client.saveLocks(screen, LockRules(minutes, l.start, settings = true)) is Failed) return@launch
+            if (had.toString() == "true" && !l.settings && client.saveLocks(screen, LockRules(minutes, l.start, settings = true), LockRules(l.minutes, l.start, l.settings)) is Failed) return@launch
             tv.settings.change { tallylamp.core.settings.Settings(it.entries - setOf("lock.settings", "lock.open", "lock.things")) }
             greet()
         }

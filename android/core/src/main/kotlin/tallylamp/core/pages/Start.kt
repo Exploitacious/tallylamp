@@ -27,13 +27,15 @@ data class Start(val pages: Pages, val plays: Plays) {
          * movie or a recording that somebody was in the middle of. [closed]: this TV asks for a PIN before it opens.
          * The picture comes first: nothing here waits for an answer of the house.
          */
-        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false, closed: Boolean = false): Start {
+        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false, closed: Boolean = false, typed: Boolean = false): Start {
             if (!known) return Start(Pages(Page.Pairing), Plays.Nothing)
             if (asksFirst(settings, left, now, boot, closed)) return Start(Pages(Page.Closed), Plays.Nothing)
             if (!person || settings[All.Locks.ask]) return Start(Pages(Page.People), Plays.Nothing)
             val opens = settings[All.ThisTv.opens]
             val lately = !begins(settings, left, now, boot)
             val pages = left?.pages?.takeUnless { it.top.gate }
+            // What somebody was typing into a form is there when they come back, however long that was: the form lies over the page it was opened on.
+            if (typed && pages != null) return Start(pages, Plays.AsItWas)
             // Who wants to begin at Home never lands in a picture, also when they were away for a moment only. What they were in the middle of is the first thing there.
             // A box that only slept for a moment is no beginning: the movie that was stopped there is on the screen again.
             if (opens == Opens.HOME && (!lately || pages == null || pages.top == Page.Watching && !left.asleep)) return Start(Pages(Page.Home), Plays.Nothing)

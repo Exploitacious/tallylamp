@@ -145,8 +145,8 @@ class HouseClient(
     /** Closes what a PIN has opened here: the settings alone, or everything. */
     suspend fun lockAgain(settings: Boolean = false): Answer<Unit> = tell("DELETE", null, "unlock", query = mapOf("what" to if (settings) "settings" else ""))
 
-    /** Grown-ups: how a screen asks for a PIN. */
-    suspend fun saveLocks(screen: String, rules: LockRules): Answer<LockRules> = past { send(LockRules.serializer(), "PUT", body(LockRules.serializer(), rules), "screens", screen, "locks") }
+    /** Grown-ups: how a screen asks for a PIN. [was]: what [rules] were made from, and then only what differs from it is sent. */
+    suspend fun saveLocks(screen: String, rules: LockRules, was: LockRules? = null): Answer<LockRules> = past { send(LockRules.serializer(), "PUT", body(LockRules.serializer(), rules, was), "screens", screen, "locks") }
 
     // ---- signing in ----
 
@@ -470,7 +470,8 @@ class HouseClient(
     // ---- the house, for grown-ups ----
 
     suspend fun houseSettings(): Answer<House> = get(House.serializer(), "house")
-    suspend fun saveHouse(house: House): Answer<House> = change(House.serializer(), "PUT", body(House.serializer(), house), "house")
+    /** [was]: what [house] was made from, and then only what differs from it is sent. */
+    suspend fun saveHouse(house: House, was: House? = null): Answer<House> = change(House.serializer(), "PUT", body(House.serializer(), house, was), "house")
 
     /** Reads the provider's lists and guide anew. */
     suspend fun refresh(): Answer<Unit> = past { tell("POST", null, "house", "refresh") }
@@ -563,6 +564,7 @@ class HouseClient(
     }
 
     private fun <T> body(type: KSerializer<T>, value: T): ByteArray = WireJson.encodeToString(type, value).encodeToByteArray()
+    private fun <T> body(type: KSerializer<T>, value: T, was: T?): ByteArray = if (was == null) body(type, value) else changedFields(type, was, value).toString().encodeToByteArray()
 
     private suspend fun <T> get(type: DeserializationStrategy<T>, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<T> {
         val url = url(*path, query = query)

@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,11 +62,17 @@ class Sheets {
     class Sheet(val id: String, val closed: () -> Unit, val content: @Composable () -> Unit) {
         /** Where it lies on the screen, once it has said so ([covers]). */
         var panel by mutableStateOf<Rect?>(null)
+
+        /** What somebody types or chooses in a form here ([draft]): the sheet's and not the window's, so it is there when the window is made anew. */
+        internal val drafts = HashMap<String, Draft<*>>()
     }
 
     private val open = mutableStateListOf<Sheet>()
     val all: List<Sheet> get() = open
     val any get() = open.isNotEmpty()
+
+    /** A form stands here with something in it that was not there when it opened. */
+    val typed get() = open.any { s -> s.drafts.values.any { it.value != it.was } }
 
     fun show(id: String, closed: () -> Unit = {}, content: @Composable () -> Unit) {
         if (open.none { it.id == id }) open += Sheet(id, closed, content)
@@ -90,11 +97,24 @@ fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     all.forEachIndexed { i, sheet ->
         key(sheet.id) {
             // Sheets are glass, and of two that lie over each other only the upper one can be read: the lower one waits unseen.
-            CompositionLocalProvider(LocalPanel provides { sheet.panel = it }) {
+            CompositionLocalProvider(LocalPanel provides { sheet.panel = it }, LocalSheet provides sheet) {
                 FocusArea(Modifier.fillMaxSize().graphicsLayer { alpha = if (i == all.lastIndex) 1f else 0f }, active = focused && i == all.lastIndex, closed = true) { sheet.content() }
             }
         }
     }
+}
+
+/** A value of a form, and what it was when the form was opened. */
+class Draft<T>(val was: T) : MutableState<T> by mutableStateOf(was)
+
+private val LocalSheet = staticCompositionLocalOf<Sheets.Sheet?> { null }
+
+/** What a field of a form holds, [name]d within its sheet. It stays for as long as the sheet is open, whatever is read anew underneath it. */
+@Composable
+@Suppress("UNCHECKED_CAST") // a name is one field of one form
+fun <T> draft(name: String, was: () -> T): MutableState<T> {
+    val sheet = LocalSheet.current
+    return remember(sheet, name) { if (sheet == null) Draft(was()) else sheet.drafts.getOrPut(name) { Draft(was()) } as Draft<T> }
 }
 
 /** Where what lies over a page is told to the frame, so that nothing is laid on it in passing. */

@@ -67,7 +67,7 @@ fun RecordedPage(id: String) {
                     if (no != null) {
                         Holder()
                         Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }, Answer("Recordings", icon = Icon.RECORD) { tv.open(Page.Recordings) }), Modifier.padding(look.space.s24), "This series didn't load")
-                    } else if (keeping.all == null) {
+                    } else if (keeping.all == null || !keeping.ruled) {
                         Holder()
                         Waiting()
                     } else {

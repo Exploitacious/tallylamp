@@ -113,9 +113,13 @@ internal class Changes(private val at: Where) {
     /** On asks for a PIN that somebody has, off for the PIN. One that is locked with its group says so, because taking off its own lock would change nothing. */
     fun lock(c: ChannelRow, on: Boolean) = needsPin(at.tv, !on) {
         does {
-            val d = (client.channel(c.key) as? Good)?.value
-            val by = d?.lockedBy.orEmpty()
-            if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
+            // Without it a channel that its group locks would be said to be unlocked.
+            val d = when (val it = client.channel(c.key)) {
+                is Good -> it.value
+                is Failed -> return@does warn(it)
+            }
+            val by = d.lockedBy
+            if (!on && d.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
             ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }, looks = editOf(c.key)) {
                 if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked for everyone."
             }
@@ -136,19 +140,24 @@ internal class Changes(private val at: Where) {
     fun shiftGroup(g: Scope, minutes: Int) = does {
         val all = ChannelFilter(scope = g.id, all = true)
         had({ client.changedChannels() }) { was ->
-            val in_ = keysOf(g.id)
-            ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
-                val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
-                back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
-            }, looks = editsOf(in_)) { r -> moved(Say.many(r.count, "channel"), minutes) }
+            // Which are in it says what Undo gives back: with half of them it would take the rest away for good.
+            had({ keysOf(g.id) }) { in_ ->
+                ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
+                    val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
+                    back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
+                }, looks = editsOf(in_)) { r -> moved(Say.many(r.count, "channel"), minutes) }
+            }
         }
     }
 
-    private suspend fun keysOf(scope: String): Set<String> {
+    private suspend fun keysOf(scope: String): Answer<Set<String>> {
         val out = HashSet<String>()
         while (true) {
-            val part = (client.guide(scope, out.size, 100, hours = 0.5, all = true) as? Good)?.value ?: return out
-            if (part.channels.isEmpty() || !out.addAll(part.channels.map { it.key }) || out.size >= part.total) return out
+            val part = when (val it = client.guide(scope, out.size, 100, hours = 0.5, all = true)) {
+                is Good -> it.value
+                is Failed -> return it
+            }
+            if (part.channels.isEmpty() || !out.addAll(part.channels.map { it.key }) || out.size >= part.total) return Good(out)
         }
     }
 

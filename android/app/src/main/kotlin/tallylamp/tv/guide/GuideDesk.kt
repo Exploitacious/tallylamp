@@ -391,9 +391,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         if (c == null || p == null) return
         resting = room.scope.launch {
             delay(after)
-            val it = room.detail(c.key, p.start) ?: return@launch
+            val answer = room.askDetail(c.key, p.start)
             if (channel?.key == c.key && program?.start == p.start) {
-                detail = it
+                detail = (answer as? Good)?.value
+                // Said where the description would stand; it is asked again when the cursor rests here again, and "About" has Try again.
+                unread = (answer as? Failed)?.let { Unread(c.key, p.start, it.say) }
                 head.again()
             }
         }
@@ -434,6 +436,13 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     internal fun chosen() {
         if (over && !s[if (form == Form.LIST) All.Banner.listStays else All.Guide.stayOver]) leave()
     }
+
+    private class Unread(val channel: String, val start: Long, val why: String)
+
+    private var unread: Unread? = null
+
+    /** Why what the house says about the program somebody is on did not come. */
+    fun unreadHere(): String = unread?.takeIf { it.channel == channel?.key && it.start == program?.start }?.why.orEmpty()
 
     /** What the house says about the program somebody is on, when it has said it already. */
     fun detailHere(): ProgramDetail? = detail?.takeIf { it.channel.key == channel?.key && it.program.s == program?.start }
@@ -759,7 +768,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 is Good -> it.value.channels.map { c -> c.key }.toSet()
                 is Failed -> return@launch tv.notices.say(it.say, Notices.Kind.WARN)
             }
-            val seen = (hub.client.guideSync(group.id, copyFrom(now()), 1) as? Good)?.value?.channels?.map { it.key }?.toSet().orEmpty()
+            // Without it only what is hidden would stand there, as if the group had nothing else.
+            val seen = when (val it = hub.client.guideSync(group.id, copyFrom(now()), 1)) {
+                is Good -> it.value?.channels?.map { c -> c.key }?.toSet().orEmpty()
+                is Failed -> return@launch tv.notices.say(it.say, Notices.Kind.WARN)
+            }
             through(group.id, all = true) { page, _ ->
                 val rows = page.channels.indices.filter { i -> page.channels[i].key.let { it in hidden || it in seen } }
                 val part = page.copy(channels = rows.map { page.channels[it] }, rows = rows.map { page.rows[it] }, total = rows.size)

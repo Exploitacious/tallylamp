@@ -79,6 +79,8 @@ import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Tabs
 import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.SheetWaiting
+import tallylamp.tv.settings.Unavailable
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -224,9 +226,15 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
         val marked = LocalMarked.current
         val say = LocalSay.current
         val now = LocalNow.current
-        val all = acts.catalogue.library.now()?.teams.orEmpty()
+        val asked = acts.catalogue.library
+        val library = asked.now()
+        val no = asked.why()
+        val all = library?.teams.orEmpty()
         SideSheet("Your teams", if (all.isEmpty()) "" else "Press OK to follow or unfollow. Their games come first here and on Home.") {
-            if (all.isEmpty()) {
+            // Teams that could not be read are not no teams.
+            if (library == null) {
+                if (no == null) SheetWaiting { acts.tv.sheets.close("teams") } else Unavailable(no.say, { acts.tv.sheets.close("teams") }) { asked.stale() }
+            } else if (all.isEmpty()) {
                 Words("Long press OK on a game to follow one of its teams. Their games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
                 ListRow("Close", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
             }
