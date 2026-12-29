@@ -839,7 +839,8 @@ type TitlePage struct {
 	Pending bool        `json:"pending,omitempty"`
 	// Looking: the facts of some copies are being asked for; a "title" event says when there are more.
 	Looking bool `json:"looking,omitempty"`
-	// Line is the copy that will play in a few plain words; for a show what most episodes have.
+	// Line is the copy that will play in a few plain words; for a show what most episodes have. For a movie
+	// whose first version is of another length, and plays as it is, the sentence about that.
 	Line string `json:"line,omitempty"`
 	// Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
 	// "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".

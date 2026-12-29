@@ -216,13 +216,14 @@ func (v *view) goings(ctx context.Context) ([]going, error) {
 			if g, ok := v.goingLive(ctx, p); ok {
 				out = append(out, g)
 			}
-		case !p.Holds(), v.elsewhere(ctx, root, p.Dur):
+		case !p.Holds():
 		default:
+			at, here := v.placeHere(ctx, root, p)
 			c, ok := v.card(ctx, root)
-			if !ok {
+			if !ok || !here {
 				continue
 			}
-			c.Progress = place(p)
+			c.Progress = place(at)
 			if t, ok := v.s.Title(root); ok && c.Wide == "" {
 				if d, ok := v.b.cat.Detail(ctx, root); ok {
 					full := d.Over(*t)

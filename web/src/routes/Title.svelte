@@ -92,7 +92,8 @@
     if (!t) return;
     setSeen(t.title.key, !seen, t.card.title);
   }
-  const copyWords = $derived(t?.line || copy?.label || '');
+  // Of a version of another length the page's line may be the sentence about it, which stands below already.
+  const copyWords = $derived((copy?.odd ? copy.line : t?.line) || copy?.label || '');
   async function other(source: string) {
     if (!t) return;
     try {

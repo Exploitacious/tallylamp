@@ -94,6 +94,10 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			if s.Duration != 83*60 {
 				t.Errorf("it runs %v", s.Duration)
 			}
+			// The TV app's row has room for the sentence only when nothing stands before or beside it.
+			if x := s.Variants[1]; x.Line != "" || x.Size != "" || s.Variants[0].Line == "" || s.Variants[0].Size == "" || s.Line != s.Variants[0].Line {
+				t.Errorf("the rows %q %q and %q %q", x.Line, x.Size, s.Variants[0].Line, s.Variants[0].Size)
+			}
 		})
 	})
 	t.Run("nor after the right one failed, nor after Try again", func(t *testing.T) {
@@ -157,15 +161,25 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
 			c := h.sheet(sam, heat)
-			expect(t, c, "This may be another movie", "This version of Heat runs 2 h 8 min, but the movie is 48 min long. One more copy, in French.", anyway, "copy-1|Play it in French")
+			// The movie itself comes first and is the big button.
+			expect(t, c, "This may be another movie", "This version of Heat runs 2 h 8 min, but the movie is 48 min long. One more copy, in French.", "copy-1|Play it in French", anyway)
+			if !c.Options[0].Primary || c.Options[1].Primary {
+				t.Errorf("%+v", c.Options)
+			}
 			h.hasOpened()
-			h.plays("movie:fr", pressed(c.Options[1]))
+			h.plays("movie:fr", pressed(c.Options[0]))
 		})
 	})
 	t.Run("a piece of the movie", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 0, "movie:piece en 5", "movie:whole en 100")
 			h.plays("movie:whole")
+		})
+		inHome(t, func(h *home) {
+			heatIs(h, 100, "movie:piece en 5", "movie:whole en 100")
+			gone(h, "movie:whole")
+			expect(t, h.sheet(sam, heat), "Heat isn't coming through right now.",
+				"One more version may not be the whole movie: it runs 5 min, but the movie is 1 h 40 min long.", "again|Try again", anyway)
 		})
 	})
 	t.Run("the right one turns out to be in another language: the other is still no way round asking", func(t *testing.T) {
@@ -230,6 +244,29 @@ func TestAHeaderThatSaysItIsAnotherMovie(t *testing.T) {
 	})
 }
 
+// One that was picked and sent for is another movie still once the pick is dropped: calling it off finds it.
+func TestAVersionOfAnotherLengthCanBeCalledOff(t *testing.T) {
+	inHome(t, func(h *home) {
+		heatIs(h, 83, "movie:other en 116", "movie:right en 83")
+		h.films.set("movie:other", func(s *model.FilmStatus) { s.Queued = true })
+		if err := h.p.DontBring(t.Context(), sam, heat); err != nil || !slices.Equal(h.films.called, []model.SourceID{"movie:other"}) {
+			t.Errorf("called off %v, %v", h.films.called, err)
+		}
+	})
+}
+
+// A version whose length only its header tells is listed with what is odd about it, also while it plays.
+func TestWhatTheHeaderSaysIsOnTheVersionsRow(t *testing.T) {
+	inHome(t, func(h *home) {
+		heatIs(h, 83, "movie:1 en 0")
+		h.films.long["movie:1"] = 95
+		s := h.plays("movie:1")
+		if len(s.Variants) != 1 || !s.Variants[0].Odd || !strings.HasPrefix(s.Variants[0].Here, "Runs 1 h 35 min instead of 1 h 23 min: a longer cut or another movie") {
+			t.Errorf("the versions %+v", s.Variants)
+		}
+	})
+}
+
 func TestTheLengthsAreAskedForBeforeTheChoice(t *testing.T) {
 	inHome(t, func(h *home) {
 		heatIs(h, 83, "movie:other en 0", "movie:right en 0")
@@ -289,21 +326,50 @@ func TestAPlaceKeptInAVersionOfAnotherLength(t *testing.T) {
 			}
 		})
 	})
-	t.Run("half seen in the right version, another one is played: nothing is lost", func(t *testing.T) {
+	t.Run("half seen in the right version, another one is played: each has its place", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
 			kept(h, 2400, 83)
-			s := h.plays("movie:other", func(r *api.PlayRequest) { r.Target.Source = "movie:other" })
+			pick := func(r *api.PlayRequest) { r.Target.Source = "movie:other" }
+			h.store.picked = "movie:other"
+			s := h.plays("movie:other", pick)
 			if s.Start != 0 {
 				t.Errorf("starts at %v", s.Start)
 			}
 			h.watch(sam, s, 0, 2*time.Minute)
 			h.p.Stop(sam, s.ID)
-			if got := h.place(sam, heat); got.Pos != 2400 || got.Dur != 83*60 {
+			if got := h.place(sam, heat); got.Pos != 120 || got.Dur != 116*60 {
+				t.Errorf("the place in the one they picked %+v", got)
+			}
+			if s := h.plays("movie:other", pick); s.Start != 120 || s.Before != nil {
+				t.Errorf("the picked one starts at %v, way back %+v", s.Start, s.Before)
+			}
+			h.store.picked = ""
+			s = h.plays("movie:right")
+			if s.Start != 2400 {
+				t.Errorf("the right one starts at %v", s.Start)
+			}
+			h.watch(sam, s, 2400, time.Minute)
+			h.p.Stop(sam, s.ID)
+			if got := h.place(sam, heat); got.Pos != 2460 || got.Dur != 83*60 {
 				t.Errorf("the place %+v", got)
 			}
-			if s := h.plays("movie:right"); s.Start != 2400 {
-				t.Errorf("the right one starts at %v", s.Start)
+			if s := h.plays("movie:other", pick); s.Start != 120 {
+				t.Errorf("and the other one starts at %v", s.Start)
+			}
+		})
+	})
+	t.Run("the picked one watched to its end counts as watched", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
+			kept(h, 2400, 83)
+			h.store.picked = "movie:other"
+			s := h.plays("movie:other")
+			h.watch(sam, s, 0, 40*time.Second)
+			h.watch(sam, s, 116*60-60, 30*time.Second)
+			h.beat(sam, s, api.Beat{Pos: 116 * 60, State: "ended"})
+			if got := h.place(sam, heat); !got.Done || got.Dur != 116*60 {
+				t.Errorf("the place %+v", got)
 			}
 		})
 	})

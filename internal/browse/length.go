@@ -3,9 +3,12 @@ package browse
 import (
 	"context"
 	"slices"
+	"strings"
 
+	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
 // What the pages say and show goes by the lengths that the player goes by (copies/length.go): another
@@ -27,6 +30,16 @@ func (v *view) runs(ctx context.Context, t *model.Title, whole bool) func([]copi
 			in[i].Run = l.Copies[i]
 		}
 	}
+}
+
+// pageLine is the few words a page has about the version that would play. Where its length is not the
+// film's and nothing else says so there, they are the sentence about that: the TV app shows this line on the
+// page, and the words beside a version only where its picture is converted or cannot play.
+func pageLine(first api.CopyLine, run copies.Run) string {
+	if say := run.Says(); say != "" && first.Way == "as-is" {
+		return strings.TrimSuffix(say, ".")
+	}
+	return first.Line
 }
 
 // film is a film with what is said about the length of each copy, and the copy this person picked
@@ -54,12 +67,11 @@ func (v *view) notTheFilm(ctx context.Context, src model.SourceID, key string) b
 	return i >= 0 && i != picked && l.Copies[i].Fit == copies.Far
 }
 
-// elsewhere says whether a place was kept in a version of another length than the one that would play:
-// it is not gone on from.
-func (v *view) elsewhere(ctx context.Context, key string, dur float64) bool {
+// plays is how long the version of a film runs that would play, in seconds; 0: nobody knows.
+func (v *view) plays(ctx context.Context, key string) float64 {
 	_, l, picked, ok := v.film(ctx, key)
 	if !ok {
-		return false
+		return 0
 	}
 	plays := l.Seconds
 	if picked >= 0 && l.Copies[picked].Seconds > 0 {
@@ -68,5 +80,31 @@ func (v *view) elsewhere(ctx context.Context, key string, dur float64) bool {
 	for i := 0; plays == 0 && i < len(l.Copies); i++ {
 		plays = l.Copies[i].Seconds
 	}
-	return copies.OtherLength(dur, float64(plays))
+	return float64(plays)
+}
+
+// elsewhere says whether a place was kept in a version of another length than the one that would play:
+// it is not gone on from.
+func (v *view) elsewhere(ctx context.Context, key string, dur float64) bool {
+	return copies.OtherLength(dur, v.plays(ctx, key))
+}
+
+// placeHere is where somebody is in the version of a film that would play: the place that was kept, or
+// when that is from a version of another length, the one that was kept apart for this length.
+func (v *view) placeHere(ctx context.Context, key string, p store.Progress) (store.Progress, bool) {
+	plays := v.plays(ctx, key)
+	if !copies.OtherLength(p.Dur, plays) {
+		return p, true
+	}
+	apart, err := v.b.st.KeptApart(ctx, v.p.id, key)
+	if err != nil {
+		v.b.log.Warn("browse: the places of other versions were not read", "err", err) // as if none were
+	}
+	for _, at := range apart {
+		if !copies.OtherLength(at.Dur, plays) {
+			p.Pos, p.Dur, p.Place, p.Updated = at.Pos, at.Dur, at.Place, at.At
+			return p, true
+		}
+	}
+	return p, false
 }

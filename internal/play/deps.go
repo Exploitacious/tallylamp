@@ -153,6 +153,8 @@ type Store interface {
 	// Picked is the copy this person chose for a film, or the row of the show; "" when they did not.
 	Picked(ctx context.Context, profile, key string) (model.SourceID, error)
 	SavePicked(ctx context.Context, profile, key string, src model.SourceID) error
+	// KeptApart are a film's places in versions of other lengths than the one that holds its place.
+	KeptApart(ctx context.Context, profile, key string) ([]Spot, error)
 	// Setting and SetSetting keep what the player learns about the household's engine.
 	Setting(ctx context.Context, name string, v any) (found bool, err error)
 	SetSetting(ctx context.Context, name string, v any) error

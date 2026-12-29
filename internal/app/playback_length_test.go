@@ -64,3 +64,85 @@ func TestPlayOnAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 		t.Errorf("it is not kept as picked: %+v", x)
 	}
 }
+
+// Somebody half sees the right version, picks the other one all the same and watches that. Each has its
+// own place: the picked one is gone on from and counts as watched at its end, and the right one is still
+// where it was.
+func TestEachVersionOfAFilmKeepsItsOwnPlace(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, func(s *setting) {
+		s.provider = config.Provider{Username: "provider", Password: "provider"}
+	})
+	sam := h.signIn("Desk", h.sam)
+	var key string
+	for _, x := range h.cat.c.Current().Titles.Films.Titles {
+		if x.Name == "The Tin Meridian" {
+			key = x.Key
+		}
+	}
+	page := func() (out api.TitlePage) {
+		sam.do(http.MethodGet, "/api/titles/"+key, nil, &out, http.StatusOK)
+		return out
+	}
+	// at is where the page says they are, 0 for nowhere, and whether the film is among what they go on with.
+	at := func() (float64, bool) {
+		var home api.Home
+		sam.do(http.MethodGet, "/api/home", nil, &home, http.StatusOK)
+		going := home.Lead != nil && home.Lead.Card.Key == key && home.Lead.Reason == "Continue"
+		for _, r := range home.Rows {
+			if r.ID == "continue" {
+				going = going || slices.ContainsFunc(r.Cards, func(c api.Card) bool { return c.Key == key })
+			}
+		}
+		if r := page().Resume; r != nil && r.Progress != nil {
+			return r.Progress.Pos, going
+		}
+		return 0, going
+	}
+	// watch presses play, expects to begin there, and says where it got to.
+	watch := func(begins, to float64, state string) model.SourceID {
+		t.Helper()
+		p := sam.play(key)
+		sam.toFirst(p)
+		if p.Session.Start != begins {
+			t.Errorf("begins at %v, want %v", p.Session.Start, begins)
+		}
+		sam.beat(p.Session.ID, api.Beat{Pos: to, State: state, Played: 30, Act: "seek"})
+		sam.stop(p.Session.ID)
+		return p.Session.Source
+	}
+
+	right := watch(0, 45, "playing")
+	if pos, going := at(); pos != 45 || !going {
+		t.Fatalf("at %v, continued %v", pos, going)
+	}
+	other := page().Copies[1].Source
+	sam.do(http.MethodPut, "/api/titles/"+key+"/copy", api.CopyChoice{Source: other}, nil, http.StatusNoContent)
+	if pos, _ := at(); pos != 0 {
+		t.Errorf("the other version is said to be at %v", pos)
+	}
+	if got := watch(0, 300, "playing"); got != other {
+		t.Fatalf("plays %s, picked %s", got, other)
+	}
+	if pos, going := at(); pos != 300 || !going {
+		t.Errorf("in the picked one at %v, continued %v", pos, going)
+	}
+	watch(300, 320, "playing")
+
+	// "Choose for me again": the right one, where it was left.
+	sam.do(http.MethodDelete, "/api/titles/"+key+"/copy", struct{}{}, nil, http.StatusNoContent)
+	if pos, going := at(); pos != 45 || !going {
+		t.Errorf("back in the right one at %v, continued %v", pos, going)
+	}
+	if got := watch(45, 60, "playing"); got != right {
+		t.Fatalf("plays %s, the right one is %s", got, right)
+	}
+
+	sam.do(http.MethodPut, "/api/titles/"+key+"/copy", api.CopyChoice{Source: other}, nil, http.StatusNoContent)
+	watch(320, 480, "ended")
+	if x := page(); !x.Card.Seen {
+		t.Errorf("watched to its end and not seen: %+v", x.Card)
+	}
+	sam.do(http.MethodDelete, "/api/titles/"+key+"/copy", struct{}{}, nil, http.StatusNoContent)
+	watch(60, 70, "playing")
+}

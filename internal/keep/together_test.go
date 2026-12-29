@@ -220,8 +220,9 @@ func (houseStore) SaveScreenChannel(context.Context, string, string, time.Time) 
 func (houseStore) Place(context.Context, string, string) (play.Place, bool, error) {
 	return play.Place{}, false, nil
 }
-func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error) { return false, nil }
-func (houseStore) Leave(context.Context, string, string, play.Spot) error      { return nil }
+func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error)    { return false, nil }
+func (houseStore) KeptApart(context.Context, string, string) ([]play.Spot, error) { return nil, nil }
+func (houseStore) Leave(context.Context, string, string, play.Spot) error         { return nil }
 func (houseStore) Before(context.Context, string, string) (play.Spot, bool, error) {
 	return play.Spot{}, false, nil
 }

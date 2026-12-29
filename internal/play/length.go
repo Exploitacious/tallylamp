@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"slices"
@@ -41,10 +42,13 @@ type lengths struct {
 	runs        copies.Length
 	far         []try // of another length: nobody plays one by itself
 	shut        int   // so many of them, the last, turned out so when they were opened
+
+	stored *Place // the place as it was read, whatever length it was kept in
+	apart  []Spot // and the places kept for other lengths
 }
 
 var (
-	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then bring it in."}
+	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then save it."}
 	errNotBeside    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it on the whole screen first."}
 )
 
@@ -176,28 +180,68 @@ func (p *Player) opens(it *item, i int, seconds float64) {
 	it.tries[i].choice = &now
 }
 
+// ---- the list of versions ----
+
+// asRow is a version as the player lists it. Of one of another length the sentence about that stands alone:
+// the TV app gives a row two lines under its name, what stands at the end takes most of their width, and
+// what the version is made of would push the sentence out of sight.
+func asRow(v api.CopyLine) api.CopyLine {
+	if v.Odd {
+		v.Line, v.Size = "", ""
+	}
+	return v
+}
+
 // ---- the place ----
 
+// otherPlaces reads, for a film, what is kept besides the place itself: a place in a version of
+// another length.
+func (p *Player) otherPlaces(ctx context.Context, profile string, it *item, pl Place) error {
+	if !it.timed {
+		return nil
+	}
+	apart, err := p.d.Store.KeptApart(ctx, profile, it.key)
+	if err != nil {
+		return fmt.Errorf("play: reading the places: %w", err)
+	}
+	it.stored, it.apart = &pl, apart
+	return nil
+}
+
 // begin puts a session where its film is to begin in a version that runs so many seconds: at the
-// place that was kept, unless that was kept in a version of another length. Then it begins at the
-// beginning, and the kept place stays until something of this one was watched. A version that is
-// another movie never writes over the place in the right one.
-func (p *Player) begin(s *session, it *item, src model.SourceID, seconds float64) {
-	if !it.timed || !it.had {
+// place that was kept in a version of about this length, else at the beginning. A place from another
+// length is left as it is until something of this one was watched, and then it is kept apart
+// (store/apart.go), so that each has its own.
+func (p *Player) begin(s *session, it *item, seconds float64) {
+	if it.stored == nil {
 		return
 	}
-	other := copies.OtherLength(it.was.Dur, seconds)
-	aside := other && it.judge(src, int(seconds)).Fit == copies.Far && it.runs.Judge(int(it.was.Dur)).Fit != copies.Far
+	was, had := *it.stored, !it.stored.Done && it.stored.Pos >= 1
+	other := copies.OtherLength(was.Dur, seconds)
+	if other {
+		had = false
+		for _, x := range it.apart {
+			if !copies.OtherLength(x.Dur, seconds) {
+				was, had = Place{Key: it.key, Pos: x.Pos, Dur: x.Dur, Where: x.Where, Updated: x.At}, true
+				break
+			}
+		}
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	it.was, it.had = was, had
 	if it.kept { // no moment was asked for
-		it.at = it.was.Pos
-		if other {
-			it.at = 0
+		it.at = 0
+		if had {
+			it.at = was.Pos
 		}
 		s.run.pos, s.kept = it.at, it.at
 	}
-	s.hadPlace, s.aside = !other, aside
+	// Over a place of another length nothing is written until something of this one was watched.
+	s.hadPlace, s.stood = had && !other, nil
+	if had && was.Pos >= startedAt {
+		s.stood = &Spot{Pos: was.Pos, Dur: was.Dur, Where: was.Where, At: was.Updated}
+	}
 }
 
 // ---- the question ----
@@ -236,11 +280,13 @@ func (p *Player) mayBeAnother(who model.Viewer, it *item) *api.Conflict {
 	if more := sayOtherCopies(len(it.others), langs); more != "" {
 		body += " " + more
 	}
-	options := append([]api.ConflictOption{it.anyway(x)}, it.ways()...)
-	if len(it.tries) > 0 { // there was no time for these
+	// What plays the movie comes first and is the big button, so that a second press of OK never starts another
+	// one: it in another language, then the versions there was no time for.
+	options := it.ways()
+	if len(it.tries) > 0 {
 		options = append(options, again)
 	}
-	return p.sheet(who, sayMayBeAnother, body, options...)
+	return p.sheet(who, sayMayBeAnother, body, append(options, it.anyway(x))...)
 }
 
 // andTheFar adds a version of another length to a sheet about what gave no picture: what it is, and
@@ -272,5 +318,9 @@ func sayIsAnother(what string, r copies.Run, only, all bool) string {
 }
 
 func sayFarToo(r copies.Run) string {
-	return "One more version may be another movie: it " + sayLengths(r)
+	what := "may be another movie"
+	if !r.Unsure && !r.Longer {
+		what = "may not be the whole movie" // nobody takes a piece for another movie
+	}
+	return "One more version " + what + ": it " + sayLengths(r)
 }

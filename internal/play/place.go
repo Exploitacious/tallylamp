@@ -111,7 +111,7 @@ func (s *session) placeNow(now bool, at time.Time) (Place, bool) {
 		pl.Dur, pl.Done = 0, !it.to.IsZero() && w.pos >= float64(it.to.Unix())-pastDone
 	}
 	switch {
-	case !w.beaten, w.live && !past, s.later, s.aside:
+	case !w.beaten, w.live && !past, s.later:
 		return pl, false
 	case s.acts == 0 && w.watched < startedThere && !w.done:
 		return pl, false // opened, and nothing else: closing it again at once changes nothing
@@ -228,6 +228,9 @@ func (p *Player) whereFrom(ctx context.Context, profile string, it *item, at *fl
 		it.at = max(0, *at)
 	} else if it.had {
 		it.at = pl.Pos
+	}
+	if ok {
+		return p.otherPlaces(ctx, profile, it, pl)
 	}
 	return nil
 }

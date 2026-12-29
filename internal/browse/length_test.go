@@ -54,12 +54,23 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	}
 	if x := page(lone); x.Title.RuntimeMin != 48 || x.Copies[0].Source != only || x.Copies[0].Best || x.Copies[0].Why != "" || !x.Copies[0].Odd {
 		t.Errorf("the only one: %d min, %+v", x.Title.RuntimeMin, x.Copies[0])
+	} else if x.Line != "Runs 2 h 8 min instead of 48 min: probably another movie" || x.Copies[0].Line == "" {
+		t.Errorf("the page's line %q, the copy's %q", x.Line, x.Copies[0].Line) // the TV app shows the page's
+	}
+	if p.Line != p.Copies[0].Line {
+		t.Errorf("the line of a film whose first version is right: %q", p.Line)
 	}
 
 	// A place kept in the other movie is not one in this film; one kept in the right version is.
+	wrote := w.at.Add(-time.Hour)
+	next := func() time.Time { // each write is later than the one before
+		wrote = wrote.Add(time.Minute)
+		return wrote
+	}
 	keep := func(minutes float64) {
 		t.Helper()
-		_, err := w.st.SaveProgress(ctx, "sam", store.Progress{Key: film, Pos: 2400, Dur: minutes * 60, Updated: w.at.Add(-time.Hour), Place: "Desk", Snap: store.Snap{Title: "Copper Meridian"}, Meant: true})
+		at := next()
+		_, err := w.st.SaveProgress(ctx, "sam", store.Progress{Key: film, Pos: 2400, Dur: minutes * 60, Updated: at, Acted: at, Place: "Desk", Snap: store.Snap{Title: "Copper Meridian"}, Meant: true})
 		w.ok(err)
 	}
 	going := func() bool {
@@ -70,10 +81,12 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 		t.Errorf("a place in another movie: %+v, continued %v", x.Resume.Progress, going())
 	}
 	// Nor is it offered as the way back from somewhere in the film.
-	if _, err := w.st.SaveProgress(ctx, "sam", store.Progress{Key: film, Pos: 60, Dur: 83 * 60, Updated: w.at.Add(-time.Minute), Screen: "other", Acted: w.at.Add(-time.Minute), Fresh: true, Meant: true}); err != nil {
+	at := next()
+	if _, err := w.st.SaveProgress(ctx, "sam", store.Progress{Key: film, Pos: 60, Dur: 83 * 60, Updated: at, Screen: "other", Acted: at, Fresh: true, Meant: true}); err != nil {
 		t.Fatal(err)
 	}
-	if at, err := w.st.Before(ctx, "sam", film); err != nil || at.Pos != 2400 {
+	w.ok(w.st.Leave(ctx, "sam", film, store.Spot{Pos: 3000, Dur: 116 * 60, At: at}))
+	if at, err := w.st.Before(ctx, "sam", film); err != nil || at.Pos != 3000 {
 		t.Fatalf("no spot to test with: %+v %v", at, err)
 	}
 	if x := page(film); x.Before != nil {
@@ -83,6 +96,12 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	if x := page(film); x.Resume.Progress == nil || !going() {
 		t.Errorf("a place in the film: %+v, continued %v", x.Resume, going())
 	}
+	// Watched in the other movie since, the place in the film is kept apart and is still the one shown.
+	keep(116)
+	if x := page(film); x.Resume.Progress == nil || x.Resume.Progress.Dur != 83*60 || x.Resume.Progress.Pos != 2400 || !going() {
+		t.Errorf("the place in the right version, behind one in the other movie: %+v, continued %v", x.Resume.Progress, going())
+	}
+	keep(83)
 
 	// The file of the other movie on the disk is not the film in the house.
 	inHouse := func() bool {
@@ -101,5 +120,17 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	w.ok(w.b.Pick(ctx, w.sam, film, other))
 	if x := page(film); x.Copies[0].Source != other || !x.Copies[0].Best || !x.Copies[0].Odd {
 		t.Errorf("the picked one: %+v", x.Copies[0])
+	} else if x.Line != "Runs 1 h 56 min instead of 1 h 23 min: probably another movie" {
+		t.Errorf("the page's line: %q", x.Line)
+	}
+	// It is the movie then: its file counts, and so does a place kept in it.
+	w.h.films = []model.FilmStatus{{Source: other, Complete: true, Have: 1, Total: 1}}
+	if x := page(film); !inHouse() || !x.Card.InHouse || x.Fetch == nil {
+		t.Errorf("the picked one does not count: %v %v %+v", inHouse(), x.Card.InHouse, x.Fetch)
+	}
+	wrote = w.at
+	keep(116)
+	if x := page(film); x.Resume.Progress == nil || x.Resume.Progress.Dur != 116*60 || !going() {
+		t.Errorf("a place in the picked one: %+v, continued %v", x.Resume.Progress, going())
 	}
 }

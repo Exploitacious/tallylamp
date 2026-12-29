@@ -226,7 +226,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 
 	if it.way == wayFilm {
-		p.begin(s, it, x.src, x.runs())
+		p.begin(s, it, x.runs())
 		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant,
 			Original: s.external})
 		if err != nil {
@@ -249,7 +249,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 			p.opens(it, i, info.Seconds)
 		}
 		if info.Seconds > 0 {
-			p.begin(s, it, x.src, info.Seconds)
+			p.begin(s, it, info.Seconds)
 		}
 		p.mu.Lock()
 		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked
@@ -618,7 +618,7 @@ func (p *Player) answer(s *session) *api.Session {
 			}
 			line := api.CopyOf(&c, it.wish)
 			line.RawName, line.Best = t.rawName, i == 0
-			out.Variants = append(out.Variants, line)
+			out.Variants = append(out.Variants, asRow(line))
 			if t.src == x.src {
 				out.Line = line.Line
 				if line.Way == "changed" || c.Way.Path == "sound converted" || c.Facts.HDR() && !s.view.Caps.HDR {

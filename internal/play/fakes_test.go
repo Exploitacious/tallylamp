@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/line"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -388,6 +389,7 @@ type fakeStore struct {
 	tracks   map[string]api.TracksChoice
 	settings map[string]string
 	picked   model.SourceID // for everything
+	apart    []Spot         // the places of other versions, as the real store keeps them
 	screens  []string       // "screen channel", as they were kept
 }
 
@@ -456,9 +458,18 @@ func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, 
 func (s *fakeStore) SavePlace(_ context.Context, profile string, p Place) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if old, ok := s.places[profile+p.Key]; ok && !old.Done && copies.OtherLength(old.Dur, p.Dur) {
+		s.apart = append(slices.DeleteFunc(s.apart, func(x Spot) bool { return !copies.OtherLength(x.Dur, p.Dur) }),
+			Spot{Pos: old.Pos, Dur: old.Dur, Where: old.Where, At: old.Updated})
+	}
 	s.places[profile+p.Key] = p
 	s.saves++
 	return false, nil
+}
+func (s *fakeStore) KeptApart(context.Context, string, string) ([]Spot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.apart), nil
 }
 func (s *fakeStore) Leave(context.Context, string, string, Spot) error { return nil }
 func (s *fakeStore) Before(context.Context, string, string) (Spot, bool, error) {
@@ -821,6 +832,7 @@ type fakeFilms struct {
 	status  map[model.SourceID]model.FilmStatus
 	ahead   map[model.SourceID]float64
 	fetched []model.SourceID
+	called  []model.SourceID // back, before they came
 	opened  []model.SourceID
 	bad     map[model.SourceID]error
 	speak   map[model.SourceID][]string // what their headers say; English when nothing is set
@@ -859,7 +871,12 @@ func (f *fakeFilms) Fetch(_ context.Context, src model.SourceID, _ string) error
 	return nil
 }
 
-func (f *fakeFilms) Unfetch(model.SourceID) error { return nil }
+func (f *fakeFilms) Unfetch(src model.SourceID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.called = append(f.called, src)
+	return nil
+}
 
 func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	f.mu.Lock()

@@ -176,7 +176,6 @@ type session struct {
 	here  float64   // seconds watched since the last jump
 	stood *Spot     // the last place they really watched
 
-	aside   bool           // another movie plays: the kept place is in the right one, and stays (length.go)
 	away    bool           // nobody has heard of the screen for awayAfter
 	next    bool           // the next episode was sent for
 	asked   bool           // "Still there?" is on its screen

@@ -522,7 +522,7 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	out := &api.TitlePage{Title: t, Pending: coming && !have, Copies: v.copyLines(t.Copies, order, picked), Looking: b.cat.Looking(root), Note: note(order)}
 	out.Speech = v.speech(&t, eps).Say(v.p.prefs.Languages, catalog.LanguageName)
 	if len(out.Copies) > 0 {
-		out.Line = out.Copies[0].Line
+		out.Line = pageLine(out.Copies[0], order[0].Run)
 	}
 	if have {
 		out.Trailer = d.Trailer

@@ -935,7 +935,8 @@ export interface TitlePage {
    */
   looking?: boolean;
   /**
-   * Line is the copy that will play in a few plain words; for a show what most episodes have.
+   * Line is the copy that will play in a few plain words; for a show what most episodes have. For a movie
+   * whose first version is of another length, and plays as it is, the sentence about that.
    */
   line?: string;
   /**

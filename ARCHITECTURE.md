@@ -264,6 +264,8 @@ nothing that was decided elsewhere since, whatever sessions have ended or server
 itself (coming back, a reload, the episode after a countdown) carries the date of the last act on that screen, so an episode somebody let run is theirs and one in an empty
 room is not. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
 and offered as a way back until ten minutes have been watched at the new one. The code is `internal/play/place.go` and `store.SaveProgress`.
+A movie has a place for each length it comes in: versions of very different lengths share no moments, so a write from one of them keeps the place it replaces
+apart (a row of `places` with `moved = 0`, `store/apart.go`), and it holds again when a version of its length plays.
 
 **When something is over.** The server alone decides from where a title counts as watched and from where the next one is offered (`seenFrom` and `guessCredits` in
 `internal/play/progress.go`), for any length, and the first is never after the second. The app shows the offer from `Session.credits` on and works nothing out itself. An episode
@@ -335,7 +337,7 @@ when a film has come in, corrects that and adds subtitles and further sound trac
 provider. A label is only shown as one, and only while nothing better is known.
 
 Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
-episodes with one answer. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
+episodes with one answer. How long the copies of a film run is asked for the same way (`catalog/lengths.go`): a page takes its turn in that queue, and only a press on Play asks at once and waits, 2 s at most. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
 
 `copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
 and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
