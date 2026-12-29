@@ -111,10 +111,10 @@ class LocksOnTvTest {
         types("2468")
         Hands.sees("${c.name} is locked")
         shut(c.key)
-        Hands.picture("lock-03-locked-in-the-guide")
-        // And by the first press down it is taken back, which asks for that PIN, because it opens a lock.
+        // And by the first press down it is taken back, which asks for that PIN, because it opens a lock. The picture after it: Undo does not wait for a slow one.
         press(KEYCODE_DPAD_DOWN)
         until("on Undo") { desk.on == On.NOTICE }
+        Hands.picture("lock-03-locked-in-the-guide")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("This needs a PIN")
         types("2468")
