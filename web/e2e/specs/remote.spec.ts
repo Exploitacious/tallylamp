@@ -64,6 +64,9 @@ test('"Remote buttons" says a remote’s keys first, and arrows read it to its e
   await page.keyboard.press('?');
   const help = page.getByRole('dialog', { name: 'Remote buttons' });
   await expect(help.getByRole('heading').nth(1)).toHaveText('Remote');
+  // What the ring is on is the part that scrolls: all of its ring is inside the panel, not one line across it.
+  const ring = () => page.evaluate(() => parseFloat(getComputedStyle(document.activeElement!).outlineOffset));
+  await expect.poll(ring).toBeLessThan(0);
   await expect(help.locator('dt').first()).toHaveText('Arrows');
   const last = help.locator('dd').last();
   await expect(last).not.toBeInViewport();

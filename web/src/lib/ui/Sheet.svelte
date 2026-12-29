@@ -238,6 +238,10 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
+  /* With nothing to press in it the browser gives the focus to the part that scrolls: its ring is drawn inside, whole. */
+  .content:focus-visible {
+    outline-offset: calc(-1 * var(--focus));
+  }
   /* A row in it reaches to the sheet's edges (chips, a shelf), and no further: that made the sheet go sideways. */
   .desktop .content {
     --gutter: var(--s24);
