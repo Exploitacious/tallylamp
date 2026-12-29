@@ -24,6 +24,7 @@
   const first = $derived(asked === undefined ? c.first : (asked ?? undefined));
   let turn = 0;
   async function choose(source: string | undefined) {
+    if (source === first) return; // chosen already: nothing to write
     const mine = ++turn;
     asked = source ?? null;
     try {

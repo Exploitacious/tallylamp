@@ -7,8 +7,21 @@
   import { clock } from '../lib/clock.svelte';
   import { ago, around, left, midway, span } from '../lib/format/time';
   import { player } from '../lib/player';
-  import { Button, Icon, IconButton, Lamp, menu, Plate, Poster, Progress, Sheet, type IconName } from '../lib/ui';
+  import {
+    Button,
+    Icon,
+    IconButton,
+    Lamp,
+    menu,
+    Plate,
+    Poster,
+    Progress,
+    Sheet,
+    Skeleton,
+    type IconName,
+  } from '../lib/ui';
   import NameDevice from './NameDevice.svelte';
+  import Unread from '../lib/ui/Unread.svelte';
   import Taken from './Taken.svelte';
   import { lampOf } from './words';
   import { later } from '../lib/api/later';
@@ -171,7 +184,19 @@
       </section>
     {/if}
 
-    {#if others.length}
+    {#if !data.screens().data}
+      <section>
+        <h3 class="t-label ink-2">Other devices</h3>
+        {#if data.screens().error}
+          <Unread
+            title="Couldn't load the devices"
+            why={data.screens().error!.message}
+            busy={data.screens().busy}
+            again={() => data.screens().refresh()}
+          />
+        {:else}<Skeleton w="60%" />{/if}
+      </section>
+    {:else if others.length}
       <section>
         <h3 class="t-label ink-2">Other devices</h3>
         <ul>

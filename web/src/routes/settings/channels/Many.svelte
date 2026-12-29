@@ -14,10 +14,12 @@
     menu,
     Plate,
     Select,
+    Skeleton,
     Switch,
     VirtualRows,
     type MenuItems,
   } from '../../../lib/ui';
+  import Unread from '../../../lib/ui/Unread.svelte';
   import { router } from '../../../router';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
 
@@ -155,17 +157,29 @@
     );
   }
   $effect(() => {
-    if (load.problem) notices.fail(load.problem);
+    const failed = load;
+    if (failed.problem) notices.fail(failed.problem, { label: 'Try again', run: () => failed.retry() });
   });
 </script>
 
 <div class="top">
-  <Select
-    label="List"
-    bind:value={scope}
-    onchange={(list) => router.query({ list: list === 'all' ? undefined : list, at: undefined })}
-    options={(scopes.data ?? []).map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
-  />
+  {#if scopes.data}
+    <Select
+      label="List"
+      bind:value={scope}
+      onchange={(list) => router.query({ list: list === 'all' ? undefined : list, at: undefined })}
+      options={scopes.data.map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
+    />
+  {:else if scopes.error}
+    <Unread
+      title="Couldn't load your lists"
+      why={scopes.error.message}
+      busy={scopes.busy}
+      again={() => scopes.refresh()}
+    />
+  {:else}
+    <Skeleton w="12rem" />
+  {/if}
   <Field
     bind:value={words}
     bind:el={filter}
@@ -194,6 +208,14 @@
     <Button size="s" onclick={() => choice.all()}>Select all {count(load.total)}</Button>
   {/if}
 </div>
+{#if choice.count && !groups.data && groups.error}
+  <Unread
+    title="Couldn't load the household groups"
+    why={groups.error.message}
+    busy={groups.busy}
+    again={() => groups.refresh()}
+  />
+{/if}
 {#key `${scope} ${q} ${bare}`}
   <VirtualRows
     bind:this={rows}

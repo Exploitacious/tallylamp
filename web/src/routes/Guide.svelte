@@ -16,6 +16,7 @@
   import { Button, EmptyState, rem, type MenuItems } from '../lib/ui';
   import type { Program } from '../lib/api/model';
   import { router } from '../router';
+  import { part } from '../lib/part';
   import Grid, { type Place, type Pointed } from '../guide/Grid.svelte';
   import ListSheet from '../guide/ListSheet.svelte';
   import NoChannels from '../guide/NoChannels.svelte';
@@ -401,7 +402,10 @@
 
 <ProgramSheet bind:open={sheet} of={sheetOf} />
 {#if changeOf}
-  {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={changeOf} />{/await}
+  {#await part( () => import('../channel/ChangeSheet.svelte'), () => void (changeOf = undefined) ) then m}<m.default
+      bind:open={changing}
+      of={changeOf}
+    />{/await}
 {/if}
 <ListSheet bind:open={lists} channel={listFor} list={listOf} onmade={(l) => pick(l.id)} />
 

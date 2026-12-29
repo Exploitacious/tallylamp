@@ -10,7 +10,7 @@
   import Logs from './Logs.svelte';
   import Password from './Password.svelte';
   import { first, trustName, trustOptions } from './trust';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /** Every device that is signed in, and what to call the TV apps that share the provider connection. */
@@ -29,6 +29,8 @@
 
   let renaming = $state<string>();
   let name = $state('');
+  /** The name the field opened with: left alone, nothing is written. */
+  let was = '';
   let out = $state<string>();
   /** False when the server did not take it, which has been said: then nothing is closed and nothing is called done. */
   async function run(work: () => Promise<Screen[]>): Promise<boolean> {
@@ -48,7 +50,7 @@
           label: o.label,
           note: o.note,
           checked: (s.trust ?? 'shared') === o.value,
-          run: () => void run(() => later.saveScreen(s.id, { trust: o.value })),
+          run: () => void ((s.trust ?? 'shared') !== o.value && run(() => later.saveScreen(s.id, { trust: o.value }))),
         })),
         null,
         s.trust !== 'kid' && {
@@ -60,7 +62,7 @@
           label: 'Rename',
           run: () => {
             renaming = s.id;
-            name = s.name;
+            name = was = s.name;
           },
         },
         { label: s.this ? 'Sign out of this device' : 'Sign out', run: () => (out = s.id) },
@@ -77,14 +79,23 @@
   // TV apps: only an address and the name we gave it. Nothing else is known about them.
   /** What is typed and not saved, by address: the rest of the list stays the server's, which another device may change. */
   let typed = $state.raw<Record<string, string>>({});
-  const apps = $derived((houseSettings.now?.names ?? []).map((d) => ({ ...d, name: typed[d.addr] ?? d.name })));
-  const changed = $derived(Object.keys(typed).length > 0);
+  const apps = $derived(
+    (houseSettings.now?.names ?? []).map((d) => ({ ...d, was: d.name, name: typed[d.addr] ?? d.name })),
+  );
+  const changed = $derived(apps.filter((d) => d.name.trim() !== d.was));
+  function type(d: { addr: string; was: string }, to: string) {
+    const { [d.addr]: _, ...others } = typed;
+    // Typed back to what it is: it follows the server again.
+    typed = to === d.was ? others : { ...others, [d.addr]: to };
+  }
   /** The list is saved whole: so over what it is by now, or a name given on another screen since would go. */
   async function saveNames() {
+    if (!changed.length) return;
+    const mine = Object.fromEntries(changed.map((d) => [d.addr, d.name.trim()]));
     try {
       const names = (await api.house()).names ?? [];
-      if (await houseSettings.set({ names: names.map((d) => ({ ...d, name: (typed[d.addr] ?? d.name).trim() })) }))
-        typed = {};
+      if (await houseSettings.set({ names: names.map((d) => ({ ...d, name: mine[d.addr] ?? d.name })) }))
+        typed = Object.fromEntries(Object.entries(typed).filter(([addr, n]) => n.trim() !== mine[addr]));
     } catch (err) {
       notices.fail(err);
     }
@@ -115,7 +126,8 @@
             <form
               onsubmit={(e) => {
                 e.preventDefault();
-                if (name.trim())
+                if (name.trim() === was) renaming = undefined;
+                else if (name.trim())
                   void run(() => later.saveScreen(s.id, { name: name.trim() })).then((ok) => {
                     if (ok) renaming = undefined;
                   });
@@ -194,14 +206,14 @@
         {#each apps as d (d.addr)}
           <Field
             value={d.name}
-            oninput={(e) => (typed = { ...typed, [d.addr]: e.currentTarget.value })}
+            oninput={(e) => type(d, e.currentTarget.value)}
             label={d.addr}
             placeholder="Living room TV"
             maxlength={40}
             hint={d.seen ? `Last watched ${midway(ago(d.seen, clock.minute))}` : undefined}
           />
         {/each}
-        {#if changed}<div>
+        {#if changed.length}<div>
             <Button kind="primary" type="submit" busy={houseSettings.saving}>Save device names</Button>
           </div>{/if}
       </form>
@@ -211,6 +223,15 @@
         title="No other TV apps yet"
         say="When another TV app uses this provider connection, you can name it here."
       />
+    {:else if houseSettings.answer.error}
+      <Unread
+        title="Couldn't load the other TV apps"
+        why={houseSettings.answer.error.message}
+        busy={houseSettings.answer.busy}
+        again={() => houseSettings.answer.refresh()}
+      />
+    {:else}
+      <Skeleton w="60%" />
     {/if}
   </Item>
 </section>

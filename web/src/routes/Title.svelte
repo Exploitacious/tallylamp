@@ -191,6 +191,7 @@
 
   {#if page.error}<p class="old t-label ink-2" role="status">
       {page.error.message} Showing the last saved details.
+      <Button size="s" kind="quiet" busy={page.busy} onclick={() => void page.refresh()}>Try again</Button>
     </p>{/if}
 
   <div class="below">

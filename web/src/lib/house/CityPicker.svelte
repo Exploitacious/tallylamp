@@ -1,7 +1,8 @@
 <script lang="ts">
   import { session } from '../api';
   import { count } from '../format/words';
-  import { Field, Icon, rem, VirtualRows } from '../ui';
+  import { Field, Icon, rem, Skeleton, VirtualRows } from '../ui';
+  import Unread from '../ui/Unread.svelte';
   import { houseSettings as house } from './settings.svelte';
 
   /** The cities found in the names of the local channels. Choosing one puts its stations into the lineup. */
@@ -74,6 +75,15 @@
       {/if}
     </div>
   </div>
+{:else if !house.now && house.answer.error}
+  <Unread
+    title="Couldn't load the cities"
+    why={house.answer.error.message}
+    busy={house.answer.busy}
+    again={() => house.answer.refresh()}
+  />
+{:else if !house.now}
+  <Skeleton w="60%" />
 {:else if loading}
   <p class="t-body ink-2" role="status">Channels are still loading. Their cities will appear here.</p>
 {:else}

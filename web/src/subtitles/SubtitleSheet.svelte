@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { ApiError, BASE, notices, session, type Subtitle, type SubtitleOffers, type Subtitles } from '../lib/api';
   import { later } from '../lib/api/later';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { Button, Chips, Pending, Select, Sheet, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /**
    * The subtitles the house keeps for a film or an episode: what is here, a file of one's own, and a search at
@@ -34,17 +36,26 @@
   // The title page reads itself anew when something is added. The key it passes is the same then, and what was found stays:
   // everything the effect below reads of it goes through here, which only tells of another key.
   const of = $derived(key);
-  const read = () => later.subtitles(of).then((s) => (kept = s), notices.fail);
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.subtitles(of).then(
+      (s) => (kept = s),
+      (e: Error) => (kept ? notices.fail(e) : (unread = e.message)),
+    );
+  };
+  let had = '';
   $effect(() => {
     if (!open) return;
     offers = undefined;
     trouble = '';
     sure = 0;
-    void read();
+    if (had !== of) kept = undefined; // another title's subtitles are not shown for this one
+    had = of;
+    void untrack(read);
   });
   const mine = $derived(kept?.languages ?? []);
   const chosen = $derived(lang || mine[0] || 'en');
-  const spoken = $derived(fileLang || mine[0] || '');
   const COMMON = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'pl', 'sv', 'da', 'no', 'fi', 'el', 'tr', 'ru', 'uk'];
   const MORE = ['cs', 'hu', 'ro', 'bg', 'hr', 'he', 'ar', 'fa', 'hi', 'th', 'vi', 'id', 'ja', 'ko', 'zh'];
   const languages = $derived([...new Set([...mine, ...COMMON, ...MORE])]);
@@ -137,7 +148,9 @@
 <Sheet bind:open title={`Subtitles for ${title}`} size="m" {over} settle={pending.settle}>
   <div class="stack">
     <section aria-label="Saved subtitles">
-      {#if !kept}
+      {#if !kept && unread}
+        <Unread title="Couldn't load the subtitles" why={unread} again={read} />
+      {:else if !kept}
         <Skeleton kind="text" w="14rem" />
       {:else if !kept.items.length}
         <p class="t-body ink-2">
@@ -182,9 +195,10 @@
           <div class="row">
             <Select
               label="Subtitle language"
-              value={fileLang === 'none' ? 'none' : spoken}
-              onchange={(v) => (fileLang = v)}
+              value={fileLang || 'auto'}
+              onchange={(v) => (fileLang = v === 'auto' ? '' : v)}
               options={[
+                { value: 'auto', label: 'Automatic', note: "By the file's name, or else the language you watch in." },
                 ...languages.map((l) => ({ value: l, label: langName(l) })),
                 { value: 'none', label: 'Unknown language' },
               ]}

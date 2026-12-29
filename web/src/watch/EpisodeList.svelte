@@ -4,6 +4,7 @@
   import { left, span } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Chips, EmptyState, Icon, Skeleton, Wide } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** The seasons and episodes of the show that is on, opened at the one that is playing. */
   interface Props {
@@ -17,6 +18,12 @@
   let picked = $state<string>();
   const season = $derived(seasons.find((s) => String(s.number) === (picked ?? key.split('/')[1])) ?? seasons[0]);
   const title = $derived(player.card?.title ?? '');
+  // Still on their way from the provider: asked again, as the show's own page does.
+  $effect(() => {
+    if (!page.data?.pending) return;
+    const again = setInterval(() => void page.refresh(), 4000);
+    return () => clearInterval(again);
+  });
 
   function play(e: EpisodeLine) {
     onpick?.();
@@ -57,19 +64,16 @@
     onchange={(v) => (picked = v)}
   />
 {/if}
-{#if page.waiting}
+{#if page.waiting || (page.data?.pending && !season && !page.error)}
   {#each { length: 5 } as _, i (i)}
     <div class="ep">
       <span class="still"><Skeleton kind="tube" ratio="16/9" /></span><Skeleton w="{8 + (i % 3) * 2}rem" />
     </div>
   {/each}
+{:else if !season && page.error}
+  <Unread title="Couldn't load episodes" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
 {:else if !season}
-  <EmptyState
-    small
-    title={page.error ? "Couldn't load episodes" : 'No episodes'}
-    say={page.error?.message ?? 'Your provider lists no episodes for this show.'}
-    icon="shows"
-  />
+  <EmptyState small title="No episodes" say="Your provider lists no episodes for this show." icon="shows" />
 {:else}
   <ul data-nav="list">
     {#each season.episodes as e (e.key)}

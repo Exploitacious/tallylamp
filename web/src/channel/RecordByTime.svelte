@@ -13,7 +13,8 @@
   }
   let { open = $bindable(), on }: Props = $props();
 
-  let day = $state('0');
+  /** The day's midnight, not how far off it is: the chosen day stays when midnight passes under the sheet. */
+  let day = $state('');
   let from = $state('');
   let to = $state('');
   let title = $state('');
@@ -26,7 +27,7 @@
   $effect(() => {
     if (!open) return;
     const next = floorHalf(clock.now()) + HALF;
-    day = midnight(next) === midnight(clock.now()) ? '0' : '1';
+    day = String(midnight(next));
     from = field(next);
     to = field(next + 2 * HALF);
     title = '';
@@ -34,11 +35,14 @@
 
   const now = $derived(clock.minute);
   const days = $derived(
-    Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: dayName(daysOn(now, i), now) })),
+    Array.from({ length: 8 }, (_, i) => daysOn(midnight(now), i)).map((t) => ({
+      value: String(t),
+      label: dayName(t, now),
+    })),
   );
   const at = (time: string, on: number) => {
     const m = /^(\d\d):(\d\d)/.exec(time);
-    return m ? timeOn(daysOn(midnight(now), on), Number(m[1]), Number(m[2])) : NaN;
+    return m ? timeOn(on, Number(m[1]), Number(m[2])) : NaN;
   };
   const start = $derived(at(from, Number(day)));
   // An end before the start is the next morning.

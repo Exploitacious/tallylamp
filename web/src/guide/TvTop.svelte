@@ -6,7 +6,7 @@
   import { player } from '../lib/player';
   import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
-  import { Icon, Plate, Progress } from '../lib/ui';
+  import { Icon, Plate, Progress, Skeleton } from '../lib/ui';
   import type { Pointed } from './Grid.svelte';
 
   /** The upper half across the room: what the box under the ring is, and the picture that goes on playing. */
@@ -65,7 +65,11 @@
         </div>{/if}
       <p class="t-body ink-2 desc">
         {#if parts.length}<span class="part">{parts.join(' ')}</span>{/if}
-        {about?.desc ?? ''}
+        {#if about}{about.desc ?? ''}
+        {:else if program && detail?.error}
+          <!-- Nothing here is pressed with a remote: the program's own sheet, a long press away, asks again. -->
+          Couldn't load the description. {detail.error.message}
+        {:else if program}<Skeleton w="20rem" />{/if}
       </p>
       <p class="t-small ink-3 hint">
         {[does, 'long press OK for options', 'press left for channel lists']

@@ -3,7 +3,8 @@
   import { stillChoices } from '../../lib/format/choices';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
-  import { Button, Field, Row, Select, Switch } from '../../lib/ui';
+  import { Button, Field, Row, Select, Skeleton, Switch } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import ScreenLocks from './ScreenLocks.svelte';
@@ -22,8 +23,11 @@
     busy = true;
     try {
       house.screens = await later.saveScreen(me.id, edit);
-      name = undefined;
-      if (edit.name) notices.say(`Device renamed to ${edit.name}.`, { kind: 'good' });
+      // Another setting saved leaves a name that is being typed.
+      if (edit.name) {
+        name = undefined;
+        notices.say(`Device renamed to ${edit.name}.`, { kind: 'good' });
+      }
       if (edit.trust) await session.refresh(); // a child's device puts an adult off it
       return true;
     } catch (err) {
@@ -112,7 +116,18 @@
   {/if}
 </section>
 
-{#if shows('closed') && push.state}
+{#if !push.state && push.lost}
+  <section>
+    <h2 class="t-head">Notifications</h2>
+    <Unread
+      title="Couldn't check notifications"
+      why={push.lost.message}
+      again={() => push.look().catch(() => undefined)}
+    />
+  </section>
+{:else if !push.state}
+  <Skeleton w="40%" />
+{:else if shows('closed')}
   <section>
     <h2 class="t-head">Notifications</h2>
     <Item id="closed">

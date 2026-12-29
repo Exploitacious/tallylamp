@@ -7,7 +7,7 @@
   import { router } from '../../router';
   import { shows } from './facts.svelte';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   /** One profile's own Trakt account: a code to type there, what to send, what to bring in. */
   let t = $state.raw<Trakt>();

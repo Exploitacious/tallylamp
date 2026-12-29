@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Avatar from '../../frame/Avatar.svelte';
   import { ApiError, invalidate, notices, session, type Profile, type ProfileRequest } from '../../lib/api';
   import { Button, Chips, Field, Pending, PinPad, Sheet } from '../../lib/ui';
@@ -49,6 +50,9 @@
   let busy = $state(false);
   let sure = $state(false);
   let filled = false;
+  const fields = (): ProfileRequest => ({ name: name.trim(), kind, color, ...(kind === 'kid' ? { sees } : {}) });
+  /** The form as it was filled in, to tell what was changed in it. */
+  let began: ProfileRequest = {};
   $effect.pre(() => {
     if (!open) {
       filled = false;
@@ -65,6 +69,7 @@
     setting = undefined;
     wrong = undefined;
     sure = false;
+    began = untrack(fields);
   });
 
   const hasPin = $derived(pin === undefined ? !!person?.hasPin : pin !== '');
@@ -91,17 +96,14 @@
     }
   }
   async function save() {
-    const form: ProfileRequest = {
-      name: name.trim(),
-      kind,
-      color,
-      ...(pin !== undefined ? { pin } : {}),
-      ...(kind === 'kid' ? { sees } : {}),
-    };
+    const form = fields();
     // Of somebody who is there, only what was changed here: the rest may have been changed elsewhere since this opened.
     const e: ProfileRequest = person
-      ? Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== person[k as keyof Profile]))
+      ? Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== began[k as keyof ProfileRequest]))
       : form;
+    // A PIN to set, or the removal of one that is there.
+    if (pin || (pin === '' && person?.hasPin)) e.pin = pin;
+    if (person && !Object.keys(e).length) return void (open = false);
     if (await run(() => (person ? later.saveProfile(person.id, e) : later.addProfile(e)))) {
       invalidate('home', 'guide', 'browse', 'shelves', 'search');
       notices.say(person ? `Saved ${form.name}'s profile.` : `Added ${form.name}'s profile.`, { kind: 'good' });

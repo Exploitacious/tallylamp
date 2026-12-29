@@ -36,7 +36,7 @@ export function scopeMenu(s: Scope): MenuItems {
       : SORTS.map((o) => ({
           label: o.label,
           checked: (s.sort ?? '') === o.value,
-          run: () => void choose(() => later.chooseScope(s.id, { sort: o.value })),
+          run: () => void ((s.sort ?? '') !== o.value && choose(() => later.chooseScope(s.id, { sort: o.value }))),
         }))),
     !own && null,
     s.id !== 'hidden' && {

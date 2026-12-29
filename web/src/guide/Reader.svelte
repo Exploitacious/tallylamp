@@ -7,7 +7,7 @@
   import { player } from '../lib/player';
   import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
-  import { Button, IconButton, menu, type MenuItems } from '../lib/ui';
+  import { Button, IconButton, menu, Skeleton, type MenuItems } from '../lib/ui';
   import PictureTools from '../frame/PictureTools.svelte';
   import type { Pointed } from './Grid.svelte';
 
@@ -75,8 +75,13 @@
     <!-- Where there is no room for the description, what is booked of the program is still said. -->
     <p class="desc t-small ink-2">
       {#if program && booked}<span class="part">{booked}</span>{/if}<span class="more">
-        {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No
-          program information for this time.{/if}
+        {#if about}{about.desc ?? ''}
+        {:else if program && detail?.error}
+          Couldn't load the description. {detail.error.message}
+          <button type="button" class="again" onclick={() => void detail.refresh()}>Try again</button>
+        {:else if program}<Skeleton w="12rem" />
+        {:else if p.cell?.bare}No program information. You can still watch this channel.
+        {:else}No program information for this time.{/if}
       </span>
     </p>
     <div class="do">
@@ -137,6 +142,9 @@
   .flag,
   .part {
     color: var(--ink-1);
+  }
+  .again {
+    text-decoration: underline;
   }
   .part {
     margin-right: 0.3em;

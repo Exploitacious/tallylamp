@@ -10,7 +10,7 @@
   import { rated, shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { landing } from './landing';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   /** What the picks go by: what they watch most, the genres they leave out, and what they said about single titles. */
   const taste = tasteData();

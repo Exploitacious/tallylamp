@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { part } from '../lib/part';
   import { onMount, tick, untrack } from 'svelte';
   import { data, marks, notices, session, type Card } from '../lib/api';
   import { starting } from '../lib/actions';
@@ -61,7 +62,13 @@
 
   const later = (load: () => Promise<{ default: import('svelte').Component }>) => {
     let had: Promise<{ default: import('svelte').Component }> | undefined;
-    return () => (had ??= load());
+    // One that did not come is let go of, its panel closed, so that the next press asks again.
+    return () =>
+      (had ??= part(load, () => {
+        had = undefined;
+        asked = asked.filter((p) => p !== stage.panel);
+        stage.panel = '';
+      }));
   };
   const PANELS: Partial<Record<Panel, () => Promise<{ default: import('svelte').Component }>>> = {
     keep: later(() => import('../watch/Keep.svelte')),
