@@ -432,7 +432,7 @@ func (s *Store) EditGroup(ctx context.Context, key string, name *string, locked 
 		}
 		if id, own := IsHouseGroup(key); own {
 			_, was, err := groupNow(ctx, tx, id)
-			if err != nil {
+			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
 			}
 			defer func() { err = cmp.Or(err, groupWrote(ctx, tx, id, was)) }()
