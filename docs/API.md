@@ -371,7 +371,7 @@ A deletion that says what it deletes. An app that sends a deletion a while after
 the DELETE. The server compares and deletes in one step, and when the stamps differ it deletes nothing and answers 409 `changed` with a sentence to show. Read the thing again: it has its new stamp. So has the answer to a write of the thing: an app that deletes right after it changed something uses that one.
 
 An app's own change does not have to be answered first. Send each write of such a thing with a name of its own (`?press=`, up to 32 characters, never used twice) and the DELETE with the names of the writes that went before the press (`&after=a.b`):
-what those made of the thing is not held against it, also when the DELETE is sent while they are still on their way, as from a page that is being left. A write it does not name, such as somebody else's in between, still keeps the thing. The server remembers the last few hundred named writes.
+what those made of the thing is not held against it, also when the DELETE is sent while they are still on their way, as from a page that is being left. The latest change of the thing has to be one of the named writes: somebody else's since keeps it, also one that undid yours and made it again. The server remembers the last few hundred named writes.
 
 - A recording: its start and end, padding, priority, protection, time to go and the series it is part of. So "Stop and keep" changes it, so does "Record series" on a program that was booked by itself, and so does a guide that moves a program; that it begins, grows and ends does not.
 - A series: its rule. A list or a group: its name, its channels and their order, and a group's lock.

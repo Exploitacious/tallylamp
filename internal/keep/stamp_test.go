@@ -200,6 +200,23 @@ func TestADeletionFollowsItsOwnWrites(t *testing.T) {
 			t.Errorf("before its write has arrived: %v", err)
 		}
 
+		// Somebody undid one's own change and, under an open menu, made it again: that is theirs.
+		id, _ = booked()
+		hold := func(ctx context.Context, yes bool) {
+			if _, err := d.k.Hold(ctx, sam, id, yes); err != nil {
+				t.Fatal(err)
+			}
+		}
+		hold(as("e1"), true)
+		hold(as("f1"), false)
+		was = d.expect(id, Recording, "").Stamp
+		hold(as("f2"), true)
+		refused(t, d.k.Remove(after("e1"), sam, id, was), "Jeopardy was changed meanwhile, so it was not deleted.")
+		// Nor when theirs came without a name, as from the TV app.
+		hold(ctx, false)
+		hold(ctx, true)
+		refused(t, d.k.Remove(after("e1"), sam, id, was), "Jeopardy was changed meanwhile, so it was not deleted.")
+
 		q := api.SeriesRule{Channel: "c:abc", Title: "The Show"}
 		s := d.wish(q)
 		q.Nights = []int{1}
