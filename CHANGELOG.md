@@ -4,6 +4,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: "Save" on a recording, a series or a setting that you left as it was writes nothing, and with something changed only that is sent. What another device set meanwhile, such as how long a series keeps episodes, a new end time, a profile's name or a household default, is no longer put back.
+- Fixed in the TV app: editing a series that is recorded by the clock no longer resets how long its episodes are kept.
+- Fixed in the TV app: "Change listing times" for a group or several channels no longer writes anything when you press OK without turning the dial; "Use original" resets them all.
+- Fixed in the TV app: a saved recording no longer offers "Default" for starting early or ending late, which your server took for "as they are".
+- Fixed in the TV app: a form with something typed or changed in it is still there when you come back after the screen saver or another app, however long that was.
+- Fixed in the TV app: watchlist, recordings, program guide sources, lists, followed teams, household settings, devices, older history and more say that they are loading or why they could not be read, and offer "Try again", instead of standing empty or claiming that there is nothing.
+- Fixed in the TV app: unlocking a channel, undoing new listing times for a group and "Show or hide channels" no longer act on a half answer when your server does not reply.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

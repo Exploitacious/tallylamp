@@ -92,9 +92,11 @@ internal fun serviceLines(desk: Desk): List<Line> {
         val t = trakt
         val o = all?.subtitles
         val missing = no.isNotEmpty() && (t == null || o == null && !locked)
-        if (t == null && o == null && !locked && !missing) return@buildList
+        val coming = t == null && all == null && !locked && !missing
+        if (t == null && o == null && !locked && !missing && !coming) return@buildList
         add(Line.Head(ONLINE_SERVICES))
         if (missing) add(lacking("service/missing", ONLINE_SERVICES, no, locked = false) { again++ })
+        if (coming) add(Line.Says("service/waiting", "Loading online services\u2026"))
         if (t != null) add(
             Line.Does(
                 "service/trakt", "Trakt", if (t.connected) t.name.ifEmpty { "Connected" } else if (!t.available) "Not set up" else "Not connected", t.problem,

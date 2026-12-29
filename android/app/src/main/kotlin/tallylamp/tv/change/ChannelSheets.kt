@@ -38,11 +38,11 @@ import tallylamp.core.browse.Menus
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.Program
 import tallylamp.core.guide.Shift
-import tallylamp.core.house.orNull
 import tallylamp.core.house.programOf
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.ChannelEdit
+import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.guide.Where
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Drawing
@@ -58,6 +58,7 @@ import tallylamp.tv.kit.Read
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
+import tallylamp.tv.kit.draft
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
@@ -87,7 +88,7 @@ private val ChannelDetail.changed: ChannelEdit get() = this.edit ?: ChannelEdit(
 internal fun NameEntry(
     title: String, before: String, came: String, sending: Sending, /** The keyboard is there at once, but where somebody may have come to have its own name back. */ opens: Boolean = came.isEmpty(), onDone: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf(before) }
+    var name by draft("name") { before }
     val context = LocalContext.current
     val ear = remember { earOf(context) }
     var listens by remember { mutableStateOf(false) }
@@ -137,13 +138,12 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
     val read = rememberDetail(at, c.key)
     val d = read.value ?: return SideSheet("Channel number", has) { NotYet(read) }
     val sending = rememberSending(at.tv)
-    var typed by remember { mutableStateOf("") }
+    var typed by draft("number") { "" }
     val n = typed.toIntOrNull() ?: 0
-    val whose by produceState<Card?>(null, n) {
-        value = null
-        if (n <= 0) return@produceState
+    val asked = rememberRead(n) {
+        if (n <= 0) return@rememberRead null
         delay(150) // more digits may come
-        value = at.room.hub.client.numbers("$n").orNull()?.firstOrNull { it.number == n && it.key != c.key }
+        at.room.hub.client.numbers("$n")
     }
     fun rub() {
         sending.typed()
@@ -178,11 +178,12 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
             true
         }, Arrangement.spacedBy(look.space.s8), Alignment.CenterHorizontally) {
             Words(typed.ifEmpty { "${c.number}".takeIf { c.number > 0 } ?: "–" }, style = look.type.digits, color = if (typed.isEmpty()) look.tones.ink3 else look.tones.ink1)
-            val it = whose
+            val it = asked.value?.firstOrNull { it.number == n && it.key != c.key }
             Words(
-                if (it != null) "${it.title} has this number now. It will get another one." else if (n == 0) "Type it with the remote, or use the pad." else if (n == c.number) "That is the current number." else " ",
+                if (it != null) "${it.title} has this number now. It will get another one." else if (n == 0) "Type it with the remote, or use the pad." else if (n == c.number) "That is the current number." else if (asked.value == null && asked.no == null) "Looking up who has it\u2026" else " ",
                 Modifier.padding(horizontal = look.space.s12), look.type.small, if (it != null) look.tones.warn else look.tones.ink2, lines = 2, align = TextAlign.Center,
             )
+            asked.no?.let { Unavailable(it.say, begins = false, again = asked.again) }
             for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 for (k in line) Pressable(
                     { when (k) { '<' -> rub(); '>' -> save(); else -> digit(k) } }, Modifier.focusName("digit/$k", begins = k == '1'),
@@ -210,10 +211,10 @@ internal fun LogoSheet(at: Where, c: ChannelRow) {
     val read = rememberDetail(at, c.key)
     val d = read.value ?: return SideSheet("Logo", c.name) { NotYet(read) }
     var words by remember { mutableStateOf(c.name) }
-    var text by remember { mutableStateOf("") }
+    var text by draft("search") { "" }
     var on by remember { mutableStateOf("") }
     val found = rememberRead(words) { at.room.hub.client.findChannels(words) }
-    fun take(logo: String) = at.closing { Changes(at).logo(c, d.changed, logo) }
+    fun take(logo: String) = if (logo == d.changed.logo) at.tv.sheets.close().let { } else at.closing { Changes(at).logo(c, d.changed, logo) }
     SideSheet("Logo", on.ifEmpty { c.name }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
             Choice("now", ORIGINAL, begins = true, onFocus = { on = ORIGINAL }, onPress = { take("") }) { Plate(d.was?.name ?: c.name, d.was?.logo ?: c.logo, d.was?.plate ?: c.plate, c.hue, LOGO) }
@@ -238,14 +239,15 @@ private fun Choice(name: String, says: String, begins: Boolean = false, onFocus:
 
 /**
  * Listings that come too early or too late. Left and Right move them by half hours, and what would be on now then stands there: whoever has the channel on beside it sees at once when it is right. [name]:
- * what is moved. [schedule]: of the channel that is looked at for that.
+ * what is moved. [schedule]: of the channel that is looked at for that. [many]: they may each be moved by something else than [had], which is that channel's: going back is offered all the same.
  */
 @Composable
-internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<Program>?, times: tallylamp.core.words.Say, now: Long, onDone: (Int) -> Unit) {
-    var to by remember(had) { mutableIntStateOf(had) }
+internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<Program>?, times: tallylamp.core.words.Say, now: Long, many: Boolean = false, onDone: (Int) -> Unit) {
+    var to by draft("shift") { had }
+    val tv = LocalTv.current
     SideSheet(Menus.SHIFT_TIMES, if (had == 0) name else "$name, now ${Shift.say(had)}") {
         Pressable(
-            { onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
+            { if (to == had) tv.sheets.close() else onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
                 val by = when (e.nativeKeyEvent.keyCode) {
                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
                     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
@@ -270,7 +272,7 @@ internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<P
             Words(p?.title ?: if (schedule == null) " " else "No program information", style = look.type.label, lines = 2)
             Words(if (p != null) times.range(p.start, p.stop) else " ", style = look.type.small, color = look.tones.ink2)
         }
-        if (had != 0) ListRow(ORIGINAL, { onDone(0) }, Modifier.focusName("came"), icon = Icon.RESTART)
+        if (had != 0 || many) ListRow(ORIGINAL, { onDone(0) }, Modifier.focusName("came"), icon = Icon.RESTART)
     }
 }
 
@@ -278,7 +280,7 @@ internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<P
 internal fun ShiftSheet(at: Where, c: ChannelRow) {
     val read = rememberDetail(at, c.key, A_DAY_BACK)
     val d = read.value ?: return SideSheet(Menus.SHIFT_TIMES, c.name) { NotYet(read) }
-    ShiftDial(c.name, c.name, d.changed.shift, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> if (to != d.changed.shift) at.closing { Changes(at).shift(c, d.changed, to) } else at.tv.sheets.close() }
+    ShiftDial(c.name, c.name, d.changed.shift, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shift(c, d.changed, to) } }
 }
 
 /** Its own lock is not what keeps it closed. */

@@ -101,3 +101,17 @@ object RuleClock {
         return Say.list(week.map(::name))
     }
 }
+
+/**
+ * The rule by the hour and the days, and how long episodes stay, are each one choice. Of a rule as a form began with it ([was]) and as it stands there now ([to]), this is what was changed, laid over the rule
+ * as the house has it by now: the house takes a rule whole, and a form must not put back what another screen has set meanwhile.
+ */
+fun SeriesRule.taking(was: SeriesRule, to: SeriesRule): SeriesRule {
+    fun <T> pick(of: SeriesRule.() -> T): T = if (to.of() != was.of()) to.of() else of()
+    val hours = to.at != was.at || to.nights != was.nights
+    val kept = to.keep != was.keep || to.keepN != was.keepN
+    return copy(
+        channel = pick { channel }, title = pick { title }, at = if (hours) to.at else at, nights = if (hours) to.nights else nights, minutes = pick { minutes }, every = pick { every },
+        padStart = pick { padStart }, padStop = pick { padStop }, must = pick { must }, keep = if (kept) to.keep else keep, keepN = if (kept) to.keepN else keepN,
+    )
+}

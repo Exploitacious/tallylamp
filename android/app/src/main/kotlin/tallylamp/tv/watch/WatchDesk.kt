@@ -217,7 +217,8 @@ class WatchDesk(private val tv: Tv) {
         else if (it.key !in feeds && it.kind == "channel" && !s.target?.source.isNullOrEmpty()) {
             feeds[it.key] = it.variants
             scope.launch {
-                val d = (hub?.client?.channel(it.key) as? Good)?.value ?: return@launch
+                // Not heard of: it is asked again in a moment, and not taken for a channel with one feed.
+                val d = (hub?.client?.channel(it.key) as? Good)?.value ?: return@launch delay(5000).also { _ -> feeds.remove(it.key) }
                 feeds[it.key] = d.channel.variants.map { v -> CopyLine(v.source, v.label, d.measured[v.source].orEmpty(), v.rawName) }
             }
         }

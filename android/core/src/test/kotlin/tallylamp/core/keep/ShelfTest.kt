@@ -417,4 +417,12 @@ class OwnTimeTest {
         assertNull("that is over before it begins", listOf(shown).keepingAll(game("e:1", 20_000)))
         assertNull(listOf(asked.copy(state = "done")).keepingAll(game("e:1", 10_000)))
     }
+
+    @Test
+    fun `before the rules are read a show is not said to have none`() {
+        val twice = listOf(rec(1, 0, series = 9), rec(2, 2 * 86400, series = 9))
+        assertEquals(listOf(true), shelve(twice, emptyList(), ruled = false).shows.map { it.unsure })
+        assertEquals(listOf(false), shelve(twice, emptyList()).shows.map { it.unsure })
+    }
 }
+

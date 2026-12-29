@@ -79,6 +79,18 @@ data class OwnTime(
 
     fun write(says: Say) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(says), before, after, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
 
+    /**
+     * What to send for a recording that is there: only what is another than the form began with ([was]), so that nothing somebody else set meanwhile goes back. An hour of 0 and minutes that are left out stay as
+     * they are. Whether it must be had is taken for "no" when it is left out, so it is always said: as the house has it by [now], unless it was changed here.
+     */
+    fun write(says: Say, was: OwnTime, now: Recording?): RecordWrite {
+        val moved = day != was.day || from != was.from
+        return RecordWrite(
+            channel!!.key, if (moved) start(says.zone) else 0, if (moved || minutes != was.minutes) stop(says.zone) else 0, title(says), before.takeIf { it != was.before }, after.takeIf { it != was.after },
+            if (must != was.must) must else now?.must ?: must,
+        )
+    }
+
     /** Again and again it is a rule by the clock, which is kept on the household's ([home]): what was chosen here is this screen's. */
     fun rule(says: Say, home: ZoneId, now: Long) = RuleClock.chosen(
         SeriesRule(channel = channel!!.key, title = title(says), minutes = minutes, padStart = before, padStop = after, must = must), from, nights.orEmpty(), home, says.zone, now,

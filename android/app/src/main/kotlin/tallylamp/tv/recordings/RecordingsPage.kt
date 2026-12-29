@@ -92,7 +92,8 @@ fun RecordingsPage() {
     val keeping = tv.keeping
     val playing = hub.onAir().value.let { it.card != null && it.phase != Phase.IDLE }
     LaunchedEffect(hub) { keeping.follow(hub) }
-    val kept = keeping.kept()
+    // Before the rules are known a show would be said not to be recorded any more, and the page to have nothing: both wait for them, or for why they did not come.
+    val kept = keeping.kept()?.takeIf { keeping.ruled || keeping.noSeries != null }
     // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
     var part by rememberSaveable { mutableStateOf(Part.ALL) }
     var ticked by remember { mutableStateOf<Set<Long>?>(null) }
@@ -103,7 +104,7 @@ fun RecordingsPage() {
     // What it showed is gone: it does not jump back there when such a thing comes again.
     if (kept != null && part !in parts) SideEffect { part = Part.ALL }
 
-    val first = kept?.let { k -> if (k.isEmpty) "empty" else (k.running + k.coming).firstOrNull()?.let { "r/${it.id}" } ?: k.shows.firstOrNull()?.let { "s/${it.id}" } ?: "r/${(k.single + k.missed).first().id}" }
+    val first = kept?.let { k -> if (k.isEmpty) if (keeping.noSeries != null) "series/again" else "empty" else (k.running + k.coming).firstOrNull()?.let { "r/${it.id}" } ?: k.shows.firstOrNull()?.let { "s/${it.id}" } ?: "r/${(k.single + k.missed).first().id}" }
     val begins = remember { first } // null while the house has not said anything yet
     if (begins == null) BeginsAt(first)
     BackHandler(ticked != null && !tv.sheets.any) { ticked = null }
@@ -143,6 +144,8 @@ fun RecordingsPage() {
                 if (kept != null) keeping.noSeries?.let { no -> ListRow("Series didn't load", { hub.did("recordings") }, Modifier.focusName("series/again"), no.say, end = "Try again") }
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
+                    // With the rules unread it is not known that there is nothing: the line above says why, and asks again.
+                    kept.isEmpty && keeping.noSeries != null -> Unit
                     kept.isEmpty -> Empty(
                         "No recordings", "To record one program, long press OK on it in the guide and choose Record. To record a series or a set time, use the buttons above.", icon = Icon.RECORD,
                         answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
@@ -338,7 +341,7 @@ internal fun Told(at: Looked) {
 }
 
 /** The rule without the name, which stands above it. */
-internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
+internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: if (s.unsure) "On ${s.channel}." else "On ${s.channel}. New episodes are not recorded."
 
 private fun hintOf(r: Recording) = when {
     r.card.lock == LockShut -> "OK asks for the PIN."

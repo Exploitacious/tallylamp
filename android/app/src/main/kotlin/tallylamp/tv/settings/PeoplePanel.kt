@@ -150,8 +150,6 @@ private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String) {
     }
 }
 
-private fun Profile.request() = ProfileRequest(name, kind, color, sees = sees)
-
 /** The new one twice, because nobody sees what they typed. */
 internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show("pin") {
     var first by remember { mutableStateOf("") }
@@ -170,7 +168,7 @@ internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show(
                     wrong = "The PINs don't match. Enter a new PIN."
                 }
                 else -> tv.hub.value?.let { hub ->
-                    sending.send({ hub.client.savePerson(p.id, p.request().copy(pin = pin)) }) {
+                    sending.send({ hub.client.savePerson(p.id, ProfileRequest(pin = pin)) }) {
                         tv.sheets.close("pin")
                         tv.notices.say("${p.name} has a new PIN.", Notices.Kind.GOOD)
                         hub.greet()
@@ -204,7 +202,7 @@ private fun PersonSheet(id: String) {
         }, Modifier.focusName("p/here", begins = true), icon = Icon.PERSON)
         ListRow("Name", {
             typeName(tv, "Profile name", p.name, "Name") { name, sending ->
-                sending.send({ hub.client.savePerson(p.id, p.request().copy(name = name)) }) {
+                sending.send({ hub.client.savePerson(p.id, ProfileRequest(name = name)) }) {
                     tv.sheets.close("name")
                     tv.notices.say("Profile renamed to $name.", Notices.Kind.GOOD)
                     hub.greet()
@@ -214,7 +212,8 @@ private fun PersonSheet(id: String) {
         ListRow("Color", {
             tv.sheets.show("color") {
                 SideSheet("${p.name}'s color") {
-                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c), "${p.name}'s color is now ${name.lowercase()}.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
+                    // Each of these sends the one thing that was chosen: the server keeps what is left out, and what another screen set meanwhile with it.
+                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); if (c != p.color) save(tv, p, ProfileRequest(color = c), "${p.name}'s color is now ${name.lowercase()}.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
                 }
             }
         }, Modifier.focusName("p/color"), end = COLORS.firstOrNull { it.first == p.color }?.second.orEmpty())
@@ -222,12 +221,12 @@ private fun PersonSheet(id: String) {
             tv.sheets.show("sees") {
                 SideSheet("What ${p.name} can watch") {
                     for ((v, sub) in listOf("kids" to "Children's channels, and family and animated movies and shows. Search finds nothing else.", "family" to "General TV, movies and shows. Only adult content is blocked."))
-                        ListRow(seesSay(v), { tv.sheets.close("sees"); save(tv, p, p.request().copy(sees = v), "${p.name} can now watch ${seesSay(v).lowercase()}.") }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 4)
+                        ListRow(seesSay(v), { tv.sheets.close("sees"); if (v != p.sees) save(tv, p, ProfileRequest(sees = v), "${p.name} can now watch ${seesSay(v).lowercase()}.") }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 4)
                 }
             }
         }, Modifier.focusName("p/sees"), end = seesSay(p.sees))
         ListRow(if (p.hasPin) "Change PIN" else "Set a PIN", { newPin(tv, p) }, Modifier.focusName("p/pin"), "Asked on a shared TV before ${p.name}'s profile opens.", icon = Icon.LOCK, subLines = 3)
-        if (p.hasPin) ListRow("Remove PIN", { save(tv, p, p.request().copy(pin = ""), "PIN removed for ${p.name}.") }, Modifier.focusName("p/no-pin"))
+        if (p.hasPin) ListRow("Remove PIN", { save(tv, p, ProfileRequest(pin = ""), "PIN removed for ${p.name}.") }, Modifier.focusName("p/no-pin"))
         ListRow("Delete ${p.name}'s profile", { tv.sheets.show("phone") { OnPhone("Profiles", "settings/people") } }, Modifier.focusName("p/off"), "On a phone, because their saved data is deleted too.", icon = Icon.TRASH, subLines = 3)
     }
 }

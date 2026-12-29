@@ -192,6 +192,8 @@ private fun TheSearch(page: Page.Search) {
                 if (listening.can) Mic(listening, begins = voiceFirst)
                 Column(Modifier.weight(1f)) {
                     Field(words, { set(it) }, listening)
+                    // What was found before stands, with why the newest letters did not get their answer.
+                    if (found.no != null && found.answers != null && !found.slow && !listening.on) Button("Try again", { finder.again() }, Modifier.focusName("search/again"), icon = Icon.REFRESH)
                     Words(
                         when {
                             listening.on -> if (listening.ready) "Speak now" else "One moment"

@@ -75,6 +75,7 @@ import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.each
@@ -355,6 +356,7 @@ fun SortSheet(at: Where, g: Scope) {
     val now = settings[All.Channels.order, g.id]
     fun choose(o: Order) {
         if (o == Order.HAND) return at.closing { at.inGuide { order(carry = true) } }
+        if (o == now) return // the one that holds is not written again
         at.tv.settings.choose(All.Channels.order, o, g.id)
         // The house has an order for this list too, for screens that ask without one. What is chosen here must not lose against that.
         if (g.sort.isNotEmpty() || now == Order.HAND) at.room.scope.launch {
@@ -432,6 +434,7 @@ fun GroupsSheet(at: Where) {
             Words("Showing a group here restores it on all your devices.", Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink2, lines = 3)
         }
         hidden.no?.let { Unavailable(it.say, again = hidden.again) }
+        if (hidden.value == null && hidden.no == null) Waiting("Loading hidden groups")
         for ((id, name) in groups) SwitchRow(name, id in restored, { restore(id, name, it) }, Modifier.focusName("hidden/$id"), if (id in waits) "Saving…" else "")
         // Above the long list of every group, where it is found; its own name says where the rest begins.
         if (hidden.no != null || groups.isNotEmpty()) MenuPart("On this TV")

@@ -28,6 +28,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.guide.PageRequest
 import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.Disk
+import tallylamp.core.wire.SourceSettings
+import tallylamp.core.wire.GroupChange
+import tallylamp.core.wire.GuideRequest
+import tallylamp.core.wire.House
+import tallylamp.core.wire.LockRules
+import tallylamp.core.wire.ProfileRequest
+import tallylamp.core.wire.ScreenEdit
+import tallylamp.core.wire.SubtitleServiceEdit
+import tallylamp.core.wire.TraktEdit
 import tallylamp.core.wire.Beat
 import tallylamp.core.wire.Caps
 import tallylamp.core.wire.PlayRequest
@@ -511,4 +521,42 @@ class HouseClientTest {
         for (no in listOf("http://", "http://[", "rtsp://192.0.2.9/1")) assertEquals(no, null, house.media(no))
         assertEquals("${address}m/x/index.m3u8", house.media("/m/x/index.m3u8").toString())
     }
+
+    @Test
+    fun `of the household's settings and of a screen's lock only what was changed is sent`() = test {
+        reply = { Reply(200, "") }
+        val was = House(
+            market = "", numbers = "", zone = "Europe/Berlin", reelHours = 3, reelGb = 20, filmGb = 40, awayKbps = 0, source = SourceSettings("http://10.0.0.2", "demo"), disk = Disk(1, 2, 3, 4),
+            fetchWhen = "free", fetchFrom = 1, fetchTo = 6, padStart = 2, padStop = 5, details = true, recordDays = 30,
+        )
+        house.saveHouse(was.copy(padStop = 0, recordDays = was.recordDays + 7), was)
+        assertEquals("""{"padStop":0,"recordDays":${was.recordDays + 7}}""", seen.last().body)
+        val rules = LockRules(minutes = 30, start = true, settings = true)
+        house.saveLocks("tv", rules.copy(minutes = 0), rules)
+        assertEquals("""{"minutes":0}""", seen.last().body)
+        house.saveLocks("tv", rules.copy(start = false), rules)
+        assertEquals("""{"start":false}""", seen.last().body)
+    }
+
+    /** The forms of one thing send that thing alone, also where it is "no" or "none": the server keeps what is left out. */
+    @Test
+    fun `one choice of a form is one field of its request`() {
+        fun <T> says(type: kotlinx.serialization.KSerializer<T>, value: T) = WireJson.encodeToString(type, value)
+        assertEquals("""{"color":"news"}""", says(ProfileRequest.serializer(), ProfileRequest(color = "news")))
+        assertEquals("""{"pin":""}""", says(ProfileRequest.serializer(), ProfileRequest(pin = "")))
+        assertEquals("""{"name":"Ada"}""", says(ProfileRequest.serializer(), ProfileRequest(name = "Ada")))
+        assertEquals("""{"sees":"kids"}""", says(ProfileRequest.serializer(), ProfileRequest(sees = "kids")))
+        assertEquals("""{"number":0}""", says(ChannelChange.serializer(), ChannelChange(number = 0)))
+        assertEquals("""{"name":""}""", says(ChannelChange.serializer(), ChannelChange(name = "")))
+        assertEquals("""{"logo":""}""", says(ChannelChange.serializer(), ChannelChange(logo = "")))
+        assertEquals("""{"shift":0}""", says(ChannelChange.serializer(), ChannelChange(shift = 0)))
+        assertEquals("""{"locked":false}""", says(ChannelChange.serializer(), ChannelChange(locked = false)))
+        assertEquals("""{"name":""}""", says(GroupChange.serializer(), GroupChange(name = "")))
+        assertEquals("""{"first":false}""", says(ScreenEdit.serializer(), ScreenEdit(first = false)))
+        assertEquals("""{"on":false}""", says(GuideRequest.serializer(), GuideRequest(on = false)))
+        assertEquals("""{"auto":false}""", says(SubtitleServiceEdit.serializer(), SubtitleServiceEdit(auto = false)))
+        assertEquals("""{"playing":false}""", says(TraktEdit.serializer(), TraktEdit(playing = false)))
+        assertEquals("""{"watchlist":false}""", says(TraktEdit.serializer(), TraktEdit(watchlist = false)))
+    }
 }
+

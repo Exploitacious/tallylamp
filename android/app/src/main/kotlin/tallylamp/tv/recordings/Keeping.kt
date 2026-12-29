@@ -44,6 +44,7 @@ import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.notDeleted
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.shelve
+import tallylamp.core.keep.taking
 import tallylamp.core.keep.ends
 import tallylamp.core.pages.Page
 import tallylamp.core.remind.alertSays
@@ -87,7 +88,17 @@ class Keeping(private val tv: Tv) {
     /** What the person who is here is reminded of. */
     var told by mutableStateOf<List<Reminder>>(emptyList())
         private set
+
+    /** Whether they have been read at all, and why not where they could not be: none to be seen is not none. */
+    var toldRead by mutableStateOf(false)
+        private set
+    var noTold by mutableStateOf<Failed?>(null)
+        private set
     var series by mutableStateOf<List<Series>>(emptyList())
+        private set
+
+    /** The rules have been read. */
+    var ruled by mutableStateOf(false)
         private set
     var free by mutableStateOf<Long?>(null)
         private set
@@ -184,7 +195,10 @@ class Keeping(private val tv: Tv) {
     private fun forgets() {
         all = null
         told = emptyList()
+        toldRead = false
+        noTold = null
         series = emptyList()
+        ruled = false
         noSeries = null
         gone.clear()
         ended.clear()
@@ -198,7 +212,14 @@ class Keeping(private val tv: Tv) {
             }
             is Failed -> trouble = a // what was known stands; a child is told nothing about them, and then there is nothing to draw
         }
-        (hub.client.reminders() as? Good)?.let { told = it.value }
+        when (val a = hub.client.reminders()) {
+            is Good -> {
+                told = a.value
+                toldRead = true
+                noTold = null
+            }
+            is Failed -> noTold = a
+        }
     }
 
     val says get() = Say(hub?.prefs?.clock24 == true)
@@ -225,7 +246,7 @@ class Keeping(private val tv: Tv) {
     val grown get() = hub?.boot?.value?.profile?.kind != "kid"
 
     /** Read this in a page: it is drawn anew when any of it changes. */
-    fun kept(): Kept? = all?.let { shelve(it, series, order, gone.toSet(), ended.toSet()) }
+    fun kept(): Kept? = all?.let { shelve(it, series, order, gone.toSet(), ended.toSet(), ruled) }
 
     /** The rules and the room there is, for as long as a page shows them. */
     suspend fun follow(hub: Hub): Unit = coroutineScope {
@@ -239,6 +260,7 @@ class Keeping(private val tv: Tv) {
             when (val a = hub.client.series()) {
                 is Good -> {
                     series = a.value.map { s -> s.here() }
+                    ruled = true
                     noSeries = null
                 }
                 is Failed -> noSeries = a
@@ -259,7 +281,7 @@ class Keeping(private val tv: Tv) {
     private fun good(words: String, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null) = tv.notices.say(words, Notices.Kind.GOOD, about, moved)
     /** [what]: what did not happen, before what the server said against it, where its words alone would not say that. */
     private fun warns(no: Failed, what: String = "") = tv.notices.say("$what ${no.say}".trim(), Notices.Kind.WARN)
-    private fun <T> Answer<T>.or(good: (T) -> Unit) = when (this) {
+    private inline fun <T> Answer<T>.or(good: (T) -> Unit) = when (this) {
         is Good -> good(value)
         is Failed -> warns(this)
     }
@@ -348,20 +370,29 @@ class Keeping(private val tv: Tv) {
         )
     }
 
-    /** From the form for a time of one's own, new or changed. */
-    fun save(form: OwnTime, done: () -> Unit) = does { hub ->
-        // A rule that is changed stays a rule: it never falls through to one more recording beside the one that goes on.
-        if (form.nights != null || form.rule > 0) save(hub, form.rule, form.rule(says, home, now)) { done() }
-        else (if (form.recording > 0) hub.client.saveRecording(form.recording, form.write(says)) else hub.client.record(form.write(says))).or {
+    /** From the form for a time of one's own, new or changed: [first] is how it opened. */
+    fun save(first: OwnTime, form: OwnTime, done: () -> Unit) = does { hub ->
+        fun came(r: Recording) {
             done()
-            knows(it)
+            knows(r)
         }
+        // A rule that is changed stays a rule: it never falls through to one more recording beside the one that goes on.
+        if (form.rule > 0) changes(hub, form.rule, first.rule(says, home, now), form.rule(says, home, now)) { done() }
+        else if (form.nights != null) save(hub, 0, form.rule(says, home, now)) { done() }
+        else if (form.recording == 0L) hub.client.record(form.write(says)).or(::came)
+        // As it is now, of which only what was changed here is written.
+        else hub.client.recordings().or { all -> hub.client.saveRecording(form.recording, form.write(says, first, all.firstOrNull { it.id == form.recording })).or(::came) }
     }
 
-    fun save(id: Long, rule: SeriesRule, done: (Series) -> Unit) = does { hub -> save(hub, id, rule, done) }
+    /** A rule from its sheet: a new one, or the changes to one that was [was] as the sheet opened. */
+    fun save(id: Long, was: SeriesRule, rule: SeriesRule, done: (Series) -> Unit) = does { hub -> if (id > 0) changes(hub, id, was, rule, done) else save(hub, 0, rule, done) }
+
+    private suspend fun changes(hub: Hub, id: Long, was: SeriesRule, to: SeriesRule, done: (Series) -> Unit) =
+        hub.client.series().or { all -> save(hub, id, all.firstOrNull { it.id == id }?.rule?.taking(was, to) ?: to, done) }
 
     private suspend fun save(hub: Hub, id: Long, rule: SeriesRule, done: (Series) -> Unit) = (if (id > 0) hub.client.saveSeries(id, rule) else hub.client.addSeries(rule)).or {
         val s = it.here()
+        series = series.map { had -> if (had.id == s.id) s else had } // a form that is opened again shows it, also where no page follows the rules
         done(s) // first: it puts the form away, and what follows may be a sheet of its own
         val words = "Recording rule saved for ${s.title}."
         if (s.warn.isEmpty()) good(words) else explains("Recording conflict", "$words ${s.warn}")
@@ -561,7 +592,7 @@ class Keeping(private val tv: Tv) {
     }
 
     /** After so many days it goes by itself: 0 as the house has it, -1 never. */
-    fun goes(r: Recording, days: Int) = does { hub ->
+    fun goes(r: Recording, days: Int) = if (days == r.goAfter) Unit else does { hub ->
         hub.client.recordingGoes(r.id, days).or { now ->
             all = all?.map { if (it.id == r.id) now else it }
             good(now.goes.ifEmpty { "${r.card.title} is kept until someone deletes it." })

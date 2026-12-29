@@ -151,14 +151,15 @@ private fun TheWall(page: Page.Wall) {
                     val mine = if (prefs?.follow == "spoken") prefs.languages else emptyList()
                     Words(WallWords.heading(kind, total.takeIf { it >= 0 }, f, genres, mine), style = look.type.title)
                     val held = facts?.held ?: 0
-                    val quiet = WallWords.known(kind, facts, f).ifEmpty { if (held > 0 && f[Narrow.LANG] == null) WallWords.held(held, prefs?.follow.orEmpty(), prefs?.languages.orEmpty()) else "" }
+                    // Some of it did not come: the empty places say nothing of why.
+                    val quiet = wall.no?.takeIf { total >= 0 }?.say ?: WallWords.known(kind, facts, f).ifEmpty { if (held > 0 && f[Narrow.LANG] == null) WallWords.held(held, prefs?.follow.orEmpty(), prefs?.languages.orEmpty()) else "" }
                     Row(Modifier.heightIn(min = 18.dp), Arrangement.spacedBy(space.s12)) {
                         if (total > 0) Words("${Say.count(at + 1)} of ${Say.count(total)}", style = look.type.small, color = look.tones.ink2)
                         // Six across, long names do not fit under their posters: the one with focus is said whole here.
                         val c = wall[at].takeIf { inWall }
                         Words(if (c != null) (listOf(c.title) + factsOf(c, LocalMarked.current, LocalSay.current, 0)).joinToString(", ") else quiet, style = look.type.small, color = if (c != null) look.tones.ink1 else look.tones.ink2)
                     }
-                    FilterRow(kind, f, facts?.genres.orEmpty(), facts?.decades.orEmpty(), facts?.langs.orEmpty(), held)
+                    FilterRow(kind, f, facts?.genres.orEmpty(), facts?.decades.orEmpty(), facts?.langs.orEmpty(), held, (wall::again).takeIf { total >= 0 && wall.no != null })
                 }
                 val s by hub.onAir()
                 if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(PICTURE * 16 / 9, PICTURE))
@@ -285,7 +286,7 @@ private fun DialStrip(marks: List<Mark>, at: Int, onTurn: (Mark) -> Unit, onLeav
 // ---- what it is narrowed to ----
 
 @Composable
-private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List<Facet>, langs: List<Facet>, held: Int) {
+private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List<Facet>, langs: List<Facet>, held: Int, again: (() -> Unit)?) {
     val tv = LocalTv.current
     val acts = LocalActs.current
     val space = look.space
@@ -336,6 +337,7 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
         for (n in listOf(Narrow.UNSEEN, Narrow.HOUSE)) item(n.id) { Choice(n.id, n.label, null, f.has(n)) { to(f.turned(n)) } }
         for (n in listOf(Narrow.COLLECTION, Narrow.WORDS)) f[n]?.let { v -> item(n.id) { Choice(n.id, Filters.word(n, v), Icon.CLOSE, true) { to(f.with(n, null)) } } }
         if (f.active.isNotEmpty()) item("clear") { Choice("clear", "Clear", Icon.CLOSE, false) { to(f.cleared) } }
+        if (again != null) item("again") { Choice("again", "Try again", Icon.REFRESH, false, again) }
     }
 }
 

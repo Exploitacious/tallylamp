@@ -27,6 +27,10 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     var no: Failed? = null
         private set
 
+    /** The question that had no answer: from which entry back. */
+    private var unanswered = 0L
+    fun retry() = ask(unanswered)
+
     /** How often the newest were asked for and the house has answered, or not. */
     var answers by mutableIntStateOf(0)
         private set
@@ -79,7 +83,10 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
                     }
                     asked = true
                 }
-                is Failed -> no = it
+                is Failed -> {
+                    no = it
+                    unanswered = before
+                }
             }
             if (before == 0L) answers++
             version++

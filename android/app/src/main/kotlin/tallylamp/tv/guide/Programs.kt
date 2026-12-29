@@ -51,12 +51,19 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.look.Look
 import tallylamp.tv.look.look
 
+/** As in the guide's room (GuideRoom). */
+private const val RETRY = 4000L
+
 /** One channel's programs, from the first day it keeps to the last one the guide has: what is over and can be played, what is on, and what is to come. */
 class ProgramsDesk(private val desk: GuideDesk) {
     private val room = desk.room
     var of by mutableStateOf<ChannelRow?>(null)
         private set
     var days by mutableStateOf<Days?>(null)
+        private set
+
+    /** Why they are not here, where they could not be had. */
+    var no = ""
         private set
     val roll = ListRoll()
     val drawn = Drawn()
@@ -73,21 +80,32 @@ class ProgramsDesk(private val desk: GuideDesk) {
         loading?.cancel()
         of = c
         days = null
+        no = ""
         drawn.again()
         loading = room.scope.launch {
             delay(after)
-            when (val it = room.hub.client.channel(c.key)) {
+            var answer = room.hub.client.channel(c.key)
+            // Where the list stays beside the channel it says why, and goes on asking by itself while nobody answers.
+            while (answer is Failed.Unreachable && desk.on != On.PROGRAMS) {
+                no = answer.say
+                drawn.again()
+                delay(RETRY)
+                answer = room.hub.client.channel(c.key)
+            }
+            when (val it = answer) {
                 is Good -> {
                     // What a channel keeps is told by the house: a row that was made of a name alone knows it from here on.
                     of = c.copy(catchupDays = it.value.channel.catchup, hue = c.hue.ifEmpty { it.value.channel.hue })
                     val all = Days(it.value.schedule.map(::programOf), room.wall)
                     days = all
+                    no = ""
                     roll.size(all.all.size, roll.full)
                     roll.open(all.at(room.clock.now()))
                     // With nothing to choose among, the ring stays on the channel.
                     if (all.all.isEmpty() && desk.on == On.PROGRAMS) desk.fromPrograms()
                 }
                 is Failed -> {
+                    no = it.say
                     desk.tv.notices.say(it.say, Notices.Kind.WARN)
                     had = null // and they are asked for again the next time
                     if (desk.on == On.PROGRAMS) desk.fromPrograms()
@@ -186,7 +204,10 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val c = it.of ?: return false
         val now = desk.now()
         words(texts.get(c, head, c.name, (size.width - 4 * edge).toInt()), 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
-        val days = it.days ?: return false
+        val days = it.days ?: run {
+            words(texts.get(it.no.ifEmpty { LOADING }, sub, it.no.ifEmpty { LOADING }, (size.width - 4 * edge).toInt()), 2.5f * edge, top, rowHeight, ink2)
+            return false
+        }
         if (days.all.isEmpty()) {
             words(texts.get(NONE, sub, if (c.shut) "Locked. Press OK on the channel to enter the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
             return false
@@ -283,6 +304,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
 
     private companion object {
         const val NONE = "No program information for this channel"
+        const val LOADING = "Loading programs\u2026"
     }
 }
 
