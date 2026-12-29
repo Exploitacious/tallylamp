@@ -599,7 +599,7 @@ func (p *puller) read(from int64) (got int64, err error) {
 	if rg.Start > from {
 		return 0, fmt.Errorf("film: asked for byte %d, got %d", from, rg.Start)
 	}
-	if err := f.accept(rg.Total); err != nil {
+	if err := f.accept(rg.Total, rg.File); err != nil {
 		return 0, err
 	}
 	pos := rg.Start // a provider that ignores ranges starts over at zero

@@ -93,7 +93,9 @@ func Merge(old *model.Facts, now model.Facts) model.Facts {
 		return now
 	}
 	if old.From == model.FromFile && now.From != model.FromFile {
-		return *old
+		out := *old
+		out.Seconds = cmp.Or(old.Seconds, now.Seconds) // one that the header did not say, or that was forgotten
+		return out
 	}
 	if now.Video == "" && len(now.Audio) == 0 { // a record that says at most how long the file runs
 		out := *old

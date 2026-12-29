@@ -10,9 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/Exploitacious/tallylamp/internal/flex"
 	"github.com/Exploitacious/tallylamp/internal/model"
@@ -187,50 +184,14 @@ const maxObject = 32 << 20
 // Field limits. Provider text is shown as text; these keep one bad row from
 // taking the memory of a thousand good ones.
 const (
-	maxName = 300
+	maxName = flex.MaxName
 	maxURL  = 2048
 	maxLine = 1000
 	maxPlot = 4000
 )
 
-// clean trims a provider string, drops control characters and cuts it at max
-// bytes without splitting a rune. What is left does not hold on to what was cut.
-func clean(s flex.String, max int) string {
-	out := strings.TrimSpace(string(s))
-	if mayHoldControl(out) {
-		out = strings.TrimSpace(strings.Map(func(r rune) rune {
-			switch {
-			case r == '\n' || r == '\t' || r == '\r':
-				return ' '
-			case unicode.IsControl(r):
-				return -1
-			}
-			return r
-		}, out))
-	}
-	if len(out) > max {
-		cut := max
-		for cut > 0 && !utf8.RuneStart(out[cut]) {
-			cut--
-		}
-		out = out[:cut]
-	}
-	if len(out) < len(s) {
-		out = strings.Clone(out)
-	}
-	return out
-}
-
-// mayHoldControl is the quick look that spares almost every string the slow
-// pass: C0 and DEL are one byte, C1 begins with 0xc2.
-func mayHoldControl(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c < 0x20 || c == 0x7f || c == 0xc2 {
-			return true
-		}
-	}
-	return false
-}
+// clean is flex.Clean, which what is asked of Dispatcharr's own lists goes through too: names are compared.
+func clean(s flex.String, max int) string { return flex.Clean(s, max) }
 
 // first returns the first non-empty value after cleaning.
 func first(max int, values ...flex.String) string {

@@ -39,6 +39,20 @@ func (s *Store) Facts(ctx context.Context) (map[model.SourceID]*model.Facts, err
 	return out, err
 }
 
+// KeptFile is the provider's number of the file a row means and the name the row was listed under then;
+// ErrNotFound when none was ever kept.
+func (s *Store) KeptFile(ctx context.Context, src model.SourceID) (name string, stream int, err error) {
+	err = s.row(ctx, "SELECT name, stream FROM files WHERE source = ?", []any{string(src)}, &name, &stream)
+	return name, stream, err
+}
+
+// KeepFile remembers it.
+func (s *Store) KeepFile(ctx context.Context, src model.SourceID, name string, stream int) error {
+	_, err := s.exec(ctx, `INSERT INTO files (source, name, stream) VALUES (?, ?, ?)
+		ON CONFLICT (source) DO UPDATE SET name = excluded.name, stream = excluded.stream`, string(src), name, stream)
+	return err
+}
+
 // Picked is the copy somebody chose for a film or a show; "" when they never did.
 func (s *Store) Picked(ctx context.Context, profile, key string) (model.SourceID, error) {
 	var src string
