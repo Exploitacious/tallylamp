@@ -457,6 +457,22 @@ class PicturesOnTvTest {
         }
     }
 
+    @Test
+    fun k_ofWhatIsWatchedPrivatelyNothingIsKeptOrPromised() {
+        Hands.onMain { Evening.hub.tuner.stop() } // what comes on from here on is private
+        assertTrue(runBlocking(Dispatchers.Main) { Evening.hub.privately(true, quietly = true) })
+        try {
+            together(three.take(2))
+            Hands.press(KEYCODE_BACK)
+            val said = Hands.onMain { tv.notices.now?.say.orEmpty() }
+            assertTrue(said, "Closed the other pictures" in said && "bring them back" !in said)
+            assertEquals(emptyList<String>(), Hands.onMain { kept() })
+        } finally {
+            Hands.onMain { Evening.hub.tuner.stop() }
+            runBlocking(Dispatchers.Main) { Evening.hub.privately(false, quietly = true) }
+        }
+    }
+
     companion object {
         /** Two movies that are all here. The provider's are small, and come in within seconds. */
         val films: List<Card> by lazy { here(2) }
