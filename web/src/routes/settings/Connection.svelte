@@ -7,7 +7,7 @@
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Field, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /**
@@ -17,27 +17,36 @@
   const saved = $derived(house.now?.source);
   let edit = $state<Partial<SourceSettings>>({});
   const v = $derived({ ...saved, ...edit });
-  const dirty = $derived(Object.keys(edit).length > 0);
+  /** What was typed and differs from what is saved. The server never sends a secret, so any typed one differs. */
+  const changes = $derived(
+    Object.fromEntries(
+      Object.entries(edit).filter(([k, x]) => String(x).trim() !== (saved?.[k as keyof SourceSettings] ?? '')),
+    ),
+  );
+  const dirty = $derived(Object.keys(changes).length > 0);
   let busy = $state<'test' | 'save' | 'read'>();
   let result = $state<{ ok: boolean; say: string }>();
 
   const set = (k: keyof SourceSettings) => (e: { currentTarget: HTMLInputElement }) => {
-    edit = { ...edit, [k]: e.currentTarget.value };
+    const { [k]: _, ...others } = edit;
+    const typed = e.currentTarget.value;
+    // Typed back to what is saved: it follows the server again.
+    edit = typed === (saved?.[k] ?? '') ? others : { ...others, [k]: typed };
     result = undefined;
   };
-  const whole = (s: Partial<SourceSettings> = v): SourceSettings => ({
+  const whole = (s: Partial<SourceSettings>): SourceSettings => ({
     url: (s.url ?? '').trim(),
     username: (s.username ?? '').trim(),
-    ...(edit.password ? { password: edit.password } : {}),
+    ...(s.password ? { password: s.password } : {}),
     ...(s.adminUrl ? { adminUrl: s.adminUrl.trim() } : {}),
-    ...(edit.adminKey ? { adminKey: edit.adminKey.trim() } : {}),
+    ...(s.adminKey ? { adminKey: s.adminKey.trim() } : {}),
     ...(s.tvUsername !== undefined ? { tvUsername: s.tvUsername.trim() } : {}),
-    ...(edit.tvPassword ? { tvPassword: edit.tvPassword } : {}),
+    ...(s.tvPassword ? { tvPassword: s.tvPassword } : {}),
   });
-  async function test() {
-    busy = 'test';
+  /** Whether the provider answers to exactly this. */
+  async function check(source: SourceSettings): Promise<boolean> {
     try {
-      const c = await later.setupTest(whole());
+      const c = await later.setupTest(source);
       const counts = [
         [c.channels, 'channels'],
         [c.films, 'movies'],
@@ -45,29 +54,53 @@
       ] as const;
       const has = counts.flatMap(([n, what]) => (n ? [`${count(n)} ${what}`] : [])).join(', ');
       result = { ok: true, say: `Connected: ${has}.${c.problem ? ` Problem: ${c.problem}` : ''}` };
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       result = { ok: false, say: err.message };
+      return false;
+    }
+  }
+  async function test() {
+    busy = 'test';
+    const typed = edit;
+    try {
+      await check(whole(v));
+      // What was typed during the test was not tested.
+      if (typed !== edit) result = undefined;
     } finally {
       busy = undefined;
     }
-    return result?.ok;
   }
-  /** Saved only after it answered: a typo must not take the television off the air. */
+  /**
+   * Saved only after it answered: a typo must not take the television off the air. The connection is saved whole, so only
+   * what was typed goes over what it is by now, set on whichever screen. That is read again after each test: what is saved
+   * is what was tested, also when a field changed meanwhile, here or elsewhere.
+   */
   async function save() {
-    if (!(await test())) return;
     busy = 'save';
     try {
-      // The connection is saved whole: only what was typed goes over what it is by now, set on whichever screen.
-      const now = (await api.house()).source;
-      if (await house.set({ source: whole({ ...now, ...edit }) })) {
-        edit = {};
-        notices.say('Saved. Refreshing channels and movies from there.', { kind: 'good' });
+      let tested = '';
+      // Typed back to what is saved while it was tested: there is nothing to write anymore.
+      while (dirty) {
+        const now = (await api.house()).source;
+        const source = whole({ ...now, ...changes });
+        if (JSON.stringify(source) === tested) {
+          const typed = edit;
+          if (await house.set({ source })) {
+            if (typed === edit) edit = {};
+            notices.say('Saved. Refreshing channels and movies from there.', { kind: 'good' });
+          }
+          return;
+        }
+        if (!(await check(source))) return;
+        tested = JSON.stringify(source);
       }
     } catch (err) {
       notices.fail(err);
+    } finally {
+      busy = undefined;
     }
-    busy = undefined;
   }
   async function read() {
     busy = 'read';
@@ -204,7 +237,7 @@
     </section>
     <div class="do">
       <Button kind="primary" type="submit" busy={busy === 'save'} disabled={!dirty}>Test and save</Button>
-      <Button busy={busy === 'test'} onclick={() => void test()}>Test connection</Button>
+      <Button busy={busy === 'test'} onclick={() => !busy && void test()}>Test connection</Button>
       {#if result}<p class="t-label" role="status">{result.say}</p>{/if}
     </div>
   </form>

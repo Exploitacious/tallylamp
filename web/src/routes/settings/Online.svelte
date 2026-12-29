@@ -5,7 +5,7 @@
   import { router } from '../../router';
   import Item from './Item.svelte';
   import TraktAccount from './TraktAccount.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   /**
    * The server's own keys for the two services on the internet it can use, both off until one is entered. Settings, Trakt
@@ -15,32 +15,36 @@
   let s = $state.raw<Services>();
   let busy = $state('');
   let key = $state('');
-  let username = $state('');
   let password = $state('');
-  let clientId = $state('');
   let secret = $state('');
   let sure = $state('');
+  /** Undefined until somebody types: an untouched field says what the server has. */
+  let username = $state<string>();
+  let clientId = $state<string>();
+  const had = $derived({ username: s?.subtitles.username ?? '', clientId: s?.trakt.clientId ?? '' });
+  const user = $derived((username ?? had.username).trim());
+  const id = $derived((clientId ?? had.clientId).trim());
 
-  const take = (v: Services) => {
-    s = v;
-    username = v.subtitles.username ?? '';
-    clientId = v.trakt.clientId ?? '';
-    key = password = secret = '';
-  };
   let unread = $state('');
   const read = () => {
     unread = '';
-    return later.services().then(take, (e: Error) => (unread = e.message));
+    return later.services().then(
+      (v) => (s = v),
+      (e: Error) => (unread = e.message),
+    );
   };
   $effect(() => {
     if (!own) void read();
   });
 
+  /** What one of the forms has typed stays where it is: only the form that was saved is emptied. */
+  const clearSubtitles = () => ((key = password = ''), (username = undefined));
+  const clearTrakt = () => ((secret = ''), (clientId = undefined));
   async function doing(what: string, run: () => Promise<Services>, done?: string): Promise<boolean> {
     busy = what;
     sure = '';
     try {
-      take(await run());
+      s = await run();
       if (done) notices.say(done, { kind: 'good' });
       return true;
     } catch (err) {
@@ -51,39 +55,29 @@
       busy = '';
     }
   }
-  function saveOnline(e: SubmitEvent) {
+  async function saveOnline(e: SubmitEvent) {
     e.preventDefault();
-    const user = username.trim();
-    void doing('online', () =>
-      later.saveOpenSubtitles({
-        ...(key.trim() ? { key: key.trim() } : {}),
-        // Only what was changed here: the login may have been changed on another screen since this page read it.
-        ...(user === (s?.subtitles.username ?? '') ? {} : user ? { username: user } : { signOut: true }),
-        ...(password ? { password } : {}),
-      }),
-    );
+    const sent = {
+      ...(key.trim() ? { key: key.trim() } : {}),
+      // Only what was changed here: the login may have been changed on another screen since this page read it.
+      ...(user === had.username ? {} : user ? { username: user } : { signOut: true }),
+      ...(password ? { password } : {}),
+    };
+    if (await doing('online', () => later.saveOpenSubtitles(sent))) clearSubtitles();
   }
-  function saveTrakt(e: SubmitEvent) {
+  async function saveTrakt(e: SubmitEvent) {
     e.preventDefault();
-    const id = clientId.trim();
-    void doing(
-      'trakt',
-      () =>
-        later.saveTraktApp({
-          ...(id === (s?.trakt.clientId ?? '') ? {} : { clientId: id }),
-          ...(secret.trim() ? { clientSecret: secret.trim() } : {}),
-        }),
-      'Saved. Each adult connects their own account in Settings under Trakt.',
-    );
+    const sent = {
+      ...(id === had.clientId ? {} : { clientId: id }),
+      ...(secret.trim() ? { clientSecret: secret.trim() } : {}),
+    };
+    const done = 'Saved. Each adult connects their own account in Settings under Trakt.';
+    if (await doing('trakt', () => later.saveTraktApp(sent), done)) clearTrakt();
   }
   /** Something to save: a key, or a login that differs. Without a key on the server there is nothing to test. */
-  const changed = $derived(
-    !!key.trim() || (!!s?.subtitles.hasKey && (!!password || username.trim() !== (s.subtitles.username ?? ''))),
-  );
+  const changed = $derived(!!key.trim() || (!!s?.subtitles.hasKey && (!!password || user !== had.username)));
   /** The same for Trakt: another client ID than the server has, or a secret, which the server never shows. */
-  const traktChanged = $derived(
-    !!clientId.trim() && (clientId.trim() !== (s?.trakt.clientId ?? '') || !!secret.trim()),
-  );
+  const traktChanged = $derived(!!id && (id !== had.clientId || !!secret.trim()));
   const left = $derived(
     s?.subtitles.left === undefined
       ? ''
@@ -121,7 +115,11 @@
             hint={s.subtitles.hasKey ? 'Saved. Enter a new key to replace it.' : undefined}
             bind:value={key}
           />
-          <Field label="Username" autocomplete="off" bind:value={username} />
+          <Field
+            label="Username"
+            autocomplete="off"
+            bind:value={() => username ?? had.username, (v) => (username = v)}
+          />
           <Field
             label="Password"
             type="password"
@@ -145,7 +143,9 @@
               kind="quiet"
               onclick={() =>
                 sure === 'online'
-                  ? void doing('online', later.dropOpenSubtitles, 'The OpenSubtitles key and login are removed.')
+                  ? void doing('online', later.dropOpenSubtitles, 'The OpenSubtitles key and login are removed.').then(
+                      (gone) => gone && clearSubtitles(),
+                    )
                   : (sure = 'online')}
             >
               {sure === 'online' ? 'Confirm removal' : 'Remove OpenSubtitles credentials'}
@@ -187,7 +187,11 @@
             : 'Not set up yet.'}
         </p>
         <form onsubmit={saveTrakt}>
-          <Field label="Client ID" autocomplete="off" bind:value={clientId} />
+          <Field
+            label="Client ID"
+            autocomplete="off"
+            bind:value={() => clientId ?? had.clientId, (v) => (clientId = v)}
+          />
           <Field
             label="Client secret"
             type="password"
@@ -205,7 +209,9 @@
               kind="quiet"
               onclick={() =>
                 sure === 'trakt'
-                  ? void doing('trakt', later.dropTraktApp, 'Trakt is off, and every profile is disconnected.')
+                  ? void doing('trakt', later.dropTraktApp, 'Trakt is off, and every profile is disconnected.').then(
+                      (gone) => gone && clearTrakt(),
+                    )
                   : (sure = 'trakt')}
             >
               {sure === 'trakt' ? 'Disconnect all profiles and remove Trakt' : 'Turn off Trakt for everyone'}

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Button, EmptyState } from '../../lib/ui';
+  import Button from './Button.svelte';
+  import EmptyState from './EmptyState.svelte';
 
-  /** A part of Settings that could not be read: why, and the way to ask again. */
+  /** A page, a sheet or a part of one that could not be read: why, and the way to ask again. */
   interface Props {
     title?: string;
     why: string;

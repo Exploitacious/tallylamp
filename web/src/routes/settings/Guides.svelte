@@ -5,7 +5,7 @@
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
   const answer = $derived(laterData.guides());

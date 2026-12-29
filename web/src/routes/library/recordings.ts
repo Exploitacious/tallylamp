@@ -164,7 +164,7 @@ function chooseAge(r: Recording): void {
     keepFor(r.goAfter ?? 0, true).map((o) => ({
       label: o.label,
       checked: (r.goAfter ?? 0) === o.value,
-      run: () => void setAge(r, o.value),
+      run: () => void ((r.goAfter ?? 0) !== o.value && setAge(r, o.value)),
     })),
     { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Auto-delete' },
   );

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { marks, notices, ApiError } from '../../lib/api';
+  import { marks } from '../../lib/api';
   import { textFile } from '../../lib/api/file';
   import { later, laterData, logUrl } from '../../lib/api/later';
   import { remove as takeAway } from '../../lib/api/turns';
@@ -7,7 +7,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { Button, IconButton, Sheet, Skeleton } from '../../lib/ui';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   /** What the app on a device wrote down about itself and left on the server, to read, keep or delete. */
   const logs = laterData.logs();
@@ -18,18 +18,20 @@
 
   let open = $state(false);
   let reading = $state.raw<ScreenLog>();
-  let text = $state('');
+  /** Undefined while it is on its way. */
+  let text = $state<string>();
+  let unread = $state('');
   async function read(l: ScreenLog): Promise<void> {
     reading = l;
-    text = '';
+    text = undefined;
+    unread = '';
     open = true;
     try {
       const got = await textFile(logUrl(l.id));
       if (reading?.id === l.id) text = got;
     } catch (err) {
       console.warn('screen log', err);
-      open = false;
-      notices.fail(new ApiError(0, 'log', "That log didn't open. Try again in a moment."));
+      if (reading?.id === l.id) unread = "That log didn't open.";
     }
   }
   const remove = (l: ScreenLog) =>
@@ -64,7 +66,13 @@
 {/if}
 
 <Sheet bind:open title={reading ? `Log from ${reading.name}` : 'Log'} size="l">
-  <pre class="t-small" tabindex="-1">{text || 'Loading the log'}</pre>
+  {#if unread}
+    <Unread title="Couldn't load the log" why={unread} again={() => read(reading!)} />
+  {:else if text === undefined}
+    <Skeleton w="60%" /><Skeleton w="80%" />
+  {:else}
+    <pre class="t-small" tabindex="-1">{text || 'This log is empty.'}</pre>
+  {/if}
 </Sheet>
 
 <style>

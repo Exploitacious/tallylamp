@@ -159,6 +159,9 @@ const GUIDE = /favsFirst|groups|watchedFrom/;
  * refusal goes back to that and not to what is on screen.
  */
 export function setPrefs(change: Partial<T.Prefs>, server?: T.Prefs): Promise<boolean> {
+  // Chosen again is no change, unless the screen is ahead of the server (`server`).
+  const said = (k: string, v: unknown) => JSON.stringify(session.prefs[k as keyof T.Prefs]) === JSON.stringify(v);
+  if (!server && Object.entries(change).every(([k, v]) => said(k, v))) return Promise.resolve(true);
   const who = session.profile?.id ?? '';
   const waiting = queues.get(who);
   const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };

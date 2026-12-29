@@ -5,7 +5,7 @@
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Picks, Select, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
-  import Unread from './Unread.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
 
   const h = $derived(house.now);
   type Found = { id: string; name: string; count: number }[] | undefined;

@@ -2,7 +2,8 @@
   import { data, invalidate, notices, session, type Card, type CopyLine, type TitlePage } from '../../lib/api';
   import { langName } from '../../lib/format/langs';
   import { facts } from '../../lib/format/words';
-  import { Button, EmptyState, Field, Icon, IconButton, menu, Pending, Poster, Sheet } from '../../lib/ui';
+  import { Button, EmptyState, Field, Icon, IconButton, menu, Pending, Poster, Sheet, Skeleton } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { router } from '../../router';
   import { later } from '../../lib/api/later';
   import { onceSo, read, standsWhile } from '../../lib/holds.svelte';
@@ -69,11 +70,15 @@
       busy = false;
     }
   }
-  const take = (c: CopyLine) =>
-    void choose(c.source, () => {
+  function take(c: CopyLine) {
+    const play = () => {
       open = false;
       onplay();
-    });
+    };
+    // The one that was picked before only plays: there is nothing to write.
+    if (c.picked) play();
+    else void choose(c.source, play);
+  }
   /** `stands`: what the sentence says is still so, by what is read; somebody else may put it otherwise. */
   interface Correction {
     run: () => Promise<unknown>;
@@ -169,7 +174,10 @@
               small
               title="No matches"
               say="Try fewer letters, or its name in another language."
-            />{/if}
+            />
+          {:else if found?.error}
+            <Unread title="Search failed" why={found.error.message} busy={found.busy} again={() => found.refresh()} />
+          {:else if found}<Skeleton w="60%" />{/if}
         {/each}
       </ul>
     </div>

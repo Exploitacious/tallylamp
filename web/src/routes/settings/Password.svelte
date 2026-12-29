@@ -1,10 +1,12 @@
 <script lang="ts">
   import { ApiError, data, notices } from '../../lib/api';
-  import { Button, Field, Switch } from '../../lib/ui';
+  import { Button, Field, Skeleton, Switch } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /** The one password that signs a device in. */
-  const outside = $derived(data.house().data?.passwordSetBy);
+  const house = data.house();
+  const outside = $derived(house.data?.passwordSetBy);
   let open = $state(false);
   let old = $state('');
   let next = $state('');
@@ -39,7 +41,17 @@
   }
 </script>
 
-{#if outside}
+<!-- Where it is set says whether it can be changed here at all. -->
+{#if !house.data && house.error}
+  <Unread
+    title="Couldn't load the password setting"
+    why={house.error.message}
+    busy={house.busy}
+    again={() => house.refresh()}
+  />
+{:else if !house.data}
+  <Skeleton w="12rem" />
+{:else if outside}
   <p class="t-body">
     The password is set where the server is started ({outside}). Change it there, then restart Tallylamp.
   </p>

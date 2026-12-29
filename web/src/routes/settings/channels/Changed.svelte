@@ -5,9 +5,9 @@
   import { change, doing } from '../../../lib/channels/edit';
   import { read, standsWhile } from '../../../lib/holds.svelte';
   import { changes } from '../../../lib/channels/words';
-  import { Button, EmptyState, Plate } from '../../../lib/ui';
+  import { Button, EmptyState, Plate, Skeleton } from '../../../lib/ui';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
-  import Unread from '../Unread.svelte';
+  import Unread from '../../../lib/ui/Unread.svelte';
 
   /** Every channel the household edited, those that are unavailable for now too. */
   const page = laterData.channelEdits();
@@ -33,7 +33,9 @@
     busy={page.busy}
     again={() => page.refresh()}
   />
-{:else if page.data && !list.length}
+{:else if !page.data}
+  <Skeleton w="60%" />
+{:else if !list.length}
   <EmptyState
     small
     title="No edited channels"

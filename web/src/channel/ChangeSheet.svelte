@@ -4,6 +4,7 @@
   import { change, changeMany, restore } from '../lib/channels/edit';
   import { changes, moved } from '../lib/channels/words';
   import { Button, Chips, Field, menu, Pending, Plate, Sheet, Skeleton, Stepper, Switch } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
   import PickChannel from './PickChannel.svelte';
 
   /** What the household calls a channel, its number and logo, when its programs are on, and whether it asks for a PIN. */
@@ -16,7 +17,10 @@
   const page = $derived(open && of ? data.channel(of) : undefined);
   const c = $derived(page?.data);
   const groups = $derived(open ? laterData.groups().data?.groups.filter((g) => g.kind === 'house') : undefined);
-  const inside = $derived((groups ?? []).filter((g) => g.keys?.includes(of ?? '')).map((g) => g.id));
+  /** What was pressed is shown until the card says it, so that a second press goes on from the first. */
+  let shift = $state<number>();
+  let picked = $state.raw<string[]>();
+  const inside = $derived(picked ?? (groups ?? []).filter((g) => g.keys?.includes(of ?? '')).map((g) => g.id));
 
   let name = $state<string>();
   let number = $state<string>();
@@ -28,6 +32,7 @@
   $effect(() => {
     if (which === undefined) return;
     name = number = undefined;
+    shift = picked = undefined;
     logo = '';
     address = '';
     refused = {};
@@ -64,12 +69,19 @@
     if (!of || !c) return;
     const key = of;
     if (asked.key !== key) asked = { key };
+    // An emptied field goes back to what it was. The other one is still sent.
+    if (name !== undefined && !name.trim()) {
+      name = undefined;
+      refused.name = false;
+    }
+    if (number === '') {
+      number = undefined;
+      refused.number = false;
+    }
     // A field nobody has touched since says what was sent last. The card may still say what was there before it, and would
     // be sent back over it.
     const next = (name ?? asked.name ?? title).trim();
-    const digits = number ?? String(asked.number ?? c.card.number ?? '');
-    if (!next || !digits) return void ((name = number = undefined), (refused = {}));
-    if (!/^\d{0,5}$/.test(digits)) return;
+    const digits = number ?? String(asked.number ?? c.card.number ?? 0);
     const set = {
       ...(next !== (asked.name ?? title) ? { name: next } : {}),
       ...(Number(digits) !== (asked.number ?? c.card.number ?? 0) ? { number: Number(digits) } : {}),
@@ -134,21 +146,42 @@
   function logos(at: Element) {
     menu.open(
       [
-        { label: 'Original logo', checked: !c?.edit?.logo, run: () => void setLogo('') },
+        {
+          label: 'Original logo',
+          checked: !c?.edit?.logo,
+          run: () => {
+            if (c?.edit?.logo) void setLogo('');
+          },
+        },
         { label: 'Use another channel’s logo', run: () => (logo = 'channel') },
         { label: 'Use image URL', run: () => (logo = 'address') },
-        { label: 'None', checked: c?.edit?.logo === 'none', run: () => void setLogo('none') },
+        {
+          label: 'None',
+          checked: c?.edit?.logo === 'none',
+          run: () => {
+            if (c?.edit?.logo !== 'none') void setLogo('none');
+          },
+        },
       ],
       { at, title: 'Logo' },
     );
   }
-  const into = (ids: string | string[]) => {
+  /** The chips say one press at a time: on a chosen group it takes the channel out, on another it puts it in. */
+  async function into(group: string) {
     if (!of) return;
-    const now = [ids].flat();
-    const more = now.filter((g) => !inside.includes(g));
-    const less = inside.filter((g) => !now.includes(g));
-    void run(() => changeMany({ keys: [of], set: {}, into: more, outOf: less }));
-  };
+    const had = inside.includes(group);
+    const mine = (picked = had ? inside.filter((g) => g !== group) : [...inside, group]);
+    const change = { keys: [of], set: {}, ...(had ? { outOf: [group] } : { into: [group] }) };
+    if (await run(() => changeMany(change))) await laterData.groups().refresh();
+    if (picked === mine) picked = undefined;
+  }
+  async function moveTimes(to: number) {
+    if (!of) return;
+    const key = of;
+    shift = to;
+    if (await run(() => change(key, { shift: to }))) await page?.refresh();
+    if (shift === to) shift = undefined;
+  }
 </script>
 
 <Sheet bind:open title="Edit channel" size="s" {settle}>
@@ -201,14 +234,14 @@
         </form>
       {/if}
       <Stepper
-        value={c.edit?.shift ?? 0}
+        value={shift ?? c.edit?.shift ?? 0}
         label="Listing times"
         note="Move this channel's listings earlier or later if they are wrong."
         min={-720}
         max={720}
         step={15}
         words={moved}
-        onchange={(v) => void run(() => change(of, { shift: v }))}
+        onchange={(v) => void moveTimes(v)}
       />
       <Switch
         checked={!!c.edit?.locked}
@@ -223,7 +256,16 @@
           return taken;
         }}
       />
-      {#if groups?.length}
+      {#if !groups && laterData.groups().error}
+        <Unread
+          title="Couldn't load the household groups"
+          why={laterData.groups().error!.message}
+          busy={laterData.groups().busy}
+          again={() => laterData.groups().refresh()}
+        />
+      {:else if !groups}
+        <Skeleton w="60%" />
+      {:else if groups.length}
         <div class="groups">
           <span class="t-label">Household groups</span>
           <Chips
@@ -231,11 +273,13 @@
             wrap
             chips={groups.map((g) => ({ value: g.id, label: g.name }))}
             value={inside}
-            onchange={into}
+            onchange={(g) => void into(g)}
           />
         </div>
       {/if}
     </div>
+  {:else if page?.error}
+    <Unread title="Couldn't load this channel" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
   {:else}
     <Skeleton h="12rem" />
   {/if}
