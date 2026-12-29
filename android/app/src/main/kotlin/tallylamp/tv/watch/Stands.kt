@@ -54,7 +54,7 @@ import tallylamp.tv.look.look
 
 /** Somebody else has the line. The words are the server's, and so are the choices; one that ends another's picture takes two presses. Under it stands what plays without the line. */
 @Composable
-internal fun LineQuestion(s: TunerState) {
+internal fun LineQuestion(s: TunerState, /** As Back does. */ close: () -> Unit) {
     val hub = LocalHub.current
     val tv = LocalTv.current
     val q = s.question ?: return
@@ -69,7 +69,8 @@ internal fun LineQuestion(s: TunerState) {
     val answers = q.conflict.options.map { o -> Answer(if (q.armed == o.id) o.confirm else o.label, o.note, o.primary) { hub.tuner.choose(o.id) } }
     QuestionSheet(
         q.conflict.here(tv.keeping.says, System.currentTimeMillis() / 1000).title, if (until != null) "Asking them now. They have ${Say.many(left, "second")} to answer." else q.conflict.body,
-        if (until != null) listOf(Answer("Cancel") { hub.tuner.dismiss() }) else answers.ifEmpty { listOf(Answer("Close") { hub.tuner.dismiss() }) },
+        // One answer alone would read as if there were nothing else to do.
+        if (until != null) listOf(Answer("Cancel", onPress = close)) else if (answers.isEmpty()) listOf(Answer("Close", onPress = close)) else if (answers.size == 1) answers + Answer("Cancel", onPress = close) else answers,
         after = { if (until == null && q.conflict.free.isNotEmpty()) Free(q.conflict.free) },
     )
 }
@@ -109,13 +110,15 @@ private val THUMB = 42.dp
  * the arrows go on from it, and what they do stands under the button.
  */
 @Composable
-internal fun TroubleOf(s: TunerState) {
+internal fun TroubleOf(s: TunerState, /** As Back does. */ close: () -> Unit) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val t = s.trouble ?: return
     if (t.code == Failed.LOCKED) return LockedStop(s)
+    // Another movie under this name, which only an adult can play: asked again, the same answer comes.
+    val final = t.code == "may_be_another"
     val first = t.options.map { o -> Answer(if (t.armed == o.id) o.confirm else o.label) { hub.tuner.choose(o.id) } }
-        .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Resume" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
+        .ifEmpty { if (final) listOf(Answer("Close", onPress = close)) else listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Resume" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
     // A reminder's card stands in the lower right corner meanwhile, and neither may lie over the other: this one moves into what is left beside it.
     val beside = if (tv.reminders.card != null) look.space.gutterX + CORNER_WIDE else 0.dp
     Box(Modifier.fillMaxSize().background(look.tones.veil).padding(end = beside), Alignment.Center) {
@@ -127,7 +130,7 @@ internal fun TroubleOf(s: TunerState) {
                 t.again -> "Trying again automatically. Up and Down change channels."
                 else -> "Up and Down change channels."
             }
-            Trouble(t.say, (if (channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.let(tv.keeping.says::called).orEmpty(), hint = hint)
+            Trouble(t.say, (if (final || channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.let(tv.keeping.says::called).orEmpty(), hint = hint)
         }
     }
 }

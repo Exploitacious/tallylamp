@@ -46,7 +46,7 @@ serve() {
 	TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
 		TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
 		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=provider TALLYLAMP_PROVIDER_PASSWORD=provider TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
-		TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >>"$work/server.log" 2>&1 &
+		TALLYLAMP_LENGTHS='The Tin Meridian=2;Small Hours in Vell=2' TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >>"$work/server.log" 2>&1 &
 	echo $! >"$work/server.pid"
 }
 serve

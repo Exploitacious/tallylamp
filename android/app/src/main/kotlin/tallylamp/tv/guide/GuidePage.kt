@@ -285,7 +285,7 @@ internal fun LineAsks(tv: Tv, hub: Hub) {
     LaunchedEffect(asks) {
         if (!asks) tv.sheets.close(LINE).let { return@LaunchedEffect }
         tv.sheets.show(LINE, closed = { if (hub.tuner.state.value.question != null) hub.tuner.dismiss() }) {
-            LineQuestion(hub.onAir().value)
+            LineQuestion(hub.onAir().value) { hub.tuner.dismiss() }
         }
     }
 }

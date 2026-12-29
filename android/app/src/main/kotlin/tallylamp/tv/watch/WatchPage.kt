@@ -78,19 +78,20 @@ fun WatchPage() {
     val two = (s.trouble?.options?.size ?: 0) > 1 || s.card == null && desk.slept == null && s.left != null
     val keeps = if (!open || s.typed != null) emptySet() else if (two) setOf(Key.OK, Key.BACK, Key.LEFT, Key.RIGHT) else setOf(Key.OK, Key.BACK)
     TakesKeys(if (asks) null else desk.place(s), leaves = keeps) { run -> desk.takes(run) }
-    BackHandler(s.question != null || s.trouble != null) {
+    val leaves = {
         val missed = s.trouble?.let { isChannel(it.resume?.kind) } == true // before that is taken away
         hub.tuner.dismiss()
         if (hub.tuner.state.value.card == null) tv.back(missed)
     }
+    BackHandler(s.question != null || s.trouble != null, leaves)
     DisposableEffect(desk) { onDispose { desk.leaves() } }
     Box(Modifier.fillMaxSize()) {
         SmallOver() // under everything else that lies over the picture
         when {
-            s.question != null -> Asked("question") { LineQuestion(s) }
+            s.question != null -> Asked("question") { LineQuestion(s, leaves) }
             // Under a list there is only the last picture, dimmed: half of a card would be a riddle.
             s.trouble != null && desk.list != null -> Box(Modifier.fillMaxSize().background(look.tones.veil))
-            s.trouble != null -> Asked("trouble") { TroubleOf(s) }
+            s.trouble != null -> Asked("trouble") { TroubleOf(s, leaves) }
             s.card == null -> Asked("nothing", desk.list == null) { NothingOn(s) }
             end != null -> Asked("end") { TheEnd(s, end) }
             else -> OverPicture(s, s.card!!)

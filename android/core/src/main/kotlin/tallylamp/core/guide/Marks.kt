@@ -69,7 +69,7 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
      */
     fun said(channel: String, start: Long, stop: Long, title: String, says: Say): List<String> {
         val span = Span(start, stop, title)
-        val whole = recording(channel, start, stop, title) ?: return parts(channel, start, stop, title).map { partSaid(it, span, says) }
+        val whole = recording(channel, start, stop, title) ?: return parts(channel, start, stop, title).map { partSaid(it, span, says) }.distinct() // two bookings of one name and time are one sentence
         return listOfNotNull(otherSaid(whole, span, says))
     }
 

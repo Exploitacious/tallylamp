@@ -4,6 +4,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: closing a question such as "This may be another movie", or leaving the PIN pad, leads back to the page you pressed on, with what was playing in its corner as it was. It used to stay on the whole screen. A movie that is refused does the same and says why.
+- In the TV app a question with a single answer, such as "Play it anyway", has "Cancel" beside it.
+- Fixed in the TV app: where only an adult can play a movie, a child gets "Close" and no "Try again" that brings the same answer.
+- Fixed in the TV app: a screen reader calls a weekly recording by time "Part of a weekly schedule", not "Part of a series".
 - Fixed in the web app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays. Its Undo brings back that removal and no other. `POST /api/watchlist/remove` takes named titles, saved programs and reminders in one step, so an app can remove a saved program and keep the reminder of the same broadcast.
 - Fixed: "Default" for start early and end late means the household's minutes also when a recording or a series is changed. `padStart` and `padStop` of -1 say so, and 0 is none.
 - Fixed: a question about a movie, such as "This may be another movie", no longer shows the picture and name of what somebody else is watching or recording at that moment. It also stays as it is when somebody else starts or stops meanwhile.

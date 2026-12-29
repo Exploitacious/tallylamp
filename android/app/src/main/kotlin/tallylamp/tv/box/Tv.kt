@@ -17,12 +17,14 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -39,6 +41,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 import tallylamp.core.settings.SettingsKeeper
 import tallylamp.core.tune.Phase
+import tallylamp.core.tune.Tuner
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Command
 import tallylamp.core.wire.Target
@@ -247,6 +250,7 @@ class Tv(val app: Application) {
     private fun goes(to: Pages) {
         // A movie that is over is put down as somebody leaves it. It would stand in the corner of every page as if it waited for them, and there is nothing to go on with.
         val leaves = pages.top == Page.Watching && to.top != Page.Watching && to.top != Page.Pictures
+        pressed?.cancel()
         pages = to
         hub.value?.tuner?.let { if (leaves && running == Running.TITLE && it.state.value.phase == Phase.ENDED) it.stop() }
         hub.value?.tuner?.asks = to.top.gate
@@ -546,15 +550,36 @@ class Tv(val app: Application) {
     /** Plays something and shows it, full. */
     fun watch(card: Card) {
         if (pages.top.gate || outside.takes(card.play ?: Target(card.key), card)) return
-        hub.value?.tuner?.play(card)
-        open(Page.Watching)
+        full { it?.play(card) }
     }
 
     fun watch(target: Target) {
         if (pages.top.gate || outside.takes(target, null)) return
-        hub.value?.tuner?.play(target)
-        open(Page.Watching)
+        full { it?.play(target) }
     }
+
+    /**
+     * To the whole screen with what [asks] for. Where nothing comes of that (a question is closed, the house says no) and something else was on, everything is as it was: they are on the page they pressed on, and what was on
+     * stands in its corner, paused if it was.
+     */
+    internal fun full(asks: (Tuner?) -> Unit) {
+        val from = pages
+        val tuner = hub.value?.tuner
+        val before = tuner?.state?.value
+        asks(tuner)
+        open(Page.Watching)
+        val had = before?.session?.id
+        val now = tuner?.state?.value?.takeIf { it.tuning != null && it.tuning != before?.tuning } // what was on its way already is only shown larger
+        val asked = now?.target?.key
+        if (had == null || asked == null || from.top == Page.Watching) return
+        pressed = scope.launch {
+            val came = tuner.state.first { s -> s.question?.target?.key != asked && s.shut?.target?.key != asked && (s.tuning == null || s.target?.key != asked) }
+            // Over the picture they may have gone on to something else meanwhile: then that is where they are.
+            if (came.session?.id == had && came.passing == null && came.question == null && came.shut == null && came.trouble == null) goes(from)
+        }
+    }
+
+    private var pressed: Job? = null
 
     /** To what is on, full. A movie that somebody has left goes on. */
     fun goOn() {
