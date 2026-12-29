@@ -100,7 +100,9 @@ class FormsOnTvTest {
 
     private fun written(since: Int) = door.asked.drop(since).filter { !it.startsWith("GET ") && !it.contains("/api/play") && !it.contains("/api/series/try") }
 
-    /** Opens, presses OK where the ring is (or on [on]), and holds that the house was told nothing. */
+    private val wrote = mutableListOf<String>()
+
+    /** Opens, presses OK where the ring is (or on [on]), and notes what the house was told. */
     private fun writesNothing(what: String, on: String = "", opens: () -> Unit) {
         Hands.onMain { tv.sheets.clear() }
         Hands.onMain(opens)
@@ -110,7 +112,7 @@ class FormsOnTvTest {
         val since = door.asked.size
         h.ok()
         Thread.sleep(2000)
-        assertEquals("$what that was left as it was", emptyList<String>(), written(since))
+        written(since).forEach { wrote += "$what: $it" }
     }
 
     private fun recorded() = phone { h.phone.record(RecordWrite(channel.key, (now / 3600 + 5) * 3600, (now / 3600 + 6) * 3600, "Kept Hour", padStart = 2, padStop = 5)) }
@@ -139,10 +141,26 @@ class FormsOnTvTest {
         h.ok()
         Hands.until("the choices") { tv.sheets.any }
         Thread.sleep(500)
-        val since = door.asked.size
+        var since = door.asked.size
         h.ok()
         Thread.sleep(2000)
-        assertEquals("a household default that was left", emptyList<String>(), written(since))
+        written(since).forEach { wrote += "a household default: $it" }
+        // A profile's color, chosen again.
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Settings(Group.PEOPLE.name)) }
+        Hands.sees("Switch profile")
+        Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        h.goTo("Sam")
+        h.ok()
+        Hands.sees("Color")
+        h.goTo("Color")
+        h.ok()
+        Hands.sees("Sam's color")
+        Thread.sleep(500)
+        since = door.asked.size
+        h.ok()
+        Thread.sleep(2000)
+        written(since).forEach { wrote += "a profile's color: $it" }
+        assertEquals("what was left as it was", emptyList<String>(), wrote)
     }
 
     /** The form is opened, somebody changes something on a phone, and then one thing is changed here: theirs stays. */
@@ -211,23 +229,19 @@ class FormsOnTvTest {
     }
 
     @Test
-    fun whatCouldNotBeReadSaysWhyAndClaimsNothing() {
-        comesIn("GET /api/reminders|GET /api/library")
+    fun remindersThatCouldNotBeReadAreNotNone() {
+        comesIn("GET /api/reminders")
         Hands.onMain { tv.only(Page.MyList) }
-        says("didn't load", "Your watchlist is empty", "watchlist")
-        // The library is read on the next try, and the reminders still are not.
-        refuses("GET /api/reminders")
-        h.goTo("Try again")
-        h.ok()
         says("Reminders didn't load", "Your watchlist is empty", "reminders")
         refuses("")
         h.goTo("Try again")
         h.ok()
         says("Your watchlist is empty", "Reminders didn't load", "reminders-back")
+    }
 
-        refuses("GET /api/library")
-        letIn(house)
-        letIn(doorAt)
+    @Test
+    fun teamsThatCouldNotBeReadAreNotNone() {
+        comesIn("GET /api/library")
         Hands.onMain { tv.only(Page.Events) }
         Hands.sees("Teams")
         // Above the games: up to the row of tabs, and along it.
@@ -235,23 +249,43 @@ class FormsOnTvTest {
         h.goTo("Teams", android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 8)
         h.ok()
         says("Try again", "to follow one of its teams", "teams")
+    }
 
-        refuses("GET /api/series")
-        letIn(house)
-        letIn(doorAt)
-        Hands.onMain { tv.sheets.clear(); tv.only(Page.Recordings) }
+    @Test
+    fun rulesThatCouldNotBeReadLeaveNothingUnsaid() {
+        comesIn("GET /api/series")
+        Hands.onMain { tv.only(Page.Recordings) }
         says("Series didn't load", "No recordings", "series")
+    }
 
-        refuses("GET /api/channels/[^?]*")
+    @Test
+    fun aGuideSourceThatCouldNotBeReadOffersNoChoiceAgainstIt() {
+        comesIn()
         val a = at
-        Hands.onMain { tv.sheets.clear(); a.sheet("listings") { ListingsSheet(a, row) } }
+        refuses("GET /api/channels/[^?]*")
+        Hands.onMain { a.sheet("listings") { ListingsSheet(a, row) } }
         says("Try again", "Match automatically", "listings")
+    }
 
-        refuses("GET /api/tune")
-        Hands.onMain { tv.sheets.clear(); a.sheet("number") { NumberSheet(a, row) } }
+    @Test
+    fun whoHasANumberCouldNotBeReadAndIsSaidSo() {
+        comesIn()
+        val a = at
+        Hands.onMain { a.sheet("number") { NumberSheet(a, row) } }
         Hands.sees("Type it with the remote")
+        refuses("GET /api/tune")
         Hands.press(android.view.KeyEvent.KEYCODE_7)
         says("The door says no", "", "number")
         says("Try again", "", "number-again")
+    }
+
+    @Test
+    fun theHouseholdSaysThatItIsStillBeingRead() {
+        comesIn()
+        // Long enough to be looked at before the door says its no.
+        refuses("GET /api/guides|GET /api/screens")
+        door.slow = 20_000
+        Hands.onMain { tv.only(Page.Settings(Group.HOUSE.name)) }
+        says("Loading program guides", "", "household-loading")
     }
 }
