@@ -10,6 +10,9 @@ import (
 // says so: each copy's own, by the provider's record or the file's header, against what the film
 // should run.
 
+// AsksAdult is what a child is told of a version that is Far: who can play it.
+const AsksAdult = "This may be another movie. An adult can play it."
+
 // Fit is how a copy's length goes with its film's.
 type Fit uint8
 

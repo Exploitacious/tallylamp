@@ -530,6 +530,7 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	var measure []func([]copies.Copy)
 	if t.Kind == model.Film {
 		measure = append(measure, v.runs(ctx, &t, have))
+		picked = v.counts(&t, b.cat.Lengths(&t), picked)
 	}
 	order := v.rank(t.Copies, picked, ask, measure...)
 	out := &api.TitlePage{Title: t, Pending: coming && !have, Copies: v.copyLines(t.Copies, order, picked), Looking: b.cat.Looking(root), Note: note(order)}

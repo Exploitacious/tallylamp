@@ -140,6 +140,9 @@ func (b *Browse) Pick(ctx context.Context, who model.Viewer, key string, src mod
 	if src != "" && !slices.ContainsFunc(t.Copies, func(x model.Copy) bool { return x.Source == src }) {
 		return bad("This version belongs to another title. Choose a different version.")
 	}
+	if src != "" && t.Kind == model.Film && v.counts(t, b.cat.Lengths(t), src) == "" {
+		return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "may_be_another", Message: copies.AsksAdult}
+	}
 	return b.st.SavePicked(ctx, who.Profile, root, src)
 }
 

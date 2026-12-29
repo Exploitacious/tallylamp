@@ -520,8 +520,10 @@ class Player {
       this.status = 'conflict';
       return;
     }
-    // The PIN pad was closed without one: a question without an answer, where there was something to go back to.
-    if (err instanceof ApiError && err.code === 'locked' && !again && before.status !== 'idle') {
+    // The PIN pad was closed without one, or a child picked another movie: what there was to go back to goes on.
+    const no = err instanceof ApiError && err.code === 'may_be_another';
+    if (err instanceof ApiError && (no || err.code === 'locked') && !again && before.status !== 'idle') {
+      if (no) notices.say(err.message);
       this.#before = before;
       return this.dismissConflict();
     }

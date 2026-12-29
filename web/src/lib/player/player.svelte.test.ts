@@ -732,6 +732,22 @@ describe('a question closed without an answer', () => {
     expect(player.failure).toBeUndefined();
   });
 
+  it('is what a child is left with who picked another movie, and is told so', async () => {
+    await watching();
+    const said = vi.spyOn(notices, 'say');
+    h.play.mockRejectedValueOnce(
+      new ApiError(422, 'may_be_another', 'This may be another movie. An adult can play it.'),
+    );
+    player.useSource('movie:other');
+    await settle();
+    expect(where()).toEqual(['playing', 'Dune', 1200, false, 1]);
+    expect([player.failure, said.mock.calls.at(-1)?.[0]]).toEqual([
+      undefined,
+      'This may be another movie. An adult can play it.',
+    ]);
+    said.mockRestore();
+  });
+
   it('opens the old one again, paused where it stood, when the new one had already taken its place', async () => {
     await watching();
     player.pause();

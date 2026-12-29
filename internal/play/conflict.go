@@ -69,10 +69,11 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 	return c
 }
 
-// aside is a sheet about a film or the provider and not about who has the line: what they watch has no place in it.
+// aside is a sheet about a film or the provider and not about who has the line. Nobody is named in it, also not in what a
+// screen is sent and does not draw, and it names no holder: it stays as it is when somebody else starts or stops.
 func (p *Player) aside(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
 	c := p.sheet(who, title, body, options...)
-	c.Holder.Card, c.Holder.Since, c.Holder.Until = nil, 0, 0
+	c.ID, c.Holder = "", api.Line{State: c.Holder.State}
 	return c
 }
 

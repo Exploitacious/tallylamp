@@ -50,7 +50,7 @@ type lengths struct {
 
 var (
 	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then save it."}
-	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. An adult can play it."}
+	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", copies.AsksAdult}
 	errNotBeside    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it on the whole screen first."}
 )
 
@@ -272,9 +272,12 @@ func (p *Player) pickedAnyway(ctx context.Context, who model.Viewer, it *item) {
 }
 
 // mayBeAnother is the question before a version of another length plays: nothing else is left in a
-// language they understand. A child is not asked: where nothing but another version is left to press, they
-// are told who can play it.
+// language they understand. A child is not asked: where they picked that version themselves, or nothing but
+// another one is left to press, they are told who can play it.
 func (p *Player) mayBeAnother(who model.Viewer, it *item) (*api.Conflict, error) {
+	if it.child && it.explicit {
+		return nil, errAsksAdult
+	}
 	x := it.far[0]
 	if it.shut > 0 { // the one that was about to play
 		x = it.far[len(it.far)-it.shut]
