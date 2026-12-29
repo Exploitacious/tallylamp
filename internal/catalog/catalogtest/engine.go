@@ -195,7 +195,7 @@ func (e *Engine) Find(_ context.Context, kind model.TitleKind, name string) ([]m
 }
 
 // Files is catalog.Filer. Fail["files"] is an engine that cannot say.
-func (e *Engine) Files(ctx context.Context, src, _ model.SourceID) ([]model.File, error) {
+func (e *Engine) Files(ctx context.Context, src model.SourceID) ([]model.File, error) {
 	err := e.call("files")
 	e.mu.Lock()
 	files, ok, mute := slices.Clone(e.Held[src]), e.Held[src] != nil, e.Mute

@@ -251,28 +251,6 @@ func TestAKeptNumberGoesWithTheName(t *testing.T) {
 	w.is(w.uhd, w.uhd, 502)
 }
 
-// The same for an episode: the entry can hold the files of two rows of a show.
-func TestAnEpisodeNamesItsOwnFile(t *testing.T) {
-	w := newWorld(t)
-	w.all()
-	eps, err := w.c.Episodes(ctx, harbor)
-	if err != nil || len(eps) == 0 {
-		t.Fatal(eps, err)
-	}
-	x := eps[0].Copies[0]
-	n, _ := strconv.Atoi(string(x.Source[len("episode:"):]))
-	older := model.File{Stream: 1, Name: "another row's file", Ext: x.Ext}
-	mine := model.File{Stream: n, Name: x.RawName, Ext: x.Ext}
-	w.e.Held = map[model.SourceID][]model.File{x.Source: {older, mine}}
-	got, err := w.c.File(ctx, x.Source)
-	if err != nil || got.At != x.Source || got.Stream != n || !got.Other {
-		t.Errorf("%+v, %v", got, err)
-	}
-	if !slices.Equal([]int{w.e.Calls("files")}, []int{1}) {
-		t.Errorf("asked %d times", w.e.Calls("files"))
-	}
-}
-
 // A name alone is taken for a film only with the same year: two films can be listed under one name.
 func TestAFileFoundByNameAloneHasTheSameYear(t *testing.T) {
 	w := newTwo(t)
@@ -303,15 +281,30 @@ func TestAnotherYearsMovieIsTakenByTheNumberAlone(t *testing.T) {
 	w.is(w.uhd, "movie:9100", 502)
 }
 
-// Two files of one name and kind under one number cannot be told apart by anything the engine says. The first
-// plays, as it would unnamed, and neither the number nor what is found in it is taken for the row's.
-func TestTwoFilesOfOneNameAreNobodys(t *testing.T) {
+// Two files of one name and kind under one number are what a provider lists twice and the engine takes for one
+// row by itself: the row means the first. Where another row was listed under that very name, the two may have
+// been joined, and nothing the engine says tells whose the first is. It plays, and nothing in it is kept.
+func TestTwoFilesOfOneName(t *testing.T) {
 	w := newTwo(t)
-	alike := w.uhdFile
-	alike.Stream = 7
-	w.e.Held[w.uhd] = []model.File{alike, w.uhdFile}
-	if got := w.is(w.uhd, w.uhd, 7); !got.Unsure || got.Of() != model.UnsureFile {
-		t.Errorf("%+v", got)
+	again := w.uhdFile
+	again.Stream = 7
+	w.e.Held[w.uhd] = []model.File{again, w.uhdFile}
+	if got := w.is(w.uhd, w.uhd, 7); got.Of() != 7 {
+		t.Errorf("listed twice: %+v", got)
+	}
+	if _, stream, err := w.st.KeptFile(ctx, w.uhd); err != nil || stream != 7 {
+		t.Errorf("kept %d, %v", stream, err)
+	}
+
+	w = newTwo(t)
+	w.e.Edit(func() {
+		i := slices.IndexFunc(w.e.Films_, func(x model.RawFilm) bool { return "movie:"+strconv.Itoa(x.ID) == string(w.plain) })
+		w.e.Films_[i].Name, w.e.Films_[i].Ext = w.uhdFile.Name, w.uhdFile.Ext
+		w.e.Held[w.uhd] = []model.File{again, w.uhdFile}
+	})
+	w.read(titleList)
+	if got := w.is(w.uhd, w.uhd, 7); got.Of() != model.UnsureFile {
+		t.Errorf("another row of the name: %+v", got)
 	}
 	if _, stream, err := w.st.KeptFile(ctx, w.uhd); err == nil {
 		t.Errorf("kept %d", stream)
@@ -387,27 +380,6 @@ func TestACopyOfTheKeptFileNeedsNoAsking(t *testing.T) {
 	if got := w.c.HeldFile(ctx, w.uhd, 7); got != model.UnsureFile {
 		t.Errorf("gone: %d", got)
 	}
-}
-
-// Episodes of one slot can be named alike. Nothing is known of this one but its name, and another row's own
-// episode of that name is not taken for it.
-func TestAnotherRowsPilotIsNotThisOne(t *testing.T) {
-	w := newWorld(t)
-	w.e.Show("SERIES | DE - DRAMA", "DE - Harbor Lights", "Drama", 3)
-	w.set.Languages = []string{"en", "de"}
-	w.all()
-	eps, err := w.c.Episodes(ctx, harbor)
-	if err != nil || len(eps) == 0 || len(eps[0].Copies) != 2 {
-		t.Fatal(eps, err)
-	}
-	mine, other := eps[0].Copies[0], eps[0].Copies[1]
-	at := two{world: w}
-	w.e.Held = map[model.SourceID][]model.File{other.Source: {{Stream: 7, Name: mine.RawName, Ext: mine.Ext}}}
-	at.is(mine.Source, mine.Source, 0)
-	// An entry that holds more than its own has taken this one in.
-	at.later()
-	w.e.Held[other.Source] = []model.File{{Stream: 7, Name: "its own"}, {Stream: 8, Name: mine.RawName}}
-	at.is(mine.Source, other.Source, 8)
 }
 
 // What was said goes by the engine's numbers: nothing of it stands once rows have others, or for another engine.

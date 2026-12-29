@@ -25,7 +25,7 @@ type Conn struct {
 	ID       string    `json:"id"`
 	Kind     string    `json:"kind"`
 	Source   string    `json:"source"`         // "live:1001", "movie:100001", "episode:30001001"
-	File     int       `json:"file,omitempty"` // of a film or an episode: the provider's number of the file that goes out
+	File     int       `json:"file,omitempty"` // of a film: the provider's number of the file that goes out
 	Account  string    `json:"account"`
 	Client   string    `json:"client,omitempty"` // user agent, or the outside app's name
 	Addr     string    `json:"addr,omitempty"`

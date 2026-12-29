@@ -24,10 +24,7 @@ import (
 // copy when somebody opens it, and everything else is asked of the provider itself.
 // docs/DISPATCHARR.md says more.
 
-// maxEpisodes holds a long show's episodes, each file with all there is about its account.
-const maxEpisodes = 64 << 20
-
-// relation is one file Dispatcharr holds under a film or an episode. Only these fields are read:
+// relation is one file Dispatcharr holds under a film. Only these fields are read:
 // the account beside them carries the provider's login.
 type relation struct {
 	ID      flex.Int    `json:"id"`
@@ -37,55 +34,22 @@ type relation struct {
 		Priority flex.Int `json:"priority"`
 	}] `json:"m3u_account"`
 	Custom flex.Object[struct {
-		Film    flex.Object[listing] `json:"basic_data"` // the provider's row, as it listed it
-		Episode flex.Object[listing] `json:"info"`
+		Row flex.Object[struct {
+			Name flex.String `json:"name"`
+		}] `json:"basic_data"` // the provider's row, as it listed it
 	}] `json:"custom_properties"`
 }
 
-type listing struct {
-	Name  flex.String `json:"name"`
-	Title flex.String `json:"title"`
-}
-
-// episodeFiles is one episode of a show in Dispatcharr's own list of them.
-type episodeFiles struct {
-	ID    flex.Int   `json:"id"`
-	Files []relation `json:"providers"`
-}
-
-// Files is what Dispatcharr holds under the number of a film, or of an episode of the show in row
-// show. The first is what it hands out when no file is named. It reads what Dispatcharr knows and
-// changes nothing there.
-func (e *Engine) Files(ctx context.Context, src, show model.SourceID) ([]model.File, error) {
+// Files is what Dispatcharr holds under the number of a film. The first is what it hands out when no file is
+// named. It reads what Dispatcharr knows and changes nothing there.
+func (e *Engine) Files(ctx context.Context, src model.SourceID) ([]model.File, error) {
 	const op = "dispatcharr: files"
-	gone := &neterr.Error{Op: op, Why: "nothing under this number", Kind: model.ErrGone}
-	kind, num, _ := strings.Cut(string(src), ":")
-	id, err := strconv.Atoi(num)
+	id, err := strconv.Atoi(strings.TrimPrefix(string(src), "movie:"))
 	if err != nil {
-		return nil, gone
+		return nil, &neterr.Error{Op: op, Why: "nothing under this number", Kind: model.ErrGone}
 	}
 	var list []relation
-	if kind == "episode" {
-		var episodes []episodeFiles
-		series, err := strconv.Atoi(strings.TrimPrefix(string(show), "series:"))
-		if err != nil {
-			return nil, &neterr.Error{Op: op, Why: "an episode of no show", Kind: model.ErrUnavailable}
-		}
-		err = e.request(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/series/%d/episodes/", series), nil, func(r io.Reader) error {
-			if err := json.UnmarshalRead(io.LimitReader(r, maxEpisodes), &episodes, flex.Options); err != nil {
-				return &neterr.Error{Op: op, Why: "unreadable answer", Kind: model.ErrUnavailable}
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-		i := slices.IndexFunc(episodes, func(x episodeFiles) bool { return int(x.ID) == id })
-		if i < 0 {
-			return nil, gone
-		}
-		list = episodes[i].Files
-	} else if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &list); err != nil {
+	if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &list); err != nil {
 		return nil, err
 	}
 	slices.SortFunc(list, func(a, b relation) int {
@@ -94,9 +58,8 @@ func (e *Engine) Files(ctx context.Context, src, show model.SourceID) ([]model.F
 	var out []model.File
 	for _, x := range list {
 		if x.Stream > 0 {
-			c := x.Custom.V
 			// The row is as the provider sent it, and a listed name is cleaned: they are compared.
-			name := cmp.Or(clean(c.Film.V.Name), clean(c.Episode.V.Title), clean(c.Episode.V.Name))
+			name := clean(x.Custom.V.Row.V.Name)
 			out = append(out, model.File{Stream: int(x.Stream), Name: name, Ext: strings.ToLower(string(x.Ext))})
 		}
 	}

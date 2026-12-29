@@ -63,7 +63,7 @@ type RawSeries struct {
 // ListedRow is what tells rows of one listed name apart.
 type ListedRow struct{ ID, Year int }
 
-// File is one of the files an engine holds under one number of a film or an episode.
+// File is one of the files an engine holds under one number of a film.
 type File struct {
 	Stream int    // the provider's number of it, which stays
 	Name   string // as the provider listed it; "" when the engine does not say

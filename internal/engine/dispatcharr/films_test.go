@@ -29,8 +29,6 @@ func TestFiles(t *testing.T) {
 			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527,"m3u_account":2,"custom_properties":null},{"id":91,"stream_id":"81286","custom_properties":{"basic_data":false}},{"id":80,"stream_id":""}]`)
 		case "/api/vod/movies/11/providers/":
 			_, _ = io.WriteString(w, `[{"id":1,"stream_id":5},{"id":2,"stream_id":6,"m3u_account":{"priority":3}}]`)
-		case "/api/vod/series/30/episodes/":
-			_, _ = io.WriteString(w, `[{"id":4001,"providers":[{"id":60,"stream_id":"700","container_extension":"mkv","custom_properties":{"info":{"title":" ","name":"Harbor Lights - S01E01 "}}}]},{"id":4002,"providers":[]}]`)
 		case "/api/vod/movies/9/providers/":
 			_, _ = io.WriteString(w, `[]`)
 		default:
@@ -40,22 +38,19 @@ func TestFiles(t *testing.T) {
 	defer s.Close()
 	e := newEngine(t, Config{URL: s.URL})
 	for _, c := range []struct {
-		src, show model.SourceID
-		want      []model.File
-		gone      bool
+		src  model.SourceID
+		want []model.File
+		gone bool
 	}{
-		{"movie:7", "", []model.File{{Stream: 1154080, Name: "EN - Kite Season", Ext: "mp4"}}, false},
-		{"movie:8", "", []model.File{{Stream: 81286}, {Stream: 952527}}, false},
-		{"movie:11", "", []model.File{{Stream: 6}, {Stream: 5}}, false},
-		{"movie:9", "", nil, false},
-		{"movie:10", "", nil, true},
-		{"episode:4001", "series:30", []model.File{{Stream: 700, Name: "Harbor Lights - S01E01", Ext: "mkv"}}, false},
-		{"episode:4009", "series:30", nil, true},
-		{"episode:4001", "series:31", nil, true},
+		{"movie:7", []model.File{{Stream: 1154080, Name: "EN - Kite Season", Ext: "mp4"}}, false},
+		{"movie:8", []model.File{{Stream: 81286}, {Stream: 952527}}, false},
+		{"movie:11", []model.File{{Stream: 6}, {Stream: 5}}, false},
+		{"movie:9", nil, false},
+		{"movie:10", nil, true},
 	} {
-		got, err := e.Files(context.Background(), c.src, c.show)
+		got, err := e.Files(context.Background(), c.src)
 		if errors.Is(err, model.ErrGone) != c.gone || err != nil && !c.gone || !slices.Equal(got, c.want) {
-			t.Errorf("%s of %s: %+v, %v, want %+v", c.src, c.show, got, err, c.want)
+			t.Errorf("%s: %+v, %v, want %+v", c.src, got, err, c.want)
 		}
 	}
 }

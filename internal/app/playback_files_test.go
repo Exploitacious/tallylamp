@@ -56,7 +56,7 @@ func TestTheRightEntryPlaysItsOwnFile(t *testing.T) {
 	h := newHouse(t, quick)
 	sam := h.signIn("Desk", h.sam)
 	film, low, high := h.harbor()
-	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	h.panel.Join(rowOf(t, high.Source), rowOf(t, low.Source))
 
 	p := sam.play(film.Key, func(r *api.PlayRequest) { r.Target.Source = high.Source })
 	sam.toFirst(p)
@@ -105,58 +105,11 @@ func TestARowThatWasJoinedAwayPlays(t *testing.T) {
 		}
 		h.until(15*time.Second, "the line to be free", func() bool { return len(h.panel.Active()) == 0 })
 	}
-	h.panel.Join("movie", rowOf(t, low.Source), rowOf(t, high.Source))
+	h.panel.Join(rowOf(t, low.Source), rowOf(t, high.Source))
 	play(high.Source, "joined away")
 	h.panel.Refresh()
 	h.cat.c.Refresh() // nothing: what was said about the file still stands for a while
 	play(low.Source, "the one that stayed")
-	h.noTwo()
-}
-
-// The same for an episode: one entry can hold the files of two rows of a show.
-func TestAnEpisodeEntryPlaysItsOwnFile(t *testing.T) {
-	t.Parallel()
-	h := newHouse(t, quick)
-	sam := h.signIn("Desk", h.sam)
-	// Only copies the household would play are asked about, so another language is added to what it
-	// understands, and a show is taken that nothing has asked about yet.
-	var set api.House
-	sam.do(http.MethodGet, "/api/house", nil, &set, http.StatusOK)
-	set.Languages = []string{"en", "es", "de", "fr", "it"}
-	sam.do(http.MethodPut, "/api/house", set, nil, http.StatusOK)
-	h.until(30*time.Second, "the languages", func() bool { return len(h.cat.c.Current().Settings.Languages) == len(set.Languages) })
-	var show model.Title
-	for _, x := range slices.Backward(h.cat.c.Current().Titles.Shows.Titles) {
-		if _, asked := h.cat.c.Detail(t.Context(), x.Key); !asked && len(x.Copies) > 1 && x.Copies[1].Lang != "" && slices.Contains(set.Languages, x.Copies[1].Lang) {
-			show = x
-			break
-		}
-	}
-	eps, err := h.cat.c.Playable().Episodes(t.Context(), show.Key)
-	if err != nil || len(eps) < 2 || len(eps[0].Copies) < 2 || len(eps[1].Copies) < 2 {
-		t.Fatalf("%q: %v, %d episodes: %+v", show.Name, err, len(eps), eps)
-	}
-	play := func(e model.Episode, source model.SourceID, when string) {
-		t.Helper()
-		before := len(h.panel.Events())
-		p := sam.play(e.Key, func(r *api.PlayRequest) { r.Target.Source = source })
-		sam.toFirst(p)
-		sam.stop(p.Session.ID)
-		if got, want := h.delivered(before), []int{rowOf(t, source)}; !slices.Equal(got, want) {
-			t.Errorf("%s: the provider sent %v, want %v\n%s", when, got, want, h.story())
-		}
-		h.until(15*time.Second, "the line to be free", func() bool { return len(h.panel.Active()) == 0 })
-	}
-	two := func(i int) (low, high model.SourceID) {
-		a, b := eps[i].Copies[0].Source, eps[i].Copies[1].Source
-		return min(a, b), max(a, b)
-	}
-	low, high := two(0)
-	h.panel.Join("episode", rowOf(t, high), rowOf(t, low))
-	play(eps[0], high, "the entry of the later row")
-	low, high = two(1)
-	h.panel.Join("episode", rowOf(t, low), rowOf(t, high))
-	play(eps[1], high, "joined away")
 	h.noTwo()
 }
 
@@ -181,7 +134,7 @@ func TestTheProviderIsAskedAboutTheRowsOwnFile(t *testing.T) {
 	})
 	sam := h.signIn("Desk", h.sam)
 	film, low, high := h.harbor()
-	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	h.panel.Join(rowOf(t, high.Source), rowOf(t, low.Source))
 	var page api.TitlePage
 	h.until(30*time.Second, "both copies to be looked into", func() bool {
 		sam.do(http.MethodGet, "/api/titles/"+film.Key, nil, &page, http.StatusOK)
@@ -208,7 +161,7 @@ func TestTheEnginesWordAboutAnotherFileIsNotKept(t *testing.T) {
 	if other.Source == first.Source {
 		t.Fatalf("copies: %+v", film.Copies)
 	}
-	h.panel.Join("movie", rowOf(t, first.Source), rowOf(t, other.Source))
+	h.panel.Join(rowOf(t, first.Source), rowOf(t, other.Source))
 	var page api.TitlePage
 	h.until(30*time.Second, "the movie to be looked into", func() bool {
 		sam.do(http.MethodGet, "/api/titles/"+film.Key, nil, &page, http.StatusOK)
@@ -261,7 +214,7 @@ func TestAHouseCopyFromBeforeFilesWereNamedIsFetchedAnew(t *testing.T) {
 	t.Parallel()
 	h := newHouse(t, quick, func(s *setting) { s.noAdmin = true })
 	film, low, high := h.harbor()
-	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	h.panel.Join(rowOf(t, high.Source), rowOf(t, low.Source))
 	if got, want := h.brought(film, high), []int{rowOf(t, low.Source)}; !slices.Equal(got, want) {
 		t.Fatalf("without the key the provider sent %v, want %v", got, want)
 	}
@@ -292,7 +245,7 @@ func TestAFilePlayedUnnamedIsNotKeptForItsRow(t *testing.T) {
 		}
 	})
 	film, low, high := h.harbor()
-	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	h.panel.Join(rowOf(t, high.Source), rowOf(t, low.Source))
 	if got, want := h.brought(film, high), []int{rowOf(t, low.Source)}; !slices.Equal(got, want) {
 		t.Fatalf("unnamed, the provider sent %v, want %v\n%s", got, want, h.story())
 	}

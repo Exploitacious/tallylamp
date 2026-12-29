@@ -23,11 +23,11 @@ type lister struct {
 }
 
 // Files is catalog.Filer. Only Dispatcharr's API, with its key, says which files are under a number.
-func (l lister) Files(ctx context.Context, src, show model.SourceID) ([]model.File, error) {
+func (l lister) Files(ctx context.Context, src model.SourceID) ([]model.File, error) {
 	if l.c.engine == nil {
 		return nil, errNoSearch
 	}
-	return l.c.engine.Files(ctx, src, show)
+	return l.c.engine.Files(ctx, src)
 }
 
 func (l lister) FilmInfo(ctx context.Context, id int) (model.RawFilmInfo, error) {

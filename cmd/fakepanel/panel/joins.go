@@ -1,7 +1,6 @@
 package panel
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -19,19 +18,13 @@ const providerUser = "provider"
 // joins is what Dispatcharr does to films: asked about a second copy of one, it puts the file of the first under
 // the second's entry and deletes the first's, whose number is then unknown to everybody. An entry with several
 // files hands out the oldest relation unless the address names one (stream_id), until a refresh of the library
-// separates them again (internal/engine/dispatcharr, films.go). Episodes can hold several files too.
+// separates them again (internal/engine/dispatcharr, films.go).
 //
 // A file is known by the catalog's number of its row, which is also the provider's number (stream_id).
 type joins struct {
 	mu    sync.Mutex
 	last  map[*catalog.Film]int
-	under map[entry]int // a file that is under another row's entry: its own is gone
-}
-
-// entry is a row of the catalog, as an entry of the engine or as a file.
-type entry struct {
-	kind string // "movie" or "episode"
-	id   int
+	under map[int]int // a file that is under another row's entry: its own is gone
 }
 
 // asked notes a question about a film that came through the engine.
@@ -48,69 +41,67 @@ func (p *Panel) asked(m *catalog.Movie, account string) {
 	j.last[m.Film] = m.ID
 	j.mu.Unlock()
 	if was != 0 && was != m.ID {
-		p.Join("movie", m.ID, was)
+		p.Join(m.ID, was)
 	}
 }
 
-// Join puts the files of one "movie" or "episode" entry under another's and deletes the first, by their numbers
-// in the catalog. The two need not be of one film: an engine goes by what the provider says they are.
-func (p *Panel) Join(kind string, keep, gone int) {
+// Join puts the files of one movie's entry under another's and deletes the first, by their numbers in the
+// catalog. The two need not be of one film: an engine goes by what the provider says they are.
+func (p *Panel) Join(keep, gone int) {
 	j := &p.joins
 	j.mu.Lock()
-	if at, ok := j.under[entry{kind, keep}]; ok {
+	if at, ok := j.under[keep]; ok {
 		keep = at
 	}
-	if _, ok := j.under[entry{kind, gone}]; ok || keep == gone {
+	if _, ok := j.under[gone]; ok || keep == gone {
 		j.mu.Unlock()
 		return
 	}
 	if j.under == nil {
-		j.under = map[entry]int{}
+		j.under = map[int]int{}
 	}
 	for file, at := range j.under {
-		if file.kind == kind && at == gone {
+		if at == gone {
 			j.under[file] = keep
 		}
 	}
-	j.under[entry{kind, gone}] = keep
+	j.under[gone] = keep
 	j.mu.Unlock()
 	p.line.mu.Lock()
 	defer p.line.mu.Unlock()
-	p.line.note(Event{Event: "joined", Kind: kind, Source: kind + ":" + strconv.Itoa(gone)})
+	p.line.note(Event{Event: "joined", Kind: "movie", Source: "movie:" + strconv.Itoa(gone)})
 }
 
 // Refresh reads the library again, as Dispatcharr does now and then: every file that was joined away has an
 // entry of its own again, under a new number.
 func (p *Panel) Refresh() {
 	p.joins.mu.Lock()
-	apart := slices.SortedFunc(maps.Keys(p.joins.under), func(a, b entry) int { return cmp.Compare(a.id, b.id) })
+	apart := slices.Sorted(maps.Keys(p.joins.under))
 	clear(p.joins.under)
 	p.joins.mu.Unlock()
 	p.numbers.mu.Lock()
 	defer p.numbers.mu.Unlock()
-	for _, x := range apart {
-		p.numbers.give(x.kind, []int{x.id})
-	}
+	p.numbers.give("movie", apart)
 }
 
-func (p *Panel) isGone(kind string, id int) bool {
+func (p *Panel) isGone(id int) bool {
 	p.joins.mu.Lock()
 	defer p.joins.mu.Unlock()
-	_, ok := p.joins.under[entry{kind, id}]
+	_, ok := p.joins.under[id]
 	return ok
 }
 
 // files are those under an entry, the one that plays unnamed first; none when the entry is gone.
-func (p *Panel) files(kind string, id int) []int {
+func (p *Panel) files(id int) []int {
 	p.joins.mu.Lock()
 	defer p.joins.mu.Unlock()
-	if _, gone := p.joins.under[entry{kind, id}]; gone {
+	if _, gone := p.joins.under[id]; gone {
 		return nil
 	}
 	out := []int{id}
 	for file, at := range p.joins.under {
-		if file.kind == kind && at == id {
-			out = append(out, file.id)
+		if at == id {
+			out = append(out, file)
 		}
 	}
 	slices.Sort(out) // relations are numbered as their files are
@@ -128,7 +119,7 @@ func named(files []int, r *http.Request) int {
 // film is one the engine still knows by this number.
 func (p *Panel) film(id int) *catalog.Movie {
 	id, ok := p.real("movie", id)
-	if !ok || p.isGone("movie", id) {
+	if !ok || p.isGone(id) {
 		return nil
 	}
 	return p.cat.Movie(id)
@@ -230,7 +221,7 @@ func (p *Panel) search(kind string) http.HandlerFunc {
 		}
 		if kind == "movie" {
 			for _, m := range p.cat.Movies {
-				if !p.isGone("movie", m.ID) {
+				if !p.isGone(m.ID) {
 					add(m.ID, m.Year, m.Name)
 				}
 			}
@@ -261,42 +252,15 @@ func (p *Panel) copiesOf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []obj{}
-	for _, file := range p.files("movie", m.ID) {
+	for _, file := range p.files(m.ID) {
 		x := p.cat.Movie(file)
-		// The row is as the provider sent it, blanks around the name and all; the lists are of names that were cleaned.
-		out = append(out, relationOf(file, x.Ext, "basic_data", obj{"name": x.Name + " ", "stream_id": file, "container_extension": x.Ext}))
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-// relationOf is one file under an entry. The account carries the provider's login, as Dispatcharr's does.
-func relationOf(file int, ext, listed string, row obj) obj {
-	return obj{
-		"id": 100000 + file, "stream_id": strconv.Itoa(file), "container_extension": ext, "custom_properties": obj{listed: row},
-		"m3u_account": obj{"id": 1, "priority": 0, "username": "CANARY-PROVIDER-USER", "password": "CANARY-PROVIDER-PASS"},
-	}
-}
-
-// episodesOf is GET /api/vod/series/{id}/episodes/: every episode of a show's entry with the files under it.
-func (p *Panel) episodesOf(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.Atoi(r.PathValue("id"))
-	id, ok := p.real("series", id)
-	s := p.cat.SeriesRow(id)
-	if !ok || s == nil {
-		http.NotFound(w, r)
-		return
-	}
-	out := []obj{}
-	for _, e := range p.cat.Episodes(s) {
-		if p.isLost(s.Show.Art, e.Season, e.Number) || p.isGone("episode", e.ID) {
-			continue
-		}
-		files := []obj{}
-		for _, file := range p.files("episode", e.ID) {
-			_, x := p.cat.SeriesOfEpisode(file)
-			files = append(files, relationOf(file, x.Ext, "info", obj{"title": x.Title, "id": file}))
-		}
-		out = append(out, obj{"id": p.number("episode", e.ID), "name": e.Title, "season_number": e.Season, "episode_number": e.Number, "providers": files})
+		out = append(out, obj{
+			"id": 100000 + file, "stream_id": strconv.Itoa(file), "container_extension": x.Ext,
+			// The row is as the provider sent it, blanks around the name and all; the lists are of names that were cleaned.
+			"custom_properties": obj{"basic_data": obj{"name": x.Name + " ", "stream_id": file, "container_extension": x.Ext}},
+			// The account carries the provider's login, as Dispatcharr's does.
+			"m3u_account": obj{"id": 1, "priority": 0, "username": "CANARY-PROVIDER-USER", "password": "CANARY-PROVIDER-PASS"},
+		})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

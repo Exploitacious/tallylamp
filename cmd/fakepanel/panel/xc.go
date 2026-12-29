@@ -91,7 +91,7 @@ func (p *Panel) playerAPI(w http.ResponseWriter, r *http.Request) {
 	case "get_vod_streams":
 		writeList(w, func(yield func(any) bool) {
 			for i, m := range p.cat.Movies {
-				if want(m.Cat) && !p.isGone("movie", m.ID) && !yield(p.movieEntry(root, i+1, m)) {
+				if want(m.Cat) && !p.isGone(m.ID) && !yield(p.movieEntry(root, i+1, m)) {
 					return
 				}
 			}
@@ -113,7 +113,7 @@ func (p *Panel) playerAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else if m := p.film(id); m != nil {
-			out := p.movieInfo(root, p.cat.Movie(p.files("movie", m.ID)[0])) // about the file it would hand out
+			out := p.movieInfo(root, p.cat.Movie(p.files(m.ID)[0])) // about the file it would hand out
 			p.asked(m, account)
 			writeJSON(w, http.StatusOK, out)
 			return
@@ -325,7 +325,7 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 	episodes := obj{}
 	bySeason := map[int][]obj{}
 	for _, e := range p.cat.Episodes(s) {
-		if p.isLost(sh.Art, e.Season, e.Number) || p.isGone("episode", e.ID) {
+		if p.isLost(sh.Art, e.Season, e.Number) {
 			continue
 		}
 		reel := p.EpisodeReel(s, e)

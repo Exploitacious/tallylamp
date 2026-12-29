@@ -358,7 +358,7 @@ func (p *Panel) movie(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such stream", http.StatusNotFound)
 		return
 	}
-	file := named(p.files("movie", m.ID), r)
+	file := named(p.files(m.ID), r)
 	p.file(w, r, KindMovie, fmt.Sprintf("movie:%d", id), account, file, p.MovieReel(p.cat.Movie(file)))
 }
 
@@ -369,19 +369,16 @@ func (p *Panel) episode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, ok := fileID(r.PathValue("file"))
-	var files []int
+	var series *catalog.Series
+	var ep *catalog.Episode
 	if at, listed := p.real("episode", id); ok && listed {
-		if _, ep := p.cat.SeriesOfEpisode(at); ep != nil {
-			files = p.files("episode", at)
-		}
+		series, ep = p.cat.SeriesOfEpisode(at)
 	}
-	if len(files) == 0 {
+	if ep == nil {
 		http.Error(w, "no such stream", http.StatusNotFound)
 		return
 	}
-	file := named(files, r)
-	series, ep := p.cat.SeriesOfEpisode(file)
-	p.file(w, r, KindSeries, fmt.Sprintf("episode:%d", id), account, file, p.EpisodeReel(series, *ep))
+	p.file(w, r, KindSeries, fmt.Sprintf("episode:%d", id), account, 0, p.EpisodeReel(series, *ep))
 }
 
 var mimeByExt = map[string]string{"mp4": "video/mp4", "mkv": "video/x-matroska", "avi": "video/x-msvideo"}
