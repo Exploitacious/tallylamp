@@ -47,6 +47,7 @@ import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
+import tallylamp.tv.kit.draft
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
@@ -66,7 +67,7 @@ internal fun RenameGroupSheet(at: Where, g: Scope) {
 /** A new group, of one's own or for everybody in the house. [keys]: what is in it from the start. */
 @Composable
 internal fun NewGroupSheet(at: Where, keys: List<String>) {
-    var name by remember { mutableStateOf("") }
+    var name by draft("name") { "" }
     val sending = rememberSending(at.tv)
     fun make(all: Boolean) {
         if (name.isBlank()) sending.no = "Enter a name first." else Changes(at).newGroup(name.trim(), keys, all, sending) { at.tv.sheets.clear() }
@@ -110,7 +111,7 @@ internal fun ShiftGroupSheet(at: Where, g: Scope) {
     if (key.isEmpty()) return SideSheet(Menus.SHIFT_TIMES, g.name) { NothingHere("There are no channels in this group.") { at.tv.sheets.close() } }
     val read = rememberDetail(at, key, A_DAY_BACK)
     val d = read.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(read) }
-    ShiftDial(g.name, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
+    ShiftDial(g.name, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now(), many = true) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
 }
 
 /** What can be done with everything that was ticked. The house counts first, and nothing happens before somebody has read how many that is. */
@@ -156,7 +157,7 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
             ListRow(Menus.SHIFT_TIMES, { desk.sheet("many-shift") {
                 val read = rememberDetail(desk, keys.first(), A_DAY_BACK)
                 val d = read.value ?: return@sheet SideSheet(Menus.SHIFT_TIMES, n) { NotYet(read) }
-                ShiftDial(n, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), desk.room.words, desk.room.clock.now()) { to ->
+                ShiftDial(n, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), desk.room.words, desk.room.clock.now(), many = true) { to ->
                     desk.closing { set(ChannelChange(shift = to)) { moved(count(it), to) } }
                 }
             } }, Modifier.focusName("shift"), "The same change for all of them", icon = Icon.CLOCK)
@@ -209,7 +210,7 @@ internal fun BareSheet(at: Where) {
         }
         all = out
     }
-    SideSheet("Channels without a guide", if (all == null) "" else if (total == 0) "None" else "${Say.many(total, "channel")}. Press OK on one to find a guide.") {
+    SideSheet("Channels without a guide", if (all == null || why.isNotEmpty() && total == 0) "" else if (total == 0) "None" else "${Say.many(total, "channel")}. Press OK on one to find a guide.") {
         SwitchRow("Include all channels", every, { every = it }, Modifier.focusName("every", begins = true))
         val it = all ?: return@SideSheet Waiting()
         if (why.isNotEmpty()) Unavailable(why) {

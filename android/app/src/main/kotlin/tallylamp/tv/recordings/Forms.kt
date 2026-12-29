@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -61,7 +61,9 @@ import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.draft
 import tallylamp.tv.kit.each
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.Unavailable
@@ -74,17 +76,22 @@ private val FORM = 400.dp
 /** What the keys do on a wheel. */
 private const val TURNS = "Up and Down change the value. Left and Right move between them. Press OK to confirm."
 
-/** The household's settings, for what "Default" comes to. A child is not given them, and records nothing. */
+/** The choices of minutes, with what "Default" comes to: the household is asked as the list opens. A child is not told, and records nothing. */
 @Composable
-private fun sharedSettings(): House? {
+private fun Minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, House?) -> String, onChoose: (Int?) -> Unit) {
     val tv = LocalTv.current
-    val it by produceState<House?>(null) { value = (tv.hub.value?.client?.houseSettings() as? Good)?.value }
-    return it
+    val house = rememberRead { if (null in of) tv.hub.value?.client?.houseSettings() else null }
+    Pick(title, of, chosen, ::early, { says(it, house.value) }, {
+        if (null in of && house.value == null) house.no.let { no ->
+            // Behind the settings' PIN nothing asks for one only to say what "Default" comes to, and asking again would be refused again.
+            if (no == null) Waiting("Loading the shared setting") else if ((no as? Failed.Refused)?.code != Failed.SETTINGS_LOCKED) Unavailable(no.say, begins = false, again = house.again)
+        }
+    }, onChoose)
 }
 
 /** A list of choices in a sheet over the form it was opened from. */
 @Composable
-internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String, sub: (T) -> String = { "" }, onChoose: (T) -> Unit) {
+internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String, sub: (T) -> String = { "" }, under: @Composable () -> Unit = {}, onChoose: (T) -> Unit) {
     val tv = LocalTv.current
     SideSheet(title) {
         of.forEachIndexed { i, o ->
@@ -93,6 +100,7 @@ internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String,
                 onChoose(o)
             }, Modifier.focusName("pick/$i", begins = o == chosen), sub(o), chosen = o == chosen, subLines = 3) // two sentences under "Default", with large words
         }
+        under()
     }
 }
 
@@ -105,8 +113,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     val tv = LocalTv.current
     val keeping = tv.keeping
     val says = keeping.says
-    var form by remember { mutableStateOf(first) }
-    val shared = sharedSettings()
+    var form by draft("form") { first }
     val now = maxOf(LocalNow.current, System.currentTimeMillis() / 1000) // read from the shell too, so that a time which passes while the form stands is said then
     val home = keeping.home
     fun open(content: @Composable () -> Unit) = tv.sheets.show(PICK, content = content)
@@ -120,10 +127,12 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
         Words(wrong ?: comes, Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 4)
         Button(
             if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
-                if (wrong != null) tv.notices.say("$wrong.")
+                // What is there and was left alone is not written, and there is nothing to find wrong with it.
+                if ((fixed || form.rule > 0) && form == first) tv.sheets.close("own-time")
+                else if (wrong != null) tv.notices.say("$wrong.")
                 // The form stays, with what was typed, until the house has said yes.
                 else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says, reminds)) { tv.sheets.close("own-time") }
-                else keeping.save(form) { tv.sheets.close("own-time") }
+                else keeping.save(first, form) { tv.sheets.close("own-time") }
             },
             Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.LAST, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
         )
@@ -153,8 +162,8 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
         }
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), form.copy(name = "").title(says, reminds).let { if (it.isEmpty()) "Name" else "Name: $it" }, label = "Name: ")
         if (!reminds) {
-            ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { afterSays(it, shared?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
+            ChoiceRow("Start early", early(form.before), { open { Minutes("Start early", paddingChoices(BEFORE, form.before, fixed), form.before, { it, house -> sharedSays(it, house?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
+            ChoiceRow("End late", early(form.after), { open { Minutes("End late", paddingChoices(AFTER, form.after, fixed), form.after, { it, house -> afterSays(it, house?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), OwnTime.MUST_ABOUT)
         }
     }
@@ -286,9 +295,10 @@ internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, t
 fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    var words by remember { mutableStateOf("") }
+    var words by draft("words") { "" }
     var found by remember { mutableStateOf<List<Card>?>(null) }
-    val all = remember { hub.lineup.value?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).toList() }.orEmpty() }
+    val lineup by hub.lineup.collectAsState() // it may still be on its way, and is asked for until it is here
+    val all = remember(lineup) { lineup?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).toList() }.orEmpty() }
     // A search that was refused is no search that found nothing.
     var no by remember { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
@@ -310,6 +320,8 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
     SideSheet("Channel") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(bottom = look.space.s4).focusName("channel/words"), "Search channels", Icon.SEARCH)
         if (no.isNotEmpty()) Unavailable(no) { again++ }
+        else if (words.isNotBlank() && found == null) Waiting("Searching")
+        else if (words.isBlank() && lineup == null) Waiting("Loading channels")
         else if (list.isEmpty()) Words(if (found != null) "No channel matches that name." else "Type or say a channel name.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(400.dp), androidx.compose.foundation.lazy.rememberLazyListState((here - 2).coerceAtLeast(0))) {
             each(list, { it.key }) { i, c ->
@@ -324,7 +336,7 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
 internal fun FindShow() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    var words by remember { mutableStateOf("") }
+    var words by draft("words") { "" }
     var found by remember { mutableStateOf<SeriesFind?>(null) }
     var no by remember { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
@@ -346,9 +358,11 @@ internal fun FindShow() {
         Entry(words, { words = it }, { words = it }, Modifier.padding(vertical = look.space.s4).focusName("find/words", begins = true), "Show title", Icon.SEARCH)
         if (no.isNotEmpty()) Unavailable(no) { again++ }
         val f = found?.takeIf { words.trim().length >= 2 }
+        if (f == null && no.isEmpty() && words.trim().length >= 2) Waiting("Searching the guide")
         f?.shows?.forEachIndexed { i, s ->
             ListRow(
-                s.title, { if (s.series > 0) tv.keeping.series.firstOrNull { it.id == s.series }?.let { tv.sheets.clear(); tv.open(tallylamp.core.pages.Page.Recorded("${it.id}")) } else on(s.title, s.channel, s.at, f.names) },
+                // Its page reads the rules itself, which may not have been read here yet.
+                s.title, { if (s.series > 0) { tv.sheets.clear(); tv.open(tallylamp.core.pages.Page.Recorded("${s.series}")) } else on(s.title, s.channel, s.at, f.names) },
                 Modifier.focusName("find/$i"),
                 listOfNotNull(s.channel.title, if (s.series > 0) "already recorded" else s.next.takeIf { it > 0 }?.let { "next ${Say.midway(tv.keeping.says.time(it, now))}" }).joinToString(", "),
                 before = { Plate(s.channel.title, s.channel.logo, s.channel.plate, s.channel.hue, 44.dp) },
@@ -368,9 +382,10 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val keeping = tv.keeping
     val says = keeping.says
     // The rule is as the house keeps it, on the household's clock. What is shown and chosen is this screen's.
-    var rule by remember { mutableStateOf(first) }
-    var tried by remember { mutableStateOf<SeriesTry?>(null) }
-    var wrong by remember { mutableStateOf("") }
+    var rule by draft("rule") { first }
+    // A preview belongs to the choice it was made for: with another one it goes at once.
+    var tried by remember(rule) { mutableStateOf<SeriesTry?>(null) }
+    var wrong by remember(rule) { mutableStateOf("") }
     val now = System.currentTimeMillis() / 1000
     val home = keeping.home
     val shown = RuleClock.shown(rule, home, says.zone, now)
@@ -406,7 +421,8 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
                 if (exists != null) {
                     tv.sheets.clear()
                     tv.open(tallylamp.core.pages.Page.Recorded("$exists"))
-                } else keeping.save(id, rule) {
+                } else if (id > 0 && rule == first) tv.sheets.clear()
+                else keeping.save(id, first, rule) {
                     tv.sheets.clear()
                     if (id == 0L) tv.open(tallylamp.core.pages.Page.Recorded("${it.id}"))
                 }

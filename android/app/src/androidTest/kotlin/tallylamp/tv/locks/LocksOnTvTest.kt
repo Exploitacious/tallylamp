@@ -376,6 +376,63 @@ class LocksOnTvTest {
         Hands.onMain { tv.only(Page.Home) }
     }
 
+    /** With a PIN on the settings the menu cannot read the group's version, and goes by what was in it. */
+    @Test
+    fun e3_aGroupThatGrewUnderItsMenuStaysBehindTheSettingsPin() {
+        val g = phone { addGroup("Rev night", listOf(three[0].key)) }
+        fun there() = phone { past { groups() } }.groups.firstOrNull { it.id == g.id }
+        fun delete() {
+            Hands.walkTo("Delete this group")
+            press(KEYCODE_DPAD_CENTER)
+            until("asked, or done") { tv.locks.asks != null || tv.notices.now?.say?.contains("Rev night") == true }
+            if (tv.locks.asks != null) types("2468")
+        }
+        fun opens() {
+            e.hold(KEYCODE_DPAD_CENTER)
+            Hands.sees("Add to favorites")
+            Thread.sleep(2000) // the group is read as the menu opens
+        }
+        try {
+            rules(settings = true)
+            until("the TV asks") { e.hub.boot.value?.locks?.settings == true }
+            e.guide()
+            until("the TV has it") { desk.groups.any { it.id == g.id } }
+            Hands.onMain { desk.choose(desk.groups.first { it.id == g.id }) }
+            until("in it") { desk.group.id == g.id && desk.grid.channel?.key == three[0].key }
+            opens()
+            phone { saveGroup(g.id, GroupChange(keys = listOf(three[0].key, three[1].key))) }
+            delete()
+            Hands.sees("Rev night was changed meanwhile, so it was not deleted.")
+            assertEquals(2, there()?.keys?.size)
+            // As it is now it goes.
+            Hands.onMain { tv.sheets.clear() }
+            until("the guide again") { desk.on == On.GRID && desk.grid.channel != null }
+            Thread.sleep(2000)
+            opens()
+            delete()
+            Hands.sees("Deleted Rev night.")
+        } finally {
+            rules()
+            if (there() != null) phone { removeGroup(g.id) }
+        }
+    }
+
+    /** What "Default" comes to is behind the PIN on the settings: it is left unsaid, and no error stands there. */
+    @Test
+    fun e4_theFormOfARecordingShowsNoErrorForWhatIsBehindTheSettingsPin() {
+        rules(settings = true)
+        until("the TV asks") { e.hub.boot.value?.locks?.settings == true }
+        Hands.onMain { tv.keeping.ownTime() }
+        Hands.sees("Start early")
+        Thread.sleep(500)
+        Hands.walkTo("Start early")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Default")
+        Thread.sleep(2000)
+        Hands.picture("lock-19-minutes")
+        assertFalse(Hands.words, "Try again" in Hands.words || "PIN" in Hands.words)
+    }
+
     @Test
     fun f_aPinBeforeTheAppOpens() {
         e.watch(three[0])
@@ -472,5 +529,31 @@ class LocksOnTvTest {
         assertTrue("it says for how long: ${tv.locks.wrong}", Regex("minute|second|again").containsMatchIn(tv.locks.wrong))
         press(KEYCODE_BACK)
         until("Back leaves it") { tv.locks.asks == null }
+    }
+
+    /** What another device locks comes into the list, and a choice made here changes that one rule and leaves what the other device set beside it. */
+    @Test
+    fun i_theListOfWhatIsLockedFollowsAndAChoiceKeepsTheOtherRules() {
+        val (a, b) = phone { guide("mine", limit = 3) }.channels
+        lock(a.key)
+        Hands.onMain { tv.open(Page.Settings(Group.PEOPLE.name)) }
+        Hands.focusOn(Group.PEOPLE.label)
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees(a.name)
+        lock(b.key)
+        Hands.sees(b.name)
+        press(KEYCODE_BACK)
+        until("the sheet is closed") { !tv.sheets.any }
+        Hands.walkTo(tallylamp.tv.settings.PIN_FOR)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("Ask every time")
+        rules(start = true)
+        until("this TV knows") { e.hub.boot.value?.locks?.start == true }
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        until("30 minutes") { e.hub.boot.value?.locks?.minutes == 30 }
+        Thread.sleep(1500)
+        assertTrue("the other rule stands", e.hub.boot.value!!.locks!!.start)
     }
 }

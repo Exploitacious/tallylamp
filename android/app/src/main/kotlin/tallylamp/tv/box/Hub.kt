@@ -540,7 +540,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         val minutes = (tv.settings.now.entries["lock.open"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in setOf(-1, 10, 30, 60, 120) } ?: 0
         val screen = boot.screen?.id ?: return
         scope.launch {
-            if (had.toString() == "true" && !l.settings && client.saveLocks(screen, LockRules(minutes, l.start, settings = true)) is Failed) return@launch
+            if (had.toString() == "true" && !l.settings && client.saveLocks(screen, LockRules(minutes, l.start, settings = true), LockRules(l.minutes, l.start, l.settings)) is Failed) return@launch
             tv.settings.change { tallylamp.core.settings.Settings(it.entries - setOf("lock.settings", "lock.open", "lock.things")) }
             greet()
         }
@@ -718,9 +718,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** Whether a channel has a star: what was said here a moment ago, else what the list of the arrows knows, else the card. */
     fun isFavorite(card: Card): Boolean = catalogue.marks.all.value.star(lists.value?.get(card.key)?.let { card.copy(fav = it.fav) } ?: card)
 
-    /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it unless what was pressed [says] it itself, and taken back when the house says no. */
-    fun star(card: Card, says: Boolean = true) {
-        val on = !isFavorite(card)
+    /**
+     * The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it unless what was pressed [says] it itself, and taken back when the house says no.
+     * [on]: what was offered, where the words were those of a menu that has stood for a while.
+     */
+    fun star(card: Card, on: Boolean = !isFavorite(card), says: Boolean = true) {
         val said = if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites."
         // On the watchlist a star that is taken leaves the page, like everything else there, and can be put back where it stood. Anywhere else it is a switch that is in sight.
         val about = tallylamp.tv.cards.about(Of.STAR, card.key)

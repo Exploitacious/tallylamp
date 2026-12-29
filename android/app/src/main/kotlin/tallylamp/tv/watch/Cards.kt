@@ -44,6 +44,8 @@ import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Poster
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.Weight
@@ -175,7 +177,10 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
     val desk = tv.watch
     val card = s.card ?: return
     val show = card.key.substringBefore('/')
-    val more by produceState(emptyList<Card>(), show) { if (over.next == null) (hub.client.title(show) as? Good)?.let { value = it.value.more.flatMap { r -> r.cards }.distinctBy { c -> c.key }.take(6) } }
+    // Only a movie and an episode have others like them; a recording is no title of the server's.
+    val like = over.next == null && s.session?.kind.let { it == "film" || it == "episode" }
+    val read = rememberRead(show, like) { if (like) hub.client.title(show) else null }
+    val more = read.value?.more.orEmpty().flatMap { r -> r.cards }.distinctBy { c -> c.key }.take(6)
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         SeeThroughGlass(look.tones.veil) { Column(Modifier.widthIn(max = 860.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -196,6 +201,12 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
                 Button("Watch again", { hub.tuner.resume() }, Modifier.focusName("end/again", begins = over.next == null), if (over.next == null) Weight.PRIMARY else Weight.PLAIN, Icon.RESTART)
                 if (s.session?.kind == "episode") Button("Episodes", { tv.open(Page.Title(show)) }, icon = Icon.SHOWS)
                 Button("Back to live TV", { desk.toTv() }, icon = Icon.TV)
+            }
+            if (like && read.value == null) read.no.let { no ->
+                if (no == null) Waiting("Loading more like this") else Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12), verticalAlignment = Alignment.CenterVertically) {
+                    Words("More like this didn't load. ${no.say}", Modifier.widthIn(max = 560.dp), color = look.tones.overInk2, lines = 2)
+                    Button("Try again", read.again, Modifier.focusName("end/more"), icon = Icon.REFRESH)
+                }
             }
             if (more.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
                 Words("More like this", style = look.type.head, color = look.tones.overInk)

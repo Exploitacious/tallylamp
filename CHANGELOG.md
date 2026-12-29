@@ -52,6 +52,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: a sentence on the Multiview page stands at the top and no longer lies on the buttons, such as the names under "Same as last time".
 - Fixed in the TV app: words typed into Search, or a name that was pressed to search for it, are not there for the next profile. Back no longer leads them through the pages that were opened before them, and reminders of the last profile are not shown to the next one, also when the server does not answer at that moment.
 - Fixed in the TV app: with "Default player" set to another app and no such app installed, Settings says that videos play on this TV, also after an app is installed or removed.
+- Fixed in the TV app: a menu, a sheet or a question does only what its words said when it was opened. What another device has changed meanwhile is left as it is and you are told so: a channel group, a series rule, ticked recordings, a program guide, a booking that has begun since, or an episode you marked as unwatched. "Clear" on the watchlist takes what was counted and leaves what was added since. A favorite star goes the way the line said.
+- Fixed in the TV app: a deletion or a cancel pressed while your own change to the same thing is still on its way waits for it, instead of saying that it was changed meanwhile.
+- Fixed in the TV app: Hidden channels and groups and Locked channels and groups follow what another device changes while they are open, and say so, with "Try again", when they could not be read anew.
+- Fixed in the TV app: "Save" on a recording, a series or a setting that you left as it was writes nothing, and with something changed only that is sent. What another device set meanwhile, such as how long a series keeps episodes, a new end time, a profile's name, a PIN rule or a household default, is no longer put back.
+- Fixed in the TV app: editing a series that is recorded by the clock no longer resets how long its episodes are kept.
+- Fixed in the TV app: "Change listing times" for a group or several channels no longer resets them all when you press OK on an untouched dial that says "No change"; "Use original" does that.
+- Fixed in the TV app: a saved recording no longer offers "Default" for starting early or ending late, which your server took for "as they are".
+- Fixed in the TV app: a form with something typed or changed in it is still there when you come back after the screen saver or another app, however long that was.
+- Fixed in the TV app: watchlist, recordings, program guide sources, lists, followed teams, household settings, devices, older history and more say that they are loading or why they could not be read, and offer "Try again", instead of standing empty or claiming that there is nothing.
+- Fixed in the TV app: unlocking a channel, "Undo" after a change to channels or groups, removing a program guide and "Show or hide channels" no longer go on with half an answer, or none, when your server does not reply. They say so and leave things as they are.
+- Fixed in the TV app: an episode of a series that is no longer recorded, or whose rule could not be read, no longer offers "Stop recording this series", which did nothing.
+- Fixed in the TV app: the sentence under a series rule goes as soon as you choose something else, instead of describing the choice before.
+- Fixed in the TV app: where the guide's groups did not load, their column says why and offers "Try again", instead of staying empty.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

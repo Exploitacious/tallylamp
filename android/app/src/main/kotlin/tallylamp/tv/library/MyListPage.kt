@@ -139,11 +139,15 @@ private fun TheList() {
             )
         }
     }
-    val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
+    // The reminders are a read of their own: while they are not here it is not known that there are none.
+    val unread = if (tv.keeping.toldRead) emptyList() else listOf(StackRow("unread", "unread/again") {
+        tv.keeping.noTold?.let { ListRow("Reminders didn't load", { hub.did("reminders") }, Modifier.padding(horizontal = space.gutterX - space.s12).focusName("unread/again"), it.say, end = "Try again") } ?: Waiting("Loading reminders")
+    })
+    val none = if (rows.isEmpty() && tv.keeping.toldRead) listOf(StackRow("none", "empty") {
         // Its button is no card: the head names the page again, and not what was taken off last.
         Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8).onFocusChanged { if (it.hasFocus) head.rests() }, icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
-    Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
+    Stack(Page.MyList, listOf(doors) + shelves + unread + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()
 }
 
@@ -172,29 +176,19 @@ private const val PROGRAMS = "list-programs"
 private const val PROTECTED = "list-kept"
 private const val WATCHLIST = "Watchlist"
 
-/** What can be emptied at once, and what the house calls it. */
-private val KINDS = linkedMapOf(PROGRAMS to "programs", "list-films" to "films", "list-shows" to "shows")
+/** What can be emptied at once. */
+private val KINDS = setOf(PROGRAMS, "list-films", "list-shows")
 
-/** A whole kind goes at once. The house keeps for a day what that was, so that Undo is not a race. */
+/** A whole kind goes at once: what its line counted when the question was put, and nothing that has come to it since. */
 private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empty") {
     val there = rows.filter { it.id in KINDS }
     SideSheet("Clear watchlist", "You can undo this.") {
-        fun empties(kind: String, of: List<Row>, what: String) {
+        fun empties(of: List<Row>, what: String) {
             acts.tv.sheets.close("empty")
-            val marks = acts.catalogue.marks
-            val keys = of.flatMap { r -> r.cards.map { if (r.id == PROGRAMS) it.id else it.key } }
-            keys.forEach { marks.show(Of.LISTED, it, Marked.NO) }
-            fun back() = keys.forEach { marks.show(Of.LISTED, it, null) }
-            acts.ask({ acts.hub.client.emptyWatchlist(kind) }, ::back) { _ ->
-                acts.hub.did("watchlist")
-                acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
-                    back()
-                    acts.ask({ acts.hub.client.restoreWatchlist(kind) }) { acts.hub.did("watchlist") }
-                }, about = listOf(Of.LISTED.what))
-            }
+            takeOff(acts, of, of.flatMap { it.cards }.map { it.id }.toSet(), what)
         }
-        there.forEachIndexed { i, r -> ListRow(r.title, { empties(KINDS.getValue(r.id), listOf(r), said(r)) }, Modifier.focusName("empty/${r.id}", begins = i == 0), end = "${r.cards.size}") }
-        if (there.size > 1) ListRow("Everything", { empties("all", there, there.joinToString(", ") { said(it) }) }, Modifier.focusName("empty/all"), "Channels, reminders, and recordings stay", end = "${there.sumOf { it.cards.size }}", subLines = 2)
+        there.forEachIndexed { i, r -> ListRow(r.title, { empties(listOf(r), said(r)) }, Modifier.focusName("empty/${r.id}", begins = i == 0), end = "${r.cards.size}") }
+        if (there.size > 1) ListRow("Everything", { empties(there, there.joinToString(", ") { said(it) }) }, Modifier.focusName("empty/all"), "Channels, reminders, and recordings stay", end = "${there.sumOf { it.cards.size }}", subLines = 2)
     }
 }
 
@@ -220,8 +214,9 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
 
 /**
  * They leave the page at once. When the house has taken them off, that is said, with Undo: the house gives each back where it was, which putting it on again would not. What it would not take off is back, alone.
+ * [named]: what they are called together, said where all of them went.
  */
-private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
+private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>, named: String? = null) {
     val marks = acts.catalogue.marks
     val client = acts.hub.client
     val gone = rows.flatMap { r -> r.cards.filter { it.id in ids }.map { r.id to it } }
@@ -238,7 +233,8 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
     if (all.isEmpty() && told.isEmpty()) return // nothing went: nothing is said to have
     all.forEach { (of, key, _) -> marks.show(of, key, Marked.NO) }
     acts.tv.scope.launch {
-        val answers = all.map { (of, key, send) -> Triple(of, key, send()) }
+        // One question after the other: whoever is chosen next waits for the last of them.
+        val answers = client.inOneGo { all.map { (of, key, send) -> Triple(of, key, send()) } }
         val refused = answers.filter { it.third is Failed }
         refused.forEach { marks.show(it.first, it.second, null) }
         val (canceled, not) = acts.tv.keeping.cancels(told)
@@ -248,7 +244,7 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
         (refused.firstOrNull()?.third as? Failed ?: not)?.let { acts.tv.notices.say(it.say, Notices.Kind.WARN) }
         val many = taken.size + canceled.size
         if (many == 0) return@launch
-        val what = gone.singleOrNull()?.second?.title?.ifEmpty { null } ?: Say.count(many)
+        val what = named?.takeIf { many == gone.size } ?: gone.singleOrNull()?.second?.title?.ifEmpty { null } ?: Say.count(many)
         acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
             acts.tv.keeping.restores(canceled)
             for ((of, key, press) in taken) if (press.isNotEmpty()) acts.ask({ client.undo(press) }) {

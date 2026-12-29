@@ -33,6 +33,16 @@ class WordsDesk(private val tv: Tv) {
     var kept by mutableStateOf<Subtitles?>(null)
         private set
 
+    /** Why they could not be read, while that is so. */
+    var no by mutableStateOf<Failed?>(null)
+        private set
+
+    fun again() {
+        val hub = tv.hub.value ?: return
+        no = null
+        tv.scope.launch { asks(hub) }
+    }
+
     /** Taken away here, and the house is told in a moment. */
     var gone by mutableStateOf(emptySet<Long>())
         private set
@@ -66,6 +76,7 @@ class WordsDesk(private val tv: Tv) {
     private fun begins(s: Session?) {
         if (s?.key != on?.key) {
             kept = null
+            no = null
             gone = emptySet()
             began.clear()
         }
@@ -74,8 +85,10 @@ class WordsDesk(private val tv: Tv) {
 
     private suspend fun asks(hub: Hub) {
         val s = on ?: return
-        val it = (hub.client.subtitles(s.key) as? Good)?.value ?: return // what came with the session is there all the same, and the next word of the house asks again
+        val answer = hub.client.subtitles(s.key)
         if (on?.id != s.id) return
+        no = answer as? Failed
+        val it = (answer as? Good)?.value ?: return // what came with the session is there all the same
         val had = kept?.items?.map { i -> i.id }
         kept = it
         shows()

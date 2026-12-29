@@ -2,6 +2,7 @@ package tallylamp.tv.recordings
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import tallylamp.core.keep.goesSay
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
 import tallylamp.core.keep.ends
+import tallylamp.core.keep.isOpen
 import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
@@ -33,10 +35,12 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.Unavailable
 
@@ -103,13 +107,27 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
+    // The rule of its series as it is when the menu opens: "Stop recording this series" ends that version or is refused. What a page read earlier may be old by now, and stands only until this is here.
+    val rules = rememberRead(r.id) { if (r.series > 0) tv.hub.value?.client?.series() else null }
+    val had = remember { tv.keeping.series }
+    val rule = (rules.value ?: had).firstOrNull { it.id == r.series }
+    // Deleted elsewhere while this stood: nothing in it offers anything any more.
+    if (tv.keeping.all?.none { it.id == r.id } == true) LaunchedEffect(Unit) {
+        tv.sheets.close("recording")
+        tv.notices.say("${calledOf(r)} was removed meanwhile.")
+    }
     SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
-        val all = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any)
-        if (all.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
-        for ((i, d) in all.withIndex()) ListRow(
+        // A show that is not recorded anymore keeps its episodes, and there is nothing of it left to stop.
+        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || rules.value == null }
+        if (lines.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
+        for ((i, d) in lines.withIndex()) if (d == Does.END_SERIES && rule == null) {
+            // Without the rule there is nothing for the line to end: in its place stands that it is on its way, or why it did not come.
+            val no = rules.no
+            if (no == null) Waiting("Loading the series rule") else ListRow("Try again", rules.again, Modifier.focusName("does/rule"), "The series rule didn't load. ${no.say}", icon = Icon.REFRESH, subLines = 9)
+        } else ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
-                tv.keeping.run(d, r)
+                tv.keeping.run(d, r, rule)
             },
             // What OK does to whoever is watching stands on the line, before it is pressed.
             Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 9,
@@ -162,6 +180,11 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
 @Composable
 internal fun StopQuestion(r: Recording, stop: () -> Unit, close: () -> Unit) {
     val tv = LocalTv.current
+    // Stopped elsewhere, or over: there is nothing left to ask about.
+    if (tv.keeping.all?.none { it.id == r.id && it.isOpen } == true) LaunchedEffect(Unit) {
+        close()
+        tv.notices.say("${calledOf(r)} is not being recorded anymore.")
+    }
     QuestionSheet(
         "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
         listOf(Answer("Keep recording", primary = true, onPress = close), Answer("Stop and keep", icon = Icon.STOP) {
@@ -190,8 +213,8 @@ internal fun ShowMenu(s: Show) {
             ListRow("Stop recording this series", act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
         }
         val done = s.episodes.filter { it.card.seen && !it.keep }
-        if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, "Deleting ${Say.many(done.size, "episode")} of ${s.title}.") }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
-        if (s.episodes.size > done.size) ListRow("Delete all ${Say.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, "Deleting ${Say.many(s.episodes.size, "episode")} of ${s.title}.") }, Modifier.focusName("show/all"), icon = Icon.TRASH)
+        if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, episodes = s.title, watched = true) }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
+        if (s.episodes.size > done.size) ListRow("Delete all ${Say.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, episodes = s.title) }, Modifier.focusName("show/all"), icon = Icon.TRASH)
     }
 }
 

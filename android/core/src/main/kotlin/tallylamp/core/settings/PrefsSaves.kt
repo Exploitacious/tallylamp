@@ -3,7 +3,6 @@ package tallylamp.core.settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,11 +10,8 @@ import kotlinx.serialization.json.jsonObject
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.WireJson
+import tallylamp.core.house.Whole
 import tallylamp.core.wire.Prefs
-
-/** With what is at its default too: a choice back to the default is a choice, and has to be said. */
-private val Whole = Json(WireJson) { encodeDefaults = true }
 
 private fun Prefs.fields(): JsonObject = Whole.encodeToJsonElement(Prefs.serializer(), this).jsonObject
 fun Prefs.with(fields: Map<String, JsonElement>): Prefs = if (fields.isEmpty()) this else Whole.decodeFromJsonElement(Prefs.serializer(), JsonObject(fields() + fields))

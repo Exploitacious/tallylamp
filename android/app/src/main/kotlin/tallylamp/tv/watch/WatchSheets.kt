@@ -384,7 +384,9 @@ private suspend fun bringHere(tv: Tv, x: Screen) {
 private fun ButtonSheet(s: TunerState) {
     val tv = LocalTv.current
     val desk = tv.watch
-    val b = desk.buttons(s).getOrNull(desk.over.at())
+    // The one that was held, also when others come and go beside it while the sheet stands.
+    val id = remember { desk.buttons(s).getOrNull(desk.over.at())?.id }
+    val b = desk.buttons(s).firstOrNull { it.id == id }
     // Its button has gone from under it: a sheet with nothing in it would hold the keys and show nothing.
     if (b == null) return LaunchedEffect(Unit) { tv.sheets.close("watch/${WatchSheet.BUTTON.name}") }
     val settings by tv.settings.state.collectAsState()

@@ -105,7 +105,11 @@ internal fun Landing(kind: Kind) {
             LazyRow(
                 Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() },
                 contentPadding = PaddingValues(horizontal = look.space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s8),
-            ) { each(ways, { it.id }) { i, w -> Button(w.label, { tv.open(w.to) }, Modifier.focusName("way/${w.id}", begins = i == 0), icon = w.icon) } }
+            ) {
+                each(ways, { it.id }) { i, w -> Button(w.label, { tv.open(w.to) }, Modifier.focusName("way/${w.id}", begins = i == 0), icon = w.icon) }
+                // The genres come with the wall's first page: where that did not come, their place says so.
+                wall.no?.takeIf { wall.head == null }?.let { no -> item("genres") { Button("Genres didn't load: try again", wall::again, Modifier.focusName("way/again"), icon = Icon.REFRESH, note = no.say) } }
+            }
         }
         // No shelf is not no titles: that there are none is said only once the server has said how many there are, and that is none.
         val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {

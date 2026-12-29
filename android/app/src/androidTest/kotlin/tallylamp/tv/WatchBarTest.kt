@@ -315,4 +315,23 @@ class WatchBarTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("OK closes it") { !tv.sheets.any }
     }
+
+    @Test
+    fun z_theButtonThatWasHeldIsTheOneThatIsHidden() {
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("the buttons") { desk.over.row == BarRow.BUTTONS }
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.until("the second one") { desk.over.at() == 1 }
+        val (before, held) = Hands.onMain { desk.buttons(state) }
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Hide button")
+        // The one before it leaves the row while the sheet stands: another takes the place of the held one.
+        Hands.onMain { tv.settings.change { it.with(All.Banner.buttonsOff, it[All.Banner.buttonsOff] + before.id) } }
+        Thread.sleep(500)
+        Hands.walkTo("Hide button")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the sheet is closed") { !tv.sheets.any }
+        assertEquals(setOf(before.id, held.id), (tv.settings.now[All.Banner.buttonsOff] - All.Banner.buttonsOff.default.toSet()).toSet())
+        Hands.onMain { tv.settings.change { it.without(All.Banner.buttonsOff) } }
+    }
 }

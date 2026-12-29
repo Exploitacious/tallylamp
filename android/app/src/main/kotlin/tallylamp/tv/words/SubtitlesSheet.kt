@@ -78,7 +78,8 @@ internal fun SubtitlesSheet(s: TunerState) {
     val removed = kept?.items.orEmpty().filter { it.id in desk.gone }
     val title = s.session?.kind == "film" || s.session?.kind == "episode"
     val grown = boot?.profile?.kind != "kid"
-    SideSheet("Subtitles", if (all.isEmpty() && removed.isEmpty()) "No subtitles available." + if (title && grown) " You can find some below." else "" else "") {
+    // Until the server has said what it keeps for this title, that there is none is not known.
+    SideSheet("Subtitles", if (all.isEmpty() && removed.isEmpty() && !(title && kept == null)) "No subtitles available." + if (title && grown) " You can find some below." else "" else "") {
         ListRow("Off", { tv.watch.read(null) }, Modifier.focusName("off", begins = chosen == null), chosen = chosen == null)
         // One line for each, whatever becomes of it: what is taken away and brought back is under the same ring.
         val lines = all.map { it.id } + removed.map { WordsDesk.trackOf(it.id) }
@@ -92,6 +93,12 @@ internal fun SubtitlesSheet(s: TunerState) {
                 Modifier.focusName("words/$id", begins = id == chosen?.id), if (away) "Removed. Press OK to undo." else t?.let { about(it, own) }.orEmpty(), chosen = id == chosen?.id, subLines = 2,
                 onHold = if (own != null && !away && kept.change) ({ tv.sheets.show("words/one") { OneOfOurs(own) } }) else null,
             )
+        }
+        if (title && kept == null) desk.no.let { why ->
+            if (why == null) Waiting("Loading subtitles") else {
+                Words(why.say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+                ListRow("Try again", desk::again, Modifier.focusName("kept/again"), icon = Icon.REFRESH)
+            }
         }
         // The captions of a channel are there only once somebody says something.
         if (!title) SwitchRow(All.Picture.captions.label, settings[All.Picture.captions], { tv.settings.choose(All.Picture.captions, it) }, Modifier.focusName("captions"), "On every channel that has captions")

@@ -2,7 +2,9 @@ package tallylamp.core.house
 
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
@@ -69,6 +73,86 @@ class HouseClient(
     /** What a browser says in Origin: without it the server takes a change for another site's doing (docs/API.md). */
     private val origin = this.address.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().removeSuffix("/")
 
+    // ---- what this screen has changed itself (docs/API.md, "A deletion that says what it deletes") ----
+
+    /** Writes of one thing take turns, and a deletion of it goes after those that are on their way. */
+    private val turns = ConcurrentHashMap<String, Mutex>()
+    /** By thing, the versions that writes of this screen found and left, in their order. */
+    private val made = ConcurrentHashMap<String, List<Step>>()
+    private val answered = AtomicLong()
+
+    /** [at]: how many writes had been answered with this one. */
+    private class Step(val from: String, val to: String, val at: Long)
+
+    private fun nameOf(kind: Stamped, id: Any) = "$kind/${id.toString().removePrefix(OWN_LIST)}"
+
+    private suspend fun <T> inTurn(names: List<String>, what: suspend () -> T): T =
+        if (names.isEmpty()) what() else turns.getOrPut(names[0]) { Mutex() }.withLock { inTurn(names.drop(1), what) }
+
+    private fun notes(kind: Stamped, id: Any, from: String, to: String) {
+        if (from != to) made.merge(nameOf(kind, id), listOf(Step(from, to, answered.incrementAndGet()))) { had, more -> had + more }
+    }
+
+    /**
+     * Every reading of versions comes through here. One that began after this screen's writes of a thing were answered shows what they left, unless somebody else has been there since: then a version that one
+     * of them was made from can be somebody's own again, and what this screen did leads nowhere from it. Nothing is concluded while a write of the thing is on its way.
+     */
+    private suspend fun <T> reads(kind: Stamped, stamps: (T) -> List<Pair<Any, String>>, ask: suspend () -> Answer<T>): Answer<T> {
+        val upTo = answered.get()
+        val busy = turns.filterValues { it.isLocked }.keys
+        return ask().also { read ->
+            if (read is Good) for ((id, now) in stamps(read.value)) {
+                val name = nameOf(kind, id)
+                if (name !in busy && turns[name]?.isLocked != true) made.computeIfPresent(name) { _, had -> had.takeUnless { it.last().at <= upTo && it.last().to != now } }
+            }
+        }
+    }
+
+    /**
+     * The version that writes of this screen have made of what was pressed on in [stamp], after those that are still on their way: [stamp] itself where there were none. One's own change is no reason to
+     * leave a deletion. A change by somebody else is in none of these steps, so what it made is never this.
+     */
+    suspend fun ownStamp(kind: Stamped, id: Any, stamp: String): String = inTurn(listOf(nameOf(kind, id))) {
+        made[nameOf(kind, id)].orEmpty().fold(stamp) { now, step -> if (now == step.from) step.to else now }
+    }
+
+    /** Goes by the version that writes of this screen made of what was pressed on; where somebody has since made it the pressed one again, by that. */
+    private suspend fun deletes(kind: Stamped, id: Any, stamp: String, vararg path: String): Answer<Unit> = onItsWay {
+        val mine = ownStamp(kind, id, stamp)
+        suspend fun send(it: String) = past { tell("DELETE", null, *path, query = mapOf("stamp" to it)) }
+        send(mine).let { a -> if (mine != stamp && (a as? Failed)?.code == CHANGED) send(stamp) else a }
+    }
+
+    /** A write of something that is deleted by its stamp. [ids]: what it names that is there already. [was]: the stamps by id as they are right before it; [left]: as it leaves them. */
+    private suspend fun <T> writes(kind: Stamped, ids: List<Any>, was: suspend () -> Answer<Map<String, String>>, left: suspend (T) -> Map<String, String>, write: suspend () -> Answer<T>): Answer<T> = onItsWay {
+        val names = ids.map { nameOf(kind, it) }.sorted()
+        inTurn(names) {
+            val before = was()
+            if (before is Failed && before.code == Failed.LEFT) return@inTurn before
+            write().also { done ->
+                // Only of what this write names is the change its own: what else differs afterwards is another screen's.
+                if (done is Good) for ((id, to) in left(done.value)) if (names.isEmpty() || nameOf(kind, id) in names) before.orNull()?.get(id)?.let { notes(kind, id, it, to) }
+            }
+        }
+    }
+
+    /** A change that is made from what is there, read right before in the same turn: [write] lays it over that. Where that cannot be read, nothing is written. */
+    private suspend fun <W, T> edits(kind: Stamped, id: Any, read: suspend () -> Answer<W>, write: suspend (W) -> Answer<T>): Answer<T> = onItsWay {
+        inTurn(listOf(nameOf(kind, id))) {
+            when (val now = read()) {
+                is Good -> write(now.value)
+                is Failed -> now
+            }
+        }
+    }
+
+    /** [id]: of the one that is changed, none for one that the write makes. */
+    private suspend fun writesRecording(id: Long?, write: suspend () -> Answer<Recording>) =
+        writes(Stamped.RECORDING, listOfNotNull(id), { recordings().map { all -> all.associate { "${it.id}" to it.stamp } } }, { mapOf("${it.id}" to it.stamp) }, write)
+
+    private suspend fun groupStamps() = past { groups() }.map { all -> all.groups.associate { it.id to it.stamp } }
+    private suspend fun listStamps() = lists().map { all -> all.associate { it.id to it.stamp } }
+
     // ---- locks (docs/API.md, "Locks and the PIN") ----
 
     /**
@@ -101,8 +185,8 @@ class HouseClient(
     /** Closes what a PIN has opened here: the settings alone, or everything. */
     suspend fun lockAgain(settings: Boolean = false): Answer<Unit> = tell("DELETE", null, "unlock", query = mapOf("what" to if (settings) "settings" else ""))
 
-    /** Grown-ups: how a screen asks for a PIN. */
-    suspend fun saveLocks(screen: String, rules: LockRules): Answer<LockRules> = past { send(LockRules.serializer(), "PUT", body(LockRules.serializer(), rules), "screens", screen, "locks") }
+    /** Grown-ups: how a screen asks for a PIN. [was]: what [rules] were made from, and then only what differs from it is sent. */
+    suspend fun saveLocks(screen: String, rules: LockRules, was: LockRules? = null): Answer<LockRules> = past { send(LockRules.serializer(), "PUT", body(LockRules.serializer(), rules, was), "screens", screen, "locks") }
 
     // ---- signing in ----
 
@@ -150,7 +234,7 @@ class HouseClient(
     // ---- live ----
 
     suspend fun home(): Answer<Home> = get(Home.serializer(), "home")
-    suspend fun scopes(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "scopes")
+    suspend fun scopes(): Answer<List<Scope>> = reads(Stamped.LIST, { all -> all.filter { it.id.startsWith(OWN_LIST) }.map { it.id to it.stamp } }) { get(ListSerializer(Scope.serializer()), "scopes") }
 
     /**
      * Rows of the guide: 100 channels and 48 hours at most. [sort]: number, numbers, hand, name, provider, added or watched; without one as this person wants that list.
@@ -212,19 +296,26 @@ class HouseClient(
     suspend fun restoreChannel(key: String): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "DELETE", null, "channels", key)
 
     /** Many at once, all of it or nothing. With [ChannelsChange.try] it only says how many that would be. */
-    suspend fun changeChannels(what: ChannelsChange): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "POST", body(ChannelsChange.serializer(), what), "channels", "edit")
+    suspend fun changeChannels(what: ChannelsChange): Answer<ChannelsChanged> {
+        val send: suspend () -> Answer<ChannelsChanged> = { change(ChannelsChanged.serializer(), "POST", body(ChannelsChange.serializer(), what), "channels", "edit") }
+        val (own, house) = (what.into + what.outOf).partition { it.startsWith(OWN_LIST) }
+        if (what.`try`) return send()
+        val grouped: suspend () -> Answer<ChannelsChanged> = if (house.isEmpty()) send else ({ writes(Stamped.GROUP, house, ::groupStamps, { groupStamps().orNull().orEmpty() }, send) })
+        return if (own.isEmpty()) grouped() else writes(Stamped.LIST, own, ::listStamps, { listStamps().orNull().orEmpty() }, grouped)
+    }
 
     /** Every channel the house has changed, those among them that are in no list just now. */
     suspend fun changedChannels(): Answer<List<EditedChannel>> = get(ChannelEdits.serializer(), "channels", "edits").map { it.channels }
 
     /** Every list that is the house's and not one person's, also what whoever asks has hidden. */
-    suspend fun groups(): Answer<Groups> = get(Groups.serializer(), "groups")
+    suspend fun groups(): Answer<Groups> = reads(Stamped.GROUP, { all -> all.groups.map { it.id to it.stamp } }) { get(Groups.serializer(), "groups") }
     suspend fun addGroup(name: String, keys: List<String>, locked: Boolean = false): Answer<Group> =
         change(Group.serializer(), "POST", body(GroupChange.serializer(), GroupChange(name, locked.takeIf { it }, keys)), "groups")
-    suspend fun saveGroup(id: String, how: GroupChange): Answer<Group> = change(Group.serializer(), "PUT", body(GroupChange.serializer(), how), "groups", id)
+    suspend fun saveGroup(id: String, how: GroupChange): Answer<Group> =
+        writes(Stamped.GROUP, listOf(id), ::groupStamps, { mapOf(it.id to it.stamp) }) { change(Group.serializer(), "PUT", body(GroupChange.serializer(), how), "groups", id) }
 
     /** A group of the house is gone after this; any other has its own name again, and no lock. */
-    suspend fun removeGroup(id: String, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "groups", id, query = mapOf("stamp" to stamp)) }
+    suspend fun removeGroup(id: String, stamp: String = ""): Answer<Unit> = deletes(Stamped.GROUP, id, stamp, "groups", id)
 
     /** How this person sorts a list, on every screen, and the order they made by hand. */
     suspend fun sortScope(id: String, how: ScopeChoice): Answer<Unit> = tell("PUT", body(ScopeChoice.serializer(), how), "scopes", id)
@@ -280,7 +371,7 @@ class HouseClient(
     suspend fun history(before: Long = 0, playable: Boolean? = null): Answer<History> =
         get(History.serializer(), "history", query = mapOf("before" to before, "playable" to playable?.let { if (it) "1" else "0" }))
     suspend fun taste(): Answer<Taste> = get(Taste.serializer(), "taste")
-    suspend fun lists(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "lists")
+    suspend fun lists(): Answer<List<Scope>> = reads(Stamped.LIST, { all -> all.map { it.id to it.stamp } }) { get(ListSerializer(Scope.serializer()), "lists") }
     suspend fun reminders(): Answer<List<Reminder>> = get(ListSerializer(Reminder.serializer()), "reminders")
 
     suspend fun favorite(key: String, on: Boolean): Answer<Unit> = mark("favorites", key, on)
@@ -325,38 +416,52 @@ class HouseClient(
     suspend fun saveList(id: String, name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "PUT", body(ListRequest.serializer(), ListRequest(name, keys)), "lists", id)
 
     /** The house takes a list as a whole, so it is read right before it is written: what another screen has put into it, or what it is called there since, stays. */
-    suspend fun editList(id: String, name: String? = null, how: (List<String>) -> List<String>): Answer<Scope> = when (val all = lists()) {
-        is Good -> all.value.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { saveList(id, name ?: it.name, how(it.keys)) }
-            ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
-        is Failed -> all
+    suspend fun editList(id: String, name: String? = null, how: (List<String>) -> List<String>): Answer<Scope> = edits(Stamped.LIST, id, ::lists) { all ->
+        all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { was ->
+            saveList(id, name ?: was.name, how(was.keys)).also { if (it is Good) notes(Stamped.LIST, id, was.stamp, it.value.stamp) }
+        } ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
     }
 
     /** A deletion carries the [stamp] of what was pressed on: the house keeps what was changed since, and says so. */
-    suspend fun removeList(id: String, stamp: String = ""): Answer<Unit> = tell("DELETE", null, "lists", id, query = mapOf("stamp" to stamp))
+    suspend fun removeList(id: String, stamp: String = ""): Answer<Unit> = deletes(Stamped.LIST, id, stamp, "lists", id)
 
     // ---- recordings ----
 
-    suspend fun recordings(): Answer<List<Recording>> = get(ListSerializer(Recording.serializer()), "recordings")
-    suspend fun record(request: RecordRequest): Answer<Recording> = change(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings")
+    suspend fun recordings(): Answer<List<Recording>> = reads(Stamped.RECORDING, { all -> all.map { it.id to it.stamp } }) { get(ListSerializer(Recording.serializer()), "recordings") }
+    suspend fun record(request: RecordRequest): Answer<Recording> = writesRecording(null) { change(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings") }
     /** The same with times of one's own, or a change of one that is planned (grown-ups). What is not said stays as it is, or is as the house has it. */
-    suspend fun record(write: RecordWrite): Answer<Recording> = change(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings")
-    suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString())
-    suspend fun stopRecording(id: Long): Answer<Recording> = change(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
-    suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = change(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
+    suspend fun record(write: RecordWrite): Answer<Recording> = writesRecording(null) { change(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings") }
+    suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = writesRecording(id) { change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString()) }
+    /** A form's change of one that is there: [how] is given it as the house has it now, so that only what was changed in the form is laid over that. */
+    suspend fun editRecording(id: Long, how: (Recording?) -> RecordWrite): Answer<Recording> = edits(Stamped.RECORDING, id, ::recordings) { all ->
+        val was = all.firstOrNull { it.id == id }
+        change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), how(was)), "recordings", id.toString()).also { if (it is Good && was != null) notes(Stamped.RECORDING, id, was.stamp, it.value.stamp) }
+    }
+    suspend fun stopRecording(id: Long): Answer<Recording> = writesRecording(id) { change(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop") }
+    suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> =
+        writesRecording(id) { change(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep") }
 
     /** After how many days a single one goes by itself: 0 as the house has it, -1 never. */
-    suspend fun recordingGoes(id: Long, days: Int): Answer<Recording> = change(Recording.serializer(), "PUT", body(GoesRequest.serializer(), GoesRequest(days)), "recordings", id.toString(), "goes")
-    suspend fun removeRecording(id: Long, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "recordings", id.toString(), query = mapOf("stamp" to stamp)) }
-    suspend fun series(): Answer<List<Series>> = get(ListSerializer(Series.serializer()), "series")
+    suspend fun recordingGoes(id: Long, days: Int): Answer<Recording> =
+        writesRecording(id) { change(Recording.serializer(), "PUT", body(GoesRequest.serializer(), GoesRequest(days)), "recordings", id.toString(), "goes") }
+    suspend fun removeRecording(id: Long, stamp: String = ""): Answer<Unit> = deletes(Stamped.RECORDING, id, stamp, "recordings", id.toString())
+    suspend fun series(): Answer<List<Series>> = reads(Stamped.SERIES, { all -> all.map { it.id to it.stamp } }) { get(ListSerializer(Series.serializer()), "series") }
     suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = change(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
     suspend fun addSeries(rule: SeriesRule): Answer<Series> = change(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
-    suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = change(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
-    suspend fun endSeries(id: Long, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "series", id.toString(), query = mapOf("stamp" to stamp)) }
+    suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = writes(Stamped.SERIES, listOf(id), { series().map { all -> all.associate { "${it.id}" to it.stamp } } }, { mapOf("${it.id}" to it.stamp) }) {
+        change(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
+    }
+    /** The same for a rule, which the house takes whole. */
+    suspend fun editSeries(id: Long, how: (SeriesRule?) -> SeriesRule): Answer<Series> = edits(Stamped.SERIES, id, ::series) { all ->
+        val was = all.firstOrNull { it.id == id }
+        change(Series.serializer(), "PUT", body(SeriesRule.serializer(), how(was?.rule)), "series", id.toString()).also { if (it is Good && was != null) notes(Stamped.SERIES, id, was.stamp, it.value.stamp) }
+    }
+    suspend fun endSeries(id: Long, stamp: String = ""): Answer<Unit> = deletes(Stamped.SERIES, id, stamp, "series", id.toString())
     suspend fun findSeries(words: String): Answer<SeriesFind> = get(SeriesFind.serializer(), "series", "find", query = mapOf("q" to words))
 
     /** One that the rule leaves out, all the same. */
     suspend fun recordShowing(series: Long, start: Long): Answer<Recording> =
-        change(Recording.serializer(), "POST", body(SeriesRecord.serializer(), SeriesRecord(start)), "series", series.toString(), "record")
+        writesRecording(null) { change(Recording.serializer(), "POST", body(SeriesRecord.serializer(), SeriesRecord(start)), "series", series.toString(), "record") }
 
     // ---- playing and the line ----
 
@@ -410,7 +515,8 @@ class HouseClient(
     // ---- the house, for grown-ups ----
 
     suspend fun houseSettings(): Answer<House> = get(House.serializer(), "house")
-    suspend fun saveHouse(house: House): Answer<House> = change(House.serializer(), "PUT", body(House.serializer(), house), "house")
+    /** [was]: what [house] was made from, and then only what differs from it is sent. */
+    suspend fun saveHouse(house: House, was: House? = null): Answer<House> = change(House.serializer(), "PUT", body(House.serializer(), house, was), "house")
 
     /** Reads the provider's lists and guide anew. */
     suspend fun refresh(): Answer<Unit> = past { tell("POST", null, "house", "refresh") }
@@ -503,6 +609,7 @@ class HouseClient(
     }
 
     private fun <T> body(type: KSerializer<T>, value: T): ByteArray = WireJson.encodeToString(type, value).encodeToByteArray()
+    private fun <T> body(type: KSerializer<T>, value: T, was: T?): ByteArray = if (was == null) body(type, value) else changedFields(type, was, value).toString().encodeToByteArray()
 
     private suspend fun <T> get(type: DeserializationStrategy<T>, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<T> {
         val url = url(*path, query = query)
@@ -700,6 +807,9 @@ class HouseClient(
         const val PORT = 9292
     }
 }
+
+/** What is deleted by the stamp of what was pressed on. */
+enum class Stamped { RECORDING, SERIES, LIST, GROUP }
 
 /** Asks for a PIN where the house wants one, and says whether it was given: then the same request goes out once more. */
 fun interface Doorkeeper {
