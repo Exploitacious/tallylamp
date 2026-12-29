@@ -331,7 +331,9 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 			}
 			c := card(it, t)
 			h24 := p.clock24(who)
-			c.Sub = Clock(span.From.In(p.o.Zone()), h24) + " to " + Clock(span.To.In(p.o.Zone()), h24)
+			hours := func(write func(time.Time) string) string { return write(span.From) + " to " + write(span.To) }
+			c.Sub = hours(func(t time.Time) string { return Clock(t.In(p.o.Zone()), h24) })
+			c.SubTimed = hours(Stamp) // for an app on a clock of its own
 			c.On, c.InHouse = nil, true
 			cards = append(cards, c)
 		}

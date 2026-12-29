@@ -631,6 +631,32 @@ func TestThePickerKeepsAPrivateChannelToItself(t *testing.T) {
 	})
 }
 
+// The hours of what is on the disk are a sentence with two times of day, so they have the twin that keeps the moments.
+func TestTheHoursThatCanPlayBesideKeepTheirMoments(t *testing.T) {
+	inHome(t, func(h *home) {
+		rec := h.recorded(1, "c:us:abc")
+		from, to := time.Now().Add(-time.Hour), time.Now().Add(-30*time.Minute)
+		h.under(func() { h.live.spans["c:us:cnn"] = []model.Stretch{{From: from, To: to}} })
+		first := h.play(sam, rec)
+		b, err := h.p.Beside(t.Context(), sam, first.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(b.Rows, func(r api.Row) bool { return r.ID == "reel" })
+		if i < 0 {
+			t.Fatalf("no earlier hours: %+v", b.Rows)
+		}
+		c := b.Rows[i].Cards[0]
+		if want := Stamp(from) + " to " + Stamp(to); c.SubTimed != want {
+			t.Errorf("moments %q, want %q", c.SubTimed, want)
+		}
+		zone := h.p.o.Zone()
+		if want := Clock(from.In(zone), false) + " to " + Clock(to.In(zone), false); c.Sub != want {
+			t.Errorf("hours %q, want %q", c.Sub, want)
+		}
+	})
+}
+
 // Stretches that are never dropped do not add up past the limit.
 func TestStretchesDoNotPileUp(t *testing.T) {
 	inHome(t, func(h *home) {

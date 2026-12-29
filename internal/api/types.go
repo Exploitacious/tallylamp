@@ -346,6 +346,8 @@ type Card struct {
 	Taste    string    `json:"taste,omitempty"`  // what they said about it: "more", "less"
 	Why      string    `json:"why,omitempty"`    // on a shelf of picks: "Like The Godfather"
 	Lock     string    `json:"lock,omitempty"`   // LockShut or LockOpen, on whatever is of a locked channel
+	// SubTimed is Sub with its times of day as moments, when it names one: the hours of a stretch that can play beside.
+	SubTimed string `json:"subTimed,omitempty"`
 }
 
 // OnAir is what a channel shows now and next.

@@ -382,7 +382,7 @@ what was asked for. `had` says that it was there before this press, so there is 
 
 Times in sentences. A sentence of the server that names a time of day names it on the household's clock (`Boot.zone`), as this person writes times. A screen that stands in another time zone would then say two hours for one recording,
 so such a sentence has a twin, named after it, that keeps the moment instead: the unix seconds between two U+001F marks, for the app to write on its own clock. `Recording.clashTimed`, `planTimed`, `noteTimed`, `sayTimed`; `Series.waitTimed`,
-`warnTimed` (which names the day as a moment too) and `SeriesShowing.whyTimed`; `SeriesTry.waitTimed`; `Conflict.titleTimed`; `Prompt.titleTimed` and `PromptOption.labelTimed`. A twin is there only when its sentence names a time; an app
+`warnTimed` (which names the day as a moment too) and `SeriesShowing.whyTimed`; `SeriesTry.waitTimed`; `Conflict.titleTimed`; `Prompt.titleTimed` and `PromptOption.labelTimed`; `Card.subTimed` (the hours of a stretch in `Beside`). A twin is there only when its sentence names a time; an app
 that knows none shows the sentence itself, as it always did. The hours and days of a series rule are not moments: they are `SeriesRule.at` and `nights`, in `Boot.zone`, and an app in another zone converts them and writes the rule itself.
 
 Locks and the PIN, in detail:

@@ -460,6 +460,8 @@ data class Card(
     val why: String = "",
     /** LockShut or LockOpen, on whatever is of a locked channel */
     val lock: String = "",
+    /** SubTimed is Sub with its times of day as moments, when it names one: the hours of a stretch that can play beside. */
+    val subTimed: String = "",
 )
 
 /** OnAir is what a channel shows now and next. */

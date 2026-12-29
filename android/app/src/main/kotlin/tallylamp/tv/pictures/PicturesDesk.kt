@@ -30,6 +30,7 @@ import tallylamp.core.pictures.Tiles
 import tallylamp.core.pictures.Verdict
 import tallylamp.core.pictures.moved
 import tallylamp.core.pictures.standsBeside
+import tallylamp.core.pictures.written
 import tallylamp.core.settings.All
 import tallylamp.core.settings.SoundGoes
 import tallylamp.core.tune.Lifted
@@ -163,7 +164,7 @@ class PicturesDesk(private val tv: Tv) {
         val hub = hub ?: return null
         val session = main?.state?.session?.id ?: return null.also { offers = null }
         return when (val a = hub.client.beside(session)) {
-            is Good -> null.also { if (main?.state?.session?.id == session) offers = a.value }
+            is Good -> null.also { if (main?.state?.session?.id == session) offers = a.value.written(tv.keeping.says, System.currentTimeMillis() / 1000) }
             is Failed -> a
         }
     }

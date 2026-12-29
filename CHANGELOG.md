@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.
 - Fixed in the web app: an overlap with a recording that is called after its channel and time no longer says that time twice.
 - In the TV app, "Play in another app: Always" and "Default player for other videos: Another app" are now one setting under one name, "Default player", with the same choices in Settings and in the player: Tallylamp, Another app for movies and shows, Another app.
 - The note under "Record even if someone is watching" says in plain words what happens, in both apps: someone watching may be asked first and can then skip the recording.

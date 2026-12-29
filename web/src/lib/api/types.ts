@@ -399,6 +399,10 @@ export interface Card {
   taste?: string; // what they said about it: "more", "less"
   why?: string; // on a shelf of picks: "Like The Godfather"
   lock?: string; // LockShut or LockOpen, on whatever is of a locked channel
+  /**
+   * SubTimed is Sub with its times of day as moments, when it names one: the hours of a stretch that can play beside.
+   */
+  subTimed?: string;
 }
 /**
  * OnAir is what a channel shows now and next.
