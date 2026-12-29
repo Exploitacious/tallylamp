@@ -157,7 +157,7 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
     val settings by tv.settings.state.collectAsState()
     val key = target.key.substringBefore('/')
     val name = card?.let(::nameOf).orEmpty()
-    SideSheet("Play in another app", "While you watch there, Tallylamp can't save your place, start the next episode or show alerts.") {
+    SideSheet("Play in another app", "While you watch there, Tallylamp can't save your place, play the next episode or show alerts.") {
         of.apps.forEachIndexed { i, a ->
             ListRow(a.name, {
                 tv.sheets.close("elsewhere")

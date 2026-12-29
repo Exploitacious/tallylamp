@@ -53,6 +53,14 @@ class RemindersOnTvTest {
         return eyes.windows.firstNotNullOfOrNull { find(it.root) }?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
     }
 
+    /** Where the small picture stands that Android keeps in a corner, as the system has it: the test's eyes are not given that window. */
+    private fun corner(): android.graphics.Rect {
+        val all = Hands.shell("dumpsys activity activities")
+        check("mode=pinned" in all) { "no window in a corner" }
+        val at = checkNotNull(Regex("""mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)""").find(all.substringAfter("mode=pinned"))) { "no place of the corner window" }.groupValues.drop(1).map { it.toInt() }
+        return android.graphics.Rect(at[0], at[1], at[2], at[3])
+    }
+
     /** Somebody adds it on a phone: it begins in [secs] seconds, and is told [before] minutes before that. */
     private fun remind(c: Card, title: String, secs: Long, before: Int = 0): String {
         val start = System.currentTimeMillis() / 1000 + secs
@@ -212,6 +220,10 @@ class RemindersOnTvTest {
         }
         val title = boundsOf("The Harbor Game starts")!!
         assertTrue("the card is as wide as ever: $title", title.width() > 368 * screen.density / 3)
+        // And it does not hide what somebody has put in the corner.
+        val small = corner()
+        val card = android.graphics.Rect(title).apply { union(boundsOf("Dismiss")!!) }
+        assertFalse("the card $card lies on the small picture $small", android.graphics.Rect.intersects(card, small))
         h.ok() // in our own window, under the other app, nobody would see it and no key would reach it
         Hands.until("it comes to the whole screen") { tv.isShown && !tv.inCorner }
         h.plays("on that channel", b.key)

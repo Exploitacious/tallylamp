@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,14 +80,17 @@ internal fun BesideSheet(desk: PicturesDesk) {
             }, Modifier.focusName("last", begins = true), LastSet.say(last), icon = Icon.REFRESH, subLines = 2)
             first = false
         }
-        for (r in rows) {
+        // A row may come while the sheet is open: each is known by its name and not by where it stands, or the ring would stay at the place and OK would add something else than what was ringed.
+        for (r in rows) key(r.id) {
             MenuPart(r.title)
             val names = once(r.cards) { "${r.id}/${it.id}/${it.play?.start ?: 0}" }
             r.cards.forEachIndexed { i, c ->
-                ListRow(
-                    c.title, { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c),
-                    before = { Box(Modifier.width(56.dp), Alignment.Center) { if (c.kind == "channel" || c.wide.isEmpty() && c.poster.isEmpty()) Plate(c.title, c.logo, c.plate, c.hue, 52.dp) else Wide(c, 56.dp) } },
-                )
+                key(names[i]) {
+                    ListRow(
+                        c.title, { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c),
+                        before = { Box(Modifier.width(56.dp), Alignment.Center) { if (c.kind == "channel" || c.wide.isEmpty() && c.poster.isEmpty()) Plate(c.title, c.logo, c.plate, c.hue, 52.dp) else Wide(c, 56.dp) } },
+                    )
+                }
             }
             first = false
         }

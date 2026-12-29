@@ -147,7 +147,8 @@ private fun Doing(lead: Lead, live: Boolean) {
     var ringed by remember { mutableStateOf(false) }
     val (told, booked) = heldWhile(ringed, c.key, c.starts, tv.keeping.all != null, tv.keeping.acted) { tv.keeping.isTold(Menus.reminder(c)) to tv.keeping.booked(c) }
     val playing = hub.onAir().value.let { it.phase != Phase.IDLE && it.card?.key == (c.play?.key ?: c.key) }
-    val rest = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) } ?: lead.left
+    // The line of facts above says how long is left of whatever has a place. Said again on the button, it left "Start over" no room.
+    val rest = lead.left.takeIf { c.progress == null }.orEmpty()
     val first = when {
         playing -> null
         c.kind == "event" && !live -> Menus.first(c, marked, now, told)

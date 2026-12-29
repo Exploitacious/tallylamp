@@ -48,6 +48,7 @@ class MenusTest {
         assertEquals("a child records nothing", listOf(Do.REMIND, Do.ABOUT), of(later, May(record = false)).map { it.does })
         assertEquals("5 minutes before", of(later).first().note)
         assertEquals("At start time", of(later.copy(before = 0)).first().note)
+        assertEquals("the warning is longer than the wait, so it comes at once", "Right away", of(later.copy(start = now + 60)).first().note)
         assertEquals(Menus.CANCEL_REMINDER, of(later.copy(told = true)).first().label)
         assertEquals("Cancel recording", of(later.copy(recording = Recording(1, Card("r:1", "recording", "Quiz"), "c:a", "A", 2000, 3000, "scheduled")))[1].label)
         assertEquals("on a page there is a way into the guide", Do.IN_GUIDE, of(later, inGuide = false).let { it[it.size - 2].does })

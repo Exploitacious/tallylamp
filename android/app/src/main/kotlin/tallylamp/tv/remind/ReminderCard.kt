@@ -92,9 +92,9 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     }
 }
 
-/** The same card in a window of its own, over another app. */
+/** The same card in a window of its own, over another app. [high]: at the top, because our own small picture is at the bottom. */
 @Composable
-internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), Alignment.BottomEnd) {
+internal fun ReminderOver(desk: RemindDesk, due: Due, high: Boolean) = Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), if (high) Alignment.TopEnd else Alignment.BottomEnd) {
     FocusArea(closed = true) { CornerCard { ReminderCard(desk, due, "") } }
 }
 
