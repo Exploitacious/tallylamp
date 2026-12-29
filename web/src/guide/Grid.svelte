@@ -34,6 +34,7 @@
   import type { GuideSource } from '../lib/guide/source.svelte';
   import { marks, session } from '../lib/api';
   import { look } from '../lib/look.svelte';
+  import { afterFrame } from '../lib/quiet';
   import { contextMenu, menu, rem, type MenuItems } from '../lib/ui';
 
   interface Props {
@@ -156,6 +157,7 @@
     const dx = Math.sign(left - was.left);
     const speed = Math.max(Math.abs(top - was.top) / box.h, Math.abs(left - was.left) / box.w) / ms;
     was = { top, left, at: now };
+    if (!('onscrollend' in window) && there()) bound = undefined;
     painter.rushing = speed > 0.006; // six screens in a second
     painter.lean = look.lean;
     painter.moved(top, left);
@@ -180,10 +182,28 @@
     if (h !== home) home = h;
   }
 
+  /** Where a glide is on its way to, until it is there or somebody takes hold of the grid. */
+  let bound: { left: number; top: number } | undefined;
+  const there = () =>
+    !bound || (Math.abs(scroller!.scrollLeft - bound.left) < 2 && Math.abs(scroller!.scrollTop - bound.top) < 2);
+  /** A glide that the hours moved under can stop short, or go too far: it ends where it was going. */
+  function ended(): void {
+    const at = scroller!.scrollLeft;
+    // Looked at again until it rests: the end of the step before a glide is told as well, and what is left of one is not.
+    afterFrame(() => {
+      if (!scroller || !bound) return;
+      if (scroller.scrollLeft !== at) return ended();
+      if (there()) bound = undefined;
+      else scroller.scrollTo({ ...bound, behavior: 'instant' });
+    });
+  }
   /** Goes there smoothly when it is near; from far away it lands close by first. */
   function glide(left: number, top?: number, behavior: ScrollBehavior = calm() ? 'instant' : 'smooth'): void {
     if (!scroller) return;
     const x = Math.max(0, Math.min(left, scroller.scrollWidth - box.w));
+    const y = Math.max(0, Math.min(top ?? scroller.scrollTop, scroller.scrollHeight - box.h));
+    bound = behavior === 'smooth' ? { left: x, top: y } : undefined;
+    if (there()) bound = undefined;
     if (behavior === 'smooth' && Math.abs(x - scroller.scrollLeft) > box.w * 1.4)
       scroller.scrollLeft = x - Math.sign(x - scroller.scrollLeft) * box.w * 0.35;
     scroller.scrollTo({ left: x, ...(top === undefined ? {} : { top: Math.max(0, top) }), behavior });
@@ -546,6 +566,8 @@
     }, 10_000);
     for (const name of ['pointermove', 'keydown', 'wheel', 'touchstart'] as const)
       scroller!.addEventListener(name, awake, { passive: true });
+    for (const name of ['pointerdown', 'wheel', 'touchstart'] as const)
+      scroller!.addEventListener(name, () => (bound = undefined), { passive: true });
     const off = keys.bind('global', {
       menu: () => {
         const c = current();
@@ -616,10 +638,13 @@
       begin = from;
       painter.fit();
       if (moved) {
-        scroller.scrollLeft -= (moved / 60) * painter.metrics.minute;
+        const by = (moved / 60) * painter.metrics.minute;
+        const to = bound;
+        scroller.scrollLeft -= by; // this ends a glide where it is
         painter.moved(scroller.scrollTop, scroller.scrollLeft);
         painter.measure(painter.metrics, box.w, box.h);
         painter.tick(clock.now());
+        if (to) glide(to.left - by, to.top);
       }
       if (source.ready) land();
       draw();
@@ -685,6 +710,7 @@
   style:--head="{size.head}rem"
   style:--high="{size.row}rem"
   onscroll={scrolled}
+  onscrollend={ended}
   onkeydown={keydown}
   onclick={clicked}
   onpointerdown={down}

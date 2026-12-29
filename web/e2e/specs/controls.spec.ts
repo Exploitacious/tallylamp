@@ -3,7 +3,7 @@
  * test goes by that sentence and by the structure of the page, not by the app's words.
  */
 import type { Locator, Page } from '@playwright/test';
-import { news } from '../lib/catalog.ts';
+import { channelKey, news, other } from '../lib/catalog.ts';
 import { waitForPicture } from '../lib/picture.ts';
 import { expect, test } from '../lib/test.ts';
 import type { App } from '../lib/app.ts';
@@ -613,4 +613,41 @@ test('signed-in devices that can’t be loaded are said so, with a way to try ag
   await page.unroute('**/api/screens');
   await devices.getByRole('button', { name: 'Try again' }).click();
   await expect(devices).toContainText('This device');
+});
+
+test('the guide opened at an hour is there, also when its listings come while it is on its way', async ({ app }) => {
+  const page = app.page;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  type Listed = { schedule: { s: number; e: number; t: string }[] };
+  const { schedule } = await app.api<Listed>('GET', `channels/${channelKey(other.name)}`);
+  // Out of sight from now, and near enough to glide there.
+  const then = schedule.find((p) => p.s > Date.now() / 1000 + 3 * 3600 && p.s % 1800 === 0)!;
+  const head = page.getByRole('rowheader').filter({ hasText: other.name });
+  const cell = page.getByRole('gridcell').filter({ hasText: then.t }).first();
+  for (let i = 0; i < 4; i++) {
+    await page.goto(`${app.url}/guide?q=${other.name}&at=${then.s}`);
+    const off = async () => {
+      if (!(await cell.count())) return 9999;
+      const [a, b] = [(await head.boundingBox())!, (await cell.boundingBox())!];
+      return Math.abs(Math.round(b.x - a.x - a.width));
+    };
+    await expect.poll(off, 'how far the program is from where the hours begin').toBeLessThanOrEqual(4);
+    await page.waitForTimeout(400);
+    expect(await off(), 'and there it stays').toBeLessThanOrEqual(4);
+  }
+});
+
+test("a provider's groups are told apart in the guide's list: their names are whole", async ({ app }) => {
+  await app.page.setViewportSize({ width: 1440, height: 900 });
+  await app.page.goto(`${app.url}/guide`);
+  const lists = app.page.locator('nav.rail');
+  await lists.locator('button[aria-expanded="false"]').click();
+  const names = lists.locator('.scope .name');
+  await expect.poll(() => names.count()).toBeGreaterThan(40);
+  const cut = await names.evaluateAll((all) =>
+    all
+      .filter((n) => n.scrollHeight > n.clientHeight + 2 || n.scrollWidth > n.clientWidth + 1)
+      .map((n) => n.textContent),
+  );
+  expect(cut).toEqual([]);
 });
