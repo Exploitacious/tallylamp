@@ -6,6 +6,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 - Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text.
 - Fixed in the TV app: the last Multiview is kept for each profile, and checked before it is named: what is locked, gone or not for you is left out. A set that was kept for the whole TV is dropped.
+- Fixed in the TV app: with "Default player" set to another app and no such app installed, Settings says that videos play on this TV, also after an app is installed or removed.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

@@ -425,6 +425,7 @@ class Tv(val app: Application) {
     fun corners(by: Any, on: Boolean) {
         if (window !== by || on == inCorner) return
         inCorner = on
+        if (!on) outside.looksAgain() // behind the small picture somebody may have put an app in, or taken one away
         if (on) launcher.left() else launcher.shown()
     }
 

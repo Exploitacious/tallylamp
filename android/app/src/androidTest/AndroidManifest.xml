@@ -18,6 +18,10 @@
                 <data android:mimeType="application/x-mpegURL" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="tallylamp.other.Installs"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- The same behind a permission nobody else has: it is there, and opens for none. -->
         <activity-alias
             android:name="tallylamp.other.Guarded"
