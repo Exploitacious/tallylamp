@@ -104,8 +104,13 @@ export class App {
   }
 
   async search(query: string) {
-    await this.page.keyboard.press('/');
-    await this.searchPanel.getByRole('searchbox').fill(query);
+    // A page that has just loaded, or loads itself anew for another person, does not listen yet: the key is pressed until the field is there.
+    const box = this.searchPanel.getByRole('searchbox');
+    await expect(async () => {
+      if (!(await box.isVisible())) await this.page.keyboard.press('/');
+      await expect(box).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await box.fill(query);
   }
 
   /** The best answer, once it is about what was typed. */
