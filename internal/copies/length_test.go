@@ -61,6 +61,9 @@ func TestLengthOf(t *testing.T) {
 		"a damaged header is no length": {
 			min: []int{124, 1145}, expect: 0, want: []string{"unknown", "unknown"}, says: []string{"", ""},
 		},
+		"the longer of the table's two cuts, where the copies are of it": {
+			min: []int{188}, least: 144, most: 190, expect: 190, sure: true, want: []string{"fits"}, says: []string{""},
+		},
 		"two cuts in the table": {
 			min: []int{145, 190}, least: 144, most: 190, expect: 144, sure: true, want: []string{"fits", "fits"}, says: []string{"", ""},
 		},
@@ -71,11 +74,15 @@ func TestLengthOf(t *testing.T) {
 			min: []int{128, 128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer", "far longer"},
 			says: []string{"Runs 2 h 8 min instead of 48 min: probably another movie.", "Runs 2 h 8 min instead of 48 min: probably another movie."},
 		},
-		"three of one length outvote a table that none fits": {
-			min: []int{98, 98, 98}, least: 162, most: 162, expect: 98, sure: true, want: []string{"fits", "fits", "fits"}, says: []string{"", "", ""},
+		"three of one length far from the table do not outvote it": {
+			min: []int{98, 98, 98}, least: 162, most: 162, expect: 162, sure: true, want: []string{"far shorter", "far shorter", "far shorter"},
 		},
-		"and then what is far from them is far": {
-			min: []int{139, 139, 139, 60}, least: 83, most: 83, expect: 139, sure: true, want: []string{"fits", "fits", "fits", "far shorter"},
+		"far off is measured from what the copies run, where that is not the table's": {
+			min: []int{130, 130, 75}, least: 100, most: 100, expect: 130, sure: true, want: []string{"fits", "fits", "far shorter"},
+			says: []string{"", "", "Runs 1 h 15 min instead of 2 h 10 min: probably not the whole movie."},
+		},
+		"and from the table's cuts, where the copies run one of them": {
+			min: []int{190, 190, 120}, least: 144, most: 190, expect: 190, sure: true, want: []string{"fits", "fits", "shorter"},
 		},
 		"one that fits keeps the table": {
 			min: []int{165, 165, 165, 104}, least: 104, most: 104, expect: 104, sure: true, want: []string{"far longer", "far longer", "far longer", "fits"},
