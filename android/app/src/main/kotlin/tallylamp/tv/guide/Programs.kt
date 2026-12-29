@@ -195,7 +195,9 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         words(whose, 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
         val days = it.days ?: return false
         if (days.all.isEmpty()) {
-            words(texts.get(NONE, sub, if (c.shut) "Locked. Press OK on the channel to enter the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
+            val why = texts.get(NONE, sub, if (c.shut) "Locked. Press OK on the channel to enter the PIN." else NONE, size.width.toInt())
+            under(dark, 2.5f * edge, top + rowHeight / 2 - 9.dp.toPx(), why.endsAt(2.5f * edge), top + rowHeight / 2 + 9.dp.toPx())
+            words(why, 2.5f * edge, top, rowHeight, ink2)
             return false
         }
         if (dayNamesOf !== days) {
@@ -240,7 +242,11 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         while (i < dayNames.size) {
             val w = widthOf(i)
             if (x + w > size.width - edge && i > at) break
-            if (i == at) drawRoundRect(if (here) tones.glass3 else tones.glass2, Offset(x, y), Size(w - 4.dp.toPx(), h), round)
+            if (i == at) {
+                drawRoundRect(if (here) tones.glass3 else tones.glass2, Offset(x, y), Size(w - 4.dp.toPx(), h), round)
+                // The dark under all the names makes its pill hardly another shade than theirs: it has the mark a chosen tab has.
+                drawRect(tones.focus, Offset(x + edge, y + h - 3.dp.toPx()), Size(w - 4.dp.toPx() - 2 * edge, 2.dp.toPx()))
+            }
             words(texts.get(dayNames[i], day, dayNames[i], size.width.toInt()), x + edge, y, h, if (i == at) tones.ink1 else ink2)
             x += w
             i++

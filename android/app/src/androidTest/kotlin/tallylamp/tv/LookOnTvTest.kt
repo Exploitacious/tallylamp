@@ -129,6 +129,21 @@ class LookOnTvTest {
         }
         Hands.onMain { tv.sheets.clear() }
 
+        // The pad of a channel's number: with a number that could be saved, the light is still where the ring is.
+        val c = Evening.channels.first()
+        val at = Hands.onMain { tallylamp.tv.guide.OnPage(tv, Evening.hub) }
+        Hands.onMain { at.sheet("number") { tallylamp.tv.change.NumberSheet(at, tallylamp.core.guide.ChannelRow(c.key, c.title, c.number, c.logo, c.plate, c.hue)) } }
+        Hands.focusOn("1")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("a number stands there") { "or use the pad" !in Hands.words }
+        Hands.picture("look-number-pad").let { shot ->
+            // A key is the lowest thing of its name: the number that is typed stands above the pad.
+            fun key(name: String) = Hands.places(name).maxByOrNull { it.top }.let { checkNotNull(it) { "no $name" } }.let { light(shot.getPixel(it.left + 6, it.centerY())) }
+            assertTrue("the ringed digit is light: ${key("1")}", key("1") > 0.6)
+            assertTrue("the check mark waits dark: ${key("Save")}", key("Save") < 0.15)
+        }
+        Hands.onMain { tv.sheets.clear() }
+
         // A filter that is on has its check, and not the light.
         Hands.onMain { tv.open(Page.Wall("films", Filters().turned(Narrow.UNSEEN))) }
         Hands.until("the wall") { tv.pages.top is Page.Wall }
@@ -183,6 +198,16 @@ class LookOnTvTest {
         assertTrue("the white picture", drawn.await(10, TimeUnit.SECONDS))
     }
 
+    /** Opens the list over the picture on all of the channels, whichever group an earlier class has left it on: its rows are read at the places they are drawn to. */
+    private fun myChannels(): tallylamp.tv.guide.GuideDesk {
+        Hands.press(KEYCODE_DPAD_LEFT)
+        Hands.until("the list") { tallylamp.tv.guide.GuideDesk.now?.grid?.channel != null }
+        val desk = tallylamp.tv.guide.GuideDesk.now!!
+        Hands.onMain { desk.choose(desk.groups.first { it.id == "mine" }) }
+        Hands.until("my channels") { desk.group.id == "mine" && desk.grid.channel != null && desk.grid.listings.total > 8 }
+        return desk
+    }
+
     private val tones get() = Tones.of(over = SeeThrough.MOST)
 
     /** Behind each of these words there is dark enough for them on the white picture. */
@@ -230,15 +255,35 @@ class LookOnTvTest {
 
             // The list of the channels and the schedule of one, which are drawn by hand: their rows are read at the places they are drawn to.
             Evening.alone()
-            Hands.press(KEYCODE_DPAD_LEFT)
-            Hands.until("the list") { tallylamp.tv.guide.GuideDesk.now?.grid?.channel != null }
+            myChannels()
             rows(Hands.picture("look-white-list$big"), 290, 136, 112, "the channels")
             Hands.press(KEYCODE_DPAD_RIGHT)
             Hands.until("its schedule") { tallylamp.tv.guide.GuideDesk.now?.on == tallylamp.tv.guide.On.PROGRAMS }
             val schedule = Hands.picture("look-white-schedule$big")
             rows(schedule, 810, 224, 94, "the times")
             rows(schedule, 970, 200, 94, "the programs")
+            // The day that is shown has a light line under its name, on the dark that lies under all of them.
+            val mark = (150..172).maxOf { y -> (800 until 1600).count { light(schedule.getPixel(it, y)) > 0.6 } }
+            assertTrue("the mark of the day that is shown: $mark", mark in 60..250)
             Hands.onMain { tv.watch.closeList() }
+            Hands.until("the list has gone") { tallylamp.tv.guide.GuideDesk.now == null }
+
+            // A channel that the guide says nothing of has one sentence where its programs would be.
+            Evening.alone()
+            Hands.onMain { tv.settings.choose(All.Banner.listPrograms, true) }
+            val desk = myChannels()
+            fun read() = desk.programs.days.takeIf { desk.programs.of?.key == desk.grid.channel?.key }
+            for (n in 0..30) {
+                Hands.until("the programs of ${desk.grid.channel?.name}") { read() != null }
+                if (read()!!.all.isEmpty()) break
+                Hands.press(KEYCODE_DPAD_DOWN)
+            }
+            assertTrue("a channel without programs", read()!!.all.isEmpty())
+            Hands.picture("look-white-nothing-listed$big").let { readable(it, tones.overInk2.toArgb(), Rect(818, 224, 1100, 252), "the sentence") }
+            Hands.onMain {
+                tv.watch.closeList()
+                tv.settings.choose(All.Banner.listPrograms, false)
+            }
             Hands.until("the list has gone") { tallylamp.tv.guide.GuideDesk.now == null }
 
             // The guide over the picture.

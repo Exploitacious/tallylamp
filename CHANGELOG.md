@@ -5,7 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - In the TV app the light fill marks only what OK presses now: a main button without the ring looks like any other button, and what is switched on or chosen (private watching, statistics, a filter) has a check.
-- Fixed in the TV app: words over the picture can be read on a white one at every menu transparency. Under the words and around the selection there is as much dark as they need; between and beside the lines the picture still shows.
+- Fixed in the TV app: words over the picture can be read on a white one at every menu transparency. Under the words and around the selection there is as much dark as they need; between and beside the lines the picture still shows. The day a channel's schedule shows has a line under its name.
 - Fixed in the TV app: a sentence, the sleep timer's last minute, a reminder and "Paused" no longer lie on captions, which move out of their way.
 - The TV app no longer says in a sentence what the screen already shows, such as the time left on the sleep timer's button or a switch you just turned.
 - Fixed in the TV app: the menu at the side dims every page alike.
