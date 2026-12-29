@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
 
 /**
@@ -58,7 +60,7 @@ fun Pressable(
         modifier
             .graphicsLayer { scaleX = size; scaleY = size }
             .onFocusChanged { focused = it.isFocused }
-            .then(if (ring) Modifier.ring(focused, radius) else Modifier)
+            .then(if (ring) Modifier.ring(focused, radius) else Modifier.rim(focused))
             // Also after somebody has used a mouse or an air remote: Android then thinks of a touch screen, where buttons have no focus.
             .focusProperties { canFocus = area?.open != false }
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onLongClick = onHold, onClick = onPress)
@@ -69,12 +71,23 @@ fun Pressable(
     ) { content(focused) }
 }
 
+/** Over the picture the ring, or the lit row, needs dark around it too: on a white one a pale color of focus is lost. */
+@Composable
+private fun Modifier.rim(on: Boolean): Modifier {
+    val dark = LocalUnder.current
+    if (!on || dark == null) return this
+    return drawBehind {
+        val out = 5.dp.toPx() // as far as a ring reaches
+        under(dark, 0f, -out, size.width, size.height + out, side = out)
+    }
+}
+
 /** The ring lies outside of what it is around, with a gap, so that a light tile has it as visibly as a dark one. */
 @Composable
 fun Modifier.ring(on: Boolean, radius: Dp, color: Color = look.tones.focus): Modifier {
     val gap = look.space.ringGap
     val wide = look.space.ring
-    return drawWithContent {
+    return rim(on).drawWithContent {
         drawContent()
         if (!on) return@drawWithContent
         val out = (gap + wide / 2).toPx()

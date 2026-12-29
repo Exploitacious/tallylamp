@@ -226,7 +226,7 @@ private fun Buttons(key: String, page: Told?) {
         }
         Episodes.trailer(page.trailer)?.let { url -> item("trailer") { Button("Trailer", { acts.trailer(url) }, Modifier.focusName("trailer"), icon = Icon.MOVIES) } }
         val listed = marked.listed(c)
-        item("list") { Button("Watchlist", { acts.list(c) }, Modifier.focusName("list"), icon = if (listed) Icon.CHECK else Icon.PLUS) }
+        item("list") { Button("Watchlist", { acts.list(c, says = false) }, Modifier.focusName("list"), icon = if (listed) Icon.CHECK else Icon.PLUS) }
         val seen = marked.seen(c)
         item("seen") { Button(if (seen) "Watched" else "Mark as watched", { acts.seen(c.key, c.title, !seen, c.seen) }, Modifier.focusName("seen"), icon = if (seen) Icon.CHECK else null) }
         if (page.copies.size > 1 || page.copies.isNotEmpty() && page.note != null) item("copies") { Button(Say.many(page.copies.size, "version"), { copies(acts, page) }, Modifier.focusName("copies"), icon = Icon.QUALITY) }

@@ -136,8 +136,8 @@ private fun Everything(tv: Tv, hub: Hub?) {
             FocusArea(Modifier.fillMaxSize().leadsToUndo(tv.notices), active = !covered, shows = top) { PageOf(top, hub) }
         }
     }
-    // A sheet is opened by a page and has what a page has.
-    CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
+    // A sheet is opened by a page and has what a page has. A list beside a smaller picture is a page too, and that picture would be read through the sheet.
+    CompositionLocalProvider(LocalSolid provides (top != Page.Watching || LocalPictureRoom.current.rect != null)) {
         if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null)
     }
     // Each of them by itself: where holding OK in one opens another, the release of that OK is no press on the first line of the new one.

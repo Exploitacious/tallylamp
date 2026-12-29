@@ -718,13 +718,13 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** Whether a channel has a star: what was said here a moment ago, else what the list of the arrows knows, else the card. */
     fun isFavorite(card: Card): Boolean = catalogue.marks.all.value.star(lists.value?.get(card.key)?.let { card.copy(fav = it.fav) } ?: card)
 
-    /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it, and taken back when the house says no. */
-    fun star(card: Card) {
+    /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it unless what was pressed [says] it itself, and taken back when the house says no. */
+    fun star(card: Card, says: Boolean = true) {
         val on = !isFavorite(card)
         val said = if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites."
         // On the watchlist a star that is taken leaves the page, like everything else there, and can be put back where it stood. Anywhere else it is a switch that is in sight.
         val about = tallylamp.tv.cards.about(Of.STAR, card.key)
-        if (on || tv.pages.top != Page.MyList) return catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(said, Notices.Kind.GOOD, about) }) { client.favorite(card.key, on) }
+        if (on || tv.pages.top != Page.MyList) return catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { if (says) tv.notices.say(said, Notices.Kind.GOOD, about) }) { client.favorite(card.key, on) }
         catalogue.marks.set<Undoable>(Of.STAR, card.key, Marked.NO, { press ->
             tv.notices.show(said, Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
                 scope.launch {

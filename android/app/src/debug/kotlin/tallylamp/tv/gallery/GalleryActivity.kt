@@ -150,7 +150,7 @@ private fun ButtonsAndRows(settings: Settings, onSettings: (Settings) -> Unit) =
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16)) {
             IconButton(Icon.CAPTIONS, "Subtitles", {})
             IconButton(Icon.AUDIO, "Sound", {})
-            IconButton(Icon.STAR_ON, "Favorite", {}, on = true)
+            IconButton(Icon.STAR_ON, "Favorite", {})
             IconButton(Icon.RECORD, "Record", {})
         }
         Entry(text, { text = it }, { text = it }, hint = "Channels, games, movies", icon = Icon.SEARCH)

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,6 +48,7 @@ import tallylamp.core.settings.Settings
 import tallylamp.core.words.Say
 import tallylamp.tv.box.SHUT
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.under
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.look.Look
 import tallylamp.tv.look.look
@@ -166,6 +168,9 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
     private val sub = Texts.Kind(look.type.small)
     private val dim = s[All.Guide.dimPast]
     private val ink2 = if (over) tones.overInk2 else tones.ink2
+    /** Over the picture the quietest words are too faint to be read on it. */
+    private val pale = if (over) tones.overInk2 else tones.ink3
+    private val dark = if (over) tones.under() else Color.Transparent
     private val round = CornerRadius(look.space.control.toPx())
     private val least = 46.dp.toPx()
     private var rowHeight = least
@@ -185,7 +190,9 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val it = desk.programs
         val c = it.of ?: return false
         val now = desk.now()
-        words(texts.get(c, head, c.name, (size.width - 4 * edge).toInt()), 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
+        val whose = texts.get(c, head, c.name, (size.width - 4 * edge).toInt())
+        under(dark, 2.5f * edge, 11.dp.toPx(), whose.endsAt(2.5f * edge), 35.dp.toPx())
+        words(whose, 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
         val days = it.days ?: return false
         if (days.all.isEmpty()) {
             words(texts.get(NONE, sub, if (c.shut) "Locked. Press OK on the channel to enter the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
@@ -226,6 +233,10 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         if (first > 0) wide += widthOf(--first)
         var x = 1.5f * edge
         var i = first
+        var end = x
+        while (i < dayNames.size && (end + widthOf(i) <= size.width - edge || i <= at)) end += widthOf(i++)
+        under(dark, x + edge, y + 4.dp.toPx(), end - edge, y + h - 4.dp.toPx())
+        i = first
         while (i < dayNames.size) {
             val w = widthOf(i)
             if (x + w > size.width - edge && i > at) break
@@ -245,6 +256,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val can = past && c.catchupDays > 0 && p.stop > now - c.catchupDays * DAY
         val bar = tones.bar(p.hue.ifEmpty { c.hue })
         val wide = size.width - 2 * edge
+        if (lit) under(dark, edge, y - 4.dp.toPx(), edge + wide, y + h + 4.dp.toPx(), side = 4.dp.toPx())
         if (lit) drawRoundRect(tones.focus, Offset(edge, y), Size(wide, h), round)
         else if (on) {
             drawRoundRect(bar.wash, Offset(edge, y), Size(wide, h), round)
@@ -252,10 +264,12 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         }
         if (newDay) drawRect(tones.lineStrong, Offset(edge, y - 2.dp.toPx()), Size(wide, 1.dp.toPx()))
         val faded = dim && past && !can
-        val ink = if (lit) tones.onFocus else if (faded) tones.ink3 else tones.ink1
-        val quiet = if (lit) tones.onFocus else if (faded) tones.ink3 else ink2
+        val ink = if (lit) tones.onFocus else if (faded) pale else tones.ink1
+        val quiet = if (lit) tones.onFocus else if (faded) pale else ink2
         val s = said[p] ?: Said(words.clock(p.start), p.facts).also { said[p] = it }
-        words(texts.get(p, time, s.time, 90.dp.toPx().toInt()), edge * 2, y, h, quiet)
+        val at = texts.get(p, time, s.time, 90.dp.toPx().toInt())
+        under(dark, edge * 2, y + h / 2 - 9.dp.toPx(), at.endsAt(edge * 2), y + h / 2 + 9.dp.toPx())
+        words(at, edge * 2, y, h, quiet)
         var end = edge + wide - 12.dp.toPx()
         val marks = desk.marks.of(c.key, p.start, p.stop, p.title)
         if (marks and Marks.REMIND != 0) {
@@ -276,9 +290,14 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val x = edge * 2 + 74.dp.toPx()
         val room = (end - x).toInt()
         val name = texts.get(p, title, p.title, room)
-        if (s.sub.isEmpty()) return words(name, x, y, h, ink)
+        if (s.sub.isEmpty()) {
+            under(dark, x, y + h / 2 - 10.dp.toPx(), name.endsAt(x), y + h / 2 + 10.dp.toPx())
+            return words(name, x, y, h, ink)
+        }
+        val more = texts.get(p, sub, s.sub, room)
+        under(dark, x, y + 4.dp.toPx(), maxOf(name.endsAt(x), more.endsAt(x)), y + 40.dp.toPx())
         words(name, x, y + 3.dp.toPx(), 21.dp.toPx(), ink)
-        words(texts.get(p, sub, s.sub, room), x, y + 24.dp.toPx(), 16.dp.toPx(), quiet)
+        words(more, x, y + 24.dp.toPx(), 16.dp.toPx(), quiet)
     }
 
     private companion object {

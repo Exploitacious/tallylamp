@@ -192,12 +192,12 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
                         { when (c) { '<' -> pin = pin.dropLast(1); '>' -> if (pin.length >= 4 && !busy) onPin(pin); else -> digit(c) } },
                         Modifier.size(64.dp, 40.dp).focusName("pin/$c", begins = c == '1'), says = name, align = Alignment.Center,
                     ) { focused ->
-                        val next = c == '>' && enough
-                        Box(Modifier.size(64.dp, 40.dp).background(if (next) look.tones.focus else if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(space.control)), Alignment.Center) {
+                        val ink = if (focused) look.tones.onFocus else if (c == '>' && !enough) look.tones.ink3 else look.tones.ink1
+                        Box(Modifier.size(64.dp, 40.dp).background(if (focused) look.tones.focus else look.tones.glass2, RoundedCornerShape(space.control)), Alignment.Center) {
                             when (c) {
-                                '<' -> Drawing(Icon.BACK, size = 18.dp)
-                                '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (next) look.tones.onFocus else look.tones.ink3)
-                                else -> Words("$c", style = look.type.head)
+                                '<' -> Drawing(Icon.BACK, size = 18.dp, color = ink)
+                                '>' -> Drawing(Icon.CHECK, size = 18.dp, color = ink)
+                                else -> Words("$c", style = look.type.head, color = ink)
                             }
                         }
                     }

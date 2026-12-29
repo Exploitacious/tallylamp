@@ -70,6 +70,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Lamp
 import tallylamp.tv.kit.LampState
 import tallylamp.tv.kit.Plate
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
@@ -83,7 +84,9 @@ import tallylamp.tv.watch.has
  */
 @Composable
 internal fun SecondGlasses(desk: PicturesDesk) {
+    val lies = LocalPictureRoom.current.lies.values.toList()
     for (p in desk.seconds) key(p.id) {
+        SideEffect { p.glass.frame.keeps(lies) }
         AndroidView(
             { p.glass.frame.also { (it.parent as? ViewGroup)?.removeView(it) } },
             Modifier.zIndex(if (desk.covers === p) 2.6f else 2.4f).layout { measurable, all ->
@@ -199,7 +202,7 @@ private fun BoxScope.Coming(s: TunerState, name: String, logo: String, plate: St
     val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.here(LocalTv.current.keeping.says, System.currentTimeMillis() / 1000)?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "Ended" else return
     Row(Modifier.align(Alignment.BottomStart).padding(look.space.s8).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s8, vertical = look.space.s4), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
         if (s.paused && s.waiting == null) Drawing(Icon.PAUSE, size = 12.dp, color = tones.overInk)
-        Words(say, style = look.type.small, color = tones.overInk, lines = 2)
+        SeeThroughGlass { Words(say, style = look.type.small, color = tones.overInk, lines = 2) }
     }
 }
 
@@ -231,6 +234,8 @@ internal fun BoxScope.SmallOver() {
     }
     val tones = look.tones
     val case = look.space.tube + CASE
+    // Under a sheet, which lies at the right, it would show through between the sheet's own words: it is there again when that is closed.
+    if (tv.sheets.any && (side == Alignment.TopEnd || side == Alignment.BottomEnd)) return
     val name = (s.card ?: p.card)?.title.orEmpty()
     val heard = desk.heard === p
     // Its name is there while it comes, and while somebody is at it.
@@ -264,8 +269,10 @@ internal fun BoxScope.SmallOver() {
             val stands = s.waiting != null || s.trouble != null && s.shut == null || s.paused && s.tuning == null
             // A sheet's glass over the picture is see-through: what stands in the corner under one would be read through the sheet's own words.
             if (!tv.sheets.any && ((desk.entered || fresh) && !stands || hint)) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(tones.over, RoundedCornerShape(bottomStart = look.space.tube, bottomEnd = look.space.tube)).padding(horizontal = look.space.s8, vertical = look.space.s4)) {
-                Words(name, style = look.type.small, color = tones.overInk)
-                if (hint) Words("Arrows move it. OK swaps. Long press OK for options.", style = look.type.small, color = tones.overInk2, lines = 2)
+                SeeThroughGlass {
+                    Words(name, style = look.type.small, color = tones.overInk)
+                    if (hint) Words("Arrows move it. OK swaps. Long press OK for options.", style = look.type.small, color = tones.overInk2, lines = 2)
+                }
             }
         }
     }

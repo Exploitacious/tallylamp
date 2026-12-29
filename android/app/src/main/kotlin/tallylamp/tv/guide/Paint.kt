@@ -65,6 +65,9 @@ internal fun DrawScope.words(it: TextLayoutResult?, x: Float, top: Float, height
     if (it != null) drawText(it, color, Offset(x, top + (height - it.size.height) / 2))
 }
 
+/** Where words that begin at [x] end, so that the dark under them ([under]) is no wider than they are. */
+internal fun TextLayoutResult?.endsAt(x: Float): Float = if (this == null) x else x + getLineRight(0)
+
 /** The plate of a channel with its logo, or with its name on the wash of its kind while there is none, as the kit's Plate has it. */
 class Plates(look: Look, private val texts: Texts, private val logos: Logos, density: Density, wide: Dp, corner: Dp) {
     private val tones = look.tones

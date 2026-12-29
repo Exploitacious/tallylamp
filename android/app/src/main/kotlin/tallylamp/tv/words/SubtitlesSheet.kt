@@ -262,7 +262,7 @@ private fun FindSheet(s: TunerState) {
     }
     val f = found
     val on = tv.player.state.collectAsState().value.tracks.firstOrNull { it.beside && it.chosen }?.id
-    val credit: @Composable ColumnScope.() -> Unit = { Words("Subtitles provided by OpenSubtitles.com", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink3) }
+    val credit: @Composable ColumnScope.() -> Unit = { Words("Subtitles provided by OpenSubtitles.com", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2) }
     SideSheet("Search online", if (f == null) "" else SubtitleWords.left(f, tv.keeping.says, now), foot = credit) {
         ListRow("Language", { tv.sheets.show("words/lang") { WhichLanguage(mine, lang) { if (it != lang) { found = null; lang = it; fresh = true } } } }, Modifier.focusName("lang", begins = f == null), end = nameOf(lang))
         // Whoever has waited for the answers is on the first of them. Somebody who went to the languages meanwhile stays there.

@@ -47,6 +47,7 @@ import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalSolid
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
@@ -61,11 +62,12 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
     var cut by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     // On a television what gets the focus is brought to a third of the height. Here that would push the title out over the top before anybody has read it: it moves only as far as it has to.
+    val solid = LocalSolid.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides object : BringIntoViewSpec {}) { Box(Modifier.fillMaxSize(), Alignment.CenterEnd) {
         Column(
-            Modifier.fillMaxHeight().width(400.dp).background(if (LocalSolid.current) tones.glass1 else tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+            Modifier.fillMaxHeight().width(400.dp).background(if (solid) tones.glass1 else tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY).verticalScroll(scroll),
-        ) {
+        ) { SeeThroughGlass(if (solid) tones.glass1 else tones.over) {
             if (art.isNotEmpty() && !whole) Art(art, 340.dp, Modifier.padding(horizontal = space.s12).fillMaxWidth().height(150.dp).clip(RoundedCornerShape(space.tube)).background(tones.glass2))
             Column(Modifier.padding(horizontal = space.s12).padding(top = if (art.isEmpty()) 0.dp else space.s12), Arrangement.spacedBy(space.s4)) {
                 if (over.isNotEmpty()) Words(over, style = look.type.small, color = tones.ink2)
@@ -81,7 +83,7 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
                 below()
                 if (cut && !whole) ListRow("Read more", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
             }
-        }
+        } }
     } }
     // All of the text at once, from its beginning.
     LaunchedEffect(whole) { if (whole) scroll.animateScrollTo(0) }

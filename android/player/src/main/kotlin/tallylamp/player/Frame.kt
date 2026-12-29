@@ -3,6 +3,7 @@ package tallylamp.player
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.util.TypedValue
@@ -133,16 +134,40 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         if (top == over && bottom == under) return
         over = top
         under = bottom
+        lays()
+    }
+
+    /** What lies over the picture for a while, such as a sentence in passing or a card in the corner, in the window's dots. */
+    private var lies: List<Rect> = emptyList()
+
+    /** These lie over it now, wherever they stand: words keep off those that are on this frame ([keptOff]). */
+    fun keeps(off: List<Rect>) {
+        if (off == lies) return
+        lies = off.toList()
+        requestLayout()
+        lays()
+    }
+
+    private fun lays() {
         if (!isLaidOut) return
         measure(exactly(width), exactly(height))
-        layout(left, this.top, right, this.bottom)
+        layout(left, top, right, bottom)
+    }
+
+    /** What the words keep off at the head and the foot, as they were last measured. */
+    private var kept = 0 to 0
+
+    private fun covered(w: Int, h: Int): Pair<Int, Int> {
+        if (lies.isEmpty()) return over to under
+        val at = IntArray(2).also(::getLocationInWindow)
+        return keptOff(h, over, under, lies.filter { it.right > at[0] && it.left < at[0] + w }.map { it.top - at[1] to it.bottom - at[1] })
     }
 
     /** Subtitles that are pictures have their place in the whole picture: a sheet beside them leaves them where they are. */
     private val moved get() = if (drawn == 0) aside else 0
 
     internal fun say(cues: List<Cue>) {
-        if (aside + under + over > 0 && (drawn > 0) != cues.any { it.bitmap != null }) requestLayout()
+        if ((aside + under + over > 0 || lies.isNotEmpty()) && (drawn > 0) != cues.any { it.bitmap != null }) requestLayout()
         drawn = cues.count { it.bitmap != null }
         saying = cues.mapNotNull { it.text?.toString() }
         said = cues
@@ -186,9 +211,14 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         room = Room(w, h, if (whole || shape == Shape.STRETCH) shape else Shape.FIT, zoom)
         val s = room.size(has)
         surface.measure(exactly(s.first), exactly(s.second))
+        measuresWords(w, h)
+    }
+
+    private fun measuresWords(w: Int, h: Int) {
         // Words belong into the picture where it is narrower than the frame, and may use the bars above and below.
-        val wide = minOf(w, s.first)
-        val free = (h - under - over).coerceAtLeast(h / LEAST)
+        val wide = minOf(w, surface.measuredWidth)
+        kept = covered(w, h)
+        val free = (h - kept.first - kept.second).coerceAtLeast(h / LEAST)
         words.setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, wordHigh(percent, h, free))
         // Pictures of words would be pulled out of shape in a lower part of the frame, so what holds them is made smaller as one.
         if (drawn > 0 && h > 0) words.measure(exactly((wide.toLong() * free / h).toInt()), exactly(free))
@@ -196,9 +226,11 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        // Where the frame stands is known only now, and what lies on it goes by that.
+        if (covered(r - l, b - t) != kept) measuresWords(r - l, b - t)
         for (v in listOf(surface, cover, words)) {
             val x = if (v === words && moved > 0) maxOf(0, (r - l - surface.measuredWidth) / 2) else (r - l - v.measuredWidth) / 2
-            val y = if (v === words && under + over > 0) over else (b - t - v.measuredHeight) / 2
+            val y = if (v === words && kept.first + kept.second > 0) kept.first else (b - t - v.measuredHeight) / 2
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
         }
     }
@@ -212,6 +244,14 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         const val LATE_MS = 100L
     }
 }
+
+/**
+ * Dots that words keep off at the head and at the foot of a frame [high]. [top] and [bottom] are taken already, as by the banner, and each of [lies] is something over the frame, from its upper to its
+ * lower edge, counted from the frame's upper one: what is in the upper half sends the words below it, what is in the lower one above it.
+ */
+internal fun keptOff(high: Int, top: Int, bottom: Int, lies: List<Pair<Int, Int>>): Pair<Int, Int> =
+    lies.filter { (from, to) -> to > 0 && from < high }
+        .fold(top to bottom) { (up, down), (from, to) -> if (from + to < high) maxOf(up, to) to down else up to maxOf(down, high - from) }
 
 /**
  * How high the letters of subtitles are, in dots, in a frame [h] high of which [free] is for them. The chosen size goes by the whole frame, so words that stand above a banner are as large as

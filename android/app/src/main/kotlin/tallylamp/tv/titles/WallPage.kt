@@ -339,15 +339,16 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
     }
 }
 
-/** A choice that is made is light, so that somebody sees from the sofa why the wall is so small. */
+/** A choice that is made has a check before it, so that somebody sees from the sofa why the wall is so small. The light fill is the ring's, as on every button. */
 @Composable
 private fun Choice(id: String, label: String, icon: Icon?, on: Boolean, onPress: () -> Unit) {
     val tones = look.tones
     Pressable(onPress, Modifier.focusName("f/$id"), says = label, align = Alignment.Center) { focused ->
-        val back = if (on) tones.ink2 else if (focused) tones.glass3 else tones.glass2
+        val back = if (focused) tones.focus else if (on) tones.glass4 else tones.glass2
+        val ink = if (focused) tones.onFocus else tones.ink1
         Row(Modifier.background(back, RoundedCornerShape(look.space.control)).height(30.dp).padding(horizontal = look.space.s12), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            if (icon != null) Drawing(icon, size = 14.dp, color = if (on) tones.onFocus else tones.ink1)
-            Words(label, style = look.type.label, color = if (on) tones.onFocus else tones.ink1)
+            (icon ?: Icon.CHECK.takeIf { on })?.let { Drawing(it, size = 14.dp, color = ink) }
+            Words(label, style = look.type.label, color = ink)
         }
     }
 }

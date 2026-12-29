@@ -78,6 +78,7 @@ import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchMark
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.restsOnLines
 import tallylamp.tv.look.Tones
 import tallylamp.tv.look.look
 
@@ -179,8 +180,10 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
         Row(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32 + space.s12, end = space.gutterX), Arrangement.spacedBy(space.s16)) {
             Column(Modifier.width(CATEGORIES).padding(top = space.gutterY)) {
                 Words("Settings", Modifier.padding(start = space.s12, bottom = space.s8), look.type.title)
+                val scroll = rememberScrollState()
                 Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.gutterY).focusGroup().onPreviewKeyEvent { e ->
+                    Modifier.restsOnLines(scroll) { memory?.placed().orEmpty().filter { it.first.startsWith("group/") }.map { it.second } }
+                        .verticalScroll(scroll).padding(bottom = space.gutterY).focusGroup().onPreviewKeyEvent { e ->
                         if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) {
                             fun enter() = lasts[at]?.let { memory?.go(it) } == true || presses.firstOrNull()?.let { memory?.go(it.id) } == true

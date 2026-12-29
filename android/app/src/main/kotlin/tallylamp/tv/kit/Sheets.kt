@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.words.Say
@@ -124,13 +125,14 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
     // Over a page it dims what it lies on and has an edge: both are glass of nearly one shade, and words of the page would run into those of the sheet.
     val solid = LocalSolid.current
     val shape = RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet)
+    val glass = if (solid) look.tones.glass1 else look.tones.over
     Box(Modifier.fillMaxSize().then(if (solid) Modifier.background(look.tones.veil) else Modifier), Alignment.CenterEnd) {
-        Column(
+        SeeThroughGlass(glass) { Column(
             Modifier.graphicsLayer {
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
             }.covers().fillMaxHeight().width(width + space.gutterX - space.s24)
-                .background(if (solid) look.tones.glass1 else look.tones.over, shape)
+                .background(glass, shape)
                 .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY - space.ringRoom),
             // The list below keeps room for a ring at both of its ends, and the gaps around it are that much smaller.
@@ -145,18 +147,20 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             val scroll = rememberScrollState()
             val cut by remember { derivedStateOf { scroll.value > 0 } }
             val line = look.tones.line
+            val memory = LocalFocusMemory.current
             CompositionLocalProvider(LocalMenuWays provides ways) {
                 // Where a row has gone up under the head, a line says that it lies under it and is not cut off.
                 Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).drawWithContent {
                     drawContent()
                     if (cut) drawRect(line, size = Size(size.width, 1.dp.toPx()))
-                }.goesAround(ways).verticalScroll(scroll).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+                }.restsOnLines(scroll) { memory?.placed()?.map { it.second }.orEmpty() + ways.parts.values.filter { it.isAttached }.map { it.positionInRoot().y } }
+                    .goesAround(ways).verticalScroll(scroll).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
             }
             if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
                 foot()
             }
-        }
+        } }
     }
 }
 

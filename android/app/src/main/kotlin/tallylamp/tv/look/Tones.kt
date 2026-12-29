@@ -37,7 +37,7 @@ class Tones(
     val plateDark: Color,
     val plateLightInk: Color,
     val plateDarkInk: Color,
-    /** Over the picture: always dark, whatever the theme. How much of the picture shows through is a person's choice. */
+    /** Over the picture: always dark, whatever the theme. How much of the picture shows through is a person's choice, and under words there is more of it ([under]). */
     val over: Color,
     val overSoft: Color,
     val overInk: Color,
@@ -55,7 +55,13 @@ class Tones(
     /** In the order of a test card. */
     val allBars: List<Bar> get() = ORDER.map(::bar)
 
+    /** What is added under words that lie on [glass] over the picture, so that they are read on a white one; clear where the glass is dark enough by itself. */
+    fun under(glass: Color = over): Color = glass.copy(alpha = if (glass.alpha < READS) 1 - (1 - READS) / (1 - glass.alpha) else 0f)
+
     companion object {
+        /** How much of the dark it takes under the quietest words, and under the ring in the palest color, for both to be seen on white. */
+        private const val READS = 0.8f
+
         private val ORDER = listOf("general", "kids", "docs", "sport", "film", "news", "music")
         private val HUES = mapOf("kids" to 95.0, "docs" to 205.0, "sport" to 150.0, "film" to 335.0, "news" to 255.0, "music" to 295.0)
 

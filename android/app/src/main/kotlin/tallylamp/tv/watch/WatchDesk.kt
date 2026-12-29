@@ -778,8 +778,11 @@ class WatchDesk(private val tv: Tv) {
 
     fun star() {
         val card = looks ?: state.card ?: return
-        hub?.star(card)
+        hub?.star(card, says = !shows(MenuButton.FAVORITE))
     }
+
+    /** The bar is up with the ring on this button, so what the button says of how things stand is on the screen. */
+    internal fun shows(b: MenuButton) = over.shows == Shows.BAR && over.row == BarRow.BUTTONS && buttons(state).getOrNull(over.at()) == b
 
     /** What was said on this screen a moment ago is true before the lists say it too. */
     private var said by mutableStateOf(Marked())

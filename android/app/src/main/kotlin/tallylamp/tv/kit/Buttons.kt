@@ -24,15 +24,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
 
+/**
+ * How much a button stands out while the ring is elsewhere. The solid light is no part of it: that is what OK presses now, so a button has it while it has the ring and at no other time,
+ * also the one that somebody most likely wants.
+ */
 enum class Weight {
-    /** One on a page: what a person most likely wants. */
+    /** One on a page: what a person most likely wants, and where the ring begins. */
     PRIMARY,
     PLAIN,
 
     /** Only words, until it has focus. */
     QUIET,
 
-    /** The button that stands with a list of lines. The line with the ring is light there, so this one is light only when it has the ring: one thing looks chosen at a time. */
+    /** The button that stands with a list of lines. */
     LAST,
 }
 
@@ -52,14 +56,12 @@ fun Button(
     val tones = look.tones
     val space = look.space
     Pressable(onPress, modifier, onHold, align = Alignment.Center) { focused ->
-        val light = weight == Weight.PRIMARY || weight == Weight.LAST && focused
         val back = when {
-            light -> tones.focus
-            focused -> tones.glass3
+            focused -> tones.focus
             weight != Weight.QUIET -> tones.glass2
             else -> tones.glass0.copy(alpha = 0f)
         }
-        val ink = if (light) tones.onFocus else if (weight == Weight.QUIET && !focused) tones.ink2 else tones.ink1
+        val ink = if (focused) tones.onFocus else if (weight == Weight.QUIET) tones.ink2 else tones.ink1
         Row(
             (if (wide) Modifier.fillMaxWidth() else Modifier).background(back, RoundedCornerShape(space.control)).heightOf(note).padding(horizontal = space.s16),
             Arrangement.spacedBy(space.s8), Alignment.CenterVertically,
@@ -67,7 +69,7 @@ fun Button(
             if (icon != null) Drawing(icon, size = 18.dp, color = ink)
             Column {
                 Words(label, style = look.type.button, color = ink)
-                if (note.isNotEmpty()) Words(note, style = look.type.small, color = if (light) ink else tones.ink2)
+                if (note.isNotEmpty()) Words(note, style = look.type.small, color = if (focused) ink else tones.ink2)
             }
         }
     }
@@ -78,14 +80,14 @@ private fun Modifier.heightOf(note: String) = if (note.isEmpty()) height(look.sp
 
 /** A round button over the picture or beside a title. Nothing on a TV has a tooltip, so its name stands under it while it has focus. */
 @Composable
-fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, named: Boolean = true, onHold: (() -> Unit)? = null) {
+fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier = Modifier, named: Boolean = true, onHold: (() -> Unit)? = null) {
     val tones = look.tones
     Column(modifier.widthIn(min = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
         val state = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         Pressable(onPress, onHold = onHold, radius = 22.dp, says = name, align = Alignment.Center) { focused ->
             state.value = focused
-            Box(Modifier.size(44.dp).background(if (on) tones.focus else if (focused) tones.glass3 else tones.glass2, CircleShape), Alignment.Center) {
-                Drawing(icon, size = 20.dp, color = if (on) tones.onFocus else tones.ink1)
+            Box(Modifier.size(44.dp).background(if (focused) tones.focus else tones.glass2, CircleShape), Alignment.Center) {
+                Drawing(icon, size = 20.dp, color = if (focused) tones.onFocus else tones.ink1)
             }
         }
         if (named) Words(if (state.value) name else "", Modifier.height(with(LocalDensity.current) { look.type.small.lineHeight.toDp() }), look.type.small, tones.ink2, align = TextAlign.Center)

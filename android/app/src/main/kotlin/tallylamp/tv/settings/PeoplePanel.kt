@@ -139,7 +139,8 @@ internal const val LOCKED = "Settings are locked on this TV"
 /** After this long without a key, in milliseconds, whoever presses the next one is not taken for who typed the PIN. */
 internal const val NOBODY = 60_000L
 
-private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String) {
+/** [done]: said when the house has it; nothing where the line of what was changed says it. */
+private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String = "") {
     val hub = tv.hub.value ?: return
     tv.scope.launch {
         when (val a = hub.client.savePerson(p.id, how)) {
@@ -206,7 +207,6 @@ private fun PersonSheet(id: String) {
             typeName(tv, "Profile name", p.name, "Name") { name, sending ->
                 sending.send({ hub.client.savePerson(p.id, p.request().copy(name = name)) }) {
                     tv.sheets.close("name")
-                    tv.notices.say("Profile renamed to $name.", Notices.Kind.GOOD)
                     hub.greet()
                 }
             }
@@ -214,7 +214,7 @@ private fun PersonSheet(id: String) {
         ListRow("Color", {
             tv.sheets.show("color") {
                 SideSheet("${p.name}'s color") {
-                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c), "${p.name}'s color is now ${name.lowercase()}.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
+                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c)) }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
                 }
             }
         }, Modifier.focusName("p/color"), end = COLORS.firstOrNull { it.first == p.color }?.second.orEmpty())
@@ -222,7 +222,7 @@ private fun PersonSheet(id: String) {
             tv.sheets.show("sees") {
                 SideSheet("What ${p.name} can watch") {
                     for ((v, sub) in listOf("kids" to "Children's channels, and family and animated movies and shows. Search finds nothing else.", "family" to "General TV, movies and shows. Only adult content is blocked."))
-                        ListRow(seesSay(v), { tv.sheets.close("sees"); save(tv, p, p.request().copy(sees = v), "${p.name} can now watch ${seesSay(v).lowercase()}.") }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 4)
+                        ListRow(seesSay(v), { tv.sheets.close("sees"); save(tv, p, p.request().copy(sees = v)) }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 4)
                 }
             }
         }, Modifier.focusName("p/sees"), end = seesSay(p.sees))

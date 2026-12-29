@@ -54,6 +54,7 @@ import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -90,7 +91,7 @@ fun GuideOver(onClose: () -> Unit) {
     val hub = LocalHub.current
     val room = remember(hub) { GuideRoom.of(tv, hub) }
     val desk = remember(room) { GuideDesk(tv, room, Form.OVER, onClose) }
-    Box(Modifier.fillMaxSize().background(look.tones.over)) { Guide(desk) }
+    Box(Modifier.fillMaxSize().background(look.tones.over)) { SeeThroughGlass { Guide(desk) } }
 }
 
 @Composable
@@ -123,7 +124,7 @@ private fun Guide(desk: GuideDesk) {
 
     Box(Modifier.fillMaxSize()) {
         // ---- what it is about, and the picture ----
-        val heads = remember(texts, words) { HeadPainter(drawn, density, words, texts) }
+        val heads = remember(texts, words) { HeadPainter(drawn, density, words, texts, desk.over) }
         Box(
             Modifier.offset(left, top).fillMaxWidth().padding(end = left + space.gutterX + if (window) space.pictureWidth + space.s24 else 0.dp).height(head)
                 // Under the menu there would be ends of words.
@@ -136,7 +137,7 @@ private fun Guide(desk: GuideDesk) {
 
         // ---- the grid ----
         val rows = settings[All.Guide.rows]
-        val painter = remember(texts, words, settings) { GridPainter(drawn, settings, density, words, texts, desk.room.logos()) }
+        val painter = remember(texts, words, settings) { GridPainter(drawn, settings, density, words, texts, desk.room.logos(), desk.over) }
         // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
         val aside = (desk.on == On.GROUPS || desk.on == On.MENU) && !desk.bare
         SideEffect { desk.narrows(aside) }
@@ -228,7 +229,7 @@ internal fun Groups(desk: GuideDesk, texts: Texts, counts: Boolean, still: Boole
 }
 
 /**
- * The menu of the app over the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. The menu lies over what is there on a shade, and moves
+ * The menu of the app over the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. The menu lies over what is there, and moves
  * nothing aside: with the groups and the menu both beside it the grid had room for three letters of a name.
  */
 @Composable
@@ -237,7 +238,6 @@ internal fun BoxScope.Aside(desk: GuideDesk) {
     val notices = desk.tv.notices
     val focus = LocalFocusManager.current
     if (desk.on == On.MENU) {
-        Box(Modifier.fillMaxSize().background(look.tones.veil))
         Box(Modifier.fillMaxHeight().onPreviewKeyEvent { e ->
             if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
             if (e.type == KeyEventType.KeyDown) desk.fromMenu()

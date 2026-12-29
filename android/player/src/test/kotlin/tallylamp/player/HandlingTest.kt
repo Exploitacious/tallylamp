@@ -76,6 +76,16 @@ class HandlingTest {
     }
 
     @Test
+    fun `words keep off what lies over the picture, in the half it lies in`() {
+        assertEquals("with nothing there, what the banner takes", 0 to 300, keptOff(1080, 0, 300, emptyList()))
+        assertEquals("a sentence at the head sends them below it", 134 to 0, keptOff(1080, 0, 0, listOf(44 to 134)))
+        assertEquals("a card in the corner above it", 0 to 190, keptOff(1080, 0, 0, listOf(890 to 1036)))
+        assertEquals("both at once, and what the banner takes where that is more", 134 to 420, keptOff(1080, 0, 420, listOf(44 to 134, 890 to 1036)))
+        assertEquals("what stands beside the frame is nothing to it", 0 to 0, keptOff(400, 0, 0, listOf(-90 to -10, 420 to 480)))
+        assertEquals("a small picture that a sentence crosses at its foot", 0 to 60, keptOff(400, 0, 0, listOf(340 to 430)))
+    }
+
+    @Test
     fun `large rows of captions are one block and never lie on each other`() {
         val lines = listOf(-1f, null, -2f, 1f)
         assertEquals("as they are made for, each keeps its place", listOf(listOf(0), listOf(1), listOf(2), listOf(3)), rowBlocks(lines, 100))

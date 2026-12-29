@@ -165,10 +165,7 @@ private fun LockedThings() {
                 if (no != null) {
                     off = if (on) off + x.key else off - x.key
                     tv.notices.say(no.say, Notices.Kind.WARN)
-                } else {
-                    tv.notices.say(if (on) "${x.name} is locked." else "${x.name} is unlocked for everyone.", Notices.Kind.GOOD)
-                    hub.stale()
-                }
+                } else hub.stale() // its line says how it stands
             }
         }
         for ((group, part) in listOf(true to it.filter { x -> x.group }, false to it.filter { x -> !x.group })) {

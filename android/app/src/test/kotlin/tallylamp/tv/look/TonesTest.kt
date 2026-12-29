@@ -1,12 +1,14 @@
 package tallylamp.tv.look
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.settings.Accent
 import tallylamp.core.settings.Glass
+import tallylamp.core.settings.SeeThrough
 import tallylamp.core.settings.Theme
 
 class TonesTest {
@@ -49,5 +51,34 @@ class TonesTest {
             assertTrue("$accent: the ring", contrast(t.focus, t.glass3) >= 4.5)
             assertTrue("$accent: words on the button", contrast(t.onFocus, t.focus) >= 7)
         }
+    }
+
+    @Test
+    fun `words over the picture are read on a white one, at every transparency`() {
+        for (over in SeeThrough.entries) for (theme in Theme.entries) for (glass in Glass.entries) for (accent in Accent.entries) {
+            val t = Tones.of(theme, glass, accent, over)
+            // The glass with its dark under the words, over white: the brightest a picture gets, and anything darker is easier.
+            val behind = t.over.compositeOver(t.under().compositeOver(Color.White))
+            fun atLeast(n: Double, ink: Color, what: String) = contrast(ink, behind).let { assertTrue("$over $theme $glass $accent: $what has ${"%.2f".format(it)}", it >= n) }
+            for ((ink, what) in listOf(t.overInk to "words", t.overInk2 to "quiet words", t.ink1 to "words of a sheet", t.ink2 to "quiet words of a sheet")) atLeast(4.5, ink, what)
+            atLeast(3.0, t.focus, "the ring and the lit row")
+            for (b in t.allBars) atLeast(3.0, b.mark, "a mark")
+            // The clock has a transparency of its own, down to none at all.
+            for (solid in listOf(1f, 0.8f, 0.45f, 0f)) {
+                val clock = t.over.copy(alpha = solid)
+                val there = clock.compositeOver(t.under(clock).compositeOver(Color.White))
+                assertTrue("$over: the clock at $solid has ${"%.2f".format(contrast(t.overInk2, there))}", contrast(t.overInk2, there) >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun `between the lines the picture is seen as much as was chosen`() {
+        for (over in SeeThrough.entries) {
+            val t = Tones.of(over = over)
+            val dark = t.under().alpha
+            assertTrue("$over: no dark is added where the glass is dark enough", dark == 0f || over == SeeThrough.HALF || over == SeeThrough.MOST)
+        }
+        assertTrue(Tones.of(over = SeeThrough.MOST).let { it.over.alpha < 0.6f && it.under().alpha > 0.4f })
     }
 }

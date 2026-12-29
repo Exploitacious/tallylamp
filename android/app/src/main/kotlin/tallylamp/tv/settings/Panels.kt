@@ -145,12 +145,9 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
     val may = rememberMay(tv)
     val screen = boot?.screen
     val grown = boot?.profile?.kind != "kid"
-    fun edit(e: ScreenEdit, done: String) {
+    fun edit(e: ScreenEdit) {
         tv.scope.launch {
-            when (val a = hub.client.editScreen(screen?.id ?: return@launch, e)) {
-                is Good -> tv.notices.say(done, Notices.Kind.GOOD)
-                is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
-            }
+            (hub.client.editScreen(screen?.id ?: return@launch, e) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) }
             hub.greet()
         }
     }
@@ -160,7 +157,6 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
             if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { name, sending ->
                 sending.send({ hub.client.editScreen(screen.id, ScreenEdit(name = name)) }) {
                     tv.sheets.close("name")
-                    tv.notices.say("This TV is now called $name.", Notices.Kind.GOOD)
                     hub.greet()
                 }
             } else asksGrownUp(tv)
@@ -168,7 +164,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         if (screen != null && grown) add(
             Line.Does(
                 "tv/first", FIRST, sub = FIRST_WARNS, on = screen.first, about = FIRST_SAYS, holds = Holds.TV,
-            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams and recordings.") },
+            ) { edit(ScreenEdit(first = !screen.first)) },
         )
         for (l in all) {
             add(l)
@@ -472,7 +468,7 @@ private fun HiddenThings() {
                     // This one alone: what was pressed since stays as it is.
                     shown = if (hide) shown + key else shown - key
                     tv.notices.say(no.say, Notices.Kind.WARN)
-                } else tv.notices.say(if (hide) "$name is hidden." else "$name is shown again.", Notices.Kind.GOOD)
+                }
                 hub.did("hidden")
             }
         }

@@ -28,6 +28,7 @@ import tallylamp.tv.kit.LampState
 import tallylamp.tv.kit.Place
 import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Rail
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
@@ -106,11 +107,13 @@ fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.grap
         val name = (s.passing ?: s.card)?.let { c -> listOf(Say.episode(c.key), c.title).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty()
         val say = s.waiting ?: s.trouble?.say ?: if (s.paused && tuning == null) "Paused" else null
         if (tuning != null || s.passing != null || say != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(look.tones.over).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
-                Words(name, Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk, lines = 2)
-                if (tuning != null) SevenBars(rememberBars(tuning) { BoxClock.now }, width = 5.dp, height = 9.dp)
+            SeeThroughGlass {
+                Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
+                    Words(name, Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk, lines = 2)
+                    if (tuning != null) SevenBars(rememberBars(tuning) { BoxClock.now }, width = 5.dp, height = 9.dp)
+                }
+                if (say != null) Words(say, style = look.type.small, color = look.tones.overInk2, lines = 2)
             }
-            if (say != null) Words(say, style = look.type.small, color = look.tones.overInk2, lines = 2)
         }
     }
 }

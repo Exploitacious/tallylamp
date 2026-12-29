@@ -35,6 +35,7 @@ import tallylamp.tv.frame.CORNER_WIDE
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.offTheCaptions
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Empty
@@ -159,7 +160,7 @@ internal fun BoxScope.Mark(s: TunerState) {
     val tones = look.tones
     Row(
         // Solid: it is the one thing that says why nothing moves, also over a bright picture.
-        Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(tones.over.copy(alpha = 1f), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),
+        Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).offTheCaptions().background(tones.over.copy(alpha = 1f), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
         if (s.waiting == null) Drawing(Icon.PAUSE, size = 14.dp, color = tones.overInk)
