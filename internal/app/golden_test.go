@@ -679,8 +679,8 @@ func TestGoldenPlaying(t *testing.T) {
 	}
 	kitchen.do(http.MethodPost, "/api/screens/"+id("Living room TV")+"/command", api.Command{Do: "play", Target: &api.Target{Key: ch[0].Key}}, nil, http.StatusNoContent)
 	tv.do(http.MethodGet, "/api/titles/m:the-paper-ferry-"+year, nil, nil, http.StatusOK)
-	h.app.hub.Broadcast("screens", screens)                                     // in the contract, and sent by nothing today: screens hear "changed" instead
-	which := map[string]string{"changed": `"recordings"`, "stage": `"picture"`} // of several
+	h.app.hub.Broadcast("screens", screens)                                                                 // in the contract, and sent by nothing today: screens hear "changed" instead
+	which := map[string]string{"changed": `"recordings"`, "stage": `"picture"`, "title": "the-paper-ferry"} // of several
 	for _, name := range eventNames(t) {
 		if name != "line" {
 			event(name, func(b []byte) bool { return bytes.Contains(b, []byte(which[name])) })
