@@ -171,7 +171,7 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
     val whole = remember(channel.key, p?.s, read) { keeping.target(channel, p) }
     val booked = remember(channel.key, p?.s, read) { listOfNotNull(whole) + p?.let { keeping.marks.parts(channel.key, it.s, it.e, it.t) }.orEmpty() }
     SideSheet("Record", channel.title) {
-        if (p != null && whole == null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "Already ended. Saves what is still available." else if (on) "Until ${keeping.says.on(p.e, now)}, including what is in the live TV buffer" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
+        if (p != null && whole == null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "Already ended. Saves what is still available." else if (on) "Until the program ends at ${keeping.says.on(p.e, now)}, plus End late time. Includes what is in the live TV buffer." else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 3)
         if (keeping.grown) booked.forEachIndexed { i, r ->
             val words = when {
                 span == null || covers(r, span) == Cover.OWN -> Cancel(if (r.state == "recording") "Stop recording" else "Cancel recording", "")

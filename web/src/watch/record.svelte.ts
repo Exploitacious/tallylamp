@@ -85,7 +85,8 @@ export function recordMenu(now: Recording | undefined): MenuItems {
       icon: 'record',
       note:
         p && from
-          ? `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
+          ? // The recorder runs on by the End late minutes, which give way to another recording: the program's end is what is sure.
+            `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until the program ends at ${clockTime(p.e, h24())}, plus End late time`
           : 'For 2 hours, or until you stop it',
       run: () => program(key, title, p, false),
     },

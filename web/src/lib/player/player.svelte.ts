@@ -397,8 +397,11 @@ class Player {
     if (!opts.again) this.#last = { at: since, wall: Date.now() - (performance.now() - since) };
     const card = opts.card ?? (target.key === this.card?.key ? this.card : undefined);
     const question = this.conflict?.id;
-    if (this.card && !same && isChannel(this.card) && this.status !== 'conflict') this.previous = this.card;
-    if (!same) this.changedAt = performance.now();
+    const left = !!this.card && !same && isChannel(this.card) && this.status !== 'conflict';
+    if (left) this.previous = this.card;
+    // The way back is offered only where one channel was just left for another: not over a movie, and not after Stop.
+    if (!same)
+      this.changedAt = left && (card ? isChannel(card) : /^[ce]:/.test(target.key)) ? performance.now() : -Infinity;
     this.card = card;
     this.target = target;
     this.failure = undefined;

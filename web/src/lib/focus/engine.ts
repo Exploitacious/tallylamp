@@ -197,6 +197,8 @@ let lastInMain: string | undefined;
 let lastEl: HTMLElement | null = null;
 /** Where it was on the page, for when it is gone. */
 let lastAt = { x: 0, y: 0 };
+/** The page it stood on. On another one nothing was taken away: that page begins where it says. */
+let lastOn = '';
 
 /** Where something stands on the page: its middle. */
 export function where(el: Element): { x: number; y: number } {
@@ -226,7 +228,7 @@ export function nearest(root: ParentNode, at: { x: number; y: number }): boolean
  */
 export function recover(): boolean {
   const main = document.querySelector('main');
-  if (!main || !lastEl || lastEl.isConnected) return false;
+  if (!main || !lastEl || lastEl.isConnected || lastOn !== location.pathname) return false;
   const active = document.activeElement;
   if (active && active !== document.body && active.tagName !== 'MAIN' && !active.hasAttribute('data-offer'))
     return false;
@@ -241,6 +243,7 @@ export function watchFocus(): () => void {
       lastEl = el;
       lastInMain = focusKey(el);
       lastAt = where(el);
+      lastOn = location.pathname;
     }
   };
   document.addEventListener('focusin', seen);

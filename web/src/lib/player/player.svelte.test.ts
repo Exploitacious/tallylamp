@@ -194,6 +194,31 @@ describe('a place is never lost', () => {
   });
 });
 
+describe('the way back to the channel before', () => {
+  const channel = (n: string) => ({ key: `c:us:${n}`, kind: 'channel', title: n });
+  const on = (c: { key: string; kind: string; title: string }): Session =>
+    film('s-' + c.key, { key: c.key, kind: 'channel', card: c });
+  async function plays(c: { key: string; kind: string; title: string }) {
+    h.play.mockResolvedValueOnce(c.kind === 'channel' ? on(c) : film('s-film'));
+    void player.play({ key: c.key }, { card: c });
+    await settle();
+    screen.show();
+    await settle();
+  }
+  it('is offered from one channel to the next, and not over a movie or after Stop', async () => {
+    await plays(channel('news'));
+    await plays(channel('food'));
+    expect([player.previous?.title, player.changedAt > 0]).toEqual(['news', true]);
+    await player.stop();
+    await plays({ key: 'm:dune-2021', kind: 'film', title: 'Dune' });
+    expect(player.changedAt).toBeLessThan(0);
+    await plays(channel('food'));
+    expect(player.changedAt, 'a movie was on, and no channel was left').toBeLessThan(0);
+    await plays({ key: 'm:dune-2021', kind: 'film', title: 'Dune' });
+    expect(player.changedAt, 'from a channel to a movie').toBeLessThan(0);
+  });
+});
+
 describe('waiting', () => {
   const never = (_r: unknown, o: { signal: AbortSignal }) =>
     new Promise((_ok, no) => o.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));

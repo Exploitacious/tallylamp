@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app in TV mode: opening a movie or show from a list puts the ring on Play. It could land on "Mark as watched" or another button, depending on where the poster stood.
+- "Record" in the player says that the End late minutes come on top of the program's end, in the web app and on the TV, so the time it offers no longer differs from the time it confirms.
+- Fixed in the web app: "Back to" a channel is offered only right after changing from one channel to another, not over a movie or an episode, and not after Stop.
 - In the TV app, what is being recorded is named by its booking on Home, in the menu and under Recordings, with the time the recording ends, its extra minutes included. A recording of a part says of which program.
 - Fixed in the TV app: behind a question about another movie or channel, the picture of what was on is covered.
 - Fixed in the web app: a channel's page no longer breaks when two recordings of the same name run on it until the same time.

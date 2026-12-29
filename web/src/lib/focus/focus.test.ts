@@ -73,6 +73,18 @@ describe('something in focus that is taken away', () => {
     expect(document.activeElement?.id).toBe('next');
     stop();
   });
+  it('leaves another page to begin where that page says', () => {
+    document.body.innerHTML = '<main><button id="poster"></button></main>';
+    const stop = watchFocus();
+    document.getElementById('poster')!.focus();
+    // The page of what was pressed takes its place: its poster is gone, and nothing was taken away.
+    history.pushState(null, '', '/title/m:dune');
+    document.querySelector('main')!.innerHTML = '<button id="play"></button><button id="seen"></button>';
+    expect(recover()).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    history.pushState(null, '', '/');
+    stop();
+  });
 });
 
 describe('with a remote, what was pressed and is gone', () => {
