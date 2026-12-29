@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, events, notices, session, type Guides, type GuideSource } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
+  import { atClock } from '../../lib/format/before';
   import { ago, dayName, when, within } from '../../lib/format/time';
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
@@ -78,7 +79,7 @@
   <section>
     <p class="t-body ink-2">
       {#if g.own && g.own > now}
-        Most channels have listings through {within(when(g.own, now, h24))}.
+        Most channels have listings through {atClock(when(g.own, now, h24))}.
       {:else}
         Your provider has no upcoming listings.
       {/if}
