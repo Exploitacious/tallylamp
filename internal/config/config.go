@@ -51,7 +51,8 @@ type Config struct {
 type Services struct{ SubtitlesURL, TraktURL string }
 
 // Lengths stand in for the table of film lengths, for the tests and the demo, whose films are
-// invented: by name in small letters, the shortest and the longest cut in minutes.
+// invented: by name in small letters, the shortest and the longest cut in minutes. With any, the
+// table is not asked at all.
 type Lengths map[string][2]int
 
 // lengths reads "Name=90;Other Name=144-190".

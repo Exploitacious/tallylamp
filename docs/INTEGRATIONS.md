@@ -159,6 +159,7 @@ certified by Trakt.
 `TALLYLAMP_OPENSUBTITLES_URL` and `TALLYLAMP_TRAKT_URL` point the server at a stand-in (`cmd/fakepanel` has both). The address
 given is trusted wherever it leads, and it gets the keys: leave them unset anywhere real.
 
-`TALLYLAMP_LENGTHS="Name=2;Other Name=144-190"` says how many minutes films of these names run, in front of the table that comes
-with Tallylamp, which knows only real films. The invented ones of `cmd/fakepanel` that show another movie under a film's name are
-The Tin Meridian and Small Hours in Vell, both 2 minutes.
+`TALLYLAMP_LENGTHS="Name=2;Other Name=144-190"` says how many minutes films of these names run, and takes the place of the table
+that comes with Tallylamp: films that are not named have no length then. It is for `cmd/fakepanel`, whose films are invented, run a
+few minutes and share a name with a real one here and there. Its two that show another movie under a film's name are The Tin
+Meridian and Small Hours in Vell, both 2 minutes (`scripts/dev.sh` says so to the server).

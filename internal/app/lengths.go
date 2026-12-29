@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
-	"github.com/Exploitacious/tallylamp/internal/origin"
 	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
@@ -23,18 +22,19 @@ func (p Playable) AskLengths(ctx context.Context, t *model.Title, languages []st
 	p.c.AskLengths(ctx, t, languages, wait)
 }
 
-// standIn is the table of film lengths with those that were stated in front of it, by name: how the
-// tests and the demo say how long an invented film runs. Nil, for the table alone, when none are.
+// standIn is what was stated by name in the place of the table of film lengths, for the tests and the demo:
+// their films are invented, run a few minutes and share a name with a real one here and there. Nil, for the
+// table that comes along, when nothing was stated.
 func standIn(stated map[string][2]int) func(model.TitleKind, int, ...string) (int, int) {
 	if len(stated) == 0 {
 		return nil
 	}
-	return func(kind model.TitleKind, year int, names ...string) (least, most int) {
+	return func(_ model.TitleKind, _ int, names ...string) (least, most int) {
 		for _, n := range names {
 			if m, ok := stated[strings.ToLower(n)]; ok {
 				return m[0], m[1]
 			}
 		}
-		return origin.Minutes(kind, year, names...)
+		return 0, 0
 	}
 }

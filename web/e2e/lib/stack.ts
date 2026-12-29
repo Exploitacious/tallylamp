@@ -132,6 +132,8 @@ export async function startServer(panelUrl: string, told: Record<string, string>
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // The films are invented: how long they run is stated, in the place of the table of real ones.
+    TALLYLAMP_LENGTHS: 'The Tin Meridian=2;Small Hours in Vell=2',
     ...told,
   };
   const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });

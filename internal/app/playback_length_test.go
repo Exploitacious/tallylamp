@@ -17,7 +17,6 @@ import (
 func TestPlayOnAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	t.Parallel()
 	h := newHouse(t, func(s *setting) {
-		s.lengths = config.Lengths{"the tin meridian": {2, 2}, "small hours in vell": {2, 2}}
 		s.provider = config.Provider{Username: "provider", Password: "provider"}
 	})
 	sam := h.signIn("Desk", h.sam)

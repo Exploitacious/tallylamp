@@ -9,9 +9,6 @@ import type { Panel } from '../lib/panel.ts';
 
 const SAYS = /runs 8 min instead of 2 min: probably another movie/i;
 
-// The invented films run 2 minutes; the table of film lengths knows only real ones.
-test.use({ told: { TALLYLAMP_LENGTHS: 'The Tin Meridian=2;Small Hours in Vell=2' } });
-
 /** The films the provider was asked for, each once: a file is read in more than one piece. */
 const opened = async (panel: Panel) => [
   ...new Set((await panel.state()).log.filter((e) => e.event === 'open').map((e) => e.source)),

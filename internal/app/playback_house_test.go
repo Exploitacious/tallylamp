@@ -102,7 +102,9 @@ type setting struct {
 
 func newHouse(t testing.TB, change ...func(*setting)) *house {
 	t.Helper()
-	s := setting{panel: panel.Config{Fast: true, AdminKey: adminKey, ShareLive: true, LimitOutside: true}, dir: t.TempDir()}
+	s := setting{panel: panel.Config{Fast: true, AdminKey: adminKey, ShareLive: true, LimitOutside: true}, dir: t.TempDir(),
+		// The films are invented: how long they run is stated, in the place of the table of real ones.
+		lengths: config.Lengths{"the tin meridian": {2, 2}, "small hours in vell": {2, 2}}}
 	for _, c := range change {
 		c(&s)
 	}
