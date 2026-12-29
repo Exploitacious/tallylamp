@@ -187,23 +187,40 @@
   );
   /** The rule as the form began with it: saving sends what differs from this. */
   const first = untrack(() => rule);
-  let tried = $state.raw<SeriesTry>();
-  let wrong = $state('');
-  later<SeriesTry>(
+  interface Answer {
+    of: SeriesRule;
+    would?: SeriesTry;
+    wrong?: string;
+  }
+  let answered = $state.raw<Answer>();
+  /** The household's times, as the last answer had them: the same whatever is chosen. */
+  let usually = $state.raw<SeriesRule>();
+  later<Answer>(
     220,
     () => {
       const r = rule;
-      return r && ((signal) => ask.try(r, { signal }));
+      return (
+        r &&
+        ((signal) =>
+          ask.try(r, { signal }).then(
+            (would) => ({ of: r, would }),
+            (err: Error) => ({ of: r, wrong: err.message }),
+          ))
+      );
     },
-    (v, err) => {
-      wrong = err?.message ?? '';
-      if (v || !err) tried = v;
+    (v) => {
+      if (!v) return;
+      answered = v;
+      if (v.would) usually = v.would.rule;
     },
   );
-  const exists = $derived(tried?.exists && tried.exists !== editing ? tried.exists : undefined);
+  // Beside another choice than the one it answers, an answer is not shown.
+  const would = $derived(answered?.of === rule ? answered?.would : undefined);
+  const wrong = $derived(answered?.of === rule ? answered?.wrong : undefined);
+  const exists = $derived(would?.exists && would.exists !== editing ? would.exists : undefined);
   const day = (s: SeriesShowing) => when(s.start, now, h24);
-  const coming = $derived(tried?.coming.slice(0, 3) ?? []);
-  const leftOut = $derived(tried?.leftOut.slice(0, 2) ?? []);
+  const coming = $derived(would?.coming.slice(0, 3) ?? []);
+  const leftOut = $derived(would?.leftOut.slice(0, 2) ?? []);
 
   const pending = new Pending();
   function save(e: SubmitEvent) {
@@ -352,11 +369,11 @@
 
       <section class="would" aria-live="polite">
         {#if exists}
-          <p class="t-label">{tried?.rule.title} on {channel.title} is already set to record.</p>
+          <p class="t-label">{would?.rule.title} on {channel.title} is already set to record.</p>
         {:else if wrong}
           <Unread title="Couldn't check what would be recorded" why={wrong} again={() => tries++} />
-        {:else if tried}
-          <p class="t-label say">{tried.say}</p>
+        {:else if would}
+          <p class="t-label say">{would.say}</p>
           {#if coming.length}
             <ul class="t-small num">
               {#each coming as s (s.start)}
@@ -365,7 +382,7 @@
                 </li>
               {/each}
             </ul>
-          {:else if tried.wait}<p class="t-small ink-2">{tried.wait}</p>{/if}
+          {:else if would.wait}<p class="t-small ink-2">{would.wait}</p>{/if}
           {#each leftOut as s (s.start)}
             <p class="t-small ink-2 num">Not {midway(day(s))}: {s.why}.</p>
           {/each}
@@ -375,10 +392,10 @@
       {#if more}
         {#if !named && !clocked}{@render who()}{/if}
         <!-- The household's times, once the server has said them: a number of the form's own would be saved by one press. -->
-        {#if before !== undefined || tried}
+        {#if before !== undefined || usually}
           <Stepper
             label="Start early"
-            value={before ?? tried?.rule.padStart ?? 0}
+            value={before ?? usually?.padStart ?? 0}
             min={0}
             max={30}
             words={(n) => (n ? duration(n) : 'None')}
@@ -387,7 +404,7 @@
           <Stepper
             label="End late"
             note="Late-night programs often run long."
-            value={after ?? tried?.rule.padStop ?? 0}
+            value={after ?? usually?.padStop ?? 0}
             min={0}
             max={90}
             step={5}

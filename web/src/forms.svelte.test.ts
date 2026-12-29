@@ -1032,6 +1032,24 @@ describe('days added to a series of a keyword', () => {
   });
 });
 
+describe('the preview of a series', () => {
+  it('goes at once with another choice, until that one is answered', async () => {
+    const rule = { channel: 'c:a', title: 'Mirror', nights: [3], at: '18:00', minutes: 30 } as SeriesRule;
+    let asked = 0;
+    server = {
+      'GET series': () => [],
+      'POST series/try': (tried) =>
+        asked++ ? undefined : { rule: tried, say: 'Until 6:30 PM.', coming: [], leftOut: [] },
+    };
+    const seed = { series: { id: 7, rule, card: { key: 'c:a', kind: 'channel', title: 'Lumen' } } };
+    await open(SeriesSheet, { seed: seed as never, onclose: () => undefined });
+    await settle(100);
+    expect(document.body.textContent).toContain('Until 6:30 PM.');
+    await pick('Duration', '1 hour');
+    expect(document.body.textContent).not.toContain('Until 6:30 PM.');
+  });
+});
+
 describe('a name that is being typed', () => {
   it('stays when another setting of this device is saved', async () => {
     let me = { id: 's1', name: 'Kitchen iPad', kind: 'tablet', this: true, trust: 'shared' };
