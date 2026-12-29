@@ -543,6 +543,33 @@ describe('what has no read of its own', () => {
     await settle();
     expect(said()).not.toContain('Herons only');
   });
+  it("lets go of the last title's subtitles and search when they come late", async () => {
+    const late: (() => void)[] = [];
+    const item = { id: 1, name: 'Herons only', lang: 'en' };
+    const offer = { id: 'o', name: 'Herons found', lang: 'en' };
+    vi.stubGlobal('fetch', (url: string) => {
+      if (!url.includes('t%3A1')) return new Promise(() => undefined);
+      const answer = url.includes('/find') ? { items: [offer] } : { items: [item], change: true, find: true, languages: [] };
+      return new Promise<Response>((done) => late.push(() => done(new Response(JSON.stringify(answer)))));
+    });
+    const props = $state({ open: true, key: 't:1', title: 'Heron' });
+    up(SubtitleSheet, props);
+    await settle();
+    late.shift()!(); // the sheet of the first is there
+    await settle();
+    click('Search');
+    props.open = false; // closed and opened again: one more reading is on its way, and the search
+    await settle();
+    props.open = true;
+    await settle();
+    expect(late).toHaveLength(2);
+    props.key = 't:2';
+    await settle();
+    late.splice(0).forEach((answer) => answer());
+    await settle();
+    expect(said()).not.toContain('Herons only');
+    expect(said()).not.toContain('Herons found');
+  });
   it('asks again for a row of the channel list that did not come', async () => {
     const asked = vi.fn();
     up(StripRow, { of: undefined, current: false, tabindex: 0, onpress: nothing, failed: 'No answer.', again: asked });

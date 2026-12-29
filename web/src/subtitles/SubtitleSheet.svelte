@@ -37,11 +37,13 @@
   // everything the effect below reads of it goes through here, which only tells of another key.
   const of = $derived(key);
   let unread = $state('');
+  // The sheet is one for every episode: an answer that comes once it is of another title is let go.
   const read = () => {
     unread = '';
-    return later.subtitles(of).then(
-      (s) => (kept = s),
-      (e: Error) => (kept ? notices.fail(e) : (unread = e.message)),
+    const asked = of;
+    return later.subtitles(asked).then(
+      (s) => void (asked === of && (kept = s)),
+      (e: Error) => void (asked === of && (kept ? notices.fail(e) : (unread = e.message))),
     );
   };
   let had = '';
@@ -111,7 +113,9 @@
 
   const search = () =>
     doing('search', async () => {
-      offers = await later.findSubtitles(key, chosen, source);
+      const asked = of;
+      const got = await later.findSubtitles(asked, chosen, source);
+      if (asked === of) offers = got;
     });
   const get = (id: string) =>
     doing(id, async () => {
