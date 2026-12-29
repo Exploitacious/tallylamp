@@ -27,6 +27,8 @@ interface Write {
 }
 /** Not answered yet, oldest first. */
 const line: Write[] = [];
+/** The latest writes of this tab, by what they are about and the name each went out under. */
+export const sent: { about: string[]; press: string }[] = [];
 /** What the server just took, while more about it waits: it is not told the same again, and the press gets the same answer. */
 const took = new Map<string, { value: unknown; answer: unknown }>();
 
@@ -124,7 +126,7 @@ export function queue<R>(
     x.overtaken = true;
     if (!x.going && value !== undefined && x.value !== undefined) x.skip();
   }
-  if (!reads && marks.sent.push({ about: w.about, press }) > 64) marks.sent.shift();
+  if (!reads && sent.push({ about: w.about, press }) > 64) sent.shift();
   line.push(w);
   pump();
   return { done, skipped: () => skipped, latest: () => !w.overtaken };
@@ -143,7 +145,7 @@ const MANY: Record<string, string> = { recording: 'series', list: 'channel', gro
  */
 export function followed(things: string): string[] {
   const about = things.split(' ').flatMap((t) => [t, MANY[t.split('/')[0]!] ?? t]);
-  return marks.sent.filter((w) => meets(w.about, about)).map((w) => w.press);
+  return sent.filter((w) => meets(w.about, about)).map((w) => w.press);
 }
 
 /** Every write is answered: asked for before somebody else is put on this device. */

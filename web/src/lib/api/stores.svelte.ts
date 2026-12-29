@@ -317,8 +317,6 @@ export class Marks {
   under: Under | undefined;
   /** Things taken away, until the server's next answer leaves them out. */
   readonly taken = new SvelteMap<string, true>();
-  /** The latest writes of this person here, by what they are about and the name each went out under (turns.ts). */
-  readonly sent: { about: string[]; press: string }[] = [];
 
   #is(mark: Mark, key: string, given: boolean | undefined): boolean {
     return (this.over.get(`${mark}/${key}`) as boolean | undefined) ?? given ?? false;
@@ -445,7 +443,6 @@ export class Marks {
 
   clear(): void {
     this.under = undefined;
-    this.sent.length = 0;
     this.over.clear();
     this.taken.clear();
   }

@@ -6,7 +6,7 @@
 import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { change } from '../channels/edit';
-import { games } from '../guide/games.svelte';
+import { gameMenu, games } from '../guide/games.svelte';
 import { programs } from '../guide/programs.svelte';
 import { read, standsWhile } from '../holds.svelte';
 import { recent } from '../search/recent.svelte';
@@ -19,7 +19,7 @@ import { events } from './events.svelte';
 import { later, laterData } from './later';
 import { data } from './resources';
 import { marks, notices, session, wire } from './stores.svelte';
-import { tell } from './turns';
+import { sent as writes, tell } from './turns';
 import type * as T from './types';
 
 /** The clock as it is, also where a test has put its own in its place. */
@@ -108,6 +108,7 @@ afterEach(async () => {
   marks.unsent.forEach((u) => clearTimeout(u.timer));
   marks.unsent.clear();
   marks.clear();
+  writes.length = 0;
   clearCache();
   session.boot = undefined;
   await settle();
@@ -180,6 +181,20 @@ describe('the sentence about a recording', () => {
       await elsewhere('recordings');
       expect(said()).toEqual([]);
     });
+});
+
+describe('a cancel offered before the list of recordings was read', () => {
+  it('still goes with a version, so that one changed since is refused', async () => {
+    const lines = gameMenu({ ...game, record: true } as T.EventCard, [], () => undefined);
+    booked = [booking({ channel: 'c:a', start: at, stop: at + 7200, title: game.title, event: game.key })];
+    data.recordings().put(structuredClone(booked));
+    booked = [{ ...booked[0]!, stamp: 'changed elsewhere' }];
+    const cancel = lines.find((i) => i && /recording$/i.test(i.label)) as { run: () => void };
+    cancel.run();
+    await settle();
+    expect(stamps).toEqual(['made-1']);
+    expect(removed).toEqual([]);
+  });
 });
 
 describe('a removal that waits', () => {
