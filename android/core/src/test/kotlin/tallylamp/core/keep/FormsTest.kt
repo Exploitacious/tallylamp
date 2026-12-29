@@ -103,6 +103,37 @@ class FormsTest {
         assertEquals("minutes go back to the shared setting", theirs.copy(padStart = null), theirs.taking(rule, rule.copy(padStart = null)))
     }
 
+    private val sheet = listOf<Pair<String, (SeriesRule) -> SeriesRule>>(
+        "the days" to { it.copy(nights = listOf(2, 4)) },
+        "the start" to { it.copy(at = "19:30") },
+        "reruns" to { it.copy(every = true) },
+        "how long episodes stay" to { it.copy(keep = "watched", keepN = 14) },
+        "starting early" to { it.copy(padStart = 10) },
+        "ending late" to { it.copy(padStop = null) },
+        "had whoever watches" to { it.copy(must = true) },
+    )
+
+    @Test
+    fun `each line of a series rule is sent as it was chosen, alone and with others`() {
+        for (mix in sheet.map { listOf(it) } + sheet.indices.map { listOf(sheet[it], sheet[(it + 1) % sheet.size]) } + listOf(sheet)) {
+            val what = mix.joinToString(" and ") { it.first }
+            val chosen = mix.fold(rule) { r, c -> c.second(r) }
+            assertEquals("$what, with nobody else's change", chosen, rule.taking(rule, chosen))
+        }
+    }
+
+    @Test
+    fun `a new recording, a new rule and a reminder say every line of their form`() {
+        val form = OwnTime(Card("c:a", "channel", "Lumen"), "Porch", says.date(now).plusDays(2), 20 * 60 + 15, 45, before = 0, after = 30, must = true)
+        val w = form.write(says)
+        // By this machine's clock that evening is past, so what is still on the reel is asked for with it.
+        assertEquals(RecordWrite("c:a", t("2026-03-04T20:15"), t("2026-03-04T21:00"), "Porch", 0, 30, true, true), w)
+        val r = form.copy(nights = setOf(1, 5)).rule(says, ny, now)
+        assertEquals(SeriesRule("c:a", "Porch", nights = listOf(1, 5), at = "20:15", minutes = 45, padStart = 0, padStop = 30, must = true), r)
+        // A reminder is its channel, its moment and its name.
+        assertEquals(t("2026-03-04T20:15") to "Porch", form.start(ny) to form.title(says, reminds = true))
+    }
+
     @Test
     fun `a saved recording is not offered minutes it cannot be given`() {
         assertNull(paddingChoices(listOf(0, 5), 2).first())
