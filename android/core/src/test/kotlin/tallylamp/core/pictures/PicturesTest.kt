@@ -1,5 +1,6 @@
 package tallylamp.core.pictures
 
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,8 +17,19 @@ import tallylamp.core.wire.Beside
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Row
 import tallylamp.core.wire.Target
+import tallylamp.core.words.Say
 
 class PicturesTest {
+    /** The server writes hours on the household's clock and sends the moments too: a TV in another zone writes them on its own. */
+    @Test
+    fun `the hours of what is earlier on a channel are this screen's`() {
+        val from = 1_800_000_000L
+        val card = Card("c:a", "channel", "A", sub = "4:18 PM to 4:21 PM", subTimed = "\u001f$from\u001f to \u001f${from + 180}\u001f")
+        val beside = Beside(rows = listOf(Row("reel", "Earlier on these channels", "wide", listOf(card, Card("f:b", "film", "B", sub = "Drama")))))
+        val shown = beside.written(Say(zone = ZoneOffset.UTC), from).rows.single().cards
+        assertEquals(listOf("${Say(zone = ZoneOffset.UTC).clock(from)} to ${Say(zone = ZoneOffset.UTC).clock(from + 180)}", "Drama"), shown.map { it.sub })
+    }
+
     private val width = 896f
     private val height = 496f
 

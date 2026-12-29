@@ -5,6 +5,7 @@ import tallylamp.core.watch.Way
 import tallylamp.core.wire.Beside
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Target
+import tallylamp.core.words.Say
 
 /** What can be done with one picture among several, or with the small one in a corner. */
 enum class PictureDo {
@@ -71,6 +72,11 @@ fun Corner.moved(way: Way): Corner {
     val toTop = if (way == Way.UP) true else if (way == Way.DOWN) false else top
     return if (toTop) if (toLeft) Corner.TOP_LEFT else Corner.TOP_RIGHT else if (toLeft) Corner.BOTTOM_LEFT else Corner.BOTTOM_RIGHT
 }
+
+/**
+ * What can stand beside, with its hours on this screen's clock: the server writes them on the household's, and sends the moments too (docs/API.md, "Times in sentences"). [says] and [now] are this screen's.
+ */
+fun Beside.written(says: Say, now: Long): Beside = copy(rows = rows.map { r -> r.copy(cards = r.cards.map { it.copy(sub = says.written(it.subTimed, it.sub, now)) }) })
 
 /**
  * Whether [c] can stand beside what is on, as the house has said of it ([Beside]): it is among what that offers, or it is a channel and one may still come in. So nothing is offered that would be refused.

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Corner
@@ -153,17 +154,20 @@ internal fun BoxScope.Facts(s: TunerState) {
     }
 }
 
+/** A number and its unit stay on one line: with large words "3227" ended one and "ms" began the next. */
+private fun whole(words: String) = words.replace(' ', '\u00a0')
+
 internal fun factLines(s: TunerState, p: PlayerState, drops: Int): List<Pair<String, String>> = buildList {
     val q = s.session?.quality
-    if (q != null && q.measured) add("Source video" to listOf("${q.width} x ${q.height}${if (q.interlace) "i" else ""}", rateOf(q.fps), q.video, megabits(q.kbps).takeIf { q.kbps > 0 }).filterNot { it.isNullOrEmpty() }.joinToString(", "))
+    if (q != null && q.measured) add("Source video" to listOf("${q.width} x ${q.height}${if (q.interlace) "i" else ""}", rateOf(q.fps), q.video, whole(megabits(q.kbps)).takeIf { q.kbps > 0 }).filterNot { it.isNullOrEmpty() }.joinToString(", "))
     if (p.picture.width > 0) add("Video" to listOf("${p.picture.width} x ${p.picture.height}", rateOf(p.picture.fps), p.picture.codec, range(p.picture.range), if (p.picture.inHardware) "" else "software decoding").filter { it.isNotEmpty() }.joinToString(", "))
     if (p.picture.decoder.isNotEmpty()) add("Decoder" to p.picture.decoder)
     if (p.sound.codec.isNotEmpty()) add("Audio" to listOf(p.sound.codec, soundOf("", p.sound.channels), if (p.sound.passed) "passthrough" else "decoded here").filter { it.isNotEmpty() }.joinToString(", "))
     if (s.session != null) add("Server output" to listOf(s.session!!.path, s.session!!.here).filter { it.isNotEmpty() }.joinToString(". "))
-    p.screen?.let { add("Display" to "${it.width} x ${it.height}, ${rateOf(it.hz.toDouble())} Hz") }
-    add("Buffered" to "%.1f seconds".format(Locale.US, p.ahead) + if (s.isLive) ", %.0f seconds behind live".format(Locale.US, s.place.behind) else "")
-    add("Dropped frames" to "${p.picture.dropped} of ${p.picture.shown + p.picture.dropped}, $drops in the last 10 seconds")
-    if (p.times.picture >= 0) add("Startup times" to listOf("playlist" to p.times.playlist, "first segment" to p.times.segment, "video" to p.times.picture, "audio" to p.times.sound).filter { it.second >= 0 }.joinToString(", ") { "${it.first} ${it.second} ms" })
+    p.screen?.let { add("Display" to "${it.width} x ${it.height}, ${whole("${rateOf(it.hz.toDouble())} Hz")}") }
+    add("Buffered" to whole("%.1f seconds".format(Locale.US, p.ahead)) + if (s.isLive) ", ${whole(Say.many(s.place.behind.roundToInt(), "second"))} behind live" else "")
+    add("Dropped frames" to "${p.picture.dropped} of ${p.picture.shown + p.picture.dropped}, $drops in the last ${whole("10 seconds")}")
+    if (p.times.picture >= 0) add("Startup times" to listOf("playlist" to p.times.playlist, "first segment" to p.times.segment, "video" to p.times.picture, "audio" to p.times.sound).filter { it.second >= 0 }.joinToString(", ") { "${it.first} ${whole("${it.second} ms")}" })
     if (p.repairs > 0) add("Playback retries" to Say.many(p.repairs, "retry", "retries"))
     q?.let { if (!it.measured) add("Advertised" to "${lines(it)}, not measured") }
 }

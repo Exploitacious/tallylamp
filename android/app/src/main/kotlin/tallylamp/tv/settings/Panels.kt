@@ -187,11 +187,16 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         )
         if (grown) {
             add(Line.Head("Setup"))
-            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replace this TV's saved settings, including remote buttons, startup and playback, with another TV's settings.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
+            add(Line.Does("tv/copy", COPY, about = COPY_SAYS, holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
             add(Line.Does("tv/out", SIGN_OUT_TV, about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
         }
     }
 }
+
+private const val COPY = "Copy settings from another TV"
+
+/** What it does, said the same on the row and over the list of TVs. */
+private const val COPY_SAYS = "Replaces all of this TV's settings, including remote buttons, start screen and playback, with another TV's."
 
 internal const val FIRST = "Give this device priority"
 // A recording gives way too (internal/line/gate.go), and without catch-up what it misses is gone; one that must be had is not touched.
@@ -256,7 +261,7 @@ private fun CopyFrom() {
     val hub = LocalTv.current.hub.value ?: return
     val says = tv.keeping.says
     val found = asksFor(left = { tv.sheets.close("copy") }) { hub.client.past { hub.client.configs() } }
-    SideSheet("Copy settings from another TV", "Replaces all of this TV's settings, including start screen and audio.") {
+    SideSheet(COPY, COPY_SAYS) {
         when (val f = found.answer) {
             null -> SheetWaiting("Loading TVs…") { tv.sheets.close("copy") }
             is Failed -> Unavailable(f.say, { tv.sheets.close("copy") }, again = found.again)

@@ -269,7 +269,7 @@ class NeatOnTvTest {
             page(Page.Search(titles = true), "Search")
             look("Search")
 
-            Evening.watch(Evening.channels[0])
+            Evening.begin(Evening.channels[0]) // anew: with it on already, INFO could come before the picture page had the keys
             // The banner of the change may still stand, and then the button would take it away.
             Evening.alone()
             Hands.press(KEYCODE_INFO)
@@ -401,7 +401,8 @@ class NeatOnTvTest {
         sheetHasAWayOn("feeds", { at.sheet("versions") { tallylamp.tv.guide.VersionsSheet(at, row) } })
         net(on = true)
         val end = System.currentTimeMillis() + 60_000
-        while (Hands.ringOn.let { it.isEmpty() || "Try again" in it } && System.currentTimeMillis() < end) {
+        // While it asks again, the way out has the ring ("Close"): that is not yet the answer.
+        while (Hands.ringOn.let { it.isEmpty() || "Try again" in it || "Close" in it } && System.currentTimeMillis() < end) {
             Thread.sleep(3000)
             if ("Try again" in Hands.ringOn) Hands.press(KEYCODE_DPAD_CENTER) // the box takes a while to be back in the network
         }
@@ -603,9 +604,12 @@ class NeatOnTvTest {
         try {
             ask { phone.forgetAllHistory() }
             Hands.onMain { hub.prefer { it.copy(historyPlayable = true) } }
+            Evening.watch(Evening.channels[0]) // the small picture stands at the head of the page
             page(Page.History(), "History")
             Thread.sleep(1500)
             Hands.shot("neat-empty-history-filtered")
+            val clear = checkNotNull(Hands.where("Clear"))
+            assertTrue("the last button is whole: $clear", clear.width() >= clear.height())
             assertFalse("a filter is on: ${Hands.words}", "Nothing watched yet" in Hands.words)
             Hands.sees("Nothing matches")
             Hands.walkTo("Show everything")

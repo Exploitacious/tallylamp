@@ -97,6 +97,12 @@ class Evening {
         frames(3)
     }
 
+    /** A number as somebody types it, one digit right after the other: the app takes what is typed soon after the last digit, so there is no wait for the screen between them. */
+    fun types(number: String) = number.forEach {
+        runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_0 + (it - '0'))
+        android.os.SystemClock.sleep(60) // what comes sooner after a release is taken for a bouncing switch
+    }
+
     fun hold(code: Int, ms: Long = 800) {
         Hands.hold(code, ms)
         frames(3)

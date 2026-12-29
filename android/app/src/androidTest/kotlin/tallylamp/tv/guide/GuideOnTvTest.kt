@@ -149,6 +149,10 @@ class GuideOnTvTest {
     @Test
     fun leftOpensTheGroupsAndThenTheMenu() {
         e.begin()
+        // What an earlier class has made a favorite would stand in the first group, which is to be empty here.
+        runBlocking { for (f in e.ok(e.phone.library()).favorites) e.phone.favorite(f.key, false) }
+        // Before the guide opens: opened on a group that is emptied a moment later it has no rows to stand on.
+        e.until("no favorites") { e.room.groups.firstOrNull { it.id == "fav" }?.count == 0 }
         e.guide()
         press(KEYCODE_DPAD_CENTER)
         e.plays("something")
@@ -332,8 +336,8 @@ class GuideOnTvTest {
         until("the far rows") { desk.grid.channel != null }
         val c = channel()
         Hands.onMain { desk.goToRow(0) }
-        press(*"${c.number}".map { KEYCODE_0 + (it - '0') }.toIntArray())
-        Hands.sees("${c.number}")
+        e.types("${c.number}")
+        until("the number is typed") { Hands.stands("${c.number}") != null } // the app's own word, in no time: the number is taken soon
         Hands.shot("guide-16-number")
         until("on its row") { desk.grid.channel?.key == c.key }
         assertEquals("nothing was tuned", Phase.IDLE, Hands.onMain { e.state.phase })

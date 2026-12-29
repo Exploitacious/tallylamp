@@ -169,7 +169,7 @@ class RemindDesk(private val tv: Tv) {
             // One after the other: this one says when it goes. It lay over another app; now that this one is in front it stands in it, and not in both. And the other way round, when this one goes into a corner.
             s != null -> if (seen) over.goes() else if (tv.inCorner && !over.up) {
                 // In the corner itself nobody can read it: over the other app in full where the box allows that, and in a line of the box's own where not.
-                if (InFront.may(app)) over.shows { ReminderOver(this, s.due) } else {
+                if (InFront.may(app)) liesOver(s.due) else {
                     gone()
                     inALine(s.due)
                 }
@@ -203,7 +203,13 @@ class RemindDesk(private val tv: Tv) {
     private fun overOthers(due: Due) {
         if (!InFront.may(app)) return inALine(due)
         shows(due)
-        over.shows { ReminderOver(this, due) }
+        liesOver(due)
+    }
+
+    /** Android puts the small picture at the bottom right, so while this app is one the card stands at the top. */
+    private fun liesOver(due: Due) {
+        val high = tv.inCorner
+        over.shows { ReminderOver(this, due, high) }
     }
 
     /** What was in front as the box fell asleep is in front again as it wakes up. If that is this app the card stands in it, and otherwise over the box's home. */

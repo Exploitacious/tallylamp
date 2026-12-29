@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -136,24 +135,23 @@ private fun TheHistory(page: Page.History) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32)) {
-            Row(Modifier.fillMaxWidth().padding(start = space.gutterX, end = space.gutterX, top = space.gutterY).height(100.dp), Arrangement.spacedBy(space.s24)) {
-                Column(Modifier.weight(1f)) {
-                    Words("History", style = look.type.title)
-                    Row(
-                        // A line of the list is as wide as the page, so nothing stands over it: Up leads to the first of them.
-                        Modifier.padding(top = space.s8).focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) memory?.go("h/kind") } }.focusGroup()
-                            // With large words they are wider than the room beside the picture. The ring lies around the first one, and is not to be cut.
-                            .offset(x = (-5).dp).horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 5.dp),
-                        Arrangement.spacedBy(space.s8), Alignment.CenterVertically, // the round one is taller than the others
-                    ) {
-                        Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
-                        Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
-                        Button("Hide what's on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
-                        Button("Only still available", { hub.prefer { it.copy(historyPlayable = !onlyPlayable) } }, Modifier.focusName("h/playable"), icon = if (onlyPlayable) Icon.CHECK else null)
-                        IconButton(Icon.TRASH, "Clear", { clear(acts, list) }, Modifier.focusName("h/clear"), named = false) // all of them have to fit beside the picture
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(start = space.gutterX, end = space.gutterX, top = space.gutterY), Arrangement.spacedBy(space.s24)) {
+                Words("History", Modifier.weight(1f), look.type.title)
                 if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(160.dp, 90.dp))
+            }
+            // Under the title and the small picture, and as wide as the page: beside the picture the last button was cut off.
+            Row(
+                // A line of the list is as wide as the page, so nothing stands over it: Up leads to the first of them.
+                Modifier.padding(start = space.gutterX, end = space.gutterX, top = space.s8, bottom = space.s8).focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) memory?.go("h/kind") } }.focusGroup()
+                    // With large words they are wider than the page. The ring lies around the first one, and is not to be cut.
+                    .offset(x = (-5).dp).horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 5.dp),
+                Arrangement.spacedBy(space.s8), Alignment.CenterVertically, // the round one is taller than the others
+            ) {
+                Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
+                Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
+                Button("Hide what's on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
+                Button("Only still available", { hub.prefer { it.copy(historyPlayable = !onlyPlayable) } }, Modifier.focusName("h/playable"), icon = if (onlyPlayable) Icon.CHECK else null)
+                IconButton(Icon.TRASH, "Clear", { clear(acts, list) }, Modifier.focusName("h/clear"), named = false)
             }
             val no = list.no
             when {

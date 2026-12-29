@@ -84,8 +84,10 @@ class BrowseTest {
         page(Page.Home, "Continue")
         Hands.until("what was kept on the phone") { catalogue.home.value.value?.rows.orEmpty().any { r -> r.id == "watchlist" && r.cards.size == 3 } }
         Hands.shot("home-1-lead")
-        Hands.focusOn("Resume,")
-        assertTrue("the place of the phone: ${Hands.focused}", "left" in Hands.focused)
+        Hands.focusOn("Resume")
+        // The place of the phone, said once: in the line above the buttons, which leaves the second one its whole name.
+        assertTrue("the place of the phone: ${Hands.words}", "left" in Hands.words && "left" !in Hands.focused)
+        assertTrue("\"Start over\" is whole: ${Hands.cut}", Hands.stands("Start over") != null && "Start over" !in Hands.cut)
 
         // Down through the rows: each stands in the same place, and the head says what has focus.
         press(KEYCODE_DPAD_DOWN)

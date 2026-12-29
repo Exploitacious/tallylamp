@@ -192,4 +192,32 @@ class TogetherTest {
         Hands.sees(tallylamp.tv.services.OS_NEEDS_KEY)
         Evening.shut()
     }
+
+    /** A row that comes while the sheet is open goes in above the one with the ring, which stays on what it was on: OK adds what was ringed. */
+    @Test
+    fun f_aRowThatComesLateLeavesTheRingOnItsRow() {
+        for (r in phone { recordings() }) phone { removeRecording(r.id) }
+        fun recorded(of: tallylamp.core.wire.Card, title: String) {
+            val now = System.currentTimeMillis() / 1000
+            val r = phone { record(RecordRequest(channel = of.key, start = now - 30, stop = now + 6, title = title, fromReel = true, padStart = 0, padStop = 0)) }
+            Thread.sleep(8000)
+            runBlocking { Evening.phone.stopRecording(r.id) } // or it is over already
+        }
+        Evening.watch(a)
+        Thread.sleep(8000)
+        recorded(a, "The Quiet Harbor")
+        Hands.until("it is here", 90_000) { tv.keeping.all?.any { it.state in setOf("done", "partial") } == true }
+        Evening.watch(b)
+        Hands.until("it can stand beside what is on") { desk.offers?.rows.orEmpty().any { r -> r.cards.any { it.title == "The Quiet Harbor" } } }
+        Evening.button("corner")
+        Hands.walkTo("The Quiet Harbor")
+        // A newer one stands before it in the list, and the TV asks again by itself.
+        recorded(b, "A Second One")
+        Hands.sees("A Second One", 90_000)
+        Thread.sleep(700)
+        assertTrue("the ring is where it was: ${Hands.focused}", "The Quiet Harbor" in Hands.focused)
+        Hands.shot("t25-a-row-came")
+        Evening.shut()
+        for (r in phone { recordings() }) phone { removeRecording(r.id) }
+    }
 }

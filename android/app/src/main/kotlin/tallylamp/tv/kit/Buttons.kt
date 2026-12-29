@@ -32,7 +32,7 @@ enum class Weight {
     /** Only words, until it has focus. */
     QUIET,
 
-    /** The button that ends a list of lines. The line with the ring is light there, so this one is light only when it has the ring: one thing looks chosen at a time. */
+    /** The button that stands with a list of lines. The line with the ring is light there, so this one is light only when it has the ring: one thing looks chosen at a time. */
     LAST,
 }
 

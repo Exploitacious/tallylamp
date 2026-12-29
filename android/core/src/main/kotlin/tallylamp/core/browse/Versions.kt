@@ -12,5 +12,11 @@ fun versionNotes(vararg parts: String): String {
     }.joinToString(". ")
 }
 
+/** A version's line of facts without what its [name] above it begins with: "SD" over "SD, stereo, no subtitles" was said twice. */
+fun unnamed(line: String, name: String): String {
+    val first = line.substringBefore(", ")
+    return if (name == first || name.startsWith("$first, ")) line.substringAfter(", ", "") else line
+}
+
 /** As it stands by itself: with a capital, and without the full stop that whoever joins it sets. */
 fun sentence(words: String): String = words.trim().removeSuffix(".").replaceFirstChar { it.uppercase() }

@@ -126,7 +126,7 @@ internal fun KeysPage() {
                         Words("Remote buttons", style = look.type.title)
                         Words("Press a button on the remote, or choose one from the list.", style = look.type.body, color = look.tones.ink2, lines = 2)
                     }
-                    Button(IDENTIFY, { learns = true }, Modifier.focusName("keys/learn", begins = true), Weight.PRIMARY, Icon.KEYBOARD)
+                    Button(IDENTIFY, { learns = true }, Modifier.focusName("keys/learn", begins = true), Weight.LAST, Icon.KEYBOARD)
                 }
                 Tabs(PLACES.map { it.label }, part, { part = it })
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(top = look.space.s4, bottom = look.space.gutterY)) {

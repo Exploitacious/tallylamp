@@ -128,8 +128,15 @@ object Menus {
         Entry(Do.ELSEWHERE, "Play in another app").takeIf { may.elsewhere },
     )
 
-    private fun remind(told: Boolean, before: Int? = null) =
-        if (told) Entry(Do.REMIND, CANCEL_REMINDER, on = true) else Entry(Do.REMIND, "Remind me", when (before) { null -> ""; 0 -> "At start time"; else -> "${Say.many(before, "minute")} before" })
+    private fun remind(told: Boolean, note: String = "") =
+        if (told) Entry(Do.REMIND, CANCEL_REMINDER, on = true) else Entry(Do.REMIND, "Remind me", note)
+
+    /** When the reminder would come. One whose warning is longer than the wait comes at once ([tallylamp.core.remind.alertSays]), and "5 minutes before" would promise a moment that is gone. */
+    private fun alerts(before: Int, start: Long, now: Long) = when {
+        before == 0 -> "At start time"
+        start - before * 60L <= now -> "Right away"
+        else -> "${Say.many(before, "minute")} before"
+    }
 
     /**
      * A program, best first: watching it when it is on or over, a reminder when it is still to come, because that costs nothing. [inGuide]: somebody stands on it there already. [about]: not in the
@@ -142,7 +149,7 @@ object Menus {
             if (on) add(Entry(Do.PLAY, if (p.here) "Full screen" else "Watch"))
             if (p.kept && !past) add(Entry(Do.RESTART, "Start over"))
             if (p.kept && past) add(Entry(Do.RESTART, "Watch from beginning"))
-            if (!past && !on) add(remind(p.told, p.before))
+            if (!past && !on) add(remind(p.told, alerts(p.before, p.start, now)))
             if (may.record) {
                 val span = Span(p.start, p.stop, p.name)
                 val booked = p.recording

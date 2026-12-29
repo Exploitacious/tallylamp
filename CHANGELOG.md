@@ -4,6 +4,17 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
+- Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.
+- Fixed in the TV app: on Home, the second button of a movie in progress ("Start over") is no longer cut short, and the time left is said once.
+- Fixed in the TV app: History's Clear button is no longer cut off while the small picture is up.
+- Fixed in the TV app: a reminder over another app no longer covers Tallylamp's own small picture in the corner.
+- Fixed in the TV app: "Remind me" on a program that starts sooner than your warning says "Right away", not "5 minutes before".
+- Fixed in the TV app: playback statistics say "1 second behind live", and with large text a number stays on the line of its unit.
+- Fixed in the TV app: a version's picture quality, such as "SD", is no longer said twice on its row.
+- In the TV app "Identify button" on Remote buttons is light only while it has the ring, so it no longer looks like a second selection.
+- In the TV app "Copy settings from another TV" is described by one sentence, the same on the setting and over the list of TVs.
+- In the TV app the sheet for another app says "play the next episode", as Settings does.
 - Fixed in the web app: an overlap with a recording that is called after its channel and time no longer says that time twice.
 - In the TV app, "Play in another app: Always" and "Default player for other videos: Another app" are now one setting under one name, "Default player", with the same choices in Settings and in the player: Tallylamp, Another app for movies and shows, Another app.
 - The note under "Record even if someone is watching" says in plain words what happens, in both apps: someone watching may be asked first and can then skip the recording.
