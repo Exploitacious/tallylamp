@@ -42,7 +42,7 @@ func withMoments(r api.Recording) api.Recording {
 // writes a time of day that is not already in out: this viewer's clock, or the moment for an app with its own.
 func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, slots map[int64]slot, series bool, at func(time.Time) string) (say string, warn bool) {
 	say, warn = k.promise(who, r, out, slots[r.ID], at)
-	if other := k.beats(who, r, all, slots); other != "" {
+	if other := k.beats(who, r, all, slots, at); other != "" {
 		say, warn = say+" "+other, true
 	}
 	if series {
@@ -52,9 +52,18 @@ func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, sl
 	return say, warn
 }
 
+// called is what a sentence calls a recording. One made by hand that nobody named goes by its channel, which does not say
+// which one it is: the sentence says its hour too.
+func (k *Keeper) called(r Rec, title string, at func(time.Time) string) string {
+	if ch, ok := k.d.Guide.Channel(r.Channel); ok && !r.OfProgram && title == ch.Name {
+		return title + " at " + at(r.Start)
+	}
+	return title
+}
+
 // promise is what will happen to it. warn: that is not simply what was asked for.
 func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot, at func(time.Time) string) (say string, warn bool) {
-	title := out.Card.Title
+	title := k.called(r, out.Card.Title, at)
 	// While it runs, until when: the same moment the sheet names that asks another screen about the provider connection.
 	running := func() string {
 		return title + " is being recorded until " + at(s.to) + "."
@@ -96,7 +105,7 @@ func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot, at 
 }
 
 // beats says that another one loses its time to this one.
-func (k *Keeper) beats(who model.Viewer, r Rec, all []Rec, slots map[int64]slot) string {
+func (k *Keeper) beats(who model.Viewer, r Rec, all []Rec, slots map[int64]slot, at func(time.Time) string) string {
 	for _, o := range all {
 		s := slots[o.ID]
 		if s.clash == nil || s.clash.ID != r.ID {
@@ -104,12 +113,12 @@ func (k *Keeper) beats(who model.Viewer, r Rec, all []Rec, slots map[int64]slot)
 		}
 		name := "Another recording"
 		if k.sees(who, o) && !k.closed(who, o) {
-			name = o.Title
+			name = k.called(o, o.Title, at)
 		}
 		if s.later {
 			return name + " overlaps it and is saved from catch-up later instead."
 		}
-		return name + " overlaps it. Only one can be recorded, and " + r.Title + " has priority."
+		return name + " overlaps it. Only one can be recorded, and " + k.called(r, r.Title, at) + " has priority."
 	}
 	return ""
 }

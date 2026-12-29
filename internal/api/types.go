@@ -489,12 +489,15 @@ type ChannelFilter struct {
 	Fav   bool   `json:"fav,omitempty"`
 }
 
-// ChannelsChanged answers both.
+// ChannelsChanged answers both, and POST /api/channels/undo/{id}, where Count is how many channels got something back.
 type ChannelsChanged struct {
 	Count int `json:"count"`
 	// Say is what else happened, in a sentence, such as to the channel that had the number.
 	Say   string       `json:"say,omitempty"`
 	Moved []Renumbered `json:"moved,omitempty"` // channels nobody named that have another number now
+	// Undo names this change for POST /api/channels/undo/{id}, for a day. It is there when the change was asked with
+	// ?undo=1 and left something to give back.
+	Undo string `json:"undo,omitempty"`
 }
 
 type Renumbered struct {
@@ -1036,6 +1039,23 @@ type WatchlistEmptied struct {
 	Count int `json:"count"`
 }
 
+// WatchlistRemove is POST /api/watchlist/remove: exactly these leave the Watchlist page, each named for what it is. A
+// saved program and a reminder of one broadcast have the same key and are two things.
+type WatchlistRemove struct {
+	Titles    []string `json:"titles,omitempty"`    // movies and shows, by Card.Key
+	Programs  []string `json:"programs,omitempty"`  // saved programs, by SavedProgram.Key
+	Reminders []string `json:"reminders,omitempty"` // by Reminder.Key
+}
+
+// WatchlistRemoved says how many of each went: what was not there is not counted. POST /api/undo/{undo} brings back what
+// this removal took and nothing else, and leaves what has been saved again since; empty when nothing went.
+type WatchlistRemoved struct {
+	Titles    int    `json:"titles"`
+	Programs  int    `json:"programs"`
+	Reminders int    `json:"reminders"`
+	Undo      string `json:"undo"`
+}
+
 type Team struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
@@ -1150,8 +1170,8 @@ type SeriesRule struct {
 	// Names are who or what the guide has to name: a host, a team, a word. Any of them will do.
 	Names  []string `json:"names,omitempty"`
 	Either bool     `json:"either,omitempty"` // the right night or the right name is enough; otherwise it takes both
-	// Minutes to begin early and to go on after the end. Left out: what the household set, and at least 10 after the end
-	// from 10 at night on, when programs run over.
+	// Minutes to begin early and to go on after the end. Left out, or HouseholdPad: what the household set, and at least 10
+	// after the end from 10 at night on, when programs run over.
 	PadStart *int `json:"padStart,omitempty"`
 	PadStop  *int `json:"padStop,omitempty"`
 	Must     bool `json:"must,omitempty"` // wins over whoever is watching here, never over another app
@@ -1237,13 +1257,19 @@ type Series struct {
 	Stamp string `json:"stamp,omitempty"`
 }
 
+// HouseholdPad, sent as padStart or padStop, is "Default": the household's minutes, as they are now. 0 is no extra
+// minutes, and what is left out means what it always did.
+const HouseholdPad = -1
+
 type RecordRequest struct {
-	Channel  string `json:"channel"`
-	Start    int64  `json:"start"` // 0: what the screen shows now, with what is here of its program
-	Stop     int64  `json:"stop"`  // 0, without a start: in two hours, or when somebody stops it
-	Title    string `json:"title"`
-	PadStart int    `json:"padStart,omitempty"` // minutes; left out: what the household set, and in a PUT what the recording has
-	PadStop  int    `json:"padStop,omitempty"`
+	Channel string `json:"channel"`
+	Start   int64  `json:"start"` // 0: what the screen shows now, with what is here of its program
+	Stop    int64  `json:"stop"`  // 0, without a start: in two hours, or when somebody stops it
+	Title   string `json:"title"`
+	// PadStart and PadStop are the minutes it starts early and ends late. Left out: what the household set, and in a PUT
+	// what the recording has. HouseholdPad: what the household set, also in a PUT.
+	PadStart *int   `json:"padStart,omitempty"`
+	PadStop  *int   `json:"padStop,omitempty"`
 	FromReel bool   `json:"fromReel"` // keep what is already on the reel
 	Event    string `json:"event,omitempty"`
 	Must     bool   `json:"must,omitempty"`   // wins over whoever is watching here, never over another app
@@ -1277,6 +1303,9 @@ type ReminderRequest struct {
 	Start   int64  `json:"start"`
 	Title   string `json:"title"`
 	Before  int    `json:"before"` // minutes of warning
+	// IfNone is for an Undo that puts a canceled reminder back: only where there is none for this key by now, and the one
+	// that is there stays as it is.
+	IfNone bool `json:"ifNone,omitempty"`
 }
 
 // ---- playing ----

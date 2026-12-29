@@ -225,8 +225,8 @@ func noteRest(why string) string {
 	return strings.TrimSpace(why + " The rest is saved from catch-up later.")
 }
 
-// noteClash names what a recording overlaps. One that nobody named is called after its channel and its hour, which is then
-// not said again.
+// noteClash names what a recording overlaps, and when. A name that ends with that time, as those that were made of a channel
+// and its hour do, is not followed by it again.
 func noteClash(title, at string) string {
 	if strings.HasSuffix(title, " "+at) {
 		return "Overlaps " + title

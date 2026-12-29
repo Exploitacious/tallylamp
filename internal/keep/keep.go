@@ -395,9 +395,10 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	k.world.RLock()
 	defer k.world.RUnlock()
 	now := time.Now()
+	before, after := k.o.Pads()
 	r := Rec{
 		Channel: q.Channel, Event: q.Event, Title: strings.TrimSpace(q.Title), Start: time.Unix(q.Start, 0), Stop: time.Unix(q.Stop, 0),
-		PadStart: pad(q.PadStart), PadStop: pad(q.PadStop), Must: q.Must && who.Adult, Profile: who.Profile, State: Scheduled, Created: now,
+		PadStart: padded(q.PadStart, before, before), PadStop: padded(q.PadStop, after, after), Must: q.Must && who.Adult, Profile: who.Profile, State: Scheduled, Created: now,
 	}
 	if q.Event != "" {
 		ev, ok := k.d.Guide.Event(q.Event)
@@ -589,6 +590,7 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		return api.Recording{}, err
 	}
 	var refused error
+	before, after := k.o.Pads()
 	r, err = k.change(ctx, id, func(r *Rec) {
 		n := *r
 		if n.State == Scheduled && q.Start > 0 && q.Start != n.Start.Unix() {
@@ -597,7 +599,7 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		if q.Stop > 0 {
 			n.Stop = time.Unix(q.Stop, 0)
 		}
-		n.PadStart, n.PadStop = pad(q.PadStart), pad(q.PadStop)
+		n.PadStart, n.PadStop = padded(q.PadStart, n.PadStart, before), padded(q.PadStop, n.PadStop, after)
 		if who.Adult {
 			n.Must = q.Must
 		}
@@ -797,6 +799,18 @@ func (k *Keeper) find(id int64) (Rec, error) {
 
 func pad(minutes int) time.Duration {
 	return min(max(0, time.Duration(minutes)*time.Minute), mostPad)
+}
+
+// padded is the extra minutes somebody asked for: nothing said leaves them as they were, api.HouseholdPad takes the
+// household's, and 0 is none.
+func padded(asked *int, was, house time.Duration) time.Duration {
+	switch {
+	case asked == nil:
+		return was
+	case *asked == api.HouseholdPad:
+		return house
+	}
+	return pad(*asked)
 }
 
 // ---- lists, for the API and the player ----

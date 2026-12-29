@@ -656,7 +656,7 @@ data class ChannelFilter(
     val fav: Boolean = false,
 )
 
-/** ChannelsChanged answers both. */
+/** ChannelsChanged answers both, and POST /api/channels/undo/{id}, where Count is how many channels got something back. */
 @Serializable
 data class ChannelsChanged(
     val count: Int,
@@ -664,6 +664,11 @@ data class ChannelsChanged(
     val say: String = "",
     /** channels nobody named that have another number now */
     val moved: List<Renumbered> = emptyList(),
+    /**
+     * Undo names this change for POST /api/channels/undo/{id}, for a day. It is there when the change was asked with
+     * ?undo=1 and left something to give back.
+     */
+    val undo: String = "",
 )
 
 @Serializable
@@ -1451,6 +1456,32 @@ data class WatchlistEmptied(
     val count: Int,
 )
 
+/**
+ * WatchlistRemove is POST /api/watchlist/remove: exactly these leave the Watchlist page, each named for what it is. A
+ * saved program and a reminder of one broadcast have the same key and are two things.
+ */
+@Serializable
+data class WatchlistRemove(
+    /** movies and shows, by Card.Key */
+    val titles: List<String> = emptyList(),
+    /** saved programs, by SavedProgram.Key */
+    val programs: List<String> = emptyList(),
+    /** by Reminder.Key */
+    val reminders: List<String> = emptyList(),
+)
+
+/**
+ * WatchlistRemoved says how many of each went: what was not there is not counted. POST /api/undo/{undo} brings back what
+ * this removal took and nothing else, and leaves what has been saved again since; empty when nothing went.
+ */
+@Serializable
+data class WatchlistRemoved(
+    val titles: Int,
+    val programs: Int,
+    val reminders: Int,
+    val undo: String,
+)
+
 @Serializable
 data class Team(
     val key: String,
@@ -1612,8 +1643,8 @@ data class SeriesRule(
     /** the right night or the right name is enough; otherwise it takes both */
     val either: Boolean = false,
     /**
-     * Minutes to begin early and to go on after the end. Left out: what the household set, and at least 10 after the end
-     * from 10 at night on, when programs run over.
+     * Minutes to begin early and to go on after the end. Left out, or HouseholdPad: what the household set, and at least 10
+     * after the end from 10 at night on, when programs run over.
      */
     val padStart: Int? = null,
     val padStop: Int? = null,
@@ -1732,6 +1763,8 @@ data class Series(
     val stamp: String = "",
 )
 
+const val HouseholdPad: Int = -1
+
 @Serializable
 data class RecordRequest(
     val channel: String,
@@ -1740,9 +1773,12 @@ data class RecordRequest(
     /** 0, without a start: in two hours, or when somebody stops it */
     val stop: Long,
     val title: String,
-    /** minutes; left out: what the household set, and in a PUT what the recording has */
-    val padStart: Int = 0,
-    val padStop: Int = 0,
+    /**
+     * PadStart and PadStop are the minutes it starts early and ends late. Left out: what the household set, and in a PUT
+     * what the recording has. HouseholdPad: what the household set, also in a PUT.
+     */
+    val padStart: Int? = null,
+    val padStop: Int? = null,
     /** keep what is already on the reel */
     val fromReel: Boolean,
     val event: String = "",
@@ -1788,6 +1824,11 @@ data class ReminderRequest(
     val title: String,
     /** minutes of warning */
     val before: Int,
+    /**
+     * IfNone is for an Undo that puts a canceled reminder back: only where there is none for this key by now, and the one
+     * that is there stays as it is.
+     */
+    val ifNone: Boolean = false,
 )
 
 /** Caps is what this screen can decode, probed once per browser build. */

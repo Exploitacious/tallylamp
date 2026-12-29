@@ -37,8 +37,9 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange; DELETE `?stamp=` | Group. DELETE takes a group of the house away, and gives any other its own name back and takes its lock off, also one the provider no longer has (`gone`) |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | back (hours, 26 at most) | ChannelDetail; its schedule begins where the archive does, and with `back` that long before now, also where there is none |
-| PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it | ChannelsChanged; DELETE gives back everything the house changed about it |
-| POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide | ChannelsChanged |
+| PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it; `?undo=1` | ChannelsChanged; DELETE gives back everything the house changed about it |
+| POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide; `?undo=1` | ChannelsChanged |
+| POST `/api/channels/undo/{id}` S | | ChannelsChanged: the channels that change wrote over have what they had; 410 `gone`, 409 `changed_since` ("Undo", below) |
 | GET `/api/channels/edits` S | | ChannelEdits: every channel the house changed, those that are away too |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
 | PUT, DELETE `/api/channels/{key}/first` S | FirstVariant | 204; the variant that is tried first |
@@ -74,6 +75,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}`; `?undo=1` | 204; with `?undo=1` Undoable |
 | DELETE `/api/watchlist` P | kind=films, shows, programs or all | WatchlistEmptied |
 | POST `/api/watchlist/restore` P | kind | WatchlistEmptied: what was last emptied of that kind is back, for a day |
+| POST `/api/watchlist/remove` P | WatchlistRemove: `titles`, `programs`, `reminders` | WatchlistRemoved: how many of each went, and `undo` |
 | GET `/api/taste` P | | Taste: what the picks go by |
 | PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show; `?undo=1` | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it. With `?undo=1`: Undoable |
 | DELETE `/api/taste` P | | 204; forgets everything they said |
@@ -88,12 +90,12 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/state` T | | HouseState, for other programs |
 | POST `/api/do` T | Do | what the app's own route answers |
 | GET `/api/reminders` P | | []Reminder |
-| PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before}; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
+| PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before, ifNone}; PUT with `?undo=1`. With `ifNone` only where there is none for the key | 204; PUT with `?undo=1` Undoable |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys}; DELETE `?stamp=` | Scope |
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
 | PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>`; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
-| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest; in a PUT a `start` or `stop` of 0 and padding left out stay as they are; DELETE `?stamp=` | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
+| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest; in a PUT a `start` or `stop` of 0 and padding left out stay as they are; `padStart` and `padStop`: 0 is none, -1 the household's ("Extra minutes", below); DELETE `?stamp=` | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
 | PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
@@ -387,6 +389,20 @@ Undo, in detail. A mark on a show clears the marks and places of every episode u
 - An id works once, for the profile that pressed, for 10 minutes; a restart of the server forgets them: 410 `gone`. The last 20 of a profile are kept.
 - Send a press that asks for an id once, without retrying it by itself: sent twice, the second one's "what was there before" is the first one's doing.
 - What an app offers to undo it offers after the answer, never before: a refused press has changed nothing.
+- **A set off the Watchlist page.** `POST /api/watchlist/remove` takes exactly what is named, in one step: `titles` by `Card.key`, `programs` by `SavedProgram.key`, `reminders` by `Reminder.key`. A saved
+  program and a reminder of one broadcast have the same key and are two things, so each goes in its own list. What is not there is not counted. `undo` is for `POST /api/undo/{id}`: it brings back what this removal
+  took and nothing else, and leaves what has been saved or set again since. It is empty when nothing went.
+- **Changes to channels.** `?undo=1` on `PUT` and `DELETE /api/channels/{key}` and on `POST /api/channels/edit` adds `undo` to ChannelsChanged, when the change left something to give back. No reading is needed
+  before the change. `POST /api/channels/undo/{id}` gives each channel that this change really changed what it had: name, number, logo (an own picture too), listing times, lock, where its listings come from, and
+  its places in household groups, the person's own lists, favorites and hidden channels. A channel that joined a group later, or was changed again since, stays as it is; a number that another channel was given since
+  stays with that one. It asks what the change asked (settings, and the PIN where a lock is in it), answers `count` channels with `say` and `moved` as a change does, and 409 `changed_since` when nothing was left to give
+  back. An id works once, for the profile that made the change, for a day; a restart of the server forgets it: 410 `gone`. The last 20 of a profile are kept.
+
+Extra minutes. `padStart` and `padStop` of a RecordRequest and of a SeriesRule are minutes to start early and end late. 0 is none, and is sent as 0. -1 is "Default": the household's minutes as they are now
+(`House.padStart`, `House.padStop`), for a new recording and in a PUT alike; in a series rule that includes the 10 minutes more at night. Left out they mean what they always did: a new recording or rule gets the
+household's, a `PUT /api/recordings/{id}` leaves the recording's, and a `PUT /api/series/{id}` gives the household's.
+
+A recording by hand that nobody names is called after its channel, without an hour: send the channel's name as `title`. Every screen says its hours beside it, and the sentences of the server add them ("Marigold at 6:15 PM will be recorded.").
 
 What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded, or is being recorded until a time; something
 else has that hour and which one has priority; it is saved from catch-up later; something is streaming now, so it isn't being recorded yet. An app shows it as it is, in place of a sentence of its own. `warn` is set when it is not simply
@@ -426,7 +442,7 @@ My list, history and recordings, in detail:
   show, `Card.listed` marks a saved program in search and elsewhere, and `GET /api/library` has them all as `programs` (SavedProgram), beside `watchlist`, which stays films and shows. `state` is worked out at every
   reading; `card.play` is what to send to `POST /api/play`. One that nothing can play leaves the list after seven days (`goes` says when). A `changed` event with `what: "watchlist"` says to read again.
 - **Emptying.** `DELETE /api/watchlist?kind=` is one press for a whole kind. For the Undo, `POST /api/watchlist/restore?kind=` with the same word puts back what that press took, for a day; a second emptying of the
-  same kind replaces what can be put back, and an emptying that found nothing does not.
+  same kind replaces what can be put back, and an emptying that found nothing does not. An app that knows what its line counted sends exactly that to `POST /api/watchlist/remove` instead ("Undo", above).
 - **History without what is gone.** `playable=1` (or `Prefs.historyPlayable`) leaves out entries with nothing to play: a channel's sitting stays when a recording holds the program that was on in its middle, or the
   channel's archive or what is on the disk still reaches it; a film or show stays while the lists have it or it is in the house; a game on its day, then as its channel; a recording while it is here. Pages stay
   full. Every entry that can be had again says so: `then` is the program a channel showed, `replay` plays it (without it, `card.play` is what it was before: the channel live).

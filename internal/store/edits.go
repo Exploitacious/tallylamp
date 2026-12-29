@@ -314,14 +314,19 @@ func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelCh
 			return nil, err
 		}
 	}
-	// What is as the lists have it again, a channel that lost nothing but its number among them.
+	return lost, tidyChannels(ctx, tx)
+}
+
+// tidyChannels takes away what is as the lists have it again, a channel that lost nothing but its number among them, and
+// the pictures no channel has.
+func tidyChannels(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM channel_edits WHERE name = '' AND number = 0 AND logo = '' AND shift = 0 AND locked = 0"); err != nil {
-		return nil, fmt.Errorf("store: a channel's changes: %w", err)
+		return fmt.Errorf("store: a channel's changes: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM pictures WHERE '"+OwnLogo+"' || id NOT IN (SELECT logo FROM channel_edits)"); err != nil {
-		return nil, fmt.Errorf("store: old pictures: %w", err)
+		return fmt.Errorf("store: old pictures: %w", err)
 	}
-	return lost, nil
+	return nil
 }
 
 func set[T any](to *T, from *T) {

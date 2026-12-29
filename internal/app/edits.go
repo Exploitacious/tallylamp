@@ -36,6 +36,7 @@ func (a *App) editRoutes() {
 	a.srv.Handle("PUT /api/channels/{key}", a.editChannel)
 	a.srv.Handle("DELETE /api/channels/{key}", a.restoreChannel)
 	a.srv.Handle("POST /api/channels/edit", a.editChannels)
+	a.srv.Handle("POST /api/channels/undo/{id}", a.undoChannels)
 	a.srv.Handle("GET /api/channels/edits", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answered(w, r)(a.Catalog.Browse.Edits(r.Context(), who.Viewer()))
 	})
@@ -112,11 +113,11 @@ func (a *App) editChannel(w http.ResponseWriter, r *http.Request, who api.Who) e
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Set: in}, true))
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Set: in}, true, undoable(r)))
 }
 
 func (a *App) restoreChannel(w http.ResponseWriter, r *http.Request, who api.Who) error {
-	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Reset: true}, true))
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Reset: true}, true, undoable(r)))
 }
 
 func (a *App) editChannels(w http.ResponseWriter, r *http.Request, who api.Who) error {
@@ -124,7 +125,45 @@ func (a *App) editChannels(w http.ResponseWriter, r *http.Request, who api.Who) 
 	if err := api.ReadMany(w, r, &in); err != nil {
 		return err
 	}
-	return answered(w, r)(a.change(r.Context(), who, in, false))
+	return answered(w, r)(a.change(r.Context(), who, in, false, undoable(r)))
+}
+
+// undoable: a client that can name the change later asks for its id (?undo=1), as for a person's own presses.
+func undoable(r *http.Request) bool { return r.URL.Query().Get("undo") == "1" }
+
+// undoChannels gives back to each channel what one change wrote over.
+func (a *App) undoChannels(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	ctx, before := r.Context(), a.Catalog.Current()
+	keys, tables, err := a.cfg.Store.UndoChannels(ctx, who.Profile.ID, r.PathValue("id"), func(locks bool, groups []int64) error {
+		for _, g := range groups {
+			x := before.ScopeOf("house:" + strconv.FormatInt(g, 10))
+			locks = locks || x != nil && x.Locked
+		}
+		if !locks {
+			return nil
+		}
+		// As the change itself: nothing is locked that nobody could open, and nothing opened without the PIN.
+		if err := a.locking(ctx, who, true); err != nil {
+			return err
+		}
+		return a.keeps(who)
+	})
+	if err != nil {
+		return api.NotUndone(err)
+	}
+	if slices.Contains(tables, "guide_choices") {
+		a.guides.Rematch()
+	}
+	for table, what := range map[string]string{"hidden": "hidden", "favorites": "favorites", "list_items": "lists"} {
+		if slices.Contains(tables, table) {
+			a.theirs(who, what)
+		}
+	}
+	if err := a.edited(ctx); err != nil {
+		return err
+	}
+	moved := renumbered(before, a.Catalog.Current(), keys, nil)
+	return api.WriteJSON(w, r, http.StatusOK, api.ChannelsChanged{Count: len(keys), Say: sayMoved(moved), Moved: moved})
 }
 
 // named are the channels a change is about, each once.
@@ -159,8 +198,8 @@ func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]
 }
 
 // change does what somebody wants with some channels. Everything that can be refused is looked at
-// before anything is done.
-func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one bool) (*api.ChannelsChanged, error) {
+// before anything is done. back: what it writes over is kept, and the answer names it.
+func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one, back bool) (*api.ChannelsChanged, error) {
 	keys, err := a.named(ctx, who, in)
 	if err != nil {
 		return nil, err
@@ -233,7 +272,7 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 		items[i] = store.Item{Key: c.Key, Snap: c.Snap}
 	}
 	// All of it or nothing: half a change would be there at the next start, and nobody was told.
-	if err := st.Together(ctx, func(ctx context.Context) (err error) {
+	write := func(ctx context.Context) (err error) {
 		if picture != nil {
 			lost, err = st.KeepPicture(ctx, picture.id, picture.body, list)
 		} else if in.Reset || set.Name != nil || set.Number != nil || set.Logo != nil || set.Shift != nil || set.Locked != nil {
@@ -261,7 +300,23 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	press := ""
+	if back {
+		var groups, own []int64
+		for _, id := range slices.Concat(in.Into, in.OutOf) {
+			switch {
+			case strings.HasPrefix(id, "house:"):
+				groups = append(groups, into[id])
+			case strings.HasPrefix(id, "list:"):
+				own = append(own, into[id])
+			}
+		}
+		press, err = st.UndoableChannels(ctx, who.Profile.ID, groups, own, write)
+	} else {
+		err = st.Together(ctx, write)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if rematch {
@@ -281,7 +336,7 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 	if err := a.edited(ctx); err != nil {
 		return nil, err
 	}
-	out := &api.ChannelsChanged{Count: len(keys)}
+	out := &api.ChannelsChanged{Count: len(keys), Undo: press}
 	out.Moved = renumbered(before, a.Catalog.Current(), keys, lost)
 	out.Say = sayMoved(out.Moved)
 	return out, nil

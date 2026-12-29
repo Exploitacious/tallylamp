@@ -1014,6 +1014,7 @@ type Reminder struct {
 	Lead    int // minutes before
 	Fired   bool
 	Snap    Snap
+	IfNone  bool // only where there is none for this key by now: the one that is there stays
 }
 
 // SetReminder adds or moves a reminder; it fires again.
@@ -1022,9 +1023,12 @@ func (s *Store) SetReminder(ctx context.Context, r Reminder) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.exec(ctx, `INSERT INTO reminders (profile, key, channel, title, start, lead, fired, snap) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-		ON CONFLICT (profile, key) DO UPDATE SET channel = excluded.channel, title = excluded.title,
-			start = excluded.start, lead = excluded.lead, fired = 0, snap = excluded.snap`,
+	over := `UPDATE SET channel = excluded.channel, title = excluded.title, start = excluded.start, lead = excluded.lead,
+		fired = 0, snap = excluded.snap`
+	if r.IfNone {
+		over = "NOTHING"
+	}
+	_, err = s.exec(ctx, "INSERT INTO reminders (profile, key, channel, title, start, lead, fired, snap) VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT (profile, key) DO "+over,
 		r.Profile, s.Resolve(r.Key), s.Resolve(r.Channel), r.Title, r.Start, r.Lead, snap)
 	return s.touched(r.Profile, err)
 }

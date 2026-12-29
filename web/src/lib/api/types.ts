@@ -561,7 +561,7 @@ export interface ChannelFilter {
   fav?: boolean;
 }
 /**
- * ChannelsChanged answers both.
+ * ChannelsChanged answers both, and POST /api/channels/undo/{id}, where Count is how many channels got something back.
  */
 export interface ChannelsChanged {
   count: number /* int */;
@@ -570,6 +570,11 @@ export interface ChannelsChanged {
    */
   say?: string;
   moved?: Renumbered[]; // channels nobody named that have another number now
+  /**
+   * Undo names this change for POST /api/channels/undo/{id}, for a day. It is there when the change was asked with
+   * ?undo=1 and left something to give back.
+   */
+  undo?: string;
 }
 export interface Renumbered {
   key: string;
@@ -1170,6 +1175,25 @@ export interface SavedProgram {
 export interface WatchlistEmptied {
   count: number /* int */;
 }
+/**
+ * WatchlistRemove is POST /api/watchlist/remove: exactly these leave the Watchlist page, each named for what it is. A
+ * saved program and a reminder of one broadcast have the same key and are two things.
+ */
+export interface WatchlistRemove {
+  titles?: string[]; // movies and shows, by Card.Key
+  programs?: string[]; // saved programs, by SavedProgram.Key
+  reminders?: string[]; // by Reminder.Key
+}
+/**
+ * WatchlistRemoved says how many of each went: what was not there is not counted. POST /api/undo/{undo} brings back what
+ * this removal took and nothing else, and leaves what has been saved again since; empty when nothing went.
+ */
+export interface WatchlistRemoved {
+  titles: number /* int */;
+  programs: number /* int */;
+  reminders: number /* int */;
+  undo: string;
+}
 export interface Team {
   key: string;
   name: string;
@@ -1321,8 +1345,8 @@ export interface SeriesRule {
   names?: string[];
   either?: boolean; // the right night or the right name is enough; otherwise it takes both
   /**
-   * Minutes to begin early and to go on after the end. Left out: what the household set, and at least 10 after the end
-   * from 10 at night on, when programs run over.
+   * Minutes to begin early and to go on after the end. Left out, or HouseholdPad: what the household set, and at least 10
+   * after the end from 10 at night on, when programs run over.
    */
   padStart?: number /* int */;
   padStop?: number /* int */;
@@ -1425,12 +1449,21 @@ export interface Series {
    */
   stamp?: string;
 }
+/**
+ * HouseholdPad, sent as padStart or padStop, is "Default": the household's minutes, as they are now. 0 is no extra
+ * minutes, and what is left out means what it always did.
+ */
+export const HouseholdPad = -1;
 export interface RecordRequest {
   channel: string;
   start: number /* int64 */; // 0: what the screen shows now, with what is here of its program
   stop: number /* int64 */; // 0, without a start: in two hours, or when somebody stops it
   title: string;
-  padStart?: number /* int */; // minutes; left out: what the household set, and in a PUT what the recording has
+  /**
+   * PadStart and PadStop are the minutes it starts early and ends late. Left out: what the household set, and in a PUT
+   * what the recording has. HouseholdPad: what the household set, also in a PUT.
+   */
+  padStart?: number /* int */;
   padStop?: number /* int */;
   fromReel: boolean; // keep what is already on the reel
   event?: string;
@@ -1469,6 +1502,11 @@ export interface ReminderRequest {
   start: number /* int64 */;
   title: string;
   before: number /* int */; // minutes of warning
+  /**
+   * IfNone is for an Undo that puts a canceled reminder back: only where there is none for this key by now, and the one
+   * that is there stays as it is.
+   */
+  ifNone?: boolean;
 }
 /**
  * Caps is what this screen can decode, probed once per browser build.

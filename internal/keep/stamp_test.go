@@ -36,7 +36,7 @@ func TestADeletionNamesWhatItDeletes(t *testing.T) {
 			return err
 		},
 		"its padding": func(d *den, id int64) error {
-			_, err := d.k.Update(d.t.Context(), sam, id, api.RecordRequest{PadStop: 3})
+			_, err := d.k.Update(d.t.Context(), sam, id, api.RecordRequest{PadStop: new(3)})
 			return err
 		},
 	} {
@@ -100,7 +100,7 @@ func TestABookingThatJoinsASeriesHasAnotherStamp(t *testing.T) {
 // What only time changes is no change: it begins, grows, ends, and the server starts again.
 func TestTimeChangesNoStamp(t *testing.T) {
 	inDen(t, func(d *den) {
-		id := d.in("c:abc", 5*time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = 1, 2 })
+		id := d.in("c:abc", 5*time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = new(1), new(2) })
 		was := d.expect(id, Scheduled, "").Stamp
 		time.Sleep(10 * time.Minute)
 		if r := d.expect(id, Recording, ""); r.Stamp != was {

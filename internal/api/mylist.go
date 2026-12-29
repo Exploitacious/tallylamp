@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -47,6 +48,7 @@ type Replay struct {
 func (s *Server) myListRoutes() {
 	s.Handle("DELETE /api/watchlist", s.emptyList)
 	s.Handle("POST /api/watchlist/restore", s.restoreList)
+	s.Handle("POST /api/watchlist/remove", s.removeNamed)
 }
 
 // programKey takes "c:us:abc@1767000000" apart. A channel's key alone, or a film's, is none.
@@ -142,6 +144,41 @@ func (s *Server) restoreList(w http.ResponseWriter, r *http.Request, who Who) er
 	}
 	s.changed(who, "watchlist", "")
 	return WriteJSON(w, r, http.StatusOK, WatchlistEmptied{Count: n})
+}
+
+// removeNamed takes what was counted or ticked off the list, and nothing else.
+func (s *Server) removeNamed(w http.ResponseWriter, r *http.Request, who Who) error {
+	var in WatchlistRemove
+	if err := ReadMany(w, r, &in); err != nil {
+		return err
+	}
+	if len(in.Titles)+len(in.Programs)+len(in.Reminders) > maxHides {
+		return badRequest("Choose up to 20,000 items.")
+	}
+	for _, key := range slices.Concat(in.Titles, in.Reminders) {
+		if err := checkKey(key); err != nil {
+			return err
+		}
+	}
+	programs := make([]store.SavedProgram, len(in.Programs))
+	for i, key := range in.Programs {
+		channel, start, ok := programKey(key)
+		if !ok {
+			return badRequest("That key isn't valid.")
+		}
+		programs[i] = store.SavedProgram{Channel: channel, Start: start}
+	}
+	went, id, err := s.st.TakeOff(r.Context(), who.Profile.ID, in.Titles, programs, in.Reminders)
+	if err != nil {
+		return err
+	}
+	if went[0]+went[1] > 0 {
+		s.changed(who, "watchlist", "")
+	}
+	if went[2] > 0 {
+		s.changed(who, "reminders", "")
+	}
+	return WriteJSON(w, r, http.StatusOK, WatchlistRemoved{Titles: went[0], Programs: went[1], Reminders: went[2], Undo: id})
 }
 
 // ---- history ----

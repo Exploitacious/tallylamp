@@ -74,6 +74,7 @@ var Routes = []Rule{
 	{"DELETE /api/channels/{key}", NeedSettings},
 	{"GET /api/channels/edits", NeedSettings},
 	{"POST /api/channels/edit", NeedSettings},
+	{"POST /api/channels/undo/{id}", NeedSettings},
 	{"GET /api/channels/{key}/program", NeedProfile},
 	{"POST /api/channels/regroup", NeedSettings},
 	{"PUT /api/channels/{key}/first", NeedSettings},
@@ -126,6 +127,7 @@ var Routes = []Rule{
 	{"DELETE /api/watchlist/{key...}", NeedProfile},
 	{"DELETE /api/watchlist", NeedProfile},       // a whole kind of the list at once
 	{"POST /api/watchlist/restore", NeedProfile}, // and back
+	{"POST /api/watchlist/remove", NeedProfile},  // what is named, as one step
 	{"GET /api/taste", NeedProfile},
 	{"DELETE /api/taste", NeedProfile},
 	{"PUT /api/taste/{key...}", NeedProfile},

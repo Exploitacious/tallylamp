@@ -121,7 +121,7 @@ func must(q *api.RecordRequest) { q.Must = true }
 
 func TestRecordsOnTime(t *testing.T) {
 	inDen(t, func(d *den) {
-		id := d.in("c:abc", time.Hour, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = 2, 3 })
+		id := d.in("c:abc", time.Hour, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = new(2), new(3) })
 		if r, ok := d.k.Upcoming(); !ok || r.ID != id {
 			t.Errorf("next is %+v", r)
 		}
@@ -415,7 +415,7 @@ func TestInterruptions(t *testing.T) {
 	})
 	t.Run("it is stopped by hand", func(t *testing.T) {
 		inDen(t, func(d *den) {
-			id := d.in("c:abc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart = 1 })
+			id := d.in("c:abc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart = new(1) })
 			if _, err := d.k.Stop(d.t.Context(), sam, id); err != errNotYet {
 				t.Errorf("before it began: %v", err)
 			}
@@ -568,7 +568,7 @@ func TestInterruptions(t *testing.T) {
 	})
 	t.Run("only the last of the padding is missing: nobody asks the archive", func(t *testing.T) {
 		inDen(t, func(d *den) {
-			id := d.in("c:arc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStop = 2 })
+			id := d.in("c:arc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStop = new(2) })
 			time.Sleep(32*time.Minute + 45*time.Second)
 			d.watch(sam, "c:espn") // 15 s before the padding ends
 			time.Sleep(time.Hour)
@@ -607,7 +607,7 @@ func TestInterruptions(t *testing.T) {
 
 func TestTwoAtOnce(t *testing.T) {
 	inDen(t, func(d *den) {
-		pad := func(q *api.RecordRequest) { q.PadStart, q.PadStop = 5, 5 }
+		pad := func(q *api.RecordRequest) { q.PadStart, q.PadStop = new(5), new(5) }
 		a := d.in("c:abc", 10*time.Minute, 30*time.Minute, pad)
 		b := d.in("c:espn", 40*time.Minute, 30*time.Minute, pad)
 		c := d.in("c:espn", 20*time.Minute, 5*time.Minute)
@@ -718,7 +718,7 @@ func TestSeries(t *testing.T) {
 		}
 		first, second := show(2*time.Hour, "One"), show(26*time.Hour, "Two")
 		d.guide.set("c:abc", first, second)
-		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "The Lamp", Start: first.Start, Stop: first.Stop, Series: true, PadStop: 5})
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "The Lamp", Start: first.Start, Stop: first.Stop, Series: true, PadStop: new(5)})
 		if err != nil || r.Series == 0 {
 			t.Fatalf("%+v, %v", r, err)
 		}
@@ -815,7 +815,7 @@ func TestAddChecks(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Asking twice, a kid's must-have, and padding out of this world.
-		ok.Must, ok.PadStart, ok.PadStop = true, -5, 1<<30
+		ok.Must, ok.PadStart, ok.PadStop = true, new(-5), new(1<<30)
 		if err := errors.Join(add(mila, ok), add(mila, ok)); err != nil {
 			t.Fatal(err)
 		}
@@ -826,7 +826,7 @@ func TestAddChecks(t *testing.T) {
 		// Every recording takes the line when it begins: a kid gets three, and no rule for every night.
 		at := func(n int) api.RecordRequest {
 			q := ok
-			q.PadStart, q.PadStop, q.Start, q.Stop = 0, 0, ok.Start+int64(n)*7200, ok.Stop+int64(n)*7200
+			q.PadStart, q.PadStop, q.Start, q.Stop = new(0), new(0), ok.Start+int64(n)*7200, ok.Stop+int64(n)*7200
 			return q
 		}
 		every, long := at(3), at(3)
@@ -1330,7 +1330,7 @@ func TestAStretchThatServesAPressIsThePrograms(t *testing.T) {
 func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
 	inDen(t, func(d *den) {
 		now := time.Now()
-		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = 10 })
+		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = new(10) })
 		time.Sleep(32 * time.Minute)
 		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Add(30 * time.Minute).Unix(), Stop: now.Add(time.Hour).Unix()})
 		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: now.Add(time.Hour).Unix(), FromReel: true})

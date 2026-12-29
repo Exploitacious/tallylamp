@@ -23,7 +23,7 @@ var wireTypes = []any{
 	BroughtRow{}, Brought{}, GuideSync{}, Hidden{}, HiddenGroup{}, GuideWindow{}, GuidePlace{}, GuideChannel{}, ProgramDetail{}, Action{},
 	ChannelDetail{}, ChannelGuide{}, GuideOption{}, GuideChoice{}, Events{}, EventCounts{}, EventCard{}, Browse{}, Jump{}, Facet{}, TitlePage{},
 	TasteChoice{}, Taste{}, CopyNote{}, CopyChoice{}, Season{}, EpisodeLine{}, CopyLine{}, Results{}, ResultGroup{}, ScreenLogRequest{},
-	ScreenLog{}, SeenRequest{}, Undoable{}, Library{}, SavedProgram{}, WatchlistEmptied{}, Team{}, History{}, HistoryItem{}, Recording{}, KeepRequest{},
+	ScreenLog{}, SeenRequest{}, Undoable{}, Library{}, SavedProgram{}, WatchlistEmptied{}, WatchlistRemove{}, WatchlistRemoved{}, Team{}, History{}, HistoryItem{}, Recording{}, KeepRequest{},
 	GoesRequest{}, SeriesRule{}, SeriesShowing{}, SeriesTry{}, SeriesRecord{}, SeriesFind{}, SeriesShow{}, Series{}, RecordRequest{}, KeyOrder{},
 	ListRequest{}, Reminder{}, ReminderRequest{}, Caps{}, PlayRequest{}, Session{}, TracksChoice{}, TextTrack{}, LiveInfo{}, Onward{}, Comes{},
 	Beat{}, SeekRequest{}, PromptAnswer{}, LineStop{}, BeatReply{}, Conflict{}, ConflictOption{}, Line{}, LineTaken{}, LineBack{}, Unnamed{},

@@ -312,8 +312,7 @@ func (p *Playback) deletes(do func(context.Context, model.Viewer, int64, string)
 }
 
 func (p *Playback) record(w http.ResponseWriter, r *http.Request, who api.Who) error {
-	h := p.house.Load()
-	in := api.RecordRequest{PadStart: h.PadStart, PadStop: h.PadStop} // for what is left out
+	var in api.RecordRequest
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}
@@ -329,11 +328,7 @@ func (p *Playback) editRecording(w http.ResponseWriter, r *http.Request, who api
 	if err != nil {
 		return err
 	}
-	had, err := p.keep.Recording(r.Context(), id)
-	if err != nil {
-		return said(err)
-	}
-	in := api.RecordRequest{PadStart: had.PadStart, PadStop: had.PadStop} // for what is left out
+	var in api.RecordRequest
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}

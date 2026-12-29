@@ -452,7 +452,7 @@ func TestARatingThatArrivesAfterTheRecording(t *testing.T) {
 		list("", 0)
 		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
 		record := func(hour, after int) int64 {
-			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStop = at(hour), at(hour+1), after })
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStop = at(hour), at(hour+1), new(after) })
 		}
 		padded, tight := record(13, 5), record(18, 0)
 		hour := d.wish(api.SeriesRule{Channel: plain, Title: "Four o'clock", At: "16:00", Minutes: 60}).Coming[0].ID
@@ -515,7 +515,7 @@ func TestARecordingIsRatedAsSoonAsItCanBePlayed(t *testing.T) {
 		d.guide.set(plain, shown(12, "Night Autopsy", "TV-MA", 17), shown(13, "Jeopardy", "", 0), shown(14, "Jeopardy", "", 0))
 		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
 		record := func(hour, before int) int64 {
-			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStart = at(hour), at(hour+1), before })
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStart = at(hour), at(hour+1), new(before) })
 		}
 		// The minutes in front of it are the program before. Until it begins it may still be moved away from them.
 		id := record(13, 5)

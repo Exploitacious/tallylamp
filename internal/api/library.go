@@ -203,16 +203,22 @@ func (s *Server) doneUndoable(w http.ResponseWriter, r *http.Request, who Who, w
 	return WriteJSON(w, r, http.StatusOK, Undoable{Undo: id})
 }
 
-// undo gives back what one press wrote over, in one step.
-func (s *Server) undo(w http.ResponseWriter, r *http.Request, who Who) error {
-	touched, err := s.st.Undo(r.Context(), who.Profile.ID, r.PathValue("id"))
+// NotUndone says why an Undo gave nothing back.
+func NotUndone(err error) error {
 	switch {
 	case errors.Is(err, store.ErrUndoGone):
 		return fail(http.StatusGone, "gone", "It's too late to undo this.")
 	case errors.Is(err, store.ErrUndoStale):
 		return fail(http.StatusConflict, "changed_since", "This has changed again since, so it was left as it is.")
-	case err != nil:
-		return err
+	}
+	return err
+}
+
+// undo gives back what one press wrote over, in one step.
+func (s *Server) undo(w http.ResponseWriter, r *http.Request, who Who) error {
+	touched, err := s.st.Undo(r.Context(), who.Profile.ID, r.PathValue("id"))
+	if err != nil {
+		return NotUndone(err)
 	}
 	for _, table := range touched {
 		switch table {
@@ -446,7 +452,7 @@ func (s *Server) putReminder(w http.ResponseWriter, r *http.Request, who Who) er
 	}
 	return s.put(w, r, who, "reminders", key, func(ctx context.Context) error {
 		return s.st.SetReminder(ctx, store.Reminder{Profile: who.Profile.ID, Key: key, Channel: in.Channel,
-			Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap})
+			Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap, IfNone: in.IfNone})
 	})
 }
 

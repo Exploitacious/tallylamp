@@ -588,7 +588,7 @@ func TestRecordings(t *testing.T) {
 
 	// What a change does not say stays as it is, the minutes in front and behind too.
 	soon := api.Recording{}
-	sam.do(http.MethodPost, "/api/recordings", api.RecordRequest{Channel: ch.Key, Start: now.Add(26 * time.Hour).Unix(), Stop: now.Add(27 * time.Hour).Unix(), Title: "Tomorrow", PadStart: 7, PadStop: 9}, &soon, http.StatusOK)
+	sam.do(http.MethodPost, "/api/recordings", api.RecordRequest{Channel: ch.Key, Start: now.Add(26 * time.Hour).Unix(), Stop: now.Add(27 * time.Hour).Unix(), Title: "Tomorrow", PadStart: new(7), PadStop: new(9)}, &soon, http.StatusOK)
 	one := fmt.Sprintf("/api/recordings/%d", soon.ID)
 	sam.do(http.MethodPut, one, api.RecordRequest{Channel: ch.Key, Must: true}, &soon, http.StatusOK)
 	if soon.PadStart != 7 || soon.PadStop != 9 || !soon.Must {

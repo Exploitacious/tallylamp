@@ -101,13 +101,18 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 	if r.At != anytime {
 		r.PadStop = lateStop(time.Date(2000, 1, 1, 0, late5(r.At), 0, 0, time.UTC), time.UTC, after)
 	}
-	if q.PadStart != nil {
-		r.PadStart = pad(*q.PadStart)
-	}
-	if q.PadStop != nil {
-		r.PadStop = pad(*q.PadStop)
-	}
+	// api.HouseholdPad is what was just filled in.
+	r.PadStart, r.PadStop = padded(q.PadStart, r.PadStart, r.PadStart), padded(q.PadStop, r.PadStop, r.PadStop)
 	return r, ch, nil
+}
+
+// isSet refuses a second rule for what one records. One by the clock that nobody named goes by its channel.
+func isSet(o Rule, ch model.Channel) error {
+	what := o.Title + " on " + ch.Name + " is already set to record."
+	if o.Span > 0 && o.Title == ch.Name {
+		what = ch.Name + " is already set to record at that time."
+	}
+	return problem(http.StatusConflict, "exists", what)
 }
 
 // AddSeries answers POST /api/series: a show to record from now on, whether or not the guide has it
@@ -120,7 +125,7 @@ func (k *Keeper) AddSeries(ctx context.Context, who model.Viewer, q api.SeriesRu
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(r); ok {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is already set to record.")
+		return api.Series{}, isSet(o, ch)
 	}
 	if r, err = k.addRule(ctx, r); err != nil {
 		return api.Series{}, err
@@ -164,7 +169,7 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(n); ok && o.ID != id {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is already set to record.")
+		return api.Series{}, isSet(o, ch)
 	}
 	// It was on another channel until now. Where that is locked as well, the PIN for the new one is good for both: a screen that
 	// asks every time opens one of them.
