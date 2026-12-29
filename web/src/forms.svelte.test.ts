@@ -945,6 +945,15 @@ describe('typed back, or chosen again', () => {
     expect(value('Username')()).toBe('second-login');
     expect(buttons('Save and test')[0]!.disabled).toBe(true);
   });
+  it('writes nothing for the choice that stands, of who uses a device and how long a PIN lasts', async () => {
+    const me = { id: 's1', name: 'Kitchen iPad', kind: 'tablet', this: true, trust: 'shared' };
+    session.boot = { screen: me, locks: { pin: true, minutes: 10, start: false, settings: false } } as never;
+    server = { 'GET screens': () => [me] };
+    await open(ThisScreen);
+    await pick('Who uses this device?', 'Shared');
+    await pick('Remember PIN for', '10 minutes');
+    expect(sent).toEqual([]);
+  });
   it('writes no logo that is there already', async () => {
     server = {
       'GET channels/c:a': () => ({ card: { key: 'c:a', kind: 'channel', title: 'Lumen' }, channel: { variants: [] } }),
