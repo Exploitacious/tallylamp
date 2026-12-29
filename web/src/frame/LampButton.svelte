@@ -63,6 +63,7 @@
   :global(:root[data-tv]) .lamp:has(> .end:not(:empty)) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
     align-content: center;
     height: auto;
     text-align: left;
