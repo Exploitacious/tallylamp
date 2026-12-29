@@ -44,19 +44,19 @@ func TestLengthOf(t *testing.T) {
 	}{
 		"a cartoon and another movie under its name": {
 			min: []int{83, 116}, least: 83, most: 83, expect: 83, sure: true, want: []string{"fits", "far longer"},
-			says: []string{"", "Runs 1 h 56 min instead of 1 h 23 min: probably another movie."},
+			says: []string{"", "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie."},
 		},
 		"most agree": {
 			min: []int{78, 78, 111, 78, 75}, expect: 78, sure: true, want: []string{"fits", "fits", "far longer", "fits", "fits"},
-			says: []string{"", "", "Runs 1 h 51 min instead of 1 h 18 min: probably another movie.", "", ""},
+			says: []string{"", "", "Runs 1 hour 51 minutes instead of 1 hour 18 minutes: probably another movie.", "", ""},
 		},
 		"a piece of one": {
 			min: []int{5, 100}, expect: 100, want: []string{"far shorter", "fits"},
-			says: []string{"Runs 5 min, another version 1 h 40 min: one of them may be another movie.", "Runs 1 h 40 min, another version 5 min: one of them may be another movie."},
+			says: []string{"Runs 5 minutes, another version 1 hour 40 minutes: one of them may be another movie.", "Runs 1 hour 40 minutes, another version 5 minutes: one of them may be another movie."},
 		},
 		"nobody can say which": {
 			min: []int{83, 116}, expect: 116, want: []string{"shorter", "fits"},
-			says: []string{"Runs 1 h 23 min, another version 1 h 56 min: one of them may be another movie.", "Runs 1 h 56 min, another version 1 h 23 min: one of them may be another movie."},
+			says: []string{"Runs 1 hour 23 minutes, another version 1 hour 56 minutes: one of them may be another movie.", "Runs 1 hour 56 minutes, another version 1 hour 23 minutes: one of them may be another movie."},
 		},
 		"a damaged header is no length": {
 			min: []int{124, 1145}, expect: 0, want: []string{"unknown", "unknown"}, says: []string{"", ""},
@@ -72,14 +72,14 @@ func TestLengthOf(t *testing.T) {
 		},
 		"both of them another movie, in HD and 4K": {
 			min: []int{128, 128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer", "far longer"},
-			says: []string{"Runs 2 h 8 min instead of 48 min: probably another movie.", "Runs 2 h 8 min instead of 48 min: probably another movie."},
+			says: []string{"Runs 2 hours 8 minutes instead of 48 minutes: probably another movie.", "Runs 2 hours 8 minutes instead of 48 minutes: probably another movie."},
 		},
 		"three of one length far from the table do not outvote it": {
 			min: []int{98, 98, 98}, least: 162, most: 162, expect: 162, sure: true, want: []string{"far shorter", "far shorter", "far shorter"},
 		},
 		"far off is measured from what the copies run, where that is not the table's": {
 			min: []int{130, 130, 75}, least: 100, most: 100, expect: 130, sure: true, want: []string{"fits", "fits", "far shorter"},
-			says: []string{"", "", "Runs 1 h 15 min instead of 2 h 10 min: probably not the whole movie."},
+			says: []string{"", "", "Runs 1 hour 15 minutes instead of 2 hours 10 minutes: probably not the whole movie."},
 		},
 		"and from the table's cuts, where the copies run one of them": {
 			min: []int{190, 190, 120}, least: 144, most: 190, expect: 190, sure: true, want: []string{"fits", "fits", "shorter"},
@@ -89,19 +89,19 @@ func TestLengthOf(t *testing.T) {
 		},
 		"the only one is another movie": {
 			min: []int{128}, least: 48, most: 48, expect: 48, sure: true, want: []string{"far longer"},
-			says: []string{"Runs 2 h 8 min instead of 48 min: probably another movie."},
+			says: []string{"Runs 2 hours 8 minutes instead of 48 minutes: probably another movie."},
 		},
 		"the only one is a longer cut, or not": {
 			min: []int{162}, least: 122, most: 122, expect: 122, sure: true, want: []string{"longer"},
-			says: []string{"Runs 2 h 42 min instead of 2 h 2 min: a longer cut or another movie."},
+			says: []string{"Runs 2 hours 42 minutes instead of 2 hours 2 minutes: a longer cut or another movie."},
 		},
 		"cut short": {
 			min: []int{84}, least: 119, most: 119, expect: 119, sure: true, want: []string{"shorter"},
-			says: []string{"Runs 1 h 24 min instead of 1 h 59 min: it may be cut short."},
+			says: []string{"Runs 1 hour 24 minutes instead of 1 hour 59 minutes: it may be cut short."},
 		},
 		"a piece of one, by the table": {
 			min: []int{19}, least: 92, most: 92, expect: 92, sure: true, want: []string{"far shorter"},
-			says: []string{"Runs 19 min instead of 1 h 32 min: probably not the whole movie."},
+			says: []string{"Runs 19 minutes instead of 1 hour 32 minutes: probably not the whole movie."},
 		},
 		"one version and no table says nothing": {
 			min: []int{128}, expect: 0, want: []string{"unknown"}, says: []string{""},
@@ -111,8 +111,8 @@ func TestLengthOf(t *testing.T) {
 		},
 		"two on two is no majority": {
 			min: []int{80, 80, 110, 110}, expect: 110, want: []string{"shorter", "shorter", "fits", "fits"},
-			says: []string{"Runs 1 h 20 min, another version 1 h 50 min: one of them may be another movie.", "Runs 1 h 20 min, another version 1 h 50 min: one of them may be another movie.",
-				"Runs 1 h 50 min, another version 1 h 20 min: one of them may be another movie.", "Runs 1 h 50 min, another version 1 h 20 min: one of them may be another movie."},
+			says: []string{"Runs 1 hour 20 minutes, another version 1 hour 50 minutes: one of them may be another movie.", "Runs 1 hour 20 minutes, another version 1 hour 50 minutes: one of them may be another movie.",
+				"Runs 1 hour 50 minutes, another version 1 hour 20 minutes: one of them may be another movie.", "Runs 1 hour 50 minutes, another version 1 hour 20 minutes: one of them may be another movie."},
 		},
 		"the table knows it, and no copy is known": {
 			min: []int{0}, least: 90, most: 90, expect: 90, sure: true, want: []string{"unknown"}, says: []string{""},

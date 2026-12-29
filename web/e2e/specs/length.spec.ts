@@ -7,7 +7,7 @@ import { waitForPicture } from '../lib/picture.ts';
 import type { App } from '../lib/app.ts';
 import type { Panel } from '../lib/panel.ts';
 
-const SAYS = /runs 8 min instead of 2 min: probably another movie/i;
+const SAYS = /runs 8 minutes instead of 2 minutes: probably another movie/i;
 
 /** The films the provider was asked for, each once: a file is read in more than one piece. */
 const opened = async (panel: Panel) => [
@@ -47,7 +47,7 @@ test('where another movie is all there is, it asks, and plays after "Play it any
   const sheet = page.getByRole('dialog', { name: 'This may be another movie' });
   await expect(sheet).toBeVisible();
   await expect(
-    sheet.getByText('The only version of Small Hours in Vell runs 8 min, but the movie is 2 min long.'),
+    sheet.getByText('The only version of Small Hours in Vell runs 8 minutes, but the movie is 2 minutes long.'),
   ).toBeVisible();
   expect(await opened(panel)).toEqual([]);
 
