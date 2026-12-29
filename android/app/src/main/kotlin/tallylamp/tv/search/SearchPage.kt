@@ -123,7 +123,9 @@ private fun TheSearch(page: Page.Search) {
             override suspend fun numbers(digits: String) = client.numbers(digits)
         }, page.titles)
     }
-    var words by rememberFor("words/${page.words}") { page.words }
+    // What was typed is theirs who typed it: somebody else on this TV begins with an empty field.
+    val boot by hub.boot.collectAsState()
+    var words by rememberFor("words/${boot?.profile?.id}/${page.words}") { page.words }
     LaunchedEffect(words) { finder.type(words) }
     LaunchedEffect(finder) { hub.changed.collect { if (it == SHUT) finder.forgets() } }
     val found by finder.state.collectAsState()
