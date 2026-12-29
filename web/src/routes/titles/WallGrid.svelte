@@ -30,7 +30,7 @@
   });
   // A thousand rows down, Back on a remote goes to the filters first.
   $effect(() =>
-    look.tv
+    look.remote
       ? keys.bind('global', {
           back: () => {
             if (top < 12 || document.querySelector('[data-layer]')) return false;

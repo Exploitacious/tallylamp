@@ -1,5 +1,7 @@
 <script lang="ts">
   import { titleHref } from '../lib/actions';
+  import { session } from '../lib/api';
+  import { calledOf } from '../lib/format/words';
   import { focusFirst } from '../lib/focus';
   import { player } from '../lib/player';
   import { Button } from '../lib/ui';
@@ -23,8 +25,8 @@
 
 {#if shown}
   <section bind:this={box} class={['end', { small: stage.stacked }]} aria-label="The end">
-    {#if !stage.stacked}<p class="t-title">{card?.title}</p>{/if}
-    <div class="do" data-nav="row">
+    {#if !stage.stacked && card}<p class="t-title">{calledOf(card, session.prefs.clock24)}</p>{/if}
+    <div class="do" data-nav="row" data-over-picture>
       <Button kind={upNext.shown ? 'over' : 'primary'} icon="restart" data-autofocus onclick={() => player.resume()}>
         Replay
       </Button>

@@ -23,7 +23,12 @@
   }
   let { cards, label, onorder, menuFor, choosing = $bindable(), chosen }: Props = $props();
 
-  const HEIGHT = 4.25;
+  /** Of a row, in rem. Read from across the room its three lines are larger beside the rem (tokens.css). */
+  let width = $state(0);
+  /** Large text on a phone, where a long name takes a third line. */
+  const narrow = matchMedia('(max-width: 18rem)');
+  /** Rows are one height, so that dragging can count them: taller where a long name takes two lines or three (RowCard). */
+  const height = $derived(look.tv ? 5 : width >= 700 ? 4.25 : rem() && narrow.matches ? 6.5 : 5.75);
   let list = $state<HTMLElement>();
   let said = $state('');
 
@@ -112,7 +117,7 @@
   function follow() {
     if (!drag) return;
     const by = pointer + scrollY - start;
-    const to = Math.max(0, Math.min(keys.length - 1, drag.from + Math.round(by / (HEIGHT * rem()))));
+    const to = Math.max(0, Math.min(keys.length - 1, drag.from + Math.round(by / (height * rem()))));
     drag = { ...drag, by, to };
   }
   /** Near the top or the bottom of the window the page comes along. */
@@ -136,7 +141,7 @@
   function shift(key: string, i: number): string | null {
     if (!drag) return null;
     if (key === drag.key) return `translateY(${drag.by}px)`;
-    const step = HEIGHT * rem();
+    const step = height * rem();
     if (i > drag.from && i <= drag.to) return `translateY(${-step}px)`;
     if (i < drag.from && i >= drag.to) return `translateY(${step}px)`;
     return 'translateY(0)';
@@ -158,6 +163,7 @@
   const items = (c: Card): MenuItems => [...menuFor(c), null, ...cardMenu(c)];
 </script>
 
+<svelte:window bind:innerWidth={width} />
 <p class="vh" role="status">{said}</p>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <ul
@@ -173,7 +179,7 @@
     <li
       data-key={card.key}
       class={{ lifted: drag?.key === card.key || held === card.key, chosen: choosing && chosen.has(card.key) }}
-      style:height="{HEIGHT}rem"
+      style:height="{height}rem"
       style:transform={shift(card.key, i)}
       onclickcapture={(e) => choose(e, card.key)}
     >
@@ -252,6 +258,7 @@
     position: relative;
     max-width: 52rem;
     margin-left: calc(-1 * var(--s8));
+    container-type: inline-size;
   }
   li {
     position: relative;
@@ -277,6 +284,59 @@
   .card {
     flex: 1;
     min-width: 0;
+  }
+  @media (max-width: 699px) {
+    /* What is on keeps to one line: the row has two for the name. */
+    .card :global(.words > .t-small) {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+  }
+  @media (max-width: 359px) {
+    .card :global(.nr) {
+      display: none;
+    }
+    /* A narrow window with a pointer has two buttons on a row: above each other, the name keeps its width. */
+    .card :global(.tools:not(.touch)) {
+      flex-direction: column;
+    }
+  }
+  /* Large text: the number goes and the buttons stop growing, so that the name has the row. */
+  @media (max-width: 18rem) {
+    .card :global(.nr) {
+      display: none;
+    }
+    li > .box {
+      margin-inline: 0.125rem;
+    }
+    .card :global(.row) {
+      gap: 0;
+      padding-right: 0;
+    }
+    /* What is on, on its one line: a clamp would end it after its first word where the second does not fit. */
+    .card :global(.words > .t-small) {
+      display: block;
+      white-space: nowrap;
+    }
+    .handle,
+    .card :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
+  /* Larger still, the handle goes too: the row's menu moves a channel as well. */
+  @media (max-width: 16rem) {
+    li > .handle {
+      display: none;
+    }
+  }
+  /* And where large text has made the column narrow in a wider window: what the row's menu has gives way to the name. */
+  @media (min-width: 700px) {
+    @container (max-width: 30rem) {
+      .card :global(.nr),
+      .card :global(.tools > :first-child:not(:only-child)) {
+        display: none;
+      }
+    }
   }
   .handle {
     display: grid;

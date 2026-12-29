@@ -1,0 +1,12 @@
+{
+  "fetch": {
+    "bytesSec": 3500000,
+    "complete": true,
+    "eta": "0001-01-01T00:00:00Z",
+    "fetching": false,
+    "have": 48000000,
+    "source": "movie:1001",
+    "total": 96000000
+  },
+  "ok": true
+}

@@ -81,3 +81,6 @@ var musicConcertBrands = []string{
 	"AIRWAVE COUNTRY HITS", "AIRWAVE HIT LIST", "AIRWAVE CITY RHYTHM", "GOSPEL LANTERN",
 	"ARENA ROCK LIVE", "JAZZ AT THE PIER", "SYMPHONY NIGHT", "ACOUSTIC SESSIONS LIVE",
 }
+
+// Of channels for adults, for what has to be out of sight until somebody asks for it.
+var lateBrands = []string{"Velvet Hour", "Midnight Lounge", "Crimson Room", "Late Lamp"}

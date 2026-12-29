@@ -2,7 +2,8 @@
   import { session } from '../lib/api';
   import { titleHref } from '../lib/actions';
   import { clockRange, left } from '../lib/format/time';
-  import { episodeCode } from '../lib/format/words';
+  import { episodeCode, subOf } from '../lib/format/words';
+  import { clock } from '../lib/clock.svelte';
   import { player } from '../lib/player';
   import { Plate, Poster } from '../lib/ui';
   import { router } from '../router';
@@ -16,22 +17,25 @@
   const card = $derived(player.card);
   const channel = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const p = $derived(player.program);
-  const on = $derived(
-    p ? { title: p.t, start: p.s, stop: p.e } : player.session?.key === card?.key ? undefined : card?.on,
-  );
+  /** Of what is named here, and not of what was on before while this one is on its way or asked about. */
+  const own = $derived(player.elsewhere ? undefined : player.session);
+  const on = $derived(p ? { title: p.t, start: p.s, stop: p.e } : own?.key === card?.key ? undefined : card?.on);
   const h24 = $derived(session.prefs.clock24);
   const second = $derived.by(() => {
     if (!card) return '';
-    if (card.kind === 'channel') return on?.title ?? 'No listings';
-    if (card.kind === 'event') return card.sub ?? '';
+    if (card.kind === 'channel') return on?.title ?? 'No program information';
+    // A game is a slot of the provider's: what the guide says of it is mostly nothing, and that is said.
+    if (card.kind === 'event') return [card.sub, on ? '' : 'No program information'].filter(Boolean).join(', ');
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
-    const spec = player.session?.here ? '' : player.session?.line?.split(', ').slice(0, 2).join(', ');
-    return card.kind === 'film' && card.year ? [card.year, spec].filter(Boolean).join(', ') : (card.sub ?? '');
+    const spec = own?.here ? '' : own?.line?.split(', ').slice(0, 2).join(', ');
+    return card.kind === 'film' && card.year
+      ? [card.year, spec].filter(Boolean).join(', ')
+      : (subOf(card, clock.minute, h24) ?? '');
   });
   const third = $derived.by(() => {
     if (!on || card?.kind !== 'channel') return '';
     const range = clockRange(on.start, on.stop, h24);
-    const spec = player.session?.here ? undefined : player.session?.line;
+    const spec = own?.here ? undefined : own?.line;
     return [
       range,
       player.atEdge && player.live ? left(on.stop - player.live.edge) : '',
@@ -58,7 +62,7 @@
     this={href ? 'a' : 'div'}
     class={['titles', { roomy }]}
     {href}
-    aria-label={href ? `${card.title}, more about it` : undefined}
+    aria-label={href ? `${card.title}, view details` : undefined}
   >
     <span class={['art', { tall: !channel && card.kind !== 'recording' }]}>
       {#if channel || card.kind === 'recording'}<Plate
@@ -109,7 +113,15 @@
   }
   .when {
     margin-left: var(--s12);
-    font-weight: 440;
+  }
+  /* Large text on a narrow phone: the logo gives its room to the names, which take as many lines as they need. */
+  @media (max-width: 19rem) {
+    .roomy .art {
+      display: none;
+    }
+    .roomy .words > span {
+      white-space: normal;
+    }
   }
   @media (hover: hover) {
     a:hover .t-head,

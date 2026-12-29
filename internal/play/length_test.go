@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -113,23 +114,40 @@ func TestAChildGetsNoOtherMovie(t *testing.T) {
 			refused(h, from("movie:other"))
 		})
 	})
+	t.Run("choosing it from the versions says who can play it, though another is left", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
+			refused(h, from("movie:other"))
+			h.hasOpened()
+		})
+	})
+	t.Run("one that was picked before does not count", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			// In another language: had it counted, only copies in that one would play without asking.
+			heatIs(h, 48, "movie:other fr 128", "movie:right en 48")
+			h.store.picked = "movie:other"
+			if s := h.play(mila, heat); s.Source != "movie:right" {
+				t.Errorf("plays %s", s.Source)
+			}
+		})
+	})
 	t.Run("the movie in another language is offered, and nothing else", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
-			expect(t, h.sheet(mila, heat), "This may be another movie", "This version of Heat runs 2 h 8 min, but the movie is 48 min long. One more copy, in French.", "copy-1|Play it in French")
+			expect(t, h.sheet(mila, heat), "This may be another movie", "This version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long. One other version, in French.", "copy-1|Play in French")
 		})
 	})
 	t.Run("nor beside one that failed", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
 			gone(h, "movie:right")
-			expect(t, h.sheet(mila, heat), "Heat isn't coming through right now.", "", "again|Try again")
+			expect(t, h.sheet(mila, heat), "Heat is temporarily unavailable.", "", "again|Try again")
 		})
 	})
 }
 
 func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
-	const far = "Runs 1 h 56 min instead of 1 h 23 min: probably another movie"
+	const far = "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie"
 	t.Run("not first, though its picture is better", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
@@ -153,7 +171,7 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			gone(h, "movie:right")
 			for _, how := range []string{"", "again", ""} {
 				c := h.sheet(sam, heat, choose(how))
-				expect(t, c, "Heat isn't coming through right now.", "One more version may be another movie: it runs 1 h 56 min, but the movie is 1 h 23 min long.", "again|Try again", anyway)
+				expect(t, c, "Heat is temporarily unavailable.", "One more version may be another movie: it runs 1 hour 56 minutes, but the movie is 1 hour 23 minutes long.", "again|Try again", anyway)
 			}
 			h.hasOpened("movie:right", "movie:right", "movie:right")
 		})
@@ -162,8 +180,8 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 83, "movie:fr fr 116", "movie:right en 83", "movie:de de 83")
 			gone(h, "movie:right")
-			expect(t, h.sheet(sam, heat), "Heat isn't coming through in English right now.",
-				"One more copy, in German. One more version may be another movie: it runs 1 h 56 min, but the movie is 1 h 23 min long.", "again|Try again", "copy-1|Play it in German", anyway)
+			expect(t, h.sheet(sam, heat), "Heat is temporarily unavailable in English.",
+				"One other version, in German. One more version may be another movie: it runs 1 hour 56 minutes, but the movie is 1 hour 23 minutes long.", "again|Try again", "copy-1|Play in German", anyway)
 		})
 	})
 	t.Run("most copies agree, without the table", func(t *testing.T) {
@@ -176,7 +194,7 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128")
 			c := h.sheet(sam, heat)
-			expect(t, c, "This may be another movie", "The only version of Heat runs 2 h 8 min, but the movie is 48 min long.", anyway)
+			expect(t, c, "This may be another movie", "The only version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long.", anyway)
 			if !c.Options[0].Primary || h.store.picked != "" {
 				t.Errorf("%+v, picked %q", c.Options[0], h.store.picked)
 			}
@@ -194,6 +212,29 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			}
 		})
 	})
+	// Nothing of it, also not in what a screen is sent and does not draw, and no holder whose change would ask again.
+	nobody := func(h *home, c *api.Conflict) {
+		h.t.Helper()
+		if c.ID != "" || !reflect.DeepEqual(c.Holder, api.Line{State: c.Holder.State}) {
+			h.t.Errorf("%q: %+v", c.ID, c.Holder)
+		}
+	}
+	t.Run("what somebody else watches meanwhile has no place in the question", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128")
+			h.play(mila, espn)
+			c := h.sheet(sam, heat)
+			expect(t, c, "This may be another movie", "The only version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long.", anyway)
+			nobody(h, c)
+		})
+	})
+	t.Run("nor what is recorded", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128")
+			defer h.record(abc, "Jeopardy", time.Now().Add(20*time.Minute))()
+			nobody(h, h.sheet(sam, heat))
+		})
+	})
 	t.Run("a private screen plays it and writes nothing down", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128")
@@ -209,7 +250,7 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
 			c := h.sheet(sam, heat)
 			// The movie itself comes first and is the big button.
-			expect(t, c, "This may be another movie", "This version of Heat runs 2 h 8 min, but the movie is 48 min long. One more copy, in French.", "copy-1|Play it in French", anyway)
+			expect(t, c, "This may be another movie", "This version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long. One other version, in French.", "copy-1|Play in French", anyway)
 			if !c.Options[0].Primary || c.Options[1].Primary {
 				t.Errorf("%+v", c.Options)
 			}
@@ -225,16 +266,16 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 100, "movie:piece en 5", "movie:whole en 100")
 			gone(h, "movie:whole")
-			expect(t, h.sheet(sam, heat), "Heat isn't coming through right now.",
-				"One more version may not be the whole movie: it runs 5 min, but the movie is 1 h 40 min long.", "again|Try again", anyway)
+			expect(t, h.sheet(sam, heat), "Heat is temporarily unavailable.",
+				"One more version may not be the whole movie: it runs 5 minutes, but the movie is 1 hour 40 minutes long.", "again|Try again", anyway)
 		})
 	})
 	t.Run("the right one turns out to be in another language: the other is still no way round asking", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
 			h.films.speak = map[model.SourceID][]string{"movie:right": {"fr"}}
-			expect(t, h.sheet(sam, heat), "Heat is labelled English, but its sound is French.",
-				"One more version may be another movie: it runs 1 h 56 min, but the movie is 1 h 23 min long.", "copy-1|Play it in French", anyway)
+			expect(t, h.sheet(sam, heat), "Heat is labeled English, but its audio is French.",
+				"One more version may be another movie: it runs 1 hour 56 minutes, but the movie is 1 hour 23 minutes long.", "copy-1|Play in French", anyway)
 		})
 	})
 	t.Run("a second picture does not ask", func(t *testing.T) {
@@ -270,7 +311,7 @@ func TestAHeaderThatSaysItIsAnotherMovie(t *testing.T) {
 			heatIs(h, 83, "movie:1 en 0", "movie:2 en 83")
 			h.films.long["movie:1"] = 116
 			h.films.bad["movie:2"] = model.ErrUnavailable
-			expect(t, h.sheet(sam, heat), "Heat isn't coming through right now.", "One more version may be another movie: it runs 1 h 56 min, but the movie is 1 h 23 min long.", "again|Try again", anyway)
+			expect(t, h.sheet(sam, heat), "Heat is temporarily unavailable.", "One more version may be another movie: it runs 1 hour 56 minutes, but the movie is 1 hour 23 minutes long.", "again|Try again", anyway)
 		})
 	})
 	t.Run("the only one: they are asked", func(t *testing.T) {
@@ -278,7 +319,7 @@ func TestAHeaderThatSaysItIsAnotherMovie(t *testing.T) {
 			heatIs(h, 83, "movie:1 en 0")
 			h.films.long["movie:1"] = 116
 			c := h.sheet(sam, heat)
-			expect(t, c, "This may be another movie", "The only version of Heat runs 1 h 56 min, but the movie is 1 h 23 min long.", anyway)
+			expect(t, c, "This may be another movie", "The only version of Heat runs 1 hour 56 minutes, but the movie is 1 hour 23 minutes long.", anyway)
 			h.plays("movie:1", pressed(c.Options[0]))
 		})
 	})
@@ -308,7 +349,7 @@ func TestWhatTheHeaderSaysIsOnTheVersionsRow(t *testing.T) {
 		heatIs(h, 83, "movie:1 en 0")
 		h.films.long["movie:1"] = 95
 		s := h.plays("movie:1")
-		if len(s.Variants) != 1 || !s.Variants[0].Odd || !strings.HasPrefix(s.Variants[0].Here, "Runs 1 h 35 min instead of 1 h 23 min: a longer cut or another movie") {
+		if len(s.Variants) != 1 || !s.Variants[0].Odd || !strings.HasPrefix(s.Variants[0].Here, "Runs 1 hour 35 minutes instead of 1 hour 23 minutes: a longer cut or another movie") {
 			t.Errorf("the versions %+v", s.Variants)
 		}
 	})

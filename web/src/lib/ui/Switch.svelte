@@ -1,74 +1,81 @@
 <script lang="ts">
+  import { pressed } from './pressed';
+  import Row from './Row.svelte';
+
   interface Props {
     checked: boolean;
+    /** Reads as what is true when it is on. */
     label: string;
-    /** What it changes, in one line. */
+    /** What it changes, in a sentence or two. */
     note?: string | undefined;
     disabled?: boolean;
     onchange?: (on: boolean) => void;
+    /**
+     * For a change that writes to the server and can be refused. Answers once `checked` says what the server has since:
+     * until then the switch shows what was pressed, and from then on `checked` again.
+     */
+    save?: (on: boolean) => Promise<boolean>;
   }
-  let { checked = $bindable(), label, note, disabled = false, onchange }: Props = $props();
+  let { checked = $bindable(), label, note, disabled = false, onchange, save }: Props = $props();
+
+  const send = pressed();
+  let mine = $state<boolean>();
+  const shown = $derived(mine ?? checked);
+  async function flip() {
+    const on = !shown;
+    // Shown at once either way.
+    if (save) mine = on;
+    else checked = on;
+    onchange?.(on);
+    if (save)
+      await send(
+        () => save(on),
+        () => (mine = undefined),
+      );
+  }
 </script>
 
-<button
+<Row
+  as="button"
   type="button"
   role="switch"
   class="switch"
-  aria-checked={checked}
+  {label}
+  {note}
+  beside
+  aria-checked={shown}
   {disabled}
-  onclick={() => {
-    checked = !checked;
-    onchange?.(checked);
-  }}
+  onclick={() => void flip()}
 >
-  <span class="words">
-    <span class="t-label">{label}</span>{#if note}<span class="t-small ink-2">{note}</span>{/if}
-  </span>
   <span class="track"><span class="knob"></span></span>
-</button>
+</Row>
 
 <style>
-  .switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s24);
-    width: 100%;
-    min-height: calc(var(--control) + 0.25rem);
-    padding: var(--s4) 0;
-    border-radius: var(--round);
-  }
-  .words {
-    display: grid;
-    gap: 0.125rem;
-  }
+  /* Drawn in a unit of its own: large text on a phone does not make the switch wider than a thumb needs. */
   .track {
-    flex: none;
-    width: 2.625rem;
-    height: 1.625rem;
-    padding: 0.1875rem;
-    border-radius: 0.625rem;
+    --u: min(1rem, 5vw);
+    display: block;
+    width: calc(2.625 * var(--u));
+    height: calc(1.625 * var(--u));
+    padding: calc(0.1875 * var(--u));
+    border-radius: calc(0.625 * var(--u));
     corner-shape: squircle;
     background: var(--glass-3);
   }
   .knob {
     display: block;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 0.4375rem;
+    width: calc(1.25 * var(--u));
+    height: calc(1.25 * var(--u));
+    border-radius: calc(0.4375 * var(--u));
     corner-shape: squircle;
     background: var(--ink-2);
     transition: transform var(--quick) var(--ease);
   }
-  [aria-checked='true'] .track {
+  :global([aria-checked='true']) .track {
     background: var(--ink-1);
   }
-  [aria-checked='true'] .knob {
+  :global([aria-checked='true']) .knob {
     background: var(--on-ink);
-    transform: translateX(1rem);
-  }
-  .switch:disabled {
-    opacity: 0.45;
-    cursor: default;
+    transform: translateX(var(--u));
   }
 </style>

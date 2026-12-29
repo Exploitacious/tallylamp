@@ -173,9 +173,20 @@ func samePictures(t testing.TB, got, want []shown, slack float64) {
 	for i := range min(len(got), len(want)) {
 		off := (got[i].at - got[0].at) - (want[i].at - want[0].at)
 		if got[i].sum != want[i].sum || off > slack || off < -slack {
+			t.Logf("around it: %s", order(got, want, i))
 			t.Fatalf("frame %d: got %v, want %v", i, got[i], want[i])
 		}
 	}
+}
+
+// order says which of the wanted frames were got around number i: "864 867 865 866" is another order, "864 867 868" is two too few.
+func order(got, want []shown, i int) string {
+	var b strings.Builder
+	for k := max(i-4, 0); k < min(i+12, len(got)); k++ {
+		n := slices.IndexFunc(want, func(w shown) bool { return w.sum == got[k].sum })
+		fmt.Fprintf(&b, "%d (%.3f s) ", n, got[k].at)
+	}
+	return fmt.Sprintf("%sof %d, wanted %d", b.String(), len(got), len(want))
 }
 
 func sameSound(t testing.TB, got, want []packet, slack float64) {

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { cardHref, cardPress, laterMenu, pressPlay, watchHref } from '../actions';
-  import type { Card } from '../api';
+  import { session, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { left } from '../format/time';
-  import { episodeCode } from '../format/words';
+  import { calledOf, episodeCode, hourOf, subOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
@@ -25,14 +25,17 @@
     if (sub !== undefined) return sub;
     const p = card.progress;
     const rest = p && p.dur > p.pos ? left(p.dur - p.pos) : '';
-    const what = card.kind === 'episode' ? episodeCode(card.key) : '';
+    // Which one: the episode, or the hour of a recording that goes by its channel.
+    const what = card.kind === 'episode' ? episodeCode(card.key) : hourOf(card, clock.minute, session.prefs.clock24);
     if (rest) return [what, rest].filter(Boolean).join(', ');
-    return card.sub || [what, card.year].filter(Boolean).join(', ');
+    return subOf(card, clock.minute, session.prefs.clock24) || [what, card.year].filter(Boolean).join(', ');
   });
   const live = $derived(card.kind === 'recording' && !!card.on && card.on.stop > clock.minute);
   /** A film somebody is in the middle of goes on where it was; one nobody started opens its page. */
   const resumes = $derived(card.kind === 'film' && !!card.progress && !!card.play);
   const items = () => menu?.() ?? laterMenu.card(card);
+  /** Over its menu nothing stands beside the name: there the hour goes with it. */
+  const name = () => calledOf(card, session.prefs.clock24);
 </script>
 
 <div class="card">
@@ -44,7 +47,7 @@
     data-fk={card.key}
     {tabindex}
     draggable="false"
-    {@attach contextMenu(items, () => card.title)}
+    {@attach contextMenu(items, name)}
   >
     <span class="picture">
       <Wide {card} {width} {eager} />
@@ -61,7 +64,7 @@
       label="More for {card.title}"
       size="s"
       tabindex={-1}
-      onclick={(e) => menus.open(items(), { at: e.currentTarget, title: card.title })}
+      onclick={(e) => menus.open(items(), { at: e.currentTarget, title: name() })}
     />
   </span>
 </div>
@@ -88,7 +91,7 @@
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
   }
-  :global([data-tv]) .hit:focus {
+  :global([data-remote]) .hit:focus {
     outline: none;
   }
   .title {
@@ -131,6 +134,15 @@
   }
   .more:focus-within {
     opacity: 1;
+  }
+  /* Large text on a phone: the button stops growing, and stays in the room the words leave it. */
+  @media (max-width: 18rem) {
+    .more {
+      right: 0;
+    }
+    .more > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
   }
   @media (hover: hover) {
     :global(:root:not([data-tv])) .card:hover :is(.go, .more) {

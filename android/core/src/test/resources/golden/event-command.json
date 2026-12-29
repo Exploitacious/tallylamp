@@ -1,0 +1,10 @@
+{
+  "data": {
+    "do": "play",
+    "from": "Kitchen",
+    "target": {
+      "key": "c:us:lumen"
+    }
+  },
+  "event": "command"
+}

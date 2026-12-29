@@ -1,10 +1,12 @@
 <script lang="ts">
   import { data, marks, session } from '../lib/api';
+  import { calledOf } from '../lib/format/words';
+  import { clockTime } from '../lib/format/time';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { Button, Icon, IconButton, menu } from '../lib/ui';
   import { help, moreMenu } from './more';
-  import { canRecord, recordMenu, running } from './record.svelte';
+  import { canRecord, partOnly, recordMenu, running } from './record.svelte';
   import { stage } from './stage.svelte';
   import { playPause, skip } from './surface';
   import Volume from './Volume.svelte';
@@ -35,6 +37,8 @@
   );
   const recordings = data.recordings();
   const rec = $derived(live ? running(recordings.data) : undefined);
+  /** A stretch of the program is no recording of it: the button is not lit for that. */
+  const stretch = $derived(!!rec && partOnly(rec));
   const fav = $derived(card ? (channel ? marks.fav(card) : marks.listed(card)) : false);
   const listKey = $derived(episode ? card!.key.split('/')[0]! : card?.key);
   function star() {
@@ -51,10 +55,16 @@
   word: string,
   hint: string,
   run: (e: MouseEvent) => void,
-  opts: { pressed?: boolean; lit?: boolean; disabled?: boolean } = {},
+  opts: { pressed?: boolean; lit?: boolean; part?: boolean; disabled?: boolean } = {},
 )}
   {#if block}
-    <button type="button" class={['tool', { lit: opts.lit }]} disabled={opts.disabled} aria-label={label} onclick={run}>
+    <button
+      type="button"
+      class={['tool', { lit: opts.lit, part: opts.part }]}
+      disabled={opts.disabled}
+      aria-label={label}
+      onclick={run}
+    >
       <span class="face"><Icon name={icon} size={1.5} /></span><span class="t-small">
         {word}
       </span>
@@ -65,7 +75,7 @@
       {label}
       {hint}
       kind="bare"
-      class={opts.lit ? 'lit' : ''}
+      class={{ lit: opts.lit, part: opts.part }}
       pressed={opts.pressed}
       disabled={opts.disabled}
       onclick={run}
@@ -136,7 +146,7 @@
       {#if fromStart && !small}
         <IconButton
           icon="restart"
-          label="{fromStart.t} from the start"
+          label="Watch {fromStart.t} from the beginning"
           kind="bare"
           disabled={!ready}
           onclick={() => player.seek(fromStart.s + 1)}
@@ -184,21 +194,31 @@
       pressed: player.textNow >= 0,
       disabled: !player.session,
     })}
-    {@render tool('quality', 'Quality and copy', 'Quality', 'q', () => stage.toggle('quality'), {
-      disabled: !player.session,
-    })}
+    {@render tool(
+      'quality',
+      channel || card?.kind === 'event' ? 'Quality and feeds' : 'Quality and versions',
+      'Quality',
+      'q',
+      () => stage.toggle('quality'),
+      {
+        disabled: !player.session,
+      },
+    )}
     {#if canRecord()}
       {@render tool(
         'record',
-        rec
-          ? rec.since
-            ? `Recording ${rec.card.title}`
-            : `Waiting for the picture to record ${rec.card.title}`
-          : 'Record or keep',
-        rec ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
+        stretch
+          ? 'Record. Part is being recorded'
+          : rec
+            ? rec.since
+              ? // By its booking, and when it ends: the words of the lamp.
+                `Recording ${rec.part ? 'part: ' : ''}${rec.card.title} until ${clockTime(rec.until!, session.prefs.clock24)}`
+              : `Waiting to record ${calledOf(rec.card, session.prefs.clock24)}`
+            : 'Recording options',
+        rec && !stretch ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
         'r',
-        (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Record or keep' }),
-        { lit: !!rec },
+        (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Recording options' }),
+        { lit: !!rec && !stretch, part: stretch },
       )}
     {/if}
     {#if channel || card?.kind === 'film' || episode}
@@ -209,7 +229,7 @@
             ? 'Remove from favorites'
             : 'Add to favorites'
           : fav
-            ? 'Take off the watchlist'
+            ? 'Remove from watchlist'
             : 'Add to watchlist',
         channel ? 'Favorite' : 'Watchlist',
         channel ? 'b' : 's',
@@ -221,7 +241,7 @@
     {#if !block && player.canFull && !look.tv}
       <IconButton
         icon={player.isFull ? 'unfull' : 'full'}
-        label={player.isFull ? 'Leave full screen' : 'Full screen'}
+        label={player.isFull ? 'Exit full screen' : 'Full screen'}
         hint="f"
         kind="bare"
         onclick={() => void player.toggleFull()}
@@ -258,6 +278,24 @@
   .tools :global(.lit),
   .tool.lit {
     color: var(--lamp);
+  }
+  /* Only a stretch of the program is being recorded: the ring of a part, as the guide marks it. */
+  .face {
+    position: relative;
+  }
+  .tools :global(.ib.part)::after,
+  .tool.part .face::after {
+    content: '';
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--lamp);
+  }
+  .tool.part .face::after {
+    right: calc(50% - 1.125rem);
   }
 
   .transport.block {
@@ -303,5 +341,23 @@
   }
   .tool:disabled {
     opacity: 0.4;
+  }
+  /* Words that do not fit beside one another, at large text, take a second row. */
+  .tools.block {
+    flex-wrap: wrap;
+  }
+  /* Large text on a narrow phone: five buttons give up width together, down to what a finger needs. */
+  @media (max-width: 19rem) {
+    .transport.block :global(.ib) {
+      width: min(calc(var(--control) + 0.75rem), 15vw);
+      height: min(calc(var(--control) + 0.75rem), 15vw);
+    }
+    .main {
+      width: min(4.5rem, 20vw);
+      height: min(4.5rem, 20vw);
+    }
+    .transport.block :global(svg) {
+      max-width: 100%;
+    }
   }
 </style>

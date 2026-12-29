@@ -55,7 +55,7 @@ func TestSingleRecordingsGoByThemselves(t *testing.T) {
 			}
 		}
 		for _, id := range []int64{going, begun, held, seen, on} {
-			if r := d.goAfter(id, 3); r.Goes != "Deleted on January 6" || r.GoAfter != 3 {
+			if r := d.goAfter(id, 3); r.Goes != "Deletes on January 6" || r.GoAfter != 3 {
 				t.Errorf("%d: %q %d", id, r.Goes, r.GoAfter)
 			}
 		}
@@ -84,7 +84,7 @@ func TestSingleRecordingsGoByThemselves(t *testing.T) {
 				t.Errorf("%s: it went", name)
 			}
 		}
-		if r, _ := d.k.one(sam, begun); r.Goes != "Deleted once it has been watched" {
+		if r, _ := d.k.one(sam, begun); r.Goes != "Deletes after watching" {
 			t.Errorf("the one in the middle says %q", r.Goes)
 		}
 		if r, _ := d.k.one(sam, held); r.Goes != "" {
@@ -125,7 +125,7 @@ func TestTheHouseLetsSingleRecordingsGo(t *testing.T) {
 		d.stop()
 		d.start()
 		d.tidied()
-		if r, _ := d.k.one(sam, old); !d.there(old) || r.Goes != "Deleted on January 27" {
+		if r, _ := d.k.one(sam, old); !d.there(old) || r.Goes != "Deletes on January 27" {
 			t.Fatalf("an old one the moment it was chosen: %q", r.Goes)
 		}
 		d.guide.set("c:abc", late23(21, 0))
@@ -168,7 +168,7 @@ func TestReturningToHouseDaysStartsToday(t *testing.T) {
 		since := time.Now()
 		d.age = func() (int, time.Time) { return 2, since }
 		d.until(5, 12, 0)
-		if r := d.goAfter(id, asTheHouse); !d.there(id) || r.Goes != "Deleted on January 7" {
+		if r := d.goAfter(id, asTheHouse); !d.there(id) || r.Goes != "Deletes on January 7" {
 			t.Errorf("returning to the house's two days: %+v", r)
 		}
 		d.until(7, 13, 0)
@@ -243,13 +243,13 @@ func TestByTheClock(t *testing.T) {
 		d.guide.set(plain, other(1, 0, 24*12))
 		wish := api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45, Nights: []int{1, 3}, Keep: "last", KeepN: 3, Names: []string{"Ada Park"}}
 		s := d.wish(wish)
-		if s.Say != "Early hour, Mondays and Wednesdays from 6 PM to 6:45 PM on ABC, keeps the last 3." || s.Rule.Minutes != 45 || s.Rule.Every || len(s.Rule.Names) != 0 {
+		if s.Say != "Early hour, Mondays and Wednesdays from 6 PM to 6:45 PM on ABC, keeps the latest 3." || s.Rule.Minutes != 45 || s.Rule.Every || len(s.Rule.Names) != 0 {
 			t.Errorf("%+v", s)
 		}
 		if got := d.story(); !slices.Equal(got, []string{"3 18:00 scheduled", "5 18:00 scheduled"}) {
 			t.Fatalf("%v", got)
 		}
-		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		wish.At = "19:30"
@@ -343,7 +343,7 @@ func TestByTheClockMeetsALineInUse(t *testing.T) {
 		stop := d.watch(sam, "c:espn")
 		defer stop()
 		s := d.wish(api.SeriesRule{Channel: cc, Title: "Early hour", At: "01:00", Minutes: 30, Nights: []int{5}, Must: false})
-		if len(s.Coming) == 0 || s.Coming[0].Plan != "If somebody has the line then, it is fetched from the archive afterwards." {
+		if len(s.Coming) == 0 || s.Coming[0].Plan != "If something else is streaming then, this is saved from catch-up later." {
 			t.Fatalf("%+v", s.Coming)
 		}
 		must := d.wish(api.SeriesRule{Channel: "c:abc", Title: "Held hour", At: "02:00", Minutes: 30, Nights: []int{5}, Must: true})
@@ -452,7 +452,7 @@ func TestARatingThatArrivesAfterTheRecording(t *testing.T) {
 		list("", 0)
 		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
 		record := func(hour, after int) int64 {
-			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStop = at(hour), at(hour+1), after })
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStop = at(hour), at(hour+1), new(after) })
 		}
 		padded, tight := record(13, 5), record(18, 0)
 		hour := d.wish(api.SeriesRule{Channel: plain, Title: "Four o'clock", At: "16:00", Minutes: 60}).Coming[0].ID
@@ -515,7 +515,7 @@ func TestARecordingIsRatedAsSoonAsItCanBePlayed(t *testing.T) {
 		d.guide.set(plain, shown(12, "Night Autopsy", "TV-MA", 17), shown(13, "Jeopardy", "", 0), shown(14, "Jeopardy", "", 0))
 		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
 		record := func(hour, before int) int64 {
-			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStart = at(hour), at(hour+1), before })
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStart = at(hour), at(hour+1), new(before) })
 		}
 		// The minutes in front of it are the program before. Until it begins it may still be moved away from them.
 		id := record(13, 5)

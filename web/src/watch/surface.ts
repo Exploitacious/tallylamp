@@ -20,11 +20,11 @@ export function skipBy(by: number): void {
     say:
       end > 0
         ? player.growing
-          ? 'This is live'
-          : 'This is the end'
+          ? "You're live"
+          : 'End of video'
         : first
-          ? `This goes back to ${first}`
-          : 'This is the start',
+          ? `Buffer starts at ${first}`
+          : 'Start of video',
   });
 }
 export const skip = (side: -1 | 1): void => skipBy(side < 0 ? -session.prefs.skipBack : session.prefs.skipAhead);
@@ -56,7 +56,7 @@ export const onPicture: Touches = {
     if (on) {
       navigator.vibrate?.(8);
       player.setRate(2);
-      stage.say({ kind: 'say', say: 'Twice the speed' });
+      stage.say({ kind: 'say', say: '2x speed' });
     } else player.setRate(1);
     return true;
   },
@@ -70,7 +70,7 @@ export const onPicture: Touches = {
   },
   pinch(bigger) {
     player.setShape(bigger ? 'fill' : 'fit');
-    stage.say({ kind: 'say', say: bigger ? 'Fills the screen' : 'All of the picture' });
+    stage.say({ kind: 'say', say: bigger ? 'Fill and crop' : 'Fit to screen' });
   },
   click: () => !player.justHeard && playPause(),
   doubleClick: () => void player.toggleFull(),

@@ -63,7 +63,8 @@ class Events {
     return () => set.delete(fn as Listener<never>);
   }
 
-  #tell(name: string, data: unknown): void {
+  /** To the listeners: of what came in, and of what another tab of this browser says (tabs.ts). */
+  tell(name: string, data: unknown): void {
     for (const fn of this.#listeners.get(name) ?? []) {
       try {
         (fn as (d: unknown) => void)(data);
@@ -131,17 +132,17 @@ class Events {
           this.#retry = FIRST_RETRY;
           this.up = true;
         }
-        this.#tell(name, data);
+        this.tell(name, data);
         if (name === 'hello' && this.#lost) {
           this.#lost = false;
-          this.#tell('back', undefined);
+          this.tell('back', undefined);
         }
       });
     }
     source.addEventListener('ping', () => this.#alive());
     source.onerror = () => {
       if (this.#source !== source) return;
-      if (source.readyState === EventSource.CLOSED) this.#tell('refused', undefined);
+      if (source.readyState === EventSource.CLOSED) this.tell('refused', undefined);
       this.#fail();
     };
   }

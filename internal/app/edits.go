@@ -36,6 +36,7 @@ func (a *App) editRoutes() {
 	a.srv.Handle("PUT /api/channels/{key}", a.editChannel)
 	a.srv.Handle("DELETE /api/channels/{key}", a.restoreChannel)
 	a.srv.Handle("POST /api/channels/edit", a.editChannels)
+	a.srv.Handle("POST /api/channels/undo/{id}", a.undoChannels)
 	a.srv.Handle("GET /api/channels/edits", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answered(w, r)(a.Catalog.Browse.Edits(r.Context(), who.Viewer()))
 	})
@@ -60,7 +61,7 @@ func answered(w http.ResponseWriter, r *http.Request) func(v any, err error) err
 }
 
 func isGone(what string) error {
-	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " no longer exists."}
 }
 
 // edited takes a change of the house in and tells every screen.
@@ -100,7 +101,7 @@ func (a *App) keeps(who api.Who) error {
 func ownName(s string) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > longestName || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
-		return "", bad(fmt.Sprintf("A name has %d letters at most.", longestName))
+		return "", bad(fmt.Sprintf("Names can be up to %d characters.", longestName))
 	}
 	return s, nil
 }
@@ -112,11 +113,11 @@ func (a *App) editChannel(w http.ResponseWriter, r *http.Request, who api.Who) e
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Set: in}, true))
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Set: in}, true, undoable(r)))
 }
 
 func (a *App) restoreChannel(w http.ResponseWriter, r *http.Request, who api.Who) error {
-	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Reset: true}, true))
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Reset: true}, true, undoable(r)))
 }
 
 func (a *App) editChannels(w http.ResponseWriter, r *http.Request, who api.Who) error {
@@ -124,15 +125,56 @@ func (a *App) editChannels(w http.ResponseWriter, r *http.Request, who api.Who) 
 	if err := api.ReadMany(w, r, &in); err != nil {
 		return err
 	}
-	return answered(w, r)(a.change(r.Context(), who, in, false))
+	return answered(w, r)(a.change(r.Context(), who, in, false, undoable(r)))
 }
 
-// named are the channels a change is about, each once.
-func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]string, error) {
+// undoable: a client that can name the change later asks for its id (?undo=1), as for a person's own presses.
+func undoable(r *http.Request) bool { return r.URL.Query().Get("undo") == "1" }
+
+// undoChannels gives back to each channel what one change wrote over.
+func (a *App) undoChannels(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	ctx, before := r.Context(), a.Catalog.Current()
+	keys, tables, err := a.cfg.Store.UndoChannels(ctx, who.Profile.ID, r.PathValue("id"), func(locks bool, groups []int64) error {
+		for _, g := range groups {
+			x := before.ScopeOf("house:" + strconv.FormatInt(g, 10))
+			locks = locks || x != nil && x.Locked
+		}
+		if !locks {
+			return nil
+		}
+		// As the change itself: nothing is locked that nobody could open, and nothing opened without the PIN.
+		if err := a.locking(ctx, who, true); err != nil {
+			return err
+		}
+		return a.keeps(who)
+	})
+	if err != nil {
+		return api.NotUndone(err)
+	}
+	if slices.Contains(tables, "guide_choices") {
+		a.guides.Rematch()
+	}
+	for table, what := range map[string]string{"hidden": "hidden", "favorites": "favorites", "list_items": "lists"} {
+		if slices.Contains(tables, table) {
+			a.theirs(who, what)
+		}
+	}
+	if err := a.edited(ctx); err != nil {
+		return err
+	}
+	moved := renumbered(before, a.Catalog.Current(), keys, nil)
+	return api.WriteJSON(w, r, http.StatusOK, api.ChannelsChanged{Count: len(keys), Say: sayMoved(moved), Moved: moved})
+}
+
+// named are the channels a change is about, each once, and how many of the list were excepted.
+func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]string, int, error) {
 	keys := in.Keys
+	if len(in.Except) > 0 && in.Where == nil {
+		return nil, 0, bad("Channels can only be left out of a list.")
+	}
 	if f := in.Where; f != nil {
 		if len(keys) > 0 {
-			return nil, bad("Say which channels: by their keys or by a list.")
+			return nil, 0, bad("Choose channels by their keys or by a list.")
 		}
 		// By names, never by what is on: that is another list by the time somebody has read this one and pressed.
 		q := browse.GuideAsk{Scope: f.Scope, Words: f.Q, Names: true, All: f.All, Bare: f.Bare}
@@ -141,36 +183,45 @@ func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]
 		}
 		var err error
 		if keys, err = a.Catalog.Browse.Listed(ctx, who.Viewer(), q); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-	}
-	if len(keys) == 0 && in.Where == nil || len(keys) > manyChannels {
-		return nil, bad("Say which channels, 20,000 at most.")
 	}
 	seen, out := make(map[string]bool, len(keys)), make([]string, 0, len(keys))
 	at := a.Catalog.Playable()
+	not := make(map[string]bool, len(in.Except))
+	for _, k := range in.Except {
+		not[at.resolve(k)] = true
+	}
+	excepted := 0
 	for _, k := range keys {
 		if k = at.resolve(k); !seen[k] {
 			seen[k] = true
-			out = append(out, k)
+			if not[k] {
+				excepted++
+			} else {
+				out = append(out, k)
+			}
 		}
 	}
-	return out, nil
+	if len(keys) == 0 && in.Where == nil || len(out) > manyChannels {
+		return nil, 0, bad("Choose up to 20,000 channels.")
+	}
+	return out, excepted, nil
 }
 
 // change does what somebody wants with some channels. Everything that can be refused is looked at
-// before anything is done.
-func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one bool) (*api.ChannelsChanged, error) {
-	keys, err := a.named(ctx, who, in)
+// before anything is done. back: what it writes over is kept, and the answer names it.
+func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one, back bool) (*api.ChannelsChanged, error) {
+	keys, excepted, err := a.named(ctx, who, in)
 	if err != nil {
 		return nil, err
 	}
 	if in.Try {
-		return &api.ChannelsChanged{Count: len(keys)}, nil
+		return &api.ChannelsChanged{Count: len(keys), Excepted: excepted}, nil
 	}
 	set := in.Set
 	if set.Name != nil && !one {
-		return nil, bad("Two channels with one name can't be told apart. Name them one by one.")
+		return nil, bad("Two channels can't share a name. Rename them one at a time.")
 	}
 	st := a.cfg.Store
 	house, err := st.ChannelEdits(ctx)
@@ -233,7 +284,7 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 		items[i] = store.Item{Key: c.Key, Snap: c.Snap}
 	}
 	// All of it or nothing: half a change would be there at the next start, and nobody was told.
-	if err := st.Together(ctx, func(ctx context.Context) (err error) {
+	write := func(ctx context.Context) (err error) {
 		if picture != nil {
 			lost, err = st.KeepPicture(ctx, picture.id, picture.body, list)
 		} else if in.Reset || set.Name != nil || set.Number != nil || set.Logo != nil || set.Shift != nil || set.Locked != nil {
@@ -261,7 +312,23 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	press := ""
+	if back {
+		var groups, own []int64
+		for _, id := range slices.Concat(in.Into, in.OutOf) {
+			switch {
+			case strings.HasPrefix(id, "house:"):
+				groups = append(groups, into[id])
+			case strings.HasPrefix(id, "list:"):
+				own = append(own, into[id])
+			}
+		}
+		press, err = st.UndoableChannels(ctx, who.Profile.ID, groups, own, write)
+	} else {
+		err = st.Together(ctx, write)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if rematch {
@@ -281,7 +348,7 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 	if err := a.edited(ctx); err != nil {
 		return nil, err
 	}
-	out := &api.ChannelsChanged{Count: len(keys)}
+	out := &api.ChannelsChanged{Count: len(keys), Undo: press}
 	out.Moved = renumbered(before, a.Catalog.Current(), keys, lost)
 	out.Say = sayMoved(out.Moved)
 	return out, nil
@@ -307,7 +374,7 @@ func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list 
 	}
 	if set.Number != nil {
 		if n := *set.Number; n < 0 || n > 0 && n+len(list)-1 > highestOwn {
-			return nil, bad("Channel numbers run from 1 to 99999.")
+			return nil, bad("Choose a channel number from 1 to 99999.")
 		}
 		for i := range list {
 			n := *set.Number
@@ -319,7 +386,7 @@ func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list 
 	}
 	if set.Shift != nil {
 		if m := *set.Shift; m < -furthest || m > furthest {
-			return nil, bad("Listings can be moved by a day at most.")
+			return nil, bad("Listings can be moved by up to 24 hours.")
 		}
 		for i := range list {
 			list[i].Shift = new(int64(*set.Shift) * 60)
@@ -346,16 +413,16 @@ func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list 
 	} else if logo != "" && logo != store.NoLogo {
 		im := a.Catalog.images.Load()
 		if im == nil {
-			return nil, bad("This server keeps no pictures.")
+			return nil, bad("This server can't store logos.")
 		}
 		id, body, err := im.Take(ctx, logo)
 		switch {
 		case errors.Is(err, img.ErrAddress):
-			return nil, bad("That isn't the address of a picture. It begins with https:// or http://.")
+			return nil, bad("Enter an image URL that starts with https:// or http://.")
 		case errors.Is(err, img.ErrPicture):
-			return nil, bad("There is no picture at that address. It has to be a PNG, JPEG, GIF or WebP.")
+			return nil, bad("No image found at that URL. Use a PNG, JPEG, GIF or WebP file.")
 		case err != nil:
-			return nil, bad("Nobody answers at that address.")
+			return nil, bad("Can't reach that URL.")
 		}
 		return &picture{id, body}, nil
 	}
@@ -482,12 +549,12 @@ func sayMoved(moved []api.Renumbered) string {
 	case n == 0:
 		return ""
 	case n > 1:
-		return fmt.Sprintf("%d other channels have new numbers, %s among them: %d is now %d.", n, moved[0].Name, moved[0].From, moved[0].To)
+		return fmt.Sprintf("%d other channels have new numbers. For example, %s moved from %d to %d.", n, moved[0].Name, moved[0].From, moved[0].To)
 	}
 	if m := moved[0]; m.To == 0 {
-		return fmt.Sprintf("%s had number %d. It is in no list just now, and gets another one when it is back.", m.Name, m.From)
+		return fmt.Sprintf("%s was number %d. It's not in any list now and gets a new number when it returns.", m.Name, m.From)
 	}
-	return fmt.Sprintf("%s had number %d. It has %d now.", moved[0].Name, moved[0].From, moved[0].To)
+	return fmt.Sprintf("%s was number %d. It is now %d.", moved[0].Name, moved[0].From, moved[0].To)
 }
 
 // ---- groups ----
@@ -505,7 +572,7 @@ func (a *App) rules(w http.ResponseWriter, r *http.Request) (catalog.GroupRules,
 	}
 	if in.By != nil {
 		if !slices.Contains([]string{catalog.GroupsOurs, catalog.GroupsName, catalog.GroupsProvider, catalog.GroupsHand}, *in.By) {
-			return now, bad("Groups come in our order, by name, as the provider has them, or by hand.")
+			return now, bad("Choose default, alphabetical, provider or custom channel group order.")
 		}
 		now.By = *in.By
 	}
@@ -519,7 +586,7 @@ func (a *App) rules(w http.ResponseWriter, r *http.Request) (catalog.GroupRules,
 		now.Strip = slices.DeleteFunc(slices.Clone(in.Strip), func(s string) bool { return strings.TrimSpace(s) == "" })
 	}
 	if len(now.Keys) > manyChannels || len(now.Strip) > 50 || slices.ContainsFunc(now.Strip, func(s string) bool { return len(s) > 100 }) {
-		return now, bad("That is too much to go by.")
+		return now, bad("That is too many group naming rules.")
 	}
 	return now, nil
 }
@@ -582,22 +649,22 @@ func (a *App) putGroup(w http.ResponseWriter, r *http.Request, who api.Who) erro
 	}
 	for _, k := range slices.Concat(in.Keys, in.Add, in.Remove) {
 		if !strings.HasPrefix(k, "c:") || len(k) > 300 {
-			return bad("A group holds channels.")
+			return bad("A group can only contain channels.")
 		}
 	}
 	house, own := store.IsHouseGroup(id)
 	scope, away := a.Catalog.Current().ScopeOf(id), a.away(id)
 	switch {
 	case (id == "" || own) && (in.Name != nil && *in.Name == "" || id == "" && in.Name == nil):
-		return bad("Give the group a name.")
+		return bad("Enter a group name.")
 	case len(in.Keys)+len(in.Add)+len(in.Remove) > manyChannels:
 		return bad("That is too many channels for one group.")
 	case id != "" && scope == nil && away == nil:
 		return isGone("That group")
 	case id != "" && !own && in.Keys != nil, id != "" && !own && len(in.Add)+len(in.Remove) > 0:
-		return bad("That group is the provider's or made by itself. Copy its channels to one of yours.")
+		return bad("This is a provider or built-in group. Copy its channels to one of your groups.")
 	case in.Locked != nil && *in.Locked && (id == "mine" || id == "all"):
-		return bad("That would lock everything. Lock a group or single channels.")
+		return bad("You can't lock every channel. Lock a group or individual channels.")
 	}
 	if in.Locked != nil {
 		if err := a.locking(ctx, who, *in.Locked); err != nil {
@@ -663,11 +730,17 @@ func (a *App) deleteGroup(w http.ResponseWriter, r *http.Request, who api.Who) e
 			return err
 		}
 	}
-	var err error
+	var (
+		err  error
+		name string
+	)
 	if n, own := store.IsHouseGroup(id); own {
-		err = a.cfg.Store.DeleteHouseGroup(ctx, n)
+		name, err = a.cfg.Store.DeleteHouseGroup(ctx, n, r.URL.Query().Get("stamp"))
 	} else {
 		err = a.cfg.Store.EditGroup(ctx, id, new(""), new(false))
+	}
+	if errors.Is(err, store.ErrStale) {
+		return api.NotDeleted(name)
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		return isGone("That group")
@@ -688,7 +761,7 @@ func (a *App) sortScope(w http.ResponseWriter, r *http.Request, who api.Who) err
 		return err
 	}
 	if len(in.Keys) > manyChannels {
-		return bad("That is too many channels.")
+		return bad("Choose fewer channels.")
 	}
 	if err := a.Catalog.Browse.SortScope(r.Context(), who.Viewer(), r.PathValue("id"), in); err != nil {
 		return err

@@ -1,0 +1,26 @@
+{
+  "channels": [
+    {
+      "hue": "sport",
+      "key": "c:us:tumble-sports",
+      "kind": "channel",
+      "number": 2,
+      "on": {
+        "start": 1931122800,
+        "stop": 1931133600,
+        "title": "Gulls at Otters"
+      },
+      "play": {
+        "key": "c:us:tumble-sports"
+      },
+      "title": "Tumble Sports"
+    }
+  ],
+  "groups": [
+    {
+      "count": 1,
+      "key": "group:USA | KIDS",
+      "name": "USA | KIDS"
+    }
+  ]
+}

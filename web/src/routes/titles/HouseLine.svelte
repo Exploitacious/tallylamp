@@ -5,22 +5,25 @@
   import { Button, Icon, Progress } from '../../lib/ui';
   import { later } from '../../lib/api/later';
 
-  /** Where the bytes are: in the house, on their way, or still outside, and what the line means for pressing play. */
+  /** Where the video is: saved on the server, on its way, or still at the provider, and what a press on play would meet. */
   interface Props {
     /** What would be brought in: the film, or the next episode. */
     key: string;
     /** The page it belongs to. */
     title: string;
-    /** "Bring it into the house", "Bring S2 E5 into the house". */
+    /** "Save to server", "Save S2 E5 to server". */
     name: string;
     here: boolean;
+    /** It is the copy that will play, and not another one. */
+    plays?: boolean;
     source?: string | undefined;
-    status?: model.FilmStatus | undefined;
+    /** What the page says of it: null when nothing is coming in, left out where a page cannot say. */
+    status?: model.FilmStatus | null | undefined;
   }
-  let { key, title, name, here, source, status }: Props = $props();
+  let { key, title, name, here, plays = true, source, status }: Props = $props();
 
   const live = $derived(house.line.fetch?.card.key === key ? house.line.fetch : undefined);
-  /** What the last answer said, until the line itself says better. */
+  /** What the answer to the press said, until the page has been read again or the line itself says better. */
   let asked = $state.raw<model.FilmStatus>();
   const known = $derived(asked ?? status);
   const coming = $derived(
@@ -49,7 +52,12 @@
   async function bring() {
     busy = true;
     try {
-      asked = await later.fetchTitle(key, source);
+      const answer = await later.fetchTitle(key, source);
+      asked = answer;
+      // A film's page says how far it is, also once another device has stopped it. Of a show's episode it says nothing.
+      void invalidate(`title/${title}`).then(() => {
+        if (status !== undefined && asked === answer) asked = undefined;
+      });
     } catch (err) {
       notices.fail(err);
     } finally {
@@ -78,29 +86,33 @@
 </script>
 
 {#if here}
-  <p class="state t-label"><Icon name="inHouse" size={1.25} />In the house. It plays without the line.</p>
+  <p class="state t-label">
+    <Icon name="inHouse" size={1.25} />{plays
+      ? 'Saved on server. Plays without using your provider connection.'
+      : 'Another version is saved on server. It plays when your provider connection is in use.'}
+  </p>
 {:else if coming}
   <div class="coming">
     <div class="how">
       <p class="t-label num" role="status">
-        {waiting ? 'Waiting for the line to come in' : `Coming into the house, ${Math.round(coming.part * 100)}%`}
+        {waiting ? 'Waiting for the provider connection' : `Saving to server, ${Math.round(coming.part * 100)}%`}
       </p>
-      <Progress value={coming.part} label="How much has arrived" />
+      <Progress value={coming.part} label="Saving progress" />
       <p class="t-small ink-2 num">
         {known?.short
-          ? 'The disk has no room for all of it, so it comes in as it is watched.'
+          ? 'Not enough server storage for all of it, so it saves as you watch.'
           : coming.eta > clock.minute + 5
             ? `About ${span(coming.eta - clock.minute)} more. You can start watching now.`
             : 'You can start watching now.'}
       </p>
     </div>
-    <Button size="s" {busy} onclick={leave}>Stop</Button>
+    <Button size="s" {busy} onclick={leave}>Stop saving</Button>
   </div>
 {:else}
   <Button kind="quiet" icon="fetch" {busy} onclick={bring}>{name}</Button>
 {/if}
 {#if known?.waiting === 'disk' && !here && !coming}
-  <p class="taken t-small ink-2">There wasn't enough room on the disk for it. Deleting recordings makes room.</p>
+  <p class="taken t-small ink-2">Not enough server storage. Delete recordings to free up space.</p>
 {/if}
 {#if taken && !here}<p class="taken t-small ink-2">{taken}</p>{/if}
 

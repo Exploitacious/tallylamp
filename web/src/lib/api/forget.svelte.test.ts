@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { persistFor, writeNow } from './persist';
 import { session } from './stores.svelte';
 import type { Boot } from './types';
 
@@ -73,6 +74,14 @@ describe('what stays in the browser', () => {
     await new Promise((r) => setTimeout(r));
     expect(left).toHaveBeenCalledOnce();
   });
+  it('opens with nothing that was kept when the time of a PIN ran out while nobody looked', () => {
+    const locks = { until: 1 };
+    persistFor(undefined);
+    writeNow('screen:boot', boot('sam', { locks } as unknown as Partial<Boot>));
+    session.open();
+    expect(session.boot).toBeUndefined();
+    expect(kept().filter((k) => k.startsWith('tl:sam'))).toEqual([]);
+  });
   it('drops them too when the screen has nobody on it anymore', () => {
     session.apply(boot('sam'));
     session.apply(boot());
@@ -90,5 +99,23 @@ describe('what stays in the browser', () => {
     await vi.waitFor(() => expect(dropped).toHaveBeenCalled());
     expect(kept()).toEqual(['tl-look', 'tl::screen:boot']);
     expect(left).not.toHaveBeenCalled();
+  });
+  it('does not hold a page that is left for a browser whose storage never answers', async () => {
+    vi.resetModules();
+    vi.stubGlobal('indexedDB', { open: () => ({}) });
+    vi.useFakeTimers();
+    try {
+      const { forgetAll } = await import('./persist');
+      const gone = vi.fn();
+      void forgetAll().then(gone);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(gone).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(gone).toHaveBeenCalledOnce();
+      expect(kept()).toEqual(['tl-look']);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });

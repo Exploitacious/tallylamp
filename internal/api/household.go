@@ -20,8 +20,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, who Who)
 		return err
 	}
 	if s.parts.PasswordSetBy != "" {
-		return fail(http.StatusConflict, "set_outside", "The house password is set in the environment of the server ("+s.parts.PasswordSetBy+
-			"). Change it there, and start Tallylamp again.")
+		return fail(http.StatusConflict, "set_outside", "The household password is set on the server ("+s.parts.PasswordSetBy+
+			"). Change it there and restart Tallylamp.")
 	}
 	if err := s.auth.ChangePassword(r.Context(), who.Client.Addr, in.Old, in.New); err != nil {
 		return err
@@ -49,7 +49,7 @@ func (s *Server) lineLog(w http.ResponseWriter, r *http.Request, who Who) error 
 	if q := r.URL.Query().Get("before"); q != "" {
 		var err error
 		if before, err = strconv.ParseInt(q, 10, 64); err != nil || before <= 0 {
-			return badRequest("Say before which entry.")
+			return badRequest("Choose the entry to load before.")
 		}
 	}
 	rows, err := s.st.LineLog(r.Context(), before, logShown)

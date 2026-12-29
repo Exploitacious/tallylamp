@@ -121,7 +121,7 @@ func must(q *api.RecordRequest) { q.Must = true }
 
 func TestRecordsOnTime(t *testing.T) {
 	inDen(t, func(d *den) {
-		id := d.in("c:abc", time.Hour, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = 2, 3 })
+		id := d.in("c:abc", time.Hour, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart, q.PadStop = new(2), new(3) })
 		if r, ok := d.k.Upcoming(); !ok || r.ID != id {
 			t.Errorf("next is %+v", r)
 		}
@@ -215,7 +215,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Recording, "")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Starts 11 minutes late. Mila had the line.")
+			d.expect(id, Partial, "Starts 11 minutes late. Mila was streaming.")
 		})
 	})
 	t.Run("no answer all along", func(t *testing.T) {
@@ -223,7 +223,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			d.watch(mila, "c:espn")
 			id := d.in("c:abc", 20*time.Minute, 30*time.Minute)
 			time.Sleep(51 * time.Minute)
-			d.expect(id, Missed, "Mila had the line.")
+			d.expect(id, Missed, "Mila was streaming.")
 		})
 	})
 	t.Run("no answer, but it is a must", func(t *testing.T) {
@@ -232,7 +232,18 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			id := d.in("c:abc", 20*time.Minute, 30*time.Minute, must)
 			time.Sleep(21 * time.Minute)
 			d.expect(id, Recording, "")
-			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording Jeopardy on ABC now. Your place is saved." {
+			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording Jeopardy on ABC until 12:50 AM. Your place is saved." {
+				t.Errorf("Mila was told %+v", e)
+			}
+		})
+	})
+	t.Run("one that nobody named says its hour, by the clock of the screen it stops", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.k.o.Clock24 = func(profile string) bool { return profile == mila.Profile }
+			d.watch(mila, "c:espn")
+			d.in("c:abc", 20*time.Minute, 30*time.Minute, must, func(q *api.RecordRequest) { q.Title = "ABC" })
+			time.Sleep(21 * time.Minute)
+			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording ABC until 00:50. Your place is saved." {
 				t.Errorf("Mila was told %+v", e)
 			}
 		})
@@ -284,7 +295,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			stop := d.watch(mila, "c:espn")
 			id := d.in("c:arc", 15*time.Minute, 30*time.Minute)
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Waiting, "Will be fetched from catch-up when nobody is watching")
+			d.expect(id, Waiting, "Will be saved from catch-up when nothing is streaming")
 			time.Sleep(time.Hour)
 			if _, n := d.reeled(); d.asked() != 0 || n != 0 {
 				t.Errorf("asked %d times, fetched %d times", d.asked(), n)
@@ -292,7 +303,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			stop()
 			time.Sleep(90 * time.Second) // half of it, at ten times the speed
 			stop = d.watch(mila, "c:espn")
-			d.expect(id, Waiting, "Will be fetched from catch-up when nobody is watching")
+			d.expect(id, Waiting, "Will be saved from catch-up when nothing is streaming")
 			time.Sleep(10 * time.Minute)
 			stop()
 			time.Sleep(5 * time.Minute)
@@ -307,7 +318,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			d.watch(mila, "c:espn")
 			id := d.in("c:arc", 15*time.Minute, 30*time.Minute)
 			time.Sleep(49 * time.Hour)
-			d.expect(id, Missed, "It left the archive before the line was free.")
+			d.expect(id, Missed, "It expired from catch-up before it could be saved.")
 		})
 	})
 }
@@ -361,7 +372,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Recording, "")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Misses 3 minutes after 10 minutes. Tallylamp was off at the time.")
+			d.expect(id, Partial, "Misses 3 minutes after 10 minutes. Tallylamp wasn't running then.")
 		})
 	})
 	t.Run("the server was off all along", func(t *testing.T) {
@@ -371,7 +382,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Hour)
 			d.start()
 			time.Sleep(time.Second)
-			d.expect(id, Missed, "Tallylamp was off at the time.")
+			d.expect(id, Missed, "Tallylamp wasn't running then.")
 		})
 	})
 	t.Run("the provider drops it, and one variant is broken", func(t *testing.T) {
@@ -394,7 +405,7 @@ func TestInterruptions(t *testing.T) {
 			d.reel.breakOff("live:ABC2")
 			id := d.in("c:abc", time.Minute, 30*time.Minute)
 			time.Sleep(32 * time.Minute)
-			d.expect(id, Missed, "The provider isn't answering.")
+			d.expect(id, Missed, "Couldn't reach the provider.")
 			if n, _ := d.reeled(); n > 80 {
 				t.Errorf("knocked %d times", n)
 			}
@@ -408,14 +419,14 @@ func TestInterruptions(t *testing.T) {
 				t.Fatal(err)
 			}
 			d.watch(mila, "c:espn") // the line is free the moment it returns
-			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12.")
+			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12 AM.")
 			time.Sleep(30 * time.Minute)
-			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12.")
+			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12 AM.")
 		})
 	})
 	t.Run("it is stopped by hand", func(t *testing.T) {
 		inDen(t, func(d *den) {
-			id := d.in("c:abc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart = 1 })
+			id := d.in("c:abc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStart = new(1) })
 			if _, err := d.k.Stop(d.t.Context(), sam, id); err != errNotYet {
 				t.Errorf("before it began: %v", err)
 			}
@@ -472,6 +483,32 @@ func TestInterruptions(t *testing.T) {
 			})
 		}
 	})
+	t.Run("stopped, and wanted all the same", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.watch(mila, "c:abc")
+			on := time.Now()
+			d.guide.programs["c:abc"] = []model.Program{{Title: "Jeopardy", Start: on.Add(-10 * time.Minute).Unix(), Stop: on.Add(20 * time.Minute).Unix()}}
+			time.Sleep(5 * time.Minute)
+			q := api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: on.Add(20 * time.Minute).Unix()}
+			one, err := d.k.Add(d.t.Context(), sam, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Minute)
+			if _, err = d.k.Stop(d.t.Context(), sam, one.ID); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(5 * time.Second)
+			two, err := d.k.Add(d.t.Context(), sam, q)
+			if err != nil || two.ID == one.ID || two.Stop != q.Stop {
+				t.Fatalf("the rest of it is not recorded: %+v, %v", two, err)
+			}
+			time.Sleep(time.Minute)
+			if o, err := d.k.Add(d.t.Context(), sam, q); err != nil || o.ID != two.ID {
+				t.Errorf("and that one is asked for twice: %+v, %v", o, err)
+			}
+		})
+	})
 	t.Run("somebody takes the line from it", func(t *testing.T) {
 		inDen(t, func(d *den) {
 			id := d.in("c:abc", time.Minute, 30*time.Minute)
@@ -480,7 +517,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Waiting, "Waiting for Sam to finish")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Ends 20 minutes early. Sam had the line.")
+			d.expect(id, Partial, "Ends 20 minutes early. Sam was streaming.")
 			if l := d.k.List(sam); len(l) != 1 || l[0].Secs < 9*60 || l[0].Secs > 12*60 {
 				t.Errorf("says there are %d s, of ten minutes", l[0].Secs)
 			}
@@ -542,7 +579,7 @@ func TestInterruptions(t *testing.T) {
 	})
 	t.Run("only the last of the padding is missing: nobody asks the archive", func(t *testing.T) {
 		inDen(t, func(d *den) {
-			id := d.in("c:arc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStop = 2 })
+			id := d.in("c:arc", time.Minute, 30*time.Minute, func(q *api.RecordRequest) { q.PadStop = new(2) })
 			time.Sleep(32*time.Minute + 45*time.Second)
 			d.watch(sam, "c:espn") // 15 s before the padding ends
 			time.Sleep(time.Hour)
@@ -558,10 +595,10 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(11 * time.Minute)
 			d.reel.setRoom(1 << 30)
 			time.Sleep(time.Minute)
-			d.expect(id, Partial, "Ends 20 minutes early. The disk is full.")
+			d.expect(id, Partial, "Ends 20 minutes early. Server storage is full.")
 			late := d.in("c:abc", time.Minute, 30*time.Minute)
 			time.Sleep(2 * time.Minute)
-			d.expect(late, Missed, "The disk is full.")
+			d.expect(late, Missed, "Server storage is full.")
 		})
 	})
 	t.Run("the end moves while it runs", func(t *testing.T) {
@@ -581,11 +618,11 @@ func TestInterruptions(t *testing.T) {
 
 func TestTwoAtOnce(t *testing.T) {
 	inDen(t, func(d *den) {
-		pad := func(q *api.RecordRequest) { q.PadStart, q.PadStop = 5, 5 }
+		pad := func(q *api.RecordRequest) { q.PadStart, q.PadStop = new(5), new(5) }
 		a := d.in("c:abc", 10*time.Minute, 30*time.Minute, pad)
 		b := d.in("c:espn", 40*time.Minute, 30*time.Minute, pad)
 		c := d.in("c:espn", 20*time.Minute, 5*time.Minute)
-		if r := d.expect(c, Scheduled, ""); r.Clash != "Overlaps Jeopardy at 12:10" {
+		if r := d.expect(c, Scheduled, ""); r.Clash != "Overlaps Jeopardy at 12:10 AM" {
 			t.Errorf("clash %q", r.Clash)
 		}
 		if r := d.expect(b, Scheduled, ""); r.Clash != "" {
@@ -594,9 +631,71 @@ func TestTwoAtOnce(t *testing.T) {
 		time.Sleep(76 * time.Minute)
 		d.expect(a, Done, "")
 		d.expect(b, Done, "")
-		d.expect(c, Missed, "Jeopardy had the line.")
+		d.expect(c, Missed, "Jeopardy was streaming.")
 		if d.asked() != 0 {
 			t.Error("people were asked about two recordings")
+		}
+	})
+}
+
+// "Record" on a program of which a stretch is booked records the whole program, also when both begin at the same moment,
+// and the stretch stays. Both come from the one connection. What is booked for all of it already is the answer itself.
+func TestTheWholeOfWhatIsBookedInPart(t *testing.T) {
+	inDen(t, func(d *den) {
+		from := time.Now().Add(10 * time.Minute).Unix()
+		add := func(title string, minutes int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: title, Start: from, Stop: from + minutes*60})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		part := add("First fifteen minutes", 15)
+		whole := add("Jeopardy", 90)
+		if whole.ID == part.ID || whole.Had || whole.Warn || whole.Say != "Jeopardy will be recorded." {
+			t.Errorf("the whole program: %+v", whole)
+		}
+		if again := add("Jeopardy", 90); again.ID != whole.ID || !again.Had {
+			t.Errorf("asked twice: %+v", again)
+		}
+		if len(d.k.List(sam)) != 2 {
+			t.Errorf("%d recordings", len(d.k.List(sam)))
+		}
+		time.Sleep(105 * time.Minute)
+		d.expect(part.ID, Done, "")
+		d.expect(whole.ID, Done, "")
+	})
+}
+
+// The player asks for what is on by no hour of its own: a stretch of it that somebody runs under the program's name is not
+// the program.
+func TestWhatIsOnWhileAStretchOfItRuns(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Unix(), Stop: now.Add(time.Hour).Unix()})
+		short, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: now.Unix(), Stop: now.Add(15 * time.Minute).Unix()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Minute)
+		here := func(stop int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: stop, FromReel: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		whole := here(now.Add(time.Hour).Unix())
+		if whole.ID == short.ID || whole.Had {
+			t.Errorf("the whole of what is on: %+v", whole)
+		}
+		if again := here(now.Add(time.Hour).Unix()); again.ID != whole.ID || !again.Had {
+			t.Errorf("asked twice: %+v", again)
+		}
+		if len(d.k.List(sam)) != 2 {
+			t.Errorf("%d recordings", len(d.k.List(sam)))
 		}
 	})
 }
@@ -630,7 +729,7 @@ func TestSeries(t *testing.T) {
 		}
 		first, second := show(2*time.Hour, "One"), show(26*time.Hour, "Two")
 		d.guide.set("c:abc", first, second)
-		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "The Lamp", Start: first.Start, Stop: first.Stop, Series: true, PadStop: 5})
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "The Lamp", Start: first.Start, Stop: first.Stop, Series: true, PadStop: new(5)})
 		if err != nil || r.Series == 0 {
 			t.Fatalf("%+v, %v", r, err)
 		}
@@ -652,7 +751,7 @@ func TestSeries(t *testing.T) {
 			t.Errorf("after the guide moved %v", got)
 		}
 		// Cancelled once is cancelled, however often the guide comes in.
-		if err := d.k.Remove(d.t.Context(), sam, d.k.List(sam)[1].ID); err != nil {
+		if err := d.k.Remove(d.t.Context(), sam, d.k.List(sam)[1].ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		d.k.GuideChanged(d.t.Context())
@@ -674,7 +773,7 @@ func TestSeries(t *testing.T) {
 			t.Errorf("after the third was dropped %v", got)
 		}
 		time.Sleep(3*time.Hour + 11*time.Minute) // after ten at night it goes on ten minutes longer
-		if err := d.k.RemoveRule(d.t.Context(), sam, r.Series); err != nil {
+		if err := d.k.RemoveRule(d.t.Context(), sam, r.Series, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := d.k.List(sam); len(got) != 1 || got[0].State != "done" {
@@ -715,7 +814,7 @@ func TestAddChecks(t *testing.T) {
 		if len(d.k.List(mila)) != 0 || len(d.k.List(sam)) != 1 {
 			t.Error("a kid sees a recording of a hidden channel")
 		}
-		if err := d.k.Remove(d.t.Context(), sam, seen); err != nil || len(d.k.List(sam)) != 0 {
+		if err := d.k.Remove(d.t.Context(), sam, seen, ""); err != nil || len(d.k.List(sam)) != 0 {
 			t.Errorf("still there after removing it: %v", err)
 		}
 		d.guide.hidden = ""
@@ -723,11 +822,11 @@ func TestAddChecks(t *testing.T) {
 		if err != nil || len(d.k.List(mila)) != 0 || len(d.k.List(sam)) != 1 {
 			t.Errorf("a kid sees what was recorded from the night of a kids' channel, or an adult does not: %v", err)
 		}
-		if err := d.k.Remove(d.t.Context(), sam, late.ID); err != nil {
+		if err := d.k.Remove(d.t.Context(), sam, late.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		// Asking twice, a kid's must-have, and padding out of this world.
-		ok.Must, ok.PadStart, ok.PadStop = true, -5, 1<<30
+		ok.Must, ok.PadStart, ok.PadStop = true, new(-5), new(1<<30)
 		if err := errors.Join(add(mila, ok), add(mila, ok)); err != nil {
 			t.Fatal(err)
 		}
@@ -738,7 +837,7 @@ func TestAddChecks(t *testing.T) {
 		// Every recording takes the line when it begins: a kid gets three, and no rule for every night.
 		at := func(n int) api.RecordRequest {
 			q := ok
-			q.PadStart, q.PadStop, q.Start, q.Stop = 0, 0, ok.Start+int64(n)*7200, ok.Stop+int64(n)*7200
+			q.PadStart, q.PadStop, q.Start, q.Stop = new(0), new(0), ok.Start+int64(n)*7200, ok.Stop+int64(n)*7200
 			return q
 		}
 		every, long := at(3), at(3)
@@ -875,6 +974,17 @@ type fakePeople struct {
 	by      []string
 	asks    int
 	moved   []string
+	hold    chan struct{} // when set, the answer waits for it
+	lengths map[int64]float64
+}
+
+func (p *fakePeople) Measured(_ context.Context, id int64, secs float64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.lengths == nil {
+		p.lengths = map[int64]float64{}
+	}
+	p.lengths[id] = secs
 }
 
 func (p *fakePeople) set(v play.Verdict) {
@@ -890,8 +1000,14 @@ func (p *fakePeople) Sources(ch string) (out []model.SourceID) {
 }
 func (p *fakePeople) AskAboutRecording(context.Context, play.Due) (play.Verdict, []string) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.asks++
+	hold := p.hold
+	p.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	return p.verdict, p.by
 }
 func (p *fakePeople) Watches(key string) bool {
@@ -1123,6 +1239,8 @@ func (f *fakeReel) Kept(_ context.Context, id int64) (Kept, error) {
 
 func (f *fakeReel) Finish(context.Context, int64) error { return nil }
 
+func (f *fakeReel) Belong(context.Context, []Rec, func(a, b string) bool) {}
+
 func (f *fakeReel) Unpin(_ context.Context, id int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1167,4 +1285,127 @@ func (t *tape) Close() {
 			t.run.overOnce.Do(func() { close(t.run.over) })
 		}
 	})
+}
+
+// Whether a booking was asked for as a program goes by what was asked, not by what it is called: hours somebody chose and
+// named after the show are a stretch of it, and the player's late "Record" is the show's own.
+func TestWhatIsAskedForAsAProgram(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		start, stop := now.Add(-10*time.Minute).Unix(), now.Add(50*time.Minute).Unix()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: start, Stop: stop})
+		add := func(from, to int64) api.Recording {
+			t.Helper()
+			r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: from, Stop: to, FromReel: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		byHand := add(stop-15*60, stop)
+		if byHand.OfProgram {
+			t.Errorf("hours of somebody's own: %+v", byHand)
+		}
+		player := add(0, stop) // what is on now, from where the screen is
+		if !player.OfProgram || player.ID == byHand.ID || player.Start <= start {
+			t.Errorf("the player's late press: %+v", player)
+		}
+		// New hours are somebody's own.
+		later, err := d.k.Update(d.t.Context(), sam, byHand.ID, api.RecordRequest{Start: stop - 10*60, Stop: stop})
+		if err != nil || later.OfProgram {
+			t.Errorf("%+v %v", later, err)
+		}
+		d.guide.set("c:espn", model.Program{Title: "Jeopardy", Start: stop, Stop: stop + 3600})
+		whole, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:espn", Title: "Jeopardy", Start: stop, Stop: stop + 3600})
+		if err != nil || !whole.OfProgram {
+			t.Fatalf("a program's own hours: %+v %v", whole, err)
+		}
+		moved, err := d.k.Update(d.t.Context(), sam, whole.ID, api.RecordRequest{Start: stop + 45*60, Stop: stop + 3600})
+		if err != nil || moved.OfProgram {
+			t.Errorf("after it was moved by hand: %+v %v", moved, err)
+		}
+	})
+}
+
+// A stretch named after the show that keeps everything the player's press asks for serves it, and is the show's from then
+// on: the screen would go on offering "Record" otherwise, with nothing left to book.
+func TestAStretchThatServesAPressIsThePrograms(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		start, stop := now.Add(-30*time.Minute).Unix(), now.Add(30*time.Minute).Unix()
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: start, Stop: stop})
+		defer d.watch(sam, "c:abc")() // what the reel has of the program begins here
+		time.Sleep(time.Minute)
+		stretch, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Start: now.Add(-5 * time.Minute).Unix(), Stop: stop, FromReel: true})
+		if err != nil || stretch.OfProgram {
+			t.Fatalf("%+v %v", stretch, err)
+		}
+		got, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: stop, FromReel: true})
+		if err != nil || got.ID != stretch.ID || !got.Had || !got.OfProgram {
+			t.Errorf("%+v %v", got, err)
+		}
+	})
+}
+
+// The episode before, still running over its end, is no answer to "Record" on the one that is on now.
+func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = new(10) })
+		time.Sleep(32 * time.Minute)
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Add(30 * time.Minute).Unix(), Stop: now.Add(time.Hour).Unix()})
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: now.Add(time.Hour).Unix(), FromReel: true})
+		if err != nil || r.ID == before || r.Had {
+			t.Errorf("%+v %v", r, err)
+		}
+	})
+}
+
+// A game is recorded on the feed that already has something booked at those hours: one connection serves both there, and
+// on another feed one of the two would be lost. Not away from a feed that somebody is watching, nor onto a locked one.
+func TestAGameIsRecordedBesideWhatIsBooked(t *testing.T) {
+	game := model.Event{Key: "e:game", Title: "Devils at Rangers", Feeds: []model.Feed{{Channel: "c:abc", Source: "live:ABC"}, {Channel: "c:espn", Source: "live:ESPN"}}}
+	for name, c := range map[string]struct {
+		booked, watched, locked string
+		from                    time.Duration // when the game begins, from now
+		want                    string
+	}{
+		"nothing is booked":                 {want: "c:abc", from: time.Hour},
+		"a stretch on the second feed":      {booked: "c:espn", want: "c:espn", from: time.Hour},
+		"on now, nobody watching":           {booked: "c:espn", want: "c:espn"},
+		"on now, the first feed is watched": {booked: "c:espn", watched: "c:abc", want: "c:abc"},
+		"watched, but the game is to come":  {booked: "c:espn", watched: "c:abc", want: "c:espn", from: time.Hour},
+		"the booked feed is locked":         {booked: "c:espn", locked: "c:espn", want: "c:abc", from: time.Hour},
+		"booked on a channel of its own":    {booked: "c:arc", want: "c:abc", from: time.Hour},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inDen(t, func(d *den) {
+				d.guide.event, d.guide.locked = game, c.locked
+				now := time.Now()
+				from, to := now.Add(c.from).Unix(), now.Add(c.from+3*time.Hour).Unix()
+				var stretch int64
+				if c.booked != "" {
+					stretch = d.in(c.booked, c.from+time.Hour, 15*time.Minute, func(q *api.RecordRequest) { q.Title = "Opening quarter" })
+				}
+				if c.watched != "" {
+					defer d.watch(sam, c.watched)()
+					synctest.Wait()
+				}
+				who := sam
+				who.Shut = c.locked != ""
+				r, err := d.k.Add(d.t.Context(), who, api.RecordRequest{Channel: "c:abc", Event: game.Key, Start: from, Stop: to})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if r.Channel != c.want {
+					t.Errorf("on %s, want %s", r.Channel, c.want)
+				}
+				if c.booked == c.want && c.booked != "" {
+					if s, err := d.k.Recording(d.t.Context(), stretch); err != nil || s.Clash != "" || r.Clash != "" {
+						t.Errorf("both from one connection: %q and %q %v", s.Clash, r.Clash, err)
+					}
+				}
+			})
+		})
+	}
 }

@@ -1,22 +1,26 @@
 <script lang="ts">
   import { api, session, type DetailsWork } from '../../lib/api';
-  import { KEYMAP, type ActionId, type Binding } from '../../lib/focus';
-  import { KEYWORDS } from '../../lib/focus/keywords';
+  import type { ActionId, Binding } from '../../lib/focus';
+  import { KEYMAP } from '../../lib/focus/keymap-all';
+  import { keyLabel, KEYWORDS } from '../../lib/focus/keywords';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
-  import { look } from '../../lib/look.svelte';
   import { KeyHint, Progress, Wordmark } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { later } from '../../lib/api/later';
 
   let version = $state<string>();
-  $effect(() => {
-    // Only a name on a page: without it the build still says which one this is.
-    later.health().then(
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.health().then(
       (h) => (version = h.version),
-      () => (version = undefined),
+      (e: Error) => (unread = e.message),
     );
-  });
+  };
+  $effect(() => void read());
   const c = $derived(session.boot?.catalog);
   const w = $derived(c?.work);
   /** What went in and what came out: the reason the lists are short. */
@@ -25,16 +29,16 @@
       ? [
           {
             from: w.liveRows,
-            what: 'rows of live TV',
+            what: 'live TV entries',
             to: `${count(c.channels)} channels and ${count(c.events)} games and shows`,
           },
-          { from: w.filmRows, what: 'rows of movies', to: `${count(c.films)} movies` },
-          { from: w.showRows, what: 'rows of shows', to: `${count(c.shows)} shows` },
+          { from: w.filmRows, what: 'movie entries', to: `${count(c.films)} movies` },
+          { from: w.showRows, what: 'show entries', to: `${count(c.shows)} shows` },
         ]
       : [],
   );
   // The job that learns about titles moves on while the page is open.
-  let learned = $state.raw<DetailsWork>();
+  let learned = $state.raw<DetailsWork | undefined>(session.boot?.catalog.details);
   $effect(() => {
     let on = true;
     const look = () =>
@@ -50,12 +54,12 @@
     };
   });
   const LEARNING: Record<string, string> = {
-    off: 'This is turned off in Storage and recording.',
-    working: 'At it right now.',
-    waiting: 'Waiting until nobody is watching.',
-    resting: "The provider isn't answering these questions right now. Asking again later.",
-    enough: 'That is enough for today. More tomorrow.',
-    done: 'That is all of them for now.',
+    off: 'Title details are turned off in Storage and recording.',
+    working: 'Updating now.',
+    waiting: 'Waiting for the provider connection.',
+    resting: 'The provider is unavailable. Tallylamp tries again later.',
+    enough: 'Daily limit reached. Updates continue tomorrow.',
+    done: 'All title details are up to date.',
   };
   const groups = $derived.by(() => {
     const by = new Map<string, Binding[]>();
@@ -83,13 +87,11 @@
 <section>
   <Item id="version" read>
     <div class="mark"><Wordmark size={1.5} /></div>
-    <p class="t-body num">
-      {version ? `Version ${version}` : 'Version unknown'}<span class="ink-2">
-        , build {session.boot?.build ?? 'unknown'}
-      </span>
-    </p>
+    <!-- prettier-ignore -->
+    <p class="t-body num">{version ? `Version ${version}` : unread ? 'Version unknown' : 'Loading the version'}<span class="ink-2">, build {session.boot?.build ?? 'unknown'}</span></p>
+    {#if unread}<Unread title="Couldn't load the version" why={unread} again={read} />{/if}
   </Item>
-  <Item id="curator" read title="What was tidied up">
+  <Item id="curator" read title="Catalog summary">
     <CatalogLine />
     {#if tidy.length && w}
       <ul class="tidy num">
@@ -100,31 +102,31 @@
         {/each}
       </ul>
       <p class="t-body ink-2 num">
-        {count(w.dividers)} rows were only headings, {count(w.emptySlots)} event channels had nothing in them, and {count(
+        {count(w.dividers)} entries were only headings, {count(w.emptySlots)} event channels had nothing in them, and {count(
           w.loops,
-        )} play one show around the clock and have a place of their own in the guide. Nothing was thrown away: every original
-        name is in the copies of what it belongs to, and search finds it.
+        )} play one show around the clock and have their own place in the guide. Nothing was thrown away: every original name
+        is listed with the feeds and versions it belongs to, and search finds it.
       </p>
     {/if}
   </Item>
   {#if learned && learned.of > 0}
-    <Item id="learned" read title="Learning about movies and shows">
+    <Item id="learned" read title="Title details">
       <p class="t-body num">
-        {count(learned.known)} of the {count(learned.of)} you are most likely to want are known by more than their name.
+        {count(learned.known)} of the {count(learned.of)} titles you're most likely to want have details.
       </p>
-      <div class="learned"><Progress value={learned.known / learned.of} label="How many are known" /></div>
+      <div class="learned"><Progress value={learned.known / learned.of} label="Titles with details" /></div>
       <p class="t-body ink-2 num">
         {LEARNING[learned.state] ?? ''}
-        {learned.today ? `${count(learned.today)} asked about today, ${count(learned.most)} at most.` : ''}
+        {learned.today ? `${count(learned.today)} checked today, at most ${count(learned.most)}.` : ''}
       </p>
     </Item>
   {/if}
 </section>
 
-{#if !look.touch || look.tv}
+{#if shows('keys')}
   <section>
-    <h2 class="t-head">Keyboard</h2>
     <Item id="keys" read>
+      <h2 class="t-head">Keyboard shortcuts</h2>
       <div class="keys">
         {#each groups as [name, list] (name)}
           <div class="set">
@@ -132,9 +134,11 @@
             <dl>
               {#each list as b (`${b.scope}${b.id}`)}
                 <div>
-                  <dt class="t-label">{KEYWORDS[b.id as ActionId].label}</dt>
+                  <dt class="t-label">{keyLabel(b.id as ActionId, session.prefs)}</dt>
                   <dd>
-                    {#each shown(b) as k (k)}<KeyHint keys={k} />{/each}
+                    {#each shown(b) as k, i (k)}{#if i > 0}<span class="t-small ink-3">
+                          {b.id === 'digit' ? 'to' : 'or'}
+                        </span>{/if}<KeyHint keys={k} />{/each}
                   </dd>
                 </div>
               {/each}
@@ -147,14 +151,14 @@
 {/if}
 
 <section>
-  <h2 class="t-head">Built with</h2>
   <Item id="licenses" read>
+    <h2 class="t-head">Open-source licenses</h2>
     <ul class="licenses">
       {#each LICENSES as l (l.name)}
         <li><span class="t-label">{l.name}</span><span class="t-small ink-2">{l.by}. {l.license}.</span></li>
       {/each}
     </ul>
-    <p class="t-body ink-2">Tallylamp comes with no channels, movies or guide. Those are your provider's.</p>
+    <p class="t-body ink-2">Your provider supplies the channels, movies and program listings.</p>
   </Item>
 </section>
 
@@ -174,6 +178,16 @@
   }
   .tidy .t-head {
     text-align: right;
+  }
+  /* Large text on a phone: the number stands over what it counts. */
+  @media (max-width: 18rem) {
+    .tidy li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .tidy .t-head {
+      text-align: left;
+    }
   }
   .learned {
     max-width: 24rem;
@@ -198,6 +212,7 @@
   dd {
     display: flex;
     flex: none;
+    align-items: center;
     gap: 0.375rem;
   }
   .licenses {

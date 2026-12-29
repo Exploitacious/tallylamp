@@ -6,10 +6,10 @@ import type { FaultMode } from '../lib/panel.ts';
 
 /** docs/LINE.md has the words; the tuning card fails by 25 s when nothing at all arrives (docs/DESIGN.md). */
 const cases: { mode: FaultMode; says: RegExp }[] = [
-  { mode: 'refuse', says: /something else is using the provider/i },
-  { mode: 'stall', says: /provider isn't answering|isn't coming through/i },
-  { mode: 'error', says: /provider isn't answering|isn't coming through/i },
-  { mode: '404', says: /isn't coming through/i },
+  { mode: 'refuse', says: /provider connection is busy/i },
+  { mode: 'stall', says: /can't reach the provider|is temporarily unavailable/i },
+  { mode: 'error', says: /can't reach the provider|is temporarily unavailable/i },
+  { mode: '404', says: /is temporarily unavailable/i },
 ];
 
 for (const { mode, says } of cases) {

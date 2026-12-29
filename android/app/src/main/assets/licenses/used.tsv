@@ -1,0 +1,9 @@
+# What the app is made with: name, who made it, license, file with all of it, beginnings of the names of its packages. Tabs between them.
+AndroidX, Compose and Media3	The Android Open Source Project	Apache License 2.0	Apache-2.0.txt	androidx.
+Kotlin and its libraries	JetBrains s.r.o. and Kotlin contributors	Apache License 2.0	Apache-2.0.txt	org.jetbrains
+OkHttp and Okio	Square, Inc.	Apache License 2.0	Apache-2.0.txt	com.squareup.
+Coil	Coil Contributors	Apache License 2.0	Apache-2.0.txt	io.coil-kt.
+Guava	The Guava Authors	Apache License 2.0	Apache-2.0.txt	com.google.guava
+Accompanist	The Android Open Source Project	Apache License 2.0	Apache-2.0.txt	com.google.accompanist
+JSpecify	The JSpecify Authors	Apache License 2.0	Apache-2.0.txt	org.jspecify
+Archivo, the typeface	2020 The Archivo Project Authors	SIL Open Font License 1.1	Archivo-OFL.txt	-

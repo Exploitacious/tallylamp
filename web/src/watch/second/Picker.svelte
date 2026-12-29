@@ -1,35 +1,38 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { notices, type Card, type Row } from '../../lib/api';
+  import { session, type Card, type Row } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { hourOf } from '../../lib/format/words';
   import { later } from '../../lib/api/later';
   import { player } from '../../lib/player';
   import { Sheet, Skeleton } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { stage } from '../stage.svelte';
   import { second } from './second.svelte';
 
   /** What can stand beside what plays. The house only offers what it would not refuse. */
   let rows = $state.raw<Row[]>();
   let full = $state('');
+  let unread = $state('');
   let asked = 0;
 
-  $effect(() => {
-    if (stage.panel !== 'second') return;
-    const id = untrack(() => player.session?.id);
+  function ask() {
+    const id = player.session?.id;
     if (!id) return;
     const n = ++asked;
     rows = undefined;
-    full = '';
+    full = unread = '';
     later.beside(id).then(
       (b) => {
         if (n !== asked) return;
         rows = b.rows;
         full = b.full ?? '';
       },
-      (err: unknown) => {
-        notices.fail(err);
-        stage.panel = '';
-      },
+      (err: Error) => n === asked && (unread = err.message),
     );
+  }
+  $effect(() => {
+    if (stage.panel === 'second') untrack(ask);
   });
 
   function pick(card: Card) {
@@ -38,15 +41,17 @@
   }
 </script>
 
-<Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second picture" over>
-  {#if !rows}
+<Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second video" over>
+  {#if unread}
+    <Unread title="Couldn't load the videos you can add" why={unread} again={ask} />
+  {:else if !rows}
     <Skeleton w="70%" /><Skeleton w="55%" />
   {:else if full}
     <p class="t-body">{full}</p>
   {:else if rows.length === 0}
     <p class="t-body">
-      Nothing else is in the house right now. A recording, a movie that has come in, or what somebody else is watching
-      can stand beside this.
+      Nothing else is available right now. You can add a recording, a video saved on the server, or what someone else is
+      watching.
     </p>
   {:else}
     {#each rows as row (row.id)}
@@ -57,7 +62,9 @@
             <li>
               <button type="button" onclick={() => pick(card)}>
                 <span class="t-body">{card.title}</span>
-                {#if card.sub || card.on}<span class="t-small ink-2">{card.on?.title ?? card.sub}</span>{/if}
+                {#if card.sub || card.on}<span class="t-small ink-2">
+                    {hourOf(card, clock.minute, session.prefs.clock24) ?? card.on?.title ?? card.sub}
+                  </span>{/if}
               </button>
             </li>
           {/each}

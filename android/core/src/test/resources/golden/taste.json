@@ -1,0 +1,50 @@
+{
+  "allGenres": [],
+  "from": 2,
+  "genres": [
+    {
+      "count": 4,
+      "id": "drama",
+      "name": "Drama"
+    }
+  ],
+  "less": [],
+  "more": [],
+  "offer": [
+    {
+      "hue": "film",
+      "key": "m:the-glass-harbor-2030",
+      "kind": "film",
+      "listed": true,
+      "play": {
+        "key": "m:the-glass-harbor-2030"
+      },
+      "poster": "8b8d2d02b612168d069381e9",
+      "rating": 7.9,
+      "title": "The Glass Harbor",
+      "year": 2030
+    },
+    {
+      "hue": "film",
+      "key": "s:harbor-lights-2020",
+      "kind": "show",
+      "poster": "3d5ef4c1642c49f2f1706914",
+      "rating": 8,
+      "title": "Harbor Lights",
+      "wide": "d69f6d38b01436dabd2c957d",
+      "year": 2020
+    },
+    {
+      "hue": "film",
+      "key": "m:the-lantern-1978",
+      "kind": "film",
+      "play": {
+        "key": "m:the-lantern-1978"
+      },
+      "poster": "7438e175dd5d2627e52479a0",
+      "rating": 8,
+      "title": "The Lantern",
+      "year": 1978
+    }
+  ]
+}

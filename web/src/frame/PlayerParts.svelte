@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { part } from '../lib/part';
   import { onMount, untrack } from 'svelte';
   import { events, invalidate, session, type Command } from '../lib/api';
+  import '../lib/api/tabs'; // a tab that only shows things hears of the others' writes too
   import { play, playerLoaded } from '../lib/actions';
   import { keys } from '../lib/focus';
+  import '../lib/focus/hand-on';
   import { look } from '../lib/look.svelte';
   import * as playing from '../lib/player';
   import { takeLeft } from '../lib/player/memory';
@@ -30,7 +33,13 @@
   const docked = $derived(player.view === 'slot' && look.frame === 'phone' && !player.docked);
   /** What sits at the foot of the window, so questions and notices stand above it. */
   const foot = $derived(
-    docked ? '4rem' : player.view === 'full' && !stage.stacked ? (stage.deck.shown ? '6.5rem' : '0.5rem') : '0rem',
+    docked
+      ? 'var(--dock-h)'
+      : player.view === 'full' && !stage.stacked
+        ? stage.deck.shown
+          ? '6.5rem'
+          : '0.5rem'
+        : '0rem',
   );
   // A change on the root is a new style for everything on the page: not in the frame that answers a press.
   $effect(() => {
@@ -64,7 +73,7 @@
   });
 
   function told(c: Command) {
-    if (c.do === 'play' && c.target) play(c.target);
+    if (c.do === 'play' && c.target) play(c.target, undefined, undefined, { sent: true });
     else if (c.do === 'play') player.resume();
     else if (c.do === 'pause') player.pause();
     else if (c.do === 'toggle') player.toggle();
@@ -83,7 +92,7 @@
     const off = [
       events.on('command', told),
       events.on('changed', (c) => {
-        if (c.what === 'favorites' || c.what === 'lists') player.channels.refresh();
+        if (c.what === 'favorites' || c.what === 'lists' || c.what === 'hidden') player.channels.refresh();
         if (c.what === 'recordings') invalidate('recordings');
       }),
       events.on('catalog', () => player.channels.refresh()),
@@ -112,4 +121,4 @@
 {#if player.view === 'slot' && !player.conflict && !player.docked}<MiniPlayer />{/if}
 <VideoHost />
 <Numbers />
-{#if asked}{#await conflict() then m}<m.default />{/await}{/if}
+{#if asked}{#await part(conflict, () => void (asked = false)) then m}<m.default />{/await}{/if}

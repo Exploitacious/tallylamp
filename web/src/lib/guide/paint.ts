@@ -1,6 +1,8 @@
 import { imageFor } from '../api/client';
 import { glassOf, lookAt } from '../ui/glass';
+import type { Program } from '../api/model';
 import type { GuideChannel } from '../api/types';
+import type { RecordState } from '../record';
 import { clockTime, weekday } from '../format/time';
 import { shortName } from '../format/words';
 import { ICONS } from '../ui/icons';
@@ -36,7 +38,7 @@ export interface Metrics {
 }
 export interface Marks {
   star(channel: GuideChannel): boolean;
-  record(channel: string, start: number, stop: number): boolean;
+  record(channel: string, p: Program): RecordState | undefined;
   bell(channel: string, start: number): boolean;
   /** The box the keyboard is on, for a screen reader. Asked when it is drawn, which may be after a scroll. */
   say(): string;
@@ -98,6 +100,8 @@ interface RowView {
   /** In the order they stand in; the last ones may be empty. */
   boxes: BoxView[];
   index: number;
+  /** Where it was put, in px: the same row stands elsewhere once the rows have another height. */
+  top: number;
   row: Row | undefined;
   stamp: number;
   /** The hours it is drawn for, and where on the canvas they are. */
@@ -281,6 +285,7 @@ export class Painter {
       starred: false,
       boxes: [],
       index: -1,
+      top: NaN,
       row: undefined,
       stamp: -1,
       t0: NaN,
@@ -400,10 +405,11 @@ export class Painter {
       return;
     }
     const row = s.row(i);
+    const top = i * this.metrics.row;
+    if (v.top !== top) v.el.style.top = v.head.style.top = `${(v.top = top)}px`;
     if (v.index !== i) {
       if (v.index === -1) v.el.hidden = v.head.hidden = false;
       v.index = i;
-      v.el.style.top = v.head.style.top = `${i * this.metrics.row}px`;
       v.el.setAttribute('aria-rowindex', String(i + 1));
     } else if (
       !turn &&
@@ -547,8 +553,8 @@ export class Painter {
     const title = p
       ? p.t
       : c.bare
-        ? `${channel.name}, ${channel.lock === 'shut' ? 'locked' : 'no listings'}`
-        : 'No listings';
+        ? `${channel.name}, ${channel.lock === 'shut' ? 'locked' : 'no program information'}`
+        : 'No program information';
     if (b.title.data !== title) b.title.data = title;
     const f = p?.f ?? 0;
     const words = f & 2 ? 'Live' : f & 16 ? 'Premiere' : f & 1 ? 'New' : '';
@@ -562,7 +568,8 @@ export class Painter {
       if (on) name += ' on';
       else if (past && !back) name += ' past';
       else if (p.h && p.h !== 'general') name += ' kind';
-      if (this.#marks.record(channel.key, p.s, p.e)) name += ' keeps';
+      const planned = this.#marks.record(channel.key, p);
+      if (planned) name += planned === 'recording' ? ' keeps' : planned === 'conflict' ? ' keeps clash' : ' keeps due';
       if (this.#marks.bell(channel.key, p.s)) {
         name += ' told';
         if (!b.bell) b.in.prepend((b.bell = icon('bellOn')));

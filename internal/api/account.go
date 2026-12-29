@@ -4,7 +4,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -68,9 +70,12 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Profiles = append(b.Profiles, apiProfile(p))
 	}
 	d := who.Screen
-	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private, This: true, Online: s.hub.Online(d.ID)}
+	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private && who.Adult(), This: true, Online: s.hub.Online(d.ID)}
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
+	}
+	if s.parts.Zone != nil {
+		b.Zone = s.parts.Zone()
 	}
 	if s.parts.Features != nil {
 		b.Features = s.parts.Features()
@@ -134,7 +139,11 @@ func (s *Server) recent(ctx context.Context, who Who) ([]Card, error) {
 			out = append(out, item.Card)
 		}
 	}
-	return out, nil
+	cards := make([]*Card, len(out))
+	for i := range out {
+		cards[i] = &out[i]
+	}
+	return out, s.markCards(ctx, who, cards)
 }
 
 func (s *Server) writeBoot(w http.ResponseWriter, r *http.Request, who Who, withHome bool) error {
@@ -176,7 +185,7 @@ func (s *Server) appOffer() *AppOffer {
 func (s *Server) getApp(w http.ResponseWriter, r *http.Request, _ Who) error {
 	f, info, ok := s.apps.Open()
 	if !ok {
-		return fail(http.StatusNotFound, "no_app", "This Tallylamp has no app to give.")
+		return fail(http.StatusNotFound, "no_app", "The TV app isn't available on this server.")
 	}
 	defer f.Close()
 	h := w.Header()
@@ -192,7 +201,7 @@ func (s *Server) getApp(w http.ResponseWriter, r *http.Request, _ Who) error {
 
 const maxSetting = 500
 
-// SourceOf checks an engine connection as somebody typed it.
+// SourceOf checks a provider connection as somebody typed it.
 func SourceOf(in SourceSettings) (store.Source, error) {
 	src := store.Source{
 		URL: strings.TrimRight(strings.TrimSpace(in.URL), "/"), Username: strings.TrimSpace(in.Username), Password: in.Password,
@@ -201,15 +210,15 @@ func SourceOf(in SourceSettings) (store.Source, error) {
 	}
 	for _, v := range []string{src.URL, src.Username, src.Password, src.AdminURL, src.AdminKey, src.TVUsername, src.TVPassword} {
 		if len(v) > maxSetting {
-			return src, badRequest("One of those values is too long.")
+			return src, badRequest("Shorten the connection details and try again.")
 		}
 	}
 	if _, err := config.HTTPURL(src.URL); err != nil {
-		return src, badRequest("The engine address " + err.Error())
+		return src, badRequest("Provider URL " + err.Error())
 	}
 	if src.AdminURL != "" {
 		if _, err := config.HTTPURL(src.AdminURL); err != nil {
-			return src, badRequest("The engine's admin address " + err.Error())
+			return src, badRequest("Provider admin URL " + err.Error())
 		}
 	}
 	return src, nil
@@ -251,10 +260,10 @@ func (s *Server) setupTest(w http.ResponseWriter, r *http.Request, _ Who) error 
 		src = WithSaved(src, saved)
 	}
 	if src.Username == "" || src.Password == "" {
-		return badRequest("Enter the engine's username and password.")
+		return badRequest("Enter the provider username and password.")
 	}
 	if s.parts.Source == nil {
-		return fail(http.StatusNotImplemented, "not_built", "This build of Tallylamp can't test a connection yet.")
+		return fail(http.StatusNotImplemented, "not_built", "This version of Tallylamp can't test a connection yet.")
 	}
 	counts, err := s.parts.Source.Test(r.Context(), src)
 	if err != nil {
@@ -263,23 +272,23 @@ func (s *Server) setupTest(w http.ResponseWriter, r *http.Request, _ Who) error 
 	return WriteJSON(w, r, http.StatusOK, counts)
 }
 
-// upstreamFail turns an engine error into a sentence. The error itself may
+// upstreamFail turns a provider error into a sentence. The error itself may
 // carry the address with its login, so it is neither sent nor logged.
 func (s *Server) upstreamFail(err error) *Fail {
 	switch {
 	case errors.Is(err, model.ErrDenied):
-		return fail(http.StatusBadGateway, "engine_denied", "The engine refused that username or password.")
+		return fail(http.StatusBadGateway, "engine_denied", "The provider rejected the username or password. Check both and try again.")
 	case errors.Is(err, model.ErrLineBusy):
-		return fail(http.StatusBadGateway, "engine_busy", "The engine says every connection is in use. Try again in a minute.")
+		return fail(http.StatusBadGateway, "engine_busy", "All provider connections are busy. Try again in a minute.")
 	case errors.Is(err, model.ErrGone):
-		return fail(http.StatusBadGateway, "engine_wrong_address", "Something answers there, but it isn't an Xtream server. Check the address.")
+		return fail(http.StatusBadGateway, "engine_wrong_address", "This URL doesn't point to an Xtream service. Check your provider URL.")
 	case errors.Is(err, model.ErrTooLarge):
-		return fail(http.StatusBadGateway, "engine_too_large", "The engine sends a larger list than this server can hold, so it can't be used.")
+		return fail(http.StatusBadGateway, "engine_too_large", "The provider catalog is too large for this server.")
 	case errors.Is(err, model.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
-		return fail(http.StatusBadGateway, "engine_unreachable", "The engine didn't answer. Check the address and that it is running.")
+		return fail(http.StatusBadGateway, "engine_unreachable", "Can't reach the provider. Check the URL and make sure the service is running.")
 	}
 	s.log.Warn("engine test failed with an unclassified error")
-	return fail(http.StatusBadGateway, "engine_failed", "The engine answered with something unexpected. Check the address.")
+	return fail(http.StatusBadGateway, "engine_failed", "Unexpected response from the provider. Check the URL.")
 }
 
 // enter signs this browser in: it replaces the session it had, sets the cookie
@@ -318,7 +327,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request, who Who) error {
 		return err
 	}
 	if src.Username == "" || src.Password == "" {
-		return badRequest("Enter the engine's username and password.")
+		return badRequest("Enter the provider username and password.")
 	}
 	first, err := s.auth.Setup(r.Context(), in.Password, in.Profile, src)
 	if err != nil {
@@ -499,7 +508,7 @@ func (s *Server) opens(ctx context.Context, id string, in ProfileRequest) (bool,
 	if errors.Is(err, store.ErrNotFound) {
 		return false, nil // SaveProfile has the words for it
 	}
-	return err == nil && (in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
+	return err == nil && (in.Kind != "" && in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
 }
 
 func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) error {
@@ -520,7 +529,10 @@ func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) 
 // ---- preferences ----
 
 // StillMinutesSay refuses a time under an hour that is not one of the two there are.
-const StillMinutesSay = "\"Still watching?\" can also be asked after 15 or 30 minutes."
+const StillMinutesSay = "The inactivity timer can also be 15 or 30 minutes."
+
+// StillHoursSay refuses a number of hours that the inactivity timer does not have.
+const StillHoursSay = "Set the inactivity timer to 1 to 8 hours, or 0 for never."
 
 // ReadPrefs is a profile's preferences over the household's and the usual ones.
 func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, error) {
@@ -548,41 +560,41 @@ func language(l string) bool {
 func checkPrefs(p Prefs) error {
 	switch {
 	case !slices.Contains([]string{"auto", "dark", "light", "black"}, p.Theme):
-		return badRequest("That theme doesn't exist.")
+		return badRequest("Choose Use device theme, Dark, Light or Black.")
 	case !slices.Contains([]string{"auto", "compact", "comfortable"}, p.Density):
-		return badRequest("That density doesn't exist.")
+		return badRequest("Choose Automatic, Compact or Comfortable spacing.")
 	case len(p.Languages) > 20 || slices.ContainsFunc(p.Languages, func(l string) bool { return !language(l) }):
-		return badRequest("Languages are short codes such as en or es.")
+		return badRequest("Choose up to 20 languages. Use two or three lowercase letters for each language code.")
 	case p.Subtitles != "off" && p.Subtitles != "auto" && !language(p.Subtitles):
-		return badRequest("Subtitles are off, auto or a language.")
+		return badRequest("Choose Off, Automatic or a subtitle language.")
 	case p.SubtitlesWhen != "always" && p.SubtitlesWhen != "foreign":
-		return badRequest("Subtitles are on always, or only for foreign speech.")
+		return badRequest("Choose Always or Only for other languages.")
 	case !slices.Contains([]string{"read", "spoken", "all"}, p.Follow):
-		return badRequest("Lists leave out what you can't read, what isn't spoken, or nothing.")
+		return badRequest("Choose Preferred audio or subtitles, Preferred audio only or All languages.")
 	case len(p.Without) > 40 || slices.ContainsFunc(p.Without, func(g string) bool { return g == "" || len(g) > 60 }):
-		return badRequest("That is too many genres to leave out.")
+		return badRequest("Hide up to 40 genres. Each name must be 1 to 60 characters.")
 	case p.Picture != "best" && p.Picture != "1080" && p.Picture != "save":
-		return badRequest("The picture is best, 1080 or save.")
+		return badRequest("Choose Best available, Up to 1080p or Data saver.")
 	case p.Sound != "surround" && p.Sound != "always" && p.Sound != "stereo":
-		return badRequest("Sound is surround, always or stereo.")
+		return badRequest("Choose Automatic, Prefer surround or Stereo.")
 	case p.SubtitleSize < 50 || p.SubtitleSize > 250:
-		return badRequest("Subtitle size runs from 50 to 250 percent.")
+		return badRequest("Choose a subtitle size from 50% to 250%.")
 	case !slices.Contains([]string{"box", "solid", "none"}, p.SubtitleBack):
-		return badRequest("That subtitle background doesn't exist.")
+		return badRequest("Choose Translucent box, Solid black or Outline only.")
 	case p.SkipBack < 5 || p.SkipBack > 120 || p.SkipAhead < 5 || p.SkipAhead > 600:
-		return badRequest("Skip back takes 5 to 120 seconds and skip ahead 5 to 600.")
+		return badRequest("Skip back must be 5 to 120 seconds. Skip forward must be 5 to 600 seconds.")
 	case p.StillHours < 0 || p.StillHours > MaxStillHours:
-		return badRequest("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+		return badRequest(StillHoursSay)
 	case p.StillMinutes != 0 && p.StillMinutes != 15 && p.StillMinutes != 30:
 		return badRequest(StillMinutesSay)
 	case !slices.Contains([]string{"", "ours", "name", "provider", "hand"}, p.GroupsBy):
-		return badRequest("Groups come in our order, by name, as the provider has them, or in yours.")
+		return badRequest("Choose a shared, default, alphabetical, provider or custom channel group order.")
 	case len(p.Groups) > maxKeys || slices.ContainsFunc(p.Groups, func(g string) bool { return g == "" || len(g) > 300 }):
-		return badRequest("That is too many groups.")
+		return badRequest("Choose up to 2,000 channel groups.")
 	case p.WatchedFrom < 0:
-		return badRequest("Watching counts from a moment on.")
+		return badRequest("Choose a valid date to start counting channel watch time.")
 	case len(p.HomeRows) > 40 || slices.ContainsFunc(p.HomeRows, func(r string) bool { return len(r) > 80 }):
-		return badRequest("That is too many home rows.")
+		return badRequest("Choose up to 40 rows for Home. Each row name can contain up to 80 characters.")
 	}
 	return nil
 }
@@ -595,25 +607,84 @@ func (s *Server) getPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 	return WriteJSON(w, r, http.StatusOK, p)
 }
 
-func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
-	// Decoded over the current values, so a field left out stays as it was.
-	p, err := s.prefs(r.Context(), who.Profile.ID)
-	if err != nil {
-		return err
+// pressKept is how long the number of a press counts against an older one. Saves overtake each other only within moments; held
+// longer, a device whose clock was set back would have every change it makes after that ignored.
+const pressKept = time.Minute
+
+// pressKey is one preference of one person as one screen sets it.
+type pressKey struct{ screen, profile, field string }
+
+// pressed is the press that set it last, and when that got here.
+type pressed struct {
+	press int64
+	at    time.Time
+}
+
+// layPrefs lays what was sent over what is kept, so a field left out stays as it was. One change at a time: a page that is closed
+// sends what still waits while the save before it is on its way, and both laid over the old ones would lose the first. Either of the
+// two can get here first, so a save may say which press it came from (`press`, ever growing on a device; older apps leave it out),
+// and what a later press of the same screen has set is not set back.
+// ponytail: one lock for every profile; one each if a household ever saves enough to wait for another's.
+func (s *Server) layPrefs(ctx context.Context, screen, profile string, sent json.RawMessage) (had, p Prefs, err error) {
+	var from struct{ Press int64 }
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(sent, &fields) != nil || json.Unmarshal(sent, &from) != nil {
+		return had, p, badRequest(sayUnread)
 	}
-	had := p
+	delete(fields, "press")
+	s.prefsMu.Lock()
+	defer s.prefsMu.Unlock()
+	now := s.now()
+	maps.DeleteFunc(s.presses, func(_ pressKey, was pressed) bool { return now.Sub(was.at) >= pressKept })
+	_, minutes := fields["stillMinutes"]
+	if from.Press > 0 {
+		maps.DeleteFunc(fields, func(field string, _ json.RawMessage) bool {
+			return from.Press < s.presses[pressKey{screen, profile, field}].press
+		})
+	}
+	_, kept := fields["stillMinutes"]
+	overtaken := minutes && !kept // a later press chose the minutes, or took them away
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		return had, p, err
+	}
+	if p, err = s.prefs(ctx, profile); err != nil {
+		return had, p, err
+	}
+	had = p
 	had.Groups = slices.Clone(p.Groups)
-	if err := ReadJSON(w, r, &p); err != nil {
-		return err
+	if json.Unmarshal(rest, &p) != nil {
+		return had, p, badRequest(sayUnread)
 	}
 	// Somebody who chose hours, on an app that knows only those, is not asked after minutes they chose before.
-	if p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
+	if !overtaken && p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
 		p.StillMinutes = 0
 	}
 	if err := checkPrefs(p); err != nil {
+		return had, p, err
+	}
+	if err := s.st.SetPrefs(ctx, profile, p); err != nil {
+		return had, p, err
+	}
+	if from.Press > 0 {
+		if s.presses == nil {
+			s.presses = map[pressKey]pressed{}
+		}
+		for field := range fields {
+			s.presses[pressKey{screen, profile, field}] = pressed{from.Press, now}
+		}
+	}
+	return had, p, nil
+}
+
+func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
+	// Taken in before the lock, so that a slow sender holds nobody up.
+	var sent json.RawMessage
+	if err := ReadJSON(w, r, &sent); err != nil {
 		return err
 	}
-	if err := s.st.SetPrefs(r.Context(), who.Profile.ID, p); err != nil {
+	had, p, err := s.layPrefs(r.Context(), who.Screen.ID, who.Profile.ID, sent)
+	if err != nil {
 		return err
 	}
 	s.changed(who, "prefs", "")

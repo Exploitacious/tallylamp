@@ -50,7 +50,7 @@ type lengths struct {
 
 var (
 	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then save it."}
-	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. An adult can play it."}
+	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", copies.AsksAdult}
 	errNotBeside    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it on the whole screen first."}
 )
 
@@ -272,9 +272,12 @@ func (p *Player) pickedAnyway(ctx context.Context, who model.Viewer, it *item) {
 }
 
 // mayBeAnother is the question before a version of another length plays: nothing else is left in a
-// language they understand. A child is not asked: where nothing but another version is left to press, they
-// are told who can play it.
+// language they understand. A child is not asked: where they picked that version themselves, or nothing but
+// another one is left to press, they are told who can play it.
 func (p *Player) mayBeAnother(who model.Viewer, it *item) (*api.Conflict, error) {
+	if it.child && it.explicit {
+		return nil, errAsksAdult
+	}
 	x := it.far[0]
 	if it.shut > 0 { // the one that was about to play
 		x = it.far[len(it.far)-it.shut]
@@ -296,7 +299,7 @@ func (p *Player) mayBeAnother(who model.Viewer, it *item) (*api.Conflict, error)
 	if len(options) == 0 {
 		return nil, errAsksAdult
 	}
-	return p.sheet(who, sayMayBeAnother, body, options...), nil
+	return p.which(who, sayMayBeAnother, body, options...), nil
 }
 
 // andTheFar adds a version of another length to a sheet about what gave no picture: what it is, and
@@ -309,7 +312,7 @@ func (it *item) andTheFar(body string, options []api.ConflictOption) (string, []
 	return strings.TrimSpace(body + " " + sayFarToo(x.choice.Run)), append(options, it.anyway(x))
 }
 
-// sayLengths is "runs 2 h 8 min, but the movie is 48 min long."
+// sayLengths is "runs 2 hours 8 minutes, but the movie is 48 minutes long."
 func sayLengths(r copies.Run) string {
 	if r.Unsure {
 		return "runs " + copies.Span(r.Seconds) + ", another version " + copies.Span(r.Than) + "."

@@ -64,11 +64,11 @@
 {#if langs && countries}
   <div class="groups">
     <section>
-      <h3 class="t-label">Languages you watch in</h3>
+      <h3 class="t-label">Default languages</h3>
       <Picks label="Languages" options={langOptions} value={langs} least={1} few={12} onchange={(v) => (langs = v)} />
     </section>
     <section>
-      <h3 class="t-label">Channels from</h3>
+      <h3 class="t-label">Channel regions</h3>
       <Picks
         label="Countries"
         options={countryOptions}
@@ -80,10 +80,10 @@
     </section>
     <Switch
       bind:checked={guides}
-      label="Fill the guide for days ahead"
-      note="Most providers list only the next few hours. This adds free guides for your countries, public files run by somebody else, fetched once a day. Change it in Settings whenever you like."
+      label="Add community program guides"
+      note="Most providers list only the next few hours. This downloads free public guides for your countries once a day. Others maintain them, so coverage varies. You can change this in Settings."
     />
-    <p class="t-body ink-2">This decides what the guide and the shelves show. Search still finds everything.</p>
+    <p class="t-body ink-2">These choose what the guide and browse pages show. Search still finds everything.</p>
     <div><Button kind="primary" size="l" {busy} data-autofocus onclick={() => void next()}>Next</Button></div>
   </div>
 {:else if house.answer.error}

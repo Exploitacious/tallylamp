@@ -1,6 +1,8 @@
 <script lang="ts">
   import { cardHref, laterMenu, playCard } from '../actions';
-  import { marks, type Card } from '../api';
+  import { marks, session, type Card } from '../api';
+  import { clock } from '../clock.svelte';
+  import { calledOf, hourOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -14,8 +16,11 @@
     href?: string;
     menu?: () => MenuItems;
     tabindex?: number;
+    /** A second line for the name, where one cuts names that only the rest tells apart. The wall makes room for it. */
+    twoLines?: boolean;
   }
-  let { card, width = 168, eager = false, href, menu, tabindex }: Props = $props();
+  let { card, width = 168, eager = false, href, menu, tabindex, twoLines = false }: Props = $props();
+  const why = $derived(card.why ?? hourOf(card, clock.minute, session.prefs.clock24));
   const listed = $derived(marks.listed(card));
   const seen = $derived(marks.seen(card));
   /** The two buttons are made when a mouse first comes near: on a long wall most posters never need them. */
@@ -33,24 +38,25 @@
     draggable="false"
     {@attach contextMenu(
       () => menu?.() ?? laterMenu.card(card),
-      () => card.title,
+      () => calledOf(card, session.prefs.clock24),
     )}
   >
     <Poster {card} {width} {eager} />
-    <span class="title t-label cut">{card.title}</span>
+    <span class={['title t-label', twoLines ? 'cut-2' : 'cut']}>{card.title}</span>
     <span class="facts t-small num">
       <!-- A pick says why it is here. Else: the year, what is spoken when it is not theirs, and whatever fits after. -->
-      {#if card.why}<span class="cut">{card.why}</span>{:else}
+      {#if why}<span class="cut">{why}</span>{:else}
         {#if card.year}<span>{card.year}</span>{/if}
         {#if card.speech}<span class="said">{card.speech}</span>{/if}
         {#if card.rating}<span class="rate stars">
             <Icon name="starOn" size={0.6875} />{card.rating.toFixed(1)}
           </span>{/if}
         {#if card.badges}<span class="spec">{card.badges.filter((b) => /4K|HDR/.test(b)).join(' ')}</span>{/if}
-        {#if seen}<span class="rate">
-            <Icon name="check" size={0.8125} /><span class={width < 150 ? 'vh' : ''}>Watched</span>
-          </span>{/if}
       {/if}
+      <!-- Also beside a recording's hour, which stands where a pick says why. -->
+      {#if seen}<span class="rate">
+          <Icon name="check" size={0.8125} /><span class={width < 150 || why ? 'vh' : ''}>Watched</span>
+        </span>{/if}
     </span>
   </a>
   {#if near}
@@ -94,10 +100,10 @@
     outline-offset: var(--focus-gap);
     transform: scale(var(--lift));
   }
-  :global([data-tv]) .hit:focus {
+  :global([data-remote]) .hit:focus {
     outline: none;
   }
-  :global([data-tv]) .hit:focus :global(.art) {
+  :global([data-remote]) .hit:focus :global(.art) {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
     transform: scale(var(--lift));
@@ -125,10 +131,6 @@
   }
   .said ~ .spec {
     display: none;
-  }
-  /* What is known to be in the file: a word, never a stamp on the picture. */
-  .spec {
-    font-weight: 560;
   }
   .rate {
     display: inline-flex;

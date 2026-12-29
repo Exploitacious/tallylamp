@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { session } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { hourOf } from '../lib/format/words';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import TuningCard from '../lib/ui/TuningCard.svelte';
@@ -28,6 +31,8 @@
   const card = $derived(player.card);
   const tune = $derived(player.tune);
   let drawn = false;
+  /** A question about something else: the last picture is not behind it. */
+  const asked = $derived(player.status === 'conflict' && player.elsewhere);
   /** Something else is on its way and the last picture waits under it. */
   const dim = $derived(player.failure || player.zapping || (tune && tune.how !== 'card') || player.status === 'ended');
 
@@ -59,6 +64,8 @@
     player.pull = 0;
     const sized = new ResizeObserver(soon);
     sized.observe(slot);
+    // What stands beside it moves it too: the small player's words, once there is a second line of them.
+    if (slot.nextElementSibling) sized.observe(slot.nextElementSibling);
     sized.observe(document.documentElement);
     addEventListener('scroll', soon, { passive: true, capture: true });
     // Dragged somewhere else, or on its way there.
@@ -83,7 +90,7 @@
 
   // On a TV the buttons that say what can be done take the focus: there is no pointer to go and find them.
   $effect(() => {
-    if (!player.failure || view !== 'full' || !look.tv) return;
+    if (!player.failure || view !== 'full' || !look.remote) return;
     const t = setTimeout(() => {
       const all = [...(host?.querySelectorAll<HTMLElement>('.ways button, .actions button') ?? [])];
       if (!all.includes(document.activeElement as HTMLElement)) all[0]?.focus();
@@ -111,7 +118,11 @@
   }
   const sub = $derived.by(() => {
     if (!card) return undefined;
-    return card.on?.title ?? (card.kind === 'channel' ? undefined : card.sub);
+    return (
+      hourOf(card, clock.minute, session.prefs.clock24) ??
+      card.on?.title ??
+      (card.kind === 'channel' ? undefined : card.sub)
+    );
   });
 </script>
 
@@ -126,6 +137,7 @@
     {
       stacked,
       dim,
+      asked,
       entering: player.entering,
       pulled: player.pull > 0,
       capped: player.slot?.hasAttribute('data-mini'),
@@ -141,7 +153,7 @@
   <video bind:this={video} playsinline preload="auto" disableremoteplayback={false}></video>
   <canvas bind:this={canvas} class={{ show: player.still }} aria-hidden="true"></canvas>
   {#if view === 'full'}<div class="glass" {@attach touches(onPicture)}></div>{/if}
-  <Subtitles {video} lift={view === 'full' && !stacked && stage.deck.shown ? (look.tv ? 8.5 : 7.25) : 0} />
+  {#if !asked}<Subtitles {video} />{/if}
   <TuningCard
     name={card?.title ?? ''}
     {sub}
@@ -152,25 +164,25 @@
     actions={ways}
   />
   <Trouble full={view === 'full'} {bare} {ways} />
-  {#if player.tapForSound}
-    <div class="sound">
-      {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Turn the sound on</Button>
+  {#if player.tapForSound && !asked}
+    <div class="sound" data-over-picture>
+      {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Unmute</Button>
       {:else if look.frame !== 'desktop' || !player.slot?.hasAttribute('data-mini')}<Button
           kind="over"
           size="s"
           icon="mute"
           onclick={() => undefined}
         >
-          Sound
+          Unmute
         </Button>{/if}
     </div>
   {/if}
 </div>
 
 {#if player.failure?.free?.length}
-  <Sheet bind:open={free} title="Plays right now" size="l">
+  <Sheet bind:open={free} title="Available without interrupting anyone" size="l">
     <div class="shelf">
-      <FreeNow title="In the house" cards={player.failure.free} onplay={() => (free = false)} />
+      <FreeNow title="Saved on server" cards={player.failure.free} onplay={() => (free = false)} />
     </div>
   </Sheet>
 {/if}
@@ -200,7 +212,7 @@
   /* Upright, the picture sits under the bar and the rest of the player under the picture. */
   .stacked {
     inset: calc(3.25rem + env(safe-area-inset-top, 0px)) 0 auto;
-    height: 56.25vw;
+    height: var(--pic-asks, 56.25vw);
   }
   .none {
     display: none;
@@ -251,6 +263,9 @@
   /* The last picture stays, dimmed, with one sentence and at most two buttons. */
   .dim > :is(video, canvas) {
     opacity: 0.32;
+  }
+  .asked > :is(video, canvas) {
+    visibility: hidden;
   }
   video::cue {
     background: var(--over);

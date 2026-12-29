@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "changed",
+    "message": "These settings changed on another device. Load them again."
+  }
+}

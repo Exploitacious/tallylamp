@@ -1,35 +1,23 @@
 <script lang="ts">
   import { notices, session } from '../lib/api';
   import { setPrefs } from '../lib/api/acts';
+  import { subtitleSizeStepper as size } from '../lib/format/choices';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { readHouse } from '../lib/player/house';
   import SubtitleSheet from '../subtitles/SubtitleSheet.svelte';
   import { decode, LARGEST, parse } from '../lib/player/subfile';
-  import { Button, Chips, Icon, IconButton, Sheet, Switch } from '../lib/ui';
+  import { Button, Chips, Icon, IconButton, Sheet, Stepper, Switch } from '../lib/ui';
   import { stage } from './stage.svelte';
   import { oneSound } from './words';
 
   // Subtitles and voices. What is chosen here is remembered for the show; how it looks belongs to the person.
   let open = $derived(stage.panel === 'tracks');
-  const SIZES = ['75', '100', '130', '170', '220'];
-  const size = $derived(
-    SIZES.reduce((a, b) =>
-      Math.abs(+b - session.prefs.subtitleSize) < Math.abs(+a - session.prefs.subtitleSize) ? b : a,
-    ),
-  );
-  const NAMES: Record<string, string> = {
-    '75': 'Small',
-    '100': 'Normal',
-    '130': 'Large',
-    '170': 'Larger',
-    '220': 'Huge',
-  };
   const BACKS = [
-    { value: 'box', label: 'Shaded' },
-    { value: 'solid', label: 'Black' },
-    { value: 'none', label: 'None' },
+    { value: 'box', label: 'Translucent box' },
+    { value: 'solid', label: 'Solid black' },
+    { value: 'none', label: 'Outline only' },
   ];
   const later = $derived(player.textDelay);
   const show = $derived(player.card?.kind === 'episode');
@@ -87,18 +75,17 @@
         {/each}
       </div>
       {#if texts.length > 1 && pictures}<p class="t-small ink-2">
-          {drawn.length ? [...new Set(drawn)].join(', ') : 'More'}: {player.isLive ? 'sent' : 'stored'} as pictures, which
-          a browser can't show.
+          {drawn.length ? [...new Set(drawn)].join(', ') : 'Other'} subtitles are images, which a browser can't show.
         </p>{/if}
       {#if texts.length === 1}
         <p class="t-small ink-2">
           {player.isLive
             ? pictures
-              ? `This channel sends its subtitles${drawn.length ? ` (${[...new Set(drawn)].join(', ')})` : ''} as pictures, which a browser can't show.`
-              : 'This channel has not sent any captions yet. They show up here when it does.'
+              ? `This channel's subtitles${drawn.length ? ` (${[...new Set(drawn)].join(', ')})` : ''} are images, which a browser can't show.`
+              : 'No captions from this channel yet. They appear here when it sends them.'
             : pictures
-              ? 'This copy has subtitles stored as pictures, which cannot be shown. Another copy may have better ones.'
-              : 'This copy has none. Another copy may.'}
+              ? "This version's subtitles are images, which can't be shown. Another version may have text subtitles."
+              : 'This version has no subtitles. Another version may.'}
         </p>
       {/if}
       {#if titled && !session.kid}
@@ -111,20 +98,19 @@
 
     {#if player.textNow >= 0}
       <section class="looks">
+        <Stepper
+          label={size.label}
+          min={size.min}
+          max={size.max}
+          step={size.step}
+          words={size.words}
+          value={session.prefs.subtitleSize}
+          onchange={(subtitleSize) => setPrefs({ subtitleSize })}
+        />
         <div>
-          <h3 class="t-label">Size</h3>
+          <h3 class="t-label">Subtitle background</h3>
           <Chips
-            label="Size of subtitles"
-            wrap
-            chips={SIZES.map((s) => ({ value: s, label: NAMES[s]! }))}
-            value={size}
-            onchange={(s) => setPrefs({ subtitleSize: Number(s) })}
-          />
-        </div>
-        <div>
-          <h3 class="t-label">Behind the words</h3>
-          <Chips
-            label="Behind the words"
+            label="Subtitle background"
             wrap
             chips={BACKS}
             value={session.prefs.subtitleBack || 'box'}
@@ -132,20 +118,20 @@
           />
         </div>
         <div class="delay" data-nav="row">
-          <h3 class="t-label">Timing</h3>
+          <h3 class="t-label">Subtitle delay</h3>
           <IconButton
             icon="left"
-            label="Subtitles sooner"
+            label="Show subtitles earlier"
             kind="plain"
             size="s"
             onclick={() => player.setDelay(later - 0.2)}
           />
           <span class="t-label num" role="status">
-            {later === 0 ? 'As they come' : `${Math.abs(later).toFixed(1)} s ${later > 0 ? 'later' : 'sooner'}`}
+            {later === 0 ? 'No delay' : `${Math.abs(later).toFixed(1)} seconds ${later > 0 ? 'later' : 'earlier'}`}
           </span>
           <IconButton
             icon="right"
-            label="Subtitles later"
+            label="Show subtitles later"
             kind="plain"
             size="s"
             onclick={() => player.setDelay(later + 0.2)}
@@ -170,14 +156,14 @@
       {#if player.nightPossible}
         <Switch
           checked={player.nightSound}
-          label="Night sound"
-          note="Brings quiet voices up and loud noises down"
+          label="Night mode"
+          note="Reduces the difference between loud and quiet sounds."
           onchange={(on) => void player.setNight(on)}
         />
       {/if}
     </section>
     {#if show && (player.textNow >= 0 || player.audio.length > 1)}
-      <p class="t-small ink-2">Kept for every episode of {player.card?.title}.</p>
+      <p class="t-small ink-2">Saved for every episode of {player.card?.title}.</p>
     {/if}
   </div>
 </Sheet>

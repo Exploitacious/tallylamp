@@ -24,7 +24,7 @@
       <li data-hue={t.next?.hue ?? 'sport'}>
         <div class="who">
           <Plate name={teamCode(t.name)} hue={t.next?.hue ?? 'sport'} width={3.25} />
-          <h2 class="t-head cut">{t.name}</h2>
+          <h2 class="t-head cut-2">{t.name}</h2>
           <IconButton
             icon="starOn"
             label="Stop following {t.name}"
@@ -34,19 +34,13 @@
           />
         </div>
         {#if t.next}<EventTile event={t.next} />
-        {:else}<p class="none t-label ink-2">
-            No game listed yet. It shows up here as soon as the provider names one.
-          </p>{/if}
+        {:else}<p class="none t-label ink-2">No game listed yet. It appears here when your provider lists one.</p>{/if}
       </li>
     {/each}
   </ul>
 {:else}
-  <EmptyState
-    title="No teams yet"
-    say="Open the menu of a game in Events and press Follow this team. Its next game is always here."
-    icon="events"
-  >
-    <Button kind="primary" href={router.href('events')}>Look at events</Button>
+  <EmptyState title="No teams followed" say="Open a game's menu in Events and choose Follow this team." icon="events">
+    <Button kind="primary" href={router.href('events')}>Browse events</Button>
   </EmptyState>
 {/if}
 
@@ -56,8 +50,10 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
     gap: var(--s32) var(--s24);
   }
+  /* A column that may be narrower than its longest line, or a long name makes the page wider than the phone. */
   li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
     min-width: 0;
   }
@@ -68,6 +64,18 @@
   }
   h2 {
     flex: 1;
+    min-width: 0;
+  }
+  /* Large text on a phone: the name has a line of its own, under the initials and the star. */
+  @media (max-width: 18rem) {
+    .who {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    h2 {
+      order: 1;
+      flex-basis: 100%;
+    }
   }
   .none {
     display: grid;

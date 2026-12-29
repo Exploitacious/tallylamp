@@ -4,6 +4,7 @@
   import type { On } from '../lib/guide/programs.svelte';
   import { Button, EmptyState, Sheet, Skeleton } from '../lib/ui';
   import { router } from '../router';
+  import Unread from '../lib/ui/Unread.svelte';
   import Schedule from './Schedule.svelte';
 
   /** One channel's day in a sheet: what is over above, what comes below. */
@@ -31,17 +32,24 @@
         onabout={(p) => onabout(on, p)}
       />
     {:else}
-      <EmptyState small title="No listings" say="The guide has nothing for this channel. It can still be watched." />
+      <EmptyState
+        small
+        title="No program information"
+        say="The guide has no listings for this channel. You can still watch it."
+      />
     {/if}
   {:else if answer?.error}
-    <EmptyState small title="The day didn't load" say={answer.error.message}>
-      <Button onclick={() => void answer.refresh()}>Try again</Button>
-    </EmptyState>
+    <Unread
+      title="Couldn't load the schedule"
+      why={answer.error.message}
+      busy={answer.busy}
+      again={() => answer.refresh()}
+    />
   {:else}
     {#each [0, 1, 2, 3, 4, 5] as i (i)}<p class="wait"><Skeleton w="{9 + ((i * 5) % 7)}rem" /></p>{/each}
   {/if}
   {#snippet actions()}
-    {#if on}<Button onclick={() => router.go(router.href('channel', { key: on.key }))}>All about {on.name}</Button>{/if}
+    {#if on}<Button onclick={() => router.go(router.href('channel', { key: on.key }))}>Open channel</Button>{/if}
   {/snippet}
 </Sheet>
 

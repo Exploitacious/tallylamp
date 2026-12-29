@@ -5,6 +5,7 @@
   import { clockTime, place, span as length } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Hold, momentAt, partOf, programPieces, type Span } from '../lib/player/scrub';
+  import { toldRecording } from '../lib/record';
   import { Button, Chips, Field, IconButton } from '../lib/ui';
   import { router } from '../router';
   import { stage } from './stage.svelte';
@@ -45,7 +46,7 @@
     program && { value: 'program', label: program.t, from: program.s, to: program.e },
     { value: '5', label: 'Last 5 minutes', from: was.at - 300, to: was.at },
     { value: '30', label: 'Last 30 minutes', from: was.at - 1800, to: was.at },
-    { value: 'all', label: 'Everything here', from: lo, to: hi },
+    { value: 'all', label: 'Full buffer', from: lo, to: hi },
   ].filter((p) => !!p);
   const pick = $derived(PICKS.find((p) => Math.abs(clip(p.from) - a) < 1 && Math.abs(clip(p.to) - b) < 1)?.value);
   function choose(v: string) {
@@ -112,7 +113,7 @@
     if (!channel) return;
     busy = true;
     try {
-      await later.record({
+      const rec = await later.record({
         channel,
         start: Math.floor(a),
         stop: Math.ceil(b),
@@ -123,7 +124,10 @@
         ...(channel.startsWith('e:') ? { event: channel } : {}),
       });
       invalidate('recordings', 'library', 'home');
-      notices.say(`${length(b - a)} of ${name || 'this'} is kept. It's in your Library.`, { kind: 'good' });
+      // All of it is here, or the server says what of it is not.
+      if (rec.state === 'done')
+        notices.say(`Saved ${length(b - a)} of ${name || 'this'} to your recordings.`, { kind: 'good' });
+      else toldRecording(rec);
       close();
     } catch (err) {
       notices.fail(err);
@@ -149,18 +153,18 @@
   ></span>
 {/snippet}
 
-<section class="keep" aria-label="Keep a part of what was on" data-layer>
+<section class="keep" aria-label="Save a clip" data-layer data-over-picture>
   <div class="row">
-    <h2 class="t-head">Keep {place(b - a)}</h2>
+    <h2 class="t-head">Save clip, {place(b - a)}</h2>
     <span class="chips">
       <Chips
-        label="How much"
+        label="Clip length"
         chips={PICKS.map((p) => ({ value: p.value, label: p.label }))}
         value={pick}
         onchange={choose}
       />
     </span>
-    <IconButton icon="close" label="Close without keeping" kind="bare" onclick={close} />
+    <IconButton icon="close" label="Close without saving" kind="bare" onclick={close} />
   </div>
 
   <div
@@ -183,23 +187,29 @@
     {/each}
     <i class="chosen" style:left="{partOf(view, a) * 100}%" style:width="{(partOf(view, b) - partOf(view, a)) * 100}%"
     ></i>
-    {@render edge('a', a, 'Starts')}
-    {@render edge('b', b, 'Ends')}
+    {@render edge('a', a, 'Clip start')}
+    {@render edge('b', b, 'Clip end')}
   </div>
 
   <div class="row foot">
     <div class="from" data-nav="row">
       <span class="t-label num">{exact(a)}</span>
-      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>
+        + 5 seconds
+      </Button>
     </div>
-    <div class="name"><Field bind:value={name} label="What to call it" quiet placeholder="What to call it" /></div>
+    <div class="name"><Field bind:value={name} label="Clip title" quiet placeholder="Clip title" /></div>
     <div class="from" data-nav="row">
-      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 seconds</Button>
       <span class="t-label num">{exact(b)}</span>
     </div>
-    <Button kind="primary" icon="reel" {busy} onclick={() => void save()}>Keep it</Button>
+    <Button kind="primary" icon="reel" {busy} onclick={() => void save()}>Save clip</Button>
   </div>
 </section>
 
@@ -209,7 +219,13 @@
     inset: auto 0 0;
     z-index: 4;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
+    /* With large text it is taller than a small window: it scrolls, and nothing of it is above the top. */
+    max-height: 100%;
+    /* The room around an end of the clip that a finger can take hold of is no reason to go sideways. */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     padding: var(--s16) calc(var(--s24) + env(safe-area-inset-right, 0px))
       calc(var(--s24) + env(safe-area-inset-bottom, 0px)) calc(var(--s24) + env(safe-area-inset-left, 0px));
     background: var(--over-solid);
@@ -246,12 +262,15 @@
     inset-block: 0.375rem;
     display: flex;
     align-items: center;
-    padding: 0 var(--s12);
     border-radius: var(--cell);
     background: var(--glass-2);
     color: var(--ink-2);
     overflow: hidden;
     font-style: normal;
+  }
+  /* The room beside the name is the name's: a program that has just begun is no wider than its seconds. */
+  .piece > span {
+    padding: 0 var(--s12);
   }
   .chosen {
     position: absolute;
@@ -304,6 +323,17 @@
     flex: 1;
     max-width: 22rem;
   }
+  /* A desktop's window with large text: the two edges and the button share a row, and the title has the next. */
+  @media (min-width: 1000px) and (max-width: 62rem) {
+    .foot {
+      flex-wrap: wrap;
+    }
+    .name {
+      order: 1;
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
   :global([data-tv]) .keep {
     padding: var(--s16) 2.6667rem 1.8334rem;
   }
@@ -316,6 +346,16 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: var(--s12);
+    }
+    /* A finger's room around an end reaches to the edge of the window and not past it. */
+    :global(:root:not([data-tv])) .edge::before {
+      inset-inline: calc(0.625rem - var(--s16));
+    }
+    :global(:root:not([data-tv])) .a::before {
+      right: -0.875rem;
+    }
+    :global(:root:not([data-tv])) .b::before {
+      left: -0.875rem;
     }
     /* The two edges side by side, each with its time over its buttons. */
     :global(:root:not([data-tv])) .from {
@@ -346,6 +386,29 @@
     .keep .chips {
       grid-column: 1 / -1;
       order: 3;
+    }
+  }
+  /* On the narrowest, the two edges side by side are wider than the window: one stands under the other. */
+  @media (max-width: 22.4375rem) {
+    :global(:root:not([data-tv])) .foot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* A tablet with large text: two ends side by side are wider than the window there too. (Never at the usual size.) */
+  @media (min-width: 481px) and (max-width: 30rem) {
+    :global(:root:not([data-tv])) .foot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global(:root:not([data-tv])) .from,
+    :global(:root:not([data-tv])) .name + .from {
+      justify-content: start;
+    }
+  }
+  /* And with large text there, each of an edge's buttons has a line of its own. */
+  @media (max-width: 19rem) {
+    :global(:root:not([data-tv])) .from {
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
     }
   }
   @keyframes rise {

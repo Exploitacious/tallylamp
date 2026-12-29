@@ -3,7 +3,7 @@
   import { giveBack } from '../lib/house/taken';
   import { Button, Lamp } from '../lib/ui';
 
-  /** The line is kept from the TV it was taken from: what is known about whether anybody waits there, and the way back. */
+  /** The connection is kept from the TV it was taken from: what is known about whether anybody waits there, and the way back. */
   interface Props {
     taken: LineTaken;
   }
@@ -23,7 +23,7 @@
     <p class="t-small ink-2 num">{taken.note}</p>
   </div>
   {#if taken.back}<Button size="s" kind={taken.waiting ? 'primary' : 'plain'} {busy} onclick={() => void back()}>
-      Give it back
+      Return connection
     </Button>{/if}
 </section>
 

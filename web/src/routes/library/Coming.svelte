@@ -2,8 +2,9 @@
   import { session, type Recording, type Series } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { clockRange, dayName } from '../../lib/format/time';
+  import { recordingWords, stateOfRecording } from '../../lib/record';
   import { contextMenu, Icon, IconButton, menu } from '../../lib/ui';
-  import { channelOf, recordingMenu, remove } from './recordings';
+  import { channelOf, nameOf, recordingMenu, remove } from './recordings';
 
   /** What is going to be recorded: when, what, and what stands in its way. */
   interface Props {
@@ -20,8 +21,7 @@
   const name = (r: Recording) => (own && episode(r)) || r.card.title;
   const about = (r: Recording) =>
     [
-      [own ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '),
-      r.note?.replace(/\.$/, ''),
+      [own || name(r) === channelOf(r) ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '),
       own ? r.about : '',
     ]
       .filter(Boolean)
@@ -33,37 +33,41 @@
     <li
       {@attach contextMenu(
         () => items(r),
-        () => r.card.title,
+        () => nameOf(r),
       )}
     >
       <button
         type="button"
         class="line"
         data-fk={r.card.key}
-        onclick={(e) => menu.open(items(r), { at: e.currentTarget, title: r.card.title })}
+        onclick={(e) => menu.open(items(r), { at: e.currentTarget, title: nameOf(r) })}
       >
         <span class="time t-label num">
-          {r.state === 'waiting' ? 'Waiting' : dayName(r.start, now)}
+          {dayName(r.start, now)}
           <span class="t-small ink-2">{clockRange(r.start, r.stop, h24)}</span>
         </span>
         <span class="what">
-          <span class="t-label cut">{name(r)}</span>
-          <span class="t-small ink-2 cut">{about(r)}</span>
+          <span class="t-label cut-2">{name(r)}</span>
+          <span class="t-small ink-2 cut-2">{about(r)}</span>
+          {#if r.note}<span class="t-small ink-2">{r.note}</span>{/if}
           {#if r.clash}<span class="clash t-small">
-              <Icon name="warn" size={0.9375} /><span>{r.clash}. {r.plan}</span>
+              <Icon name="warn" size={0.9375} /><span>
+                {stateOfRecording(r) === 'conflict' ? `${recordingWords('conflict')}. ` : ''}{r.clash}. {r.plan}
+              </span>
             </span>
-          {:else if r.plan?.startsWith('Overlaps')}<span class="t-small ink-2">{r.plan}</span>{/if}
+          {:else if r.later}<span class="t-small ink-2">{r.plan}</span>{/if}
         </span>
-        {#if r.series && !own}<span class="ink-2" title="Part of a series">
-            <Icon name="loop" size={1.125} /><span class="vh">Part of a series</span>
-          </span>{/if}
-        {#if r.must}<span class="ink-2" title="Records whoever is watching">
-            <Icon name="lock" size={1.125} /><span class="vh">Records whoever is watching</span>
+        {#if r.series && !own}
+          {const set = $derived(ruleOf(r)?.rule?.minutes ? 'Part of a weekly schedule' : 'Part of a series')}
+          <span class="ink-2" title={set}><Icon name="loop" size={1.125} /><span class="vh">{set}</span></span>
+        {/if}
+        {#if r.must}<span class="ink-2" title="Records even if someone is watching">
+            <Icon name="lock" size={1.125} /><span class="vh">Records even if someone is watching</span>
           </span>{/if}
       </button>
       {#if !session.kid}<IconButton
           icon="close"
-          label="Cancel {r.card.title}, {dayName(r.start, now)}"
+          label="Cancel {nameOf(r)}, {dayName(r.start, now)}"
           size="s"
           tabindex={-1}
           onclick={() => void remove(r)}
@@ -126,6 +130,33 @@
     }
     .line {
       gap: var(--s12);
+    }
+  }
+  /* Large text, on a phone and up to a laptop: the day and the hours take a line, what is recorded has the one under it. */
+  @media (max-width: 18rem), (min-width: 700px) and (max-width: 46rem) {
+    .line {
+      flex-wrap: wrap;
+    }
+    .time {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--s12);
+      width: 100%;
+    }
+    .what {
+      flex-basis: 6rem;
+    }
+  }
+  /* On a phone the names are read whole, and the button stops growing. */
+  @media (max-width: 18rem) {
+    .what > .cut-2 {
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      overflow-wrap: anywhere;
+    }
+    li > :global(.ib) {
+      max-width: max(44px, 13vw);
     }
   }
 </style>

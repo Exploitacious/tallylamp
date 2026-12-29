@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Programme is one guide entry.
@@ -44,12 +45,72 @@ func (c *Catalog) Programmes(ch *Channel, name string, from, to time.Time, fn fu
 		if ch.Brand.Name == NightlyBrand {
 			all = Lay(all, c.nightly(from, to))
 		}
+		if c.Awkward {
+			for _, p := range c.awkwardDay(ch, all) {
+				fn(p) // also what is outside of the window
+			}
+			return
+		}
 		for _, p := range all {
 			if p.Stop.After(from) && p.Start.Before(to) {
 				fn(p)
 			}
 		}
 	}
+}
+
+// Listed is a channel of the second guide.
+type Listed struct {
+	ID, Name string
+	brand    *Brand
+}
+
+// Another is what a second guide lists, which is by somebody else than the provider and has numbers and names of its own:
+// every channel but event slots, loops of one show and what is for adults.
+func (c *Catalog) Another() []Listed {
+	var out []Listed
+	had := map[string]bool{}
+	for _, ch := range c.Channels {
+		if ch.Slot != nil || ch.Adult || ch.Brand.Theme == ThemeShow || ch.Brand.Theme == ThemeEvent || strings.HasPrefix(ch.Name, "##") {
+			continue
+		}
+		name := plainName(ch.Name)
+		if had[name] || name == "" {
+			continue
+		}
+		had[name] = true
+		out = append(out, Listed{ID: fmt.Sprintf("meridian.%d", len(out)+1), Name: name, brand: ch.Brand})
+	}
+	return out
+}
+
+// AnotherDay calls fn for each of its programs on a channel in the window: the ones that are really on.
+func (c *Catalog) AnotherDay(of Listed, from, to time.Time, fn func(Programme)) {
+	for day := from.Truncate(24 * time.Hour); day.Before(to); day = day.Add(24 * time.Hour) {
+		for _, p := range c.dayOf(of.brand, day) {
+			if p.Stop.After(from) && p.Start.Before(to) {
+				fn(p)
+			}
+		}
+	}
+}
+
+// plainName is a row's name without the country before it and the size of the picture behind it.
+func plainName(s string) string {
+	if _, rest, ok := strings.Cut(s, " - "); ok {
+		s = rest
+	}
+	words := strings.Fields(s)
+	for len(words) > 1 && strings.Contains(" HD FHD UHD UHD+ SD 4K HEVC [BK] ◉ ᴿᴬᵂ ", " "+words[len(words)-1]+" ") {
+		words = words[:len(words)-1]
+	}
+	for i, w := range words {
+		if r := []rune(strings.ToLower(w)); len(r) > 3 { // "NVC" and "ONE" are names, and stay as they are
+			r[0] = unicode.ToUpper(r[0])
+			words[i] = string(r)
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 var fillers = []string{

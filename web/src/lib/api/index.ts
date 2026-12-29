@@ -12,7 +12,7 @@ export {
   type Shelf as ShelfKind,
 } from './client';
 export { data } from './resources';
-export { resource, invalidate, resync, keepsItself, Resource } from './cache.svelte';
+export { resource, invalidate, resync, keepsItself, nothing, Resource } from './cache.svelte';
 export { events } from './events.svelte';
 export {
   session,
@@ -24,7 +24,6 @@ export {
   offerClosed,
   DEFAULT_PREFS,
   type NoticeItem,
-  type Removal,
 } from './stores.svelte';
 export type * from './types';
 export type * as model from './model';

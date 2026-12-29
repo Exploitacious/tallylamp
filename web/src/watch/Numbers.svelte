@@ -38,7 +38,7 @@
 
 {#if digits.active}
   <div bind:this={box} class="numbers" popover="manual" data-theme="dark" role="status" data-fixed>
-    <p class="typed num">{digits.typed}</p>
+    <p class="t-display typed num">{digits.typed}</p>
     {#if digits.none}<p class="t-label two">No channel has that number.</p>
     {:else}
       <ul>
@@ -72,11 +72,6 @@
     box-shadow: var(--shadow);
   }
   .typed {
-    font-size: 4.5rem; /* tokens-ok: read from the sofa while it is typed */
-    line-height: 1;
-    font-weight: 640;
-    font-stretch: 112%;
-    letter-spacing: -0.02em;
     text-align: right;
   }
   .two {

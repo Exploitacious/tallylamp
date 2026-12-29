@@ -21,10 +21,10 @@ func (s *Server) lockRoutes() {
 }
 
 var (
-	errClosed = fail(http.StatusForbidden, "app_locked", "This screen asks for a grown-up's PIN before it opens.")
+	errClosed = fail(http.StatusForbidden, "app_locked", "This device asks for an adult PIN before it opens.")
 	// ErrDoor asks for the PIN before something is changed that a child on a shared screen must not
 	// change: the settings, where the screen asks for one, and everywhere what would open a lock.
-	ErrDoor = fail(http.StatusForbidden, "settings_locked", "This needs a grown-up's PIN on this screen.")
+	ErrDoor = fail(http.StatusForbidden, "settings_locked", "Enter an adult PIN on this device to do this.")
 )
 
 // known fills in what a PIN has opened on the screen of whoever asks. An app that waits for one has
@@ -95,6 +95,12 @@ func (s *Server) lockState(ctx context.Context, who Who) (*Locks, error) {
 	if l.Asks && !who.Shut {
 		l.Open, l.Until = true, max(d.Open.Until, 0)
 	}
+	if who.Opened != "" {
+		l.KeyUntil = d.Open.KeyUntil
+	}
+	if d.Locks.Settings && who.Door {
+		l.DoorUntil = max(d.Open.Door, 0)
+	}
 	return l, nil
 }
 
@@ -130,7 +136,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 	}
 	switch {
 	case !slices.Contains([]string{auth.OpenChannels, auth.OpenSettings, auth.OpenApp}, in.What):
-		return badRequest("A PIN opens channels, the settings or the app.")
+		return badRequest("Choose what to unlock: channels, settings or the app.")
 	case who.Closed && in.What != auth.OpenApp:
 		return errClosed
 	case in.Key != "":
@@ -138,7 +144,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 			return err
 		}
 	case in.What == auth.OpenChannels && who.Screen.Locks.Minutes == 0:
-		return badRequest("This screen asks every time. Say what to open.")
+		return badRequest("This device asks every time. Choose what to open.")
 	}
 	d, err := s.auth.Unlock(r.Context(), who.Screen.ID, in.What, s.st.Resolve(in.Key), in.PIN)
 	if err != nil {
@@ -151,7 +157,11 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 }
 
 func (s *Server) relock(w http.ResponseWriter, r *http.Request, who Who) error {
-	d, err := s.auth.Relock(r.Context(), who.Screen)
+	what := r.URL.Query().Get("what")
+	if what != "" && what != auth.OpenSettings {
+		return badRequest("The settings alone can be closed, or everything.")
+	}
+	d, err := s.auth.Relock(r.Context(), who.Screen, what)
 	if err != nil {
 		return err
 	}
@@ -193,6 +203,9 @@ func (s *Server) started(ctx context.Context, who *Who) error {
 	d, err := s.auth.Started(ctx, who.Screen)
 	if err != nil || d.Open == who.Screen.Open {
 		return err
+	}
+	if d.Open.Closed && s.parts.ScreenGone != nil {
+		s.parts.ScreenGone(who.Screen.ID) // it tuned before it heard of the PIN. Nothing plays behind that, and no line is held for it
 	}
 	return s.again(ctx, who, d)
 }

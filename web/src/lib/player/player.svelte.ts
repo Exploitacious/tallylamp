@@ -2,7 +2,7 @@ import { aborted, api, ApiError, ConflictError } from '../api/client';
 import { beacon } from './beacon';
 import { events } from '../api/events.svelte';
 import { able } from '../api/able';
-import { invalidate } from '../api/cache.svelte';
+import { invalidate, keepsItself } from '../api/cache.svelte';
 import { house, marks, notices, offerClosed, session as person } from '../api/stores.svelte';
 import type {
   Beat,
@@ -18,6 +18,7 @@ import type {
 } from '../api/types';
 import type { FilmStatus, Program } from '../api/model';
 import { clock } from '../clock.svelte';
+import { subOf } from '../format/words';
 import { look } from '../look.svelte';
 import {
   Awake,
@@ -125,7 +126,11 @@ export interface PlayOptions {
   choice?: string;
   /** Ours: an engine gave up, the page was loaded again, the next episode began by itself. Nobody pressed anything. */
   again?: boolean;
+  /** The house or another screen sent it here (a command). The end of what is on is then no answer to it. */
+  sent?: boolean;
   how?: Opening;
+  /** The list it was pressed in, when up and down should go through that one. */
+  from?: Card[] | undefined;
   /** Words for a `still`: "Switching to 720p". */
   say?: string;
   /** performance.now() of the press, when it was a moment ago. */
@@ -145,8 +150,14 @@ const STRIP_FOR = 3000;
 const NO_BYTES = 34_000;
 /** With bytes here, and with a picture in the house that this screen is slow to fetch: that gets there. */
 const UNTIL = { line: 0, opening: 0, bytes: 45_000, picture: 80_000 };
-const LOST = { code: 'lost', say: "Can't reach the house anymore. Your place is kept." };
-const NO_ANSWER = "The provider isn't answering.";
+/**
+ * A channel or a game without listings answers with no list of programs at all. Here it is an empty one, so that nothing that reads
+ * it has to ask: one of them that did not once took the page and the player with it.
+ */
+const listed = (live: LiveInfo | undefined): LiveInfo | undefined => live && { ...live, programs: live.programs ?? [] };
+
+const LOST = { code: 'lost', say: 'Lost the connection to your server. Your place is saved.' };
+const NO_ANSWER = "Can't reach the provider.";
 const STAGES: TuneStage[] = ['line', 'opening', 'bytes', 'picture'];
 /** Waiting shorter than this is not worth a word. */
 const CATCHING_UP = 700;
@@ -158,12 +169,23 @@ const ONE_WAY = 4000;
 const FAR = 150;
 const REGRET = 9000;
 
-/** What was on when something else was asked for. */
+/** What was on when something else was asked for, as it stood. */
 interface Before {
   card: Card | undefined;
   target: Target | undefined;
   session: Session | undefined;
   previous: Card | undefined;
+  lineup: Card[];
+  status: Status;
+  /** Where it was, for opening it again when the new one has taken its place meanwhile. */
+  place: Target | undefined;
+  paused: boolean;
+  failure: Failure | undefined;
+  gone: boolean;
+  rate: number;
+  quality: string;
+  /** Its player page was up: asked from elsewhere, closing a question leads back there. */
+  full: boolean;
 }
 
 class Player {
@@ -254,23 +276,30 @@ class Player {
   readonly other = new OtherScreen();
   readonly sleep: Sleep = new Sleep({
     warn: () =>
-      notices.say('The sleep timer stops this in 1 minute.', {
+      notices.say('The sleep timer stops playback in 1 minute.', {
         stay: 55_000,
+        about: ['sleep'], // turned off or set anew, it has nothing left to keep from stopping
         action: { label: 'Keep watching', run: () => this.sleep.set(this.sleep.choice === 'end' ? 'off' : 30) },
       }),
     fade: (part) => this.#fade(part),
-    stop: () => this.#halt('asleep', 'The sleep timer stopped this. Your place is saved.'),
+    stop: () => this.#halt('asleep', 'The sleep timer stopped playback. Your place is saved.'),
   });
 
   isLive = $derived(!!this.session?.live);
-  /** The reel is still growing: there is a now to go to. A stretch from the past has an end instead. */
-  growing = $derived(!!this.live && this.live.edge > clock.minute - 150);
+  /** The reel is still growing: there is a now to go to. A stretch from the past has an end instead, and what comes from an archive has no now, however new it is. */
+  growing = $derived(!!this.live && !this.live.now && this.live.edge > clock.minute - 150);
   /** Seconds behind live; 0 at the edge. */
-  behind = $derived(this.live ? Math.max(0, this.live.edge - this.position) : 0);
+  behind = $derived(this.live ? Math.max(0, (this.live.now ?? this.live.edge) - this.position) : 0);
   atEdge = $derived(this.growing && this.behind < this.#lag + 10);
   on = $derived(this.status !== 'idle');
   slot = $state.raw<HTMLElement | undefined>();
   view = $derived<'none' | 'full' | 'slot'>(this.status === 'idle' ? 'none' : this.atPlayer ? 'full' : 'slot');
+  /** Something else is asked for than what is loaded: its place and its details are not this one's. */
+  elsewhere = $derived(
+    (this.status === 'tuning' || this.status === 'conflict') && this.session?.key !== this.target?.key,
+  );
+  /** A closed question sends the player page back to where it was asked from, also one that is not up yet. */
+  back = $state(false);
   next = $derived(this.session?.next);
   prev = $derived(this.session?.prev);
   /** Time to offer the next episode, or the program that followed the one that is replayed. The server says from when. */
@@ -283,8 +312,7 @@ class Player {
   /** What is on at the place being watched. */
   program = $derived.by<Program | undefined>(() => {
     // The next channel is on its way: what is known here is still about the last one.
-    if ((this.status === 'tuning' || this.status === 'conflict') && this.session?.key !== this.target?.key)
-      return undefined;
+    if (this.elsewhere) return undefined;
     const at = this.isLive ? this.position : clock.minute;
     return this.live?.programs.find((p) => p.s <= at && at < p.e);
   });
@@ -294,6 +322,7 @@ class Player {
   #engine: Engine | undefined;
   #run = 0;
   #posting = false; // the next session is asked for and has no id yet: steps that name an unknown one are its
+  #sent = false; // what is asked for was sent here by the house or another screen
   #asking: AbortController | undefined;
   #zap: ReturnType<typeof setTimeout> | undefined;
   #deadline: ReturnType<typeof setTimeout> | undefined;
@@ -328,12 +357,19 @@ class Player {
   #hold = new Hold();
   #textAsked = false; // somebody chose, or it was chosen for them once
   #before: Before | undefined; // what waits under a question
+  #opening: Before | undefined; // and under one that may still come: until the new one has a picture
 
   // ---- opening and closing ----
 
   /** Plays something. The tuning card is up before this returns. */
   async play(target: Target, opts: PlayOptions = {}): Promise<void> {
     if (this.#isOn(target, opts)) return this.resume();
+    this.back = false;
+    // An answer to a question keeps what was under it: the question may be asked again, or end in a PIN.
+    const before = this.#before && (this.status === 'conflict' || opts.choice) ? this.#before : this.#stood();
+    this.#opening = before;
+    if (opts.from) this.lineup = opts.from;
+    notices.withdraw(['halt']); // "Resume" would take the place of what is asked for now
     clearTimeout(this.#zap);
     clearTimeout(this.#far);
     const run = ++this.#run;
@@ -361,16 +397,16 @@ class Player {
     if (!opts.again) this.#last = { at: since, wall: Date.now() - (performance.now() - since) };
     const card = opts.card ?? (target.key === this.card?.key ? this.card : undefined);
     const question = this.conflict?.id;
-    const before: Before =
-      this.status === 'conflict' && this.#before
-        ? this.#before
-        : { card: this.card, target: this.target, session: old, previous: this.previous };
-    if (this.card && !same && isChannel(this.card) && this.status !== 'conflict') this.previous = this.card;
-    if (!same) this.changedAt = performance.now();
+    const left = !!this.card && !same && isChannel(this.card) && this.status !== 'conflict';
+    if (left) this.previous = this.card;
+    // The way back is offered only where one channel was just left for another: not over a movie, and not after Stop.
+    if (!same)
+      this.changedAt = left && (card ? isChannel(card) : /^[ce]:/.test(target.key)) ? performance.now() : -Infinity;
     this.card = card;
     this.target = target;
     this.failure = undefined;
     this.#posting = true;
+    this.#sent = !!opts.sent;
     this.#wanted = !opts.paused;
     if (!opts.again) this.#revivedAt = -Infinity;
     if (!same && !opts.again && !sameShow(before.target?.key, target.key)) this.setRate(1);
@@ -412,8 +448,19 @@ class Player {
     } catch (err) {
       if (run !== this.#run || aborted(err)) return;
       await this.#arrived();
-      if (run === this.#run) this.#refused(err, before, opts.choice);
+      if (run === this.#run) this.#refused(err, before, opts);
     }
+  }
+  /**
+   * This channel is locked here. Its card may come from a list that was read while it was open, a moment ago: behind the
+   * question for the PIN it says the channel's name and not what is on.
+   */
+  hush(key: string | undefined): void {
+    if (!this.#posting || !this.card || this.card.key !== key) return;
+    this.card = bare(this.card);
+    // Nor what was on before: the card with the name covers its last picture.
+    if (this.tune) this.tune = { ...this.tune, how: 'card' };
+    this.still = false;
   }
   /** The player page is on its way in. A question that opened before it would be closed with the page it lay on. */
   async #arrived(): Promise<void> {
@@ -431,8 +478,25 @@ class Player {
       (!this.isLive || this.growing)
     );
   }
+  #stood(): Before {
+    return {
+      card: this.card,
+      target: this.target,
+      session: this.session,
+      previous: this.previous,
+      lineup: this.lineup,
+      status: this.status,
+      place: this.status === 'tuning' ? this.target : this.session && this.#here(),
+      paused: !this.#wanted || this.status === 'paused',
+      failure: this.failure,
+      gone: this.#gone,
+      rate: this.rate,
+      quality: this.quality,
+      full: this.atPlayer,
+    };
+  }
   /** What stood in the way, in the server's words. */
-  #refused(err: unknown, before: Before, choice?: string): void {
+  #refused(err: unknown, before: Before, { choice, again }: PlayOptions = {}): void {
     clearTimeout(this.#deadline);
     clearTimeout(this.#strip);
     this.#posting = false;
@@ -446,8 +510,9 @@ class Player {
         return;
       }
       // What was on is still ours: it waits under the question.
-      this.#before = before.session ? before : undefined;
+      this.#before = before;
       this.tune = undefined;
+      this.catching = false;
       if (!real && choice) {
         // A promise ("We'll tell you when it's free"), not a question.
         notices.say(sentence(c.title, c.body), { kind: 'good', stay: 9000 });
@@ -459,11 +524,18 @@ class Player {
       this.status = 'conflict';
       return;
     }
+    // The PIN pad was closed without one, or a child picked another movie: what there was to go back to goes on.
+    const no = err instanceof ApiError && err.code === 'may_be_another';
+    if (err instanceof ApiError && (no || err.code === 'locked') && !again && before.status !== 'idle') {
+      if (no) notices.say(err.message);
+      this.#before = before;
+      return this.dismissConflict();
+    }
     if (!(err instanceof ApiError)) console.error(err);
     this.#fail(
       err instanceof ApiError
         ? { code: err.offline ? 'lost' : err.code, say: err.message }
-        : { code: 'unexpected', say: 'That could not be opened. Try again.' },
+        : { code: 'unexpected', say: 'Playback failed. Try again or choose another title.' },
     );
   }
 
@@ -486,11 +558,11 @@ class Player {
       choice: option.id,
       card: same ? this.card : house.line.card,
       how: this.#hasPicture() && same ? 'still' : 'card',
-      ...(same ? { say: 'Taking it back' } : {}),
+      ...(same ? { say: 'Switching back' } : {}),
     });
   }
 
-  /** Closes the question. Whatever was on before goes on. */
+  /** Closes the question without an answer: everything is as it was. */
   dismissConflict(): void {
     const was = this.#before;
     this.#posting = false;
@@ -501,14 +573,39 @@ class Player {
     this.asking = undefined;
     this.conflict = undefined;
     this.#before = undefined;
-    if (was?.session && this.#engine) {
-      this.card = was.card;
-      this.target = was.target;
-      this.previous = was.previous;
-      this.changedAt = -Infinity;
-      this.status = 'paused';
-      this.#goOn();
-    } else this.#clear();
+    if (!was || was.status === 'idle' || !(was.session || was.status === 'tuning')) return this.#clear();
+    this.quality = was.quality;
+    this.lineup = was.lineup;
+    this.zapping = undefined;
+    // Here still, or its place was taken meanwhile and it is opened again where it stood, taking nothing from anybody.
+    const here = was.status !== 'tuning' && was.session === this.session && (this.#engine || was.status === 'failed');
+    if (here) this.#restand(was);
+    else {
+      this.status = 'idle'; // the question is over: it is not what this one is opened from
+      void this.play(was.place!, { card: was.card, paused: was.paused, again: true });
+    }
+    this.previous = was.previous;
+    this.changedAt = -Infinity;
+    this.setRate(was.rate);
+    if (!was.full && this.atPlayer) this.back = true;
+  }
+  #restand(was: Before): void {
+    this.card = was.card;
+    this.target = was.target;
+    this.tune = undefined;
+    this.seeking = false;
+    this.failure = was.failure;
+    this.#gone = was.gone;
+    this.#wanted = !was.paused;
+    if (was.status === 'failed') {
+      this.status = 'failed';
+      return;
+    }
+    this.status = was.status === 'ended' ? 'ended' : 'paused';
+    this.#tick();
+    if (was.status === 'ended') this.#awake?.set(false);
+    else if (was.paused) this.#moved('paused');
+    else this.#goOn();
   }
 
   /** The same thing again, from the same place. */
@@ -557,6 +654,7 @@ class Player {
   }
 
   #clear(): void {
+    this.#before = this.#opening = undefined;
     for (const t of [this.#deadline, this.#strip, this.#slowly, this.#far]) clearTimeout(t);
     this.#settle();
     this.#act = undefined;
@@ -631,6 +729,7 @@ class Player {
 
   /** Says so, keeps the place, and lets go of the line: a player that does not play should not hold it. */
   #fail(f: Omit<Failure, 'opening'>): void {
+    this.#before = undefined;
     for (const t of [this.#deadline, this.#strip, this.#slowly]) clearTimeout(t);
     if (this.session && !this.#gone) this.#say(true);
     this.#settle();
@@ -667,9 +766,11 @@ class Player {
       if (!gone && this.session && !this.#gone) this.#say(true);
       this.#gone = gone;
       this.#run++;
+      this.#asking?.abort(); // its answer would be thrown away, and the server would hold the line for it
       this.#clear();
       notices.say(say, {
         stay: 14_000,
+        about: ['halt'], // gone once something plays here again
         action: card && { label: 'Resume', run: () => void this.play(card.play ?? { key: card.key }, { card }) },
       });
     } else {
@@ -691,7 +792,7 @@ class Player {
       // Whose doing it is, is asked, not guessed. The house knows how far it has come, when it can be reached.
       const r: Partial<BeatReply> | undefined = s ? await api.beat(s.id, this.#report()).catch(() => undefined) : {};
       if (run !== this.#run || !this.tune) return;
-      if (r?.stopped) return this.#stopped(r.stopped);
+      if (r?.stopped && this.#stopped(r.stopped)) return; // a stop that is let be leaves the wait with its end
       if (r?.live || r?.fetch) this.tune = { ...this.tune, stage: 'picture' };
       const { stage } = this.tune;
       const left = UNTIL[stage] - (performance.now() - since);
@@ -708,8 +809,8 @@ class Player {
                 code: 'no_picture',
                 say:
                   stage === 'picture'
-                    ? 'The picture is here, but it did not reach this screen in time.'
-                    : 'It arrived, but no picture came out of it.',
+                    ? "The video is ready, but it didn't reach this device in time."
+                    : 'The stream arrived without video.',
               }
             : { code: 'no_answer', say: NO_ANSWER },
       );
@@ -757,7 +858,7 @@ class Player {
     const video = this.#video ?? (await this.#screen());
     if (run !== this.#run) return;
     if (!video) {
-      this.#fail({ code: 'no_video', say: 'The player did not load. Reloading the page may help.' });
+      this.#fail({ code: 'no_video', say: "The player didn't load. Reload the page." });
       return;
     }
     if (this.session) this.#retire(this.session.id);
@@ -773,7 +874,7 @@ class Player {
     this.#seq = 0;
     this.session = s;
     this.card = s.card;
-    this.live = s.live;
+    this.live = listed(s.live);
     this.#edgeAt = performance.now();
     this.#lag = 6;
     this.duration = s.duration ?? 0;
@@ -811,7 +912,7 @@ class Player {
       textFailed: () => {
         if (run !== this.#run || this.textNow < 0) return;
         this.setText(-1, false);
-        notices.say('Those subtitles did not load.', { kind: 'warn' });
+        notices.say("Couldn't load those subtitles.", { kind: 'warn' });
       },
       flow: (ok: boolean) => {
         if (run === this.#run && this.cut === ok) this.cut = !ok;
@@ -841,6 +942,7 @@ class Player {
       this.facts = { ...this.facts, toPicture: Math.round(performance.now() - since) };
       this.tune = undefined;
       this.still = false;
+      this.#opening = undefined;
       this.status = video.paused ? 'paused' : 'playing';
       this.#awake?.set(!video.paused);
       this.#following = !!this.live && !past && !video.paused;
@@ -865,7 +967,7 @@ class Player {
           if (run === this.#run)
             this.#fail({
               code: 'no_player',
-              say: 'The player could not be loaded. Check the connection and try again.',
+              say: "Couldn't load the player. Check your connection and try again.",
             });
         }
       });
@@ -947,7 +1049,13 @@ class Player {
           ? LOST
           : why === 'gone'
             ? { code: 'gone', say: "This isn't available right now." }
-            : { code: 'broken', say: "This copy won't play on this screen. Another copy may." },
+            : {
+                code: 'broken',
+                // A channel comes in as feeds, a movie as versions: the words for each are the ones its list uses.
+                say: this.session?.live
+                  ? "This feed won't play on this device. Another feed may."
+                  : "This version won't play on this device. Another version may.",
+              },
       );
       return;
     }
@@ -956,7 +1064,7 @@ class Player {
       card: this.card,
       again: true,
       how: this.#hasPicture() ? 'still' : 'card',
-      say: why === 'media' ? 'Trying it another way' : 'Reconnecting',
+      say: why === 'media' ? 'Trying another method' : 'Reconnecting',
       paused: !this.#wanted,
     });
   }
@@ -1125,13 +1233,13 @@ class Player {
   }
   async #goFar(s: Session, start: number): Promise<void> {
     if (this.session !== s) return;
+    const before = (this.#opening = this.#stood());
     const run = ++this.#run;
     const since = performance.now();
-    const before: Before = { card: this.card, target: this.target, session: s, previous: this.previous };
     const last = this.#report();
     this.#video?.pause();
     this.#posting = true;
-    this.tune = { since, stage: 'opening', say: start < s.live!.edge ? 'Going back' : 'Going there', how: 'still' };
+    this.tune = { since, stage: 'opening', say: start < s.live!.edge ? 'Rewinding' : 'Skipping ahead', how: 'still' };
     this.status = 'tuning';
     this.#watch(run, since);
     try {
@@ -1148,7 +1256,7 @@ class Player {
       this.status = 'paused';
       this.#tick();
       notices.fail(err);
-      if (this.#engine) this.#goOn();
+      if (this.#engine && this.#wanted) this.#goOn();
     }
   }
 
@@ -1181,7 +1289,8 @@ class Player {
   toLive(): void {
     if (!this.live) return;
     if (!this.growing) {
-      if (this.target) void this.play({ key: this.target.key }, { card: this.card, how: 'still', say: 'Back to live' });
+      if (this.target)
+        void this.play({ key: this.target.key }, { card: this.card, how: 'still', say: 'Returning to live' });
       return;
     }
     const edge = this.#engine?.edge();
@@ -1285,7 +1394,7 @@ class Player {
   async setNight(on: boolean): Promise<void> {
     if (!this.#video) return;
     const did = await this.#night.set(this.#video, on);
-    if (!did) notices.say("Night sound won't work in this browser.", { kind: 'warn' });
+    if (!did) notices.say("Night mode doesn't work in this browser.", { kind: 'warn' });
     this.nightSound = did && on;
     night.on = this.nightSound;
   }
@@ -1383,7 +1492,7 @@ class Player {
         );
     } catch (err) {
       if (!(err instanceof DOMException)) throw err;
-      notices.say("This browser won't open a small window right now.", { kind: 'warn' });
+      notices.say("This browser can't open picture in picture right now.", { kind: 'warn' });
     }
   };
   get canPip(): boolean {
@@ -1397,7 +1506,7 @@ class Player {
       await fullscreen.set(!fullscreen.on);
     } catch (err) {
       if (!(err instanceof TypeError) && !(err instanceof DOMException)) throw err;
-      notices.say("This browser won't go full screen from here.", { kind: 'warn' });
+      notices.say("This browser can't go full screen here.", { kind: 'warn' });
     }
   };
   async pickOther(): Promise<void> {
@@ -1406,7 +1515,7 @@ class Player {
     } catch (err) {
       if (!(err instanceof DOMException)) throw err;
       if (err.name !== 'NotAllowedError' && err.name !== 'AbortError')
-        notices.say('No screen to send this to was found.', { kind: 'warn' });
+        notices.say('No device to send this to was found.', { kind: 'warn' });
     }
   }
 
@@ -1514,7 +1623,8 @@ class Player {
   }
   #keepLeft(): void {
     const t = this.target;
-    if (!t || !this.session) return;
+    // While another is asked for, what was kept last is this one's place still.
+    if (!t || !this.session || this.elsewhere) return;
     const live = !!this.session.live;
     keepLeft({
       target: { key: t.key, ...(t.source ? { source: t.source } : {}) },
@@ -1566,10 +1676,12 @@ class Player {
     if (!this.tune || this.#retired.has(id)) return;
     if (this.#posting ? id === this.session?.id || stage === 'failed' : id !== this.session?.id) return;
     if (stage === 'failed') {
-      const before: Before = { card: undefined, target: undefined, session: undefined, previous: undefined };
       this.#run++;
       this.#gone = true; // it is over there already
-      this.#refused(trouble ? new ConflictError(trouble) : new ApiError(502, 'provider', say || NO_ANSWER), before);
+      this.#refused(
+        trouble ? new ConflictError(trouble) : new ApiError(502, 'provider', say || NO_ANSWER),
+        this.#opening ?? this.#stood(),
+      );
       return;
     }
     const to = STAGES.indexOf(stage as TuneStage);
@@ -1584,10 +1696,19 @@ class Player {
       usual,
     };
   }
-  #stopped(e: Stopped): void {
-    if (e.session !== this.session?.id || this.#gone) return;
+  /** Says whether it ended here what is on. */
+  #stopped(e: Stopped): boolean {
+    if (e.session !== this.session?.id || this.#gone) return false;
+    // One thing is asked for through the end of what is on: what was sent here. A screen that agrees to go over to a
+    // recording is sent to its channel, and only then hears that its picture was taken; halting there threw the answer
+    // away, and the screen stood on a card while the server held the line for it. What somebody here pressed halts like
+    // anything else: "A grown-up locked this" or "Sam turned it off" must not be lost to a press that was on its way.
+    if (this.#posting && this.#sent && this.target?.key !== this.session.key) return false;
     const say = e.title.replace(/([^.])$/, '$1.');
-    this.#halt('stopped', e.saved && !/saved/.test(say) ? `${say} Your place is saved.` : say, e.resume, e.options);
+    // The server leaves that sentence off the title and sends `saved` instead: the words of a title, which can be a
+    // program's, say nothing about it.
+    this.#halt('stopped', e.saved ? `${say} Your place is saved.` : say, e.resume, e.options);
+    return true;
   }
 
   #moved(to: Status): void {
@@ -1741,7 +1862,7 @@ class Player {
           ? 'buffering'
           : this.status === 'ended'
             ? 'ended'
-            : this.status === 'paused'
+            : this.status === 'paused' || this.status === 'conflict' // its picture waits under the question
               ? 'paused'
               : 'playing',
       played: Math.round(this.#watched * 10) / 10,
@@ -1769,9 +1890,13 @@ class Player {
       const r = await api.beat(s.id, b);
       if (run !== this.#run) return;
       if (this.#act === act) this.#act = undefined; // heard; until then it is told again, with how long ago it was
-      if (!r.ok) return r.stopped ? this.#stopped(r.stopped) : this.#revive('gone');
+      if (!r.ok) {
+        if (r.stopped) this.#stopped(r.stopped);
+        else this.#revive('gone');
+        return;
+      }
       if (r.live) {
-        this.live = r.live;
+        this.live = listed(r.live);
         this.#edgeAt = performance.now();
         const c = r.live.comes;
         if (c && this.session && (c.line !== this.session.line || c.here !== this.session.here))
@@ -1802,7 +1927,8 @@ class Player {
     if (!s) return;
     const many = this.lineup.length > 1 || this.channels.total > 1;
     mediaSession(
-      s.card,
+      // Of a recording that goes by its channel the second line is its hour, as everywhere.
+      { ...s.card, sub: subOf(s.card, clock.minute, person.prefs.clock24) },
       this.program?.t,
       {
         play: () => this.resume(),
@@ -1828,6 +1954,8 @@ const spoken = (lang: string | undefined) => (lang ? { lang, label: '' } : undef
 const isChannel = (c: Card) => c.kind === 'channel' || c.kind === 'event';
 const showOf = (key: string | undefined) => (key?.startsWith('s:') ? key.split('/')[0] : key);
 const sameShow = (a: string | undefined, b: string) => a !== undefined && showOf(a) === showOf(b);
+/** Without what is on. */
+const bare = ({ on: _, ...c }: Card): Card => c;
 /** A shape belongs to a channel, or to all of a show. */
 const shapeKey = (key: string) => showOf(key) ?? key;
 const sentence = (title: string, body?: string) => (body ? `${title.replace(/\.?$/, '.')} ${body}` : title);
@@ -1842,3 +1970,15 @@ function best(list: Choice[], want: { lang: string; label: string }): Choice | u
 }
 
 export const player = new Player();
+
+// What zapping and the list over the picture hold of other channels goes with everything else (a lock that shut, another
+// person): the names of programs are asked for again.
+keepsItself(
+  'lineup',
+  () => undefined,
+  () => {
+    player.lineup = player.lineup.map(bare);
+    if (player.previous) player.previous = bare(player.previous);
+    player.channels.refresh();
+  },
+);

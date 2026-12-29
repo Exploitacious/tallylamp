@@ -1,16 +1,29 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { api, data, notices, type GuideChannel } from '../../../lib/api';
-  import { laterData } from '../../../lib/api/later';
+  import { later, laterData } from '../../../lib/api/later';
   import { Pages } from '../../../lib/api/pages.svelte';
   import { Choice } from '../../../lib/channels/choice.svelte';
   import { changeMany } from '../../../lib/channels/edit';
   import { count, many } from '../../../lib/format/words';
-  import { Button, Field, Icon, IconButton, menu, Plate, Select, Switch, VirtualRows } from '../../../lib/ui';
+  import {
+    Button,
+    Field,
+    Icon,
+    IconButton,
+    menu,
+    Plate,
+    Select,
+    Skeleton,
+    Switch,
+    VirtualRows,
+    type MenuItems,
+  } from '../../../lib/ui';
+  import Unread from '../../../lib/ui/Unread.svelte';
   import { router } from '../../../router';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
 
-  /** Many channels at once: into a group, out of sight, locked, or their listings moved. */
+  /** Many channels at once: into a group, hidden, locked, or their listings moved. */
   const scopes = data.scopes();
   let scope = $state(router.match?.query.get('list') ?? 'all');
   // Somebody may have taken "All channels" out of their lists.
@@ -37,97 +50,200 @@
     () => ({ scope, q, bare }),
     () => load.total,
   );
+  // An edit here or on another screen: the names, numbers and order of what is loaded are old.
+  $effect(() => load.hear('guide'));
   // What was ticked stays while somebody looks for the next one. "All" was all of the list that was there.
   $effect(() => {
     void [scope, q, bare];
     untrack(() => (choice.leave(), load.need(0, 20)));
   });
-  let stale = $state(0);
+  // A line that was taken out of "all" can leave the list, and then it takes nothing off the number. Which of them are
+  // still in it only the server knows, also of lines nobody has scrolled to: it is asked after each reading of the list.
+  $effect(() => {
+    void load.total;
+    if (!load.behind) untrack(() => void recount());
+  });
+  async function recount() {
+    const which = choice.said;
+    if (!which.except) return;
+    try {
+      const r = await later.countChannels({ ...which, set: {} });
+      // Not for another list, chosen while the answer was on its way.
+      if (JSON.stringify(choice.said.where) === JSON.stringify(which.where))
+        choice.away = which.except.length - (r.excepted ?? 0);
+    } catch (err) {
+      choice.clear(); // a number that may be wrong is not offered
+      notices.fail(err);
+    }
+  }
   let changing = $state(false);
   let one = $state<string>();
+  // The row with the focus can go, as one that no longer matches the filter does: the focus then stands on the one in its
+  // place, or on the filter when none is left.
+  let filter = $state<HTMLInputElement>();
+  let rows = $state<{ go(i: number): boolean }>();
+  let at = $state(0);
+  $effect(() => {
+    const last = load.total - 1;
+    if (changing || !one) return;
+    // After the sheet has given the focus back, which it does when it has left.
+    const wait = setTimeout(() => {
+      if (document.activeElement === document.body && !rows?.go(Math.min(at, last))) filter?.focus();
+    }, 300);
+    return () => clearTimeout(wait);
+  });
   const groups = laterData.groups();
   const said = $derived(many(choice.count, 'channel'));
 
-  async function run(c: Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>, say: string) {
-    if (await changeMany({ ...choice.said, ...c }, say)) {
-      choice.clear();
-      stale++;
-    }
+  type Change = Omit<Parameters<typeof changeMany>[0], 'keys' | 'where' | 'except'>;
+  /**
+   * The channels a menu was opened on, and how many its words say: more or fewer by then, and it closes. "All" goes by
+   * the list, which may hold others in the same number once it has changed: then it closes too.
+   */
+  function taken() {
+    const [which, n] = [choice.said, choice.count];
+    return {
+      said: many(n, 'channel'),
+      moved: () =>
+        choice.count === n && !(which.where && load.behind) ? undefined : 'The list of channels was changed meanwhile.',
+      run: async (c: Change, say: string) => {
+        if (await changeMany({ ...which, ...c }, say)) choice.clear();
+      },
+    };
   }
   function into(at: Element) {
+    const { said, moved, run } = taken();
     const lists = (scopes.data ?? []).filter((s) => s.id.startsWith('list:'));
-    menu.open(
-      [
-        { label: 'Your favorites', icon: 'star', run: () => void run({ set: {}, into: ['fav'] }, `${said} added.`) },
-        ...lists.map((l) => ({
-          label: l.name,
-          note: 'Yours',
-          run: () => void run({ set: {}, into: [l.id] }, `${said} copied to ${l.name}.`),
+    const lines: MenuItems = [
+      {
+        label: 'Favorites',
+        icon: 'star',
+        run: () => void run({ set: {}, into: ['fav'] }, `Added ${said} to Favorites.`),
+      },
+      ...lists.map((l) => ({
+        label: l.name,
+        note: 'Your channel list',
+        run: () => void run({ set: {}, into: [l.id] }, `Added ${said} to ${l.name}.`),
+      })),
+      ...(groups.data?.groups ?? [])
+        .filter((g) => g.kind === 'house')
+        .map((g) => ({
+          label: g.name,
+          note: 'Household group',
+          run: () => void run({ set: {}, into: [g.id] }, `Added ${said} to ${g.name}.`),
         })),
-        ...(groups.data?.groups ?? [])
-          .filter((g) => g.kind === 'house')
-          .map((g) => ({
-            label: g.name,
-            note: 'For everybody',
-            run: () => void run({ set: {}, into: [g.id] }, `${said} copied to ${g.name}.`),
-          })),
-      ],
-      { at, title: 'Copy to' },
+    ];
+    menu.open(
+      lines.map((line) => line && { ...line, moved }),
+      { at, title: 'Add to' },
     );
   }
   function more(at: Element) {
+    const { said, moved, run } = taken();
+    const lines: MenuItems = [
+      {
+        label: 'Hide for my profile',
+        icon: 'close',
+        run: () => void run({ set: { hidden: true } }, `Hid ${said} for your profile.`),
+      },
+      {
+        label: 'Show for my profile',
+        run: () => void run({ set: { hidden: false } }, `Showing ${said} again.`),
+      },
+      null,
+      { label: 'Lock channels', icon: 'lock', run: () => void run({ set: { locked: true } }, `Locked ${said}.`) },
+      { label: 'Unlock channels', run: () => void run({ set: { locked: false } }, `Unlocked ${said}.`) },
+      null,
+      ...[
+        { m: 60, say: '1 hour later' },
+        { m: 30, say: '30 minutes later' },
+        { m: -30, say: '30 minutes earlier' },
+        { m: -60, say: '1 hour earlier' },
+      ].map((s) => ({
+        label: `Move listings ${s.say}`,
+        run: () => void run({ set: { shift: s.m } }, `Moved the listings of ${said}.`),
+      })),
+      {
+        label: 'Reset listing times',
+        run: () => void run({ set: { shift: 0 } }, `Reset the listing times of ${said}.`),
+      },
+      null,
+      {
+        label: 'Restore channel defaults',
+        note: 'Resets name, number, logo, listing times and lock.',
+        run: () => void run({ set: {}, reset: true }, `Restored the defaults of ${said}.`),
+      },
+    ];
     menu.open(
-      [
-        { label: 'Hide them for me', icon: 'close', run: () => void run({ set: { hidden: true } }, `${said} hidden.`) },
-        { label: 'Bring them back', run: () => void run({ set: { hidden: false } }, `${said} back in your lists.`) },
-        null,
-        { label: 'Lock them', icon: 'lock', run: () => void run({ set: { locked: true } }, `${said} locked.`) },
-        { label: 'Take the lock off', run: () => void run({ set: { locked: false } }, `${said} open again.`) },
-        null,
-        ...[60, 30, -30, -60].map((m) => ({
-          label: `Listings ${Math.abs(m)} min ${m > 0 ? 'later' : 'earlier'}`,
-          run: () => void run({ set: { shift: m } }, `The listings of ${said} are moved.`),
-        })),
-        {
-          label: 'Listings as the guide has them',
-          run: () => void run({ set: { shift: 0 } }, 'The listings are back.'),
-        },
-        null,
-        {
-          label: 'Back to the original',
-          note: 'Name, number, logo, listings and lock',
-          run: () => void run({ set: {}, reset: true }, `${said} as the provider has them again.`),
-        },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at, title: said },
     );
   }
   $effect(() => {
-    if (load.problem) notices.fail(load.problem);
+    const [failed, why] = [load, load.problem];
+    // Untracked: a notice reads the others, and the effect would run itself.
+    if (why) untrack(() => notices.fail(why, { label: 'Try again', run: () => failed.retry() }));
   });
 </script>
 
 <div class="top">
-  <Select
-    label="List"
-    bind:value={scope}
-    options={(scopes.data ?? []).map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
+  {#if scopes.data}
+    <Select
+      label="List"
+      bind:value={scope}
+      onchange={(list) => router.query({ list: list === 'all' ? undefined : list, at: undefined })}
+      options={scopes.data.map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
+    />
+  {:else if scopes.error}
+    <Unread
+      title="Couldn't load your lists"
+      why={scopes.error.message}
+      busy={scopes.busy}
+      again={() => scopes.refresh()}
+    />
+  {:else}
+    <Skeleton w="12rem" />
+  {/if}
+  <Field
+    bind:value={words}
+    bind:el={filter}
+    label="Filter"
+    quiet
+    icon="search"
+    placeholder="Name, number or city"
+    clear
   />
-  <Field bind:value={words} label="Filter" quiet icon="search" placeholder="Name, number or city" clear />
-  <Switch bind:checked={bare} label="Only channels without listings" />
+  <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
 <div class="bar">
-  <span class="t-label" role="status">{choice.count ? `${said} chosen` : many(load.total, 'channel')}</span>
+  <span class="t-label" role="status">
+    {#if choice.count}{said} selected
+    {:else if load.known}{many(load.total, 'channel')}
+    {:else if load.problem}Couldn't load the channels. {load.problem.message}
+    {:else}Loading channels…{/if}
+  </span>
   {#if choice.count}
-    <Button size="s" icon="plus" onclick={(e) => into(e.currentTarget)}>Copy to</Button>
+    <Button size="s" icon="plus" onclick={(e) => into(e.currentTarget)}>Add to</Button>
     <Button size="s" onclick={(e) => more(e.currentTarget)}>More</Button>
-    <Button size="s" kind="quiet" onclick={() => choice.clear()}>None</Button>
+    <Button size="s" kind="quiet" onclick={() => choice.clear()}>Clear selection</Button>
+  {:else if load.problem && !load.known}
+    <Button size="s" onclick={() => load.retry()}>Try again</Button>
   {:else if load.total}
-    <Button size="s" onclick={() => choice.all()}>Choose all {count(load.total)}</Button>
+    <Button size="s" onclick={() => choice.all()}>Select all {count(load.total)}</Button>
   {/if}
 </div>
-{#key `${scope} ${q} ${bare} ${stale}`}
+{#if choice.count && !groups.data && groups.error}
+  <Unread
+    title="Couldn't load the household groups"
+    why={groups.error.message}
+    busy={groups.busy}
+    again={() => groups.refresh()}
+  />
+{/if}
+{#key `${scope} ${q} ${bare}`}
   <VirtualRows
+    bind:this={rows}
+    bind:at
     total={load.total}
     get={load.get}
     height={3.75}
@@ -151,15 +267,10 @@
             </span>
             <Plate name={c.name} logo={c.logo} plate={c.plate} hue={c.hue} width={3.5} />
             <span class="num t-small ink-3">{c.number || ''}</span>
-            <span class="t-label cut">{c.name}</span>
+            <span class="t-label cut-2">{c.name}</span>
             {#if c.lock}<Icon name="lock" size={0.875} />{/if}
           </button>
-          <IconButton
-            icon="edit"
-            label="Change {c.name}"
-            {tabindex}
-            onclick={() => ((one = c.key), (changing = true))}
-          />
+          <IconButton icon="edit" label="Edit {c.name}" {tabindex} onclick={() => ((one = c.key), (changing = true))} />
         {/if}
       </div>
     {/snippet}
@@ -170,6 +281,7 @@
 <style>
   .top {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
   }
   .bar {
@@ -183,6 +295,18 @@
     min-height: 3.25rem;
     padding: var(--s8) 0;
     background: var(--glass-0);
+  }
+  /* The arrows of a remote travel down the left edge: a button alone at the far end is passed by on the way down and up. */
+  :global([data-remote]) .bar > span {
+    order: 1;
+    margin: 0;
+  }
+  /* Large text on a narrow phone: with its buttons under one another it takes the whole window, and stuck there it would
+     leave no channel to be seen or taken out. */
+  @media (max-width: 19rem) {
+    .bar {
+      position: static;
+    }
   }
   .bar > span {
     margin-right: auto;
@@ -218,5 +342,28 @@
   }
   .num {
     min-width: 2rem;
+  }
+  /* On the narrowest the logo gives way to the name, which is what is being chosen and edited. */
+  @media (max-width: 359px) {
+    .pick > :global(.plate) {
+      display: none;
+    }
+  }
+  /* Large text on a phone: the logo and the number leave a name no letters, and the button stops growing. */
+  @media (max-width: 18rem) {
+    .pick {
+      gap: var(--s8);
+      padding: 0 0.125rem;
+    }
+    .pick > :global(.plate),
+    .num {
+      display: none;
+    }
+    .pick > .t-label {
+      overflow-wrap: anywhere;
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
   }
 </style>

@@ -23,7 +23,7 @@ func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err
 	if said, ok := errors.AsType[*Problem](err); ok {
 		if ch, known := p.d.Catalog.Channel(it.key); known && said.Code == CannotShow && it.explicit && len(ch.Variants) > 1 {
 			// They picked this one. What the others have is worth a try, and it is theirs to say.
-			return p.sheet(who, said.Message, "", api.ConflictOption{ID: "other", Label: sayOtherFeed, Target: &api.Target{Key: it.key}}, again)
+			return p.aside(who, said.Message, "", api.ConflictOption{ID: "other", Label: sayOtherFeed, Target: &api.Target{Key: it.key}}, again)
 		}
 		return p.without(who, it, said.Message) // it knows better than we do why
 	}
@@ -46,7 +46,7 @@ func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err
 		return p.without(who, it, sayDown)
 	}
 	if errors.Is(err, model.ErrUnavailable) && it.odd+it.shut == 0 { // else it has just sent another copy
-		return p.sheet(who, sayDown, "", again) // for every copy alike
+		return p.aside(who, sayDown, "", again) // for every copy alike
 	}
 	// It said no, or what it sent has no picture in it: the provider is there, this isn't.
 	return p.without(who, it, it.notComing())
@@ -66,6 +66,21 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 		options[i].Primary = true
 	}
 	c.Free = p.playsNow(who)
+	return c
+}
+
+// aside is a sheet about a film or the provider and not about who has the line. Nobody is named in it, also not in what a
+// screen is sent and does not draw, and it names no holder: it stays as it is when somebody else starts or stops.
+func (p *Player) aside(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
+	c := p.sheet(who, title, body, options...)
+	c.ID, c.Holder = "", api.Line{State: c.Holder.State}
+	return c
+}
+
+// which is an aside about which version to play. The film is here, so nothing else is offered in its place.
+func (p *Player) which(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
+	c := p.aside(who, title, body, options...)
+	c.Free = nil
 	return c
 }
 
@@ -94,6 +109,7 @@ type holding struct {
 	known   bool   // this person may hear what it is, and join it
 	ask     bool   // there is a person here to ask
 	no      string // unless they have just said no: the sentence for that
+	rec     *api.Recording
 }
 
 // heard is a title inside a sentence that has named something already: "Noor switched to
@@ -128,8 +144,19 @@ func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
 	}
 	h.no = p.toldNo(who, h.use.Viewers)
 	h.ask = h.ask && h.no == "" && use.External == nil && use.Use != model.UseRecording
+	if h.known && use.Use == model.UseRecording {
+		// It goes by its booking, and may be one this person is not to hear of on a channel they may.
+		if r, ok := p.d.Recordings.Heard(who); ok {
+			h.rec, h.what = &r, r.Card.Title
+		} else if _, on := p.d.Recordings.Running(); on {
+			h.what = something
+		}
+	}
 	return h
 }
+
+// part reports whether the recording on the line keeps only a part of what its channel shows.
+func (h holding) part() bool { return h.rec != nil && h.rec.Part != "" }
 
 // named is what a sheet says it would stop: people's screens, and other apps with
 // what they are showing. An app that has moved on to something else is not what was
@@ -334,11 +361,14 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 		// An ordinary one gives way to a screen that comes first, as soon as somebody presses there.
 		opts = append(opts, when(b.Gives, api.ConflictOption{ID: "switch", Label: saySwitchTo(it.title), Note: sayGoesOnLater, Stops: true})...)
 		opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellDone})
-		title := SayRecording(h.what)
+		title, body, timed := SayRecording(h.what, h.part()), "", ""
 		if !use.Until.IsZero() {
-			title = sayRecordingUntil(h.what, Clock(use.Until.In(zone), p.clock24(who)))
+			title, body = sayRecordingUntil(h.what, h.part(), Clock(use.Until.In(zone), p.clock24(who))), sayHasToWait(it.title)
+			timed = sayRecordingUntil(h.what, h.part(), Stamp(use.Until))
 		}
-		return p.sheet(who, title, "", opts...)
+		sheet := p.sheet(who, title, body, opts...)
+		sheet.TitleTimed = timed
+		return sheet
 
 	case use.Use == model.UseExternal:
 		where := appOf(use.Viewers)
@@ -494,7 +524,8 @@ func (p *Player) LineNow(ctx context.Context, who model.Viewer) api.Line {
 func (p *Player) LineFor(who model.Viewer) api.Line {
 	st := p.d.Line.Status()
 	l := api.Line{State: string(st.State), Say: sayFree, Holder: holderID(st)}
-	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) && !p.shut(who, r.Channel) {
+	// May, not the channel alone: what is next can be a program this person is too young for.
+	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Recordings.May(who, r.ID) && !p.shut(who, r.Channel) {
 		l.Next = &r
 	}
 	use := st.Use
@@ -528,7 +559,7 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 		l.Watching = capital(list(once(here, apps...)))
 	}
 	if who.Adult {
-		l.Stops = sayStops(model.Viewer{Profile: who.Profile}, use)
+		l.Stops = sayEnds(model.Viewer{Profile: who.Profile}, use, h.what)
 	}
 	where := anotherApp
 	if len(use.Viewers) > 0 {
@@ -558,7 +589,11 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 	}
 	switch use.Use {
 	case model.UseRecording:
-		l.Say = SayRecording(h.what)
+		l.Say = SayRecording(h.what, h.part())
+		if r := h.rec; r != nil {
+			r.Bytes = 0 // it grows all the time, and nothing about the line shows it
+			l.Recording, l.Until = r, r.Until
+		}
 	case model.UseFetch:
 		l.Say = sayBringing(h.what, p.leftOf(use.Source))
 	default:

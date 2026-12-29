@@ -16,7 +16,7 @@ import (
 // Parts are what this half plugs into the API server. The catalog half adds its own.
 func (p *Playback) Parts() api.Parts {
 	return api.Parts{
-		Line: lamp{p.play}, Playing: p.play, Source: p, Features: p.features, ScreenGone: p.play.StopScreen, Expires: p.SubscriptionEnds,
+		Line: lamp{p.play}, Playing: p.play, Source: p, Features: p.features, Zone: func() string { return p.house.Load().Zone }, ScreenGone: p.play.StopScreen, Expires: p.SubscriptionEnds,
 		OnStream: func(who api.Who) []api.Message {
 			var out []api.Message
 			for _, q := range p.play.PromptsFor(who.Viewer()) {
@@ -70,13 +70,11 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("POST /api/house/device", p.nameDevice)
 	s.Handle("POST /api/prompts/{id}", p.answer)
 
-	s.Handle("GET /api/recordings", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
-		return api.WriteJSON(w, r, http.StatusOK, p.keep.List(who.Viewer()))
-	})
+	s.Handle("GET /api/recordings", p.recordings)
 	s.Handle("POST /api/recordings", p.record)
 	s.Handle("PUT /api/recordings/{id}", p.editRecording)
 	s.Handle("POST /api/recordings/{id}/stop", p.stopRecording)
-	s.Handle("DELETE /api/recordings/{id}", p.byID(p.keep.Remove))
+	s.Handle("DELETE /api/recordings/{id}", p.deletes(p.keep.Remove))
 	s.Handle("PUT /api/recordings/{id}/goes", p.goAfter)
 	p.seriesRoutes(s)
 
@@ -89,6 +87,25 @@ func (p *Playback) Routes(s *api.Server) {
 	}
 	s.Handle("POST /api/titles/{key}/fetch", p.bring)
 	s.Handle("DELETE /api/titles/{key}/fetch", p.dontBring)
+}
+
+// marker is a catalog that knows what a person said of things: the recorder's cards come without it.
+type marker interface {
+	Mark(ctx context.Context, who model.Viewer, cards []*api.Card) error
+}
+
+func (p *Playback) recordings(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	out := p.keep.List(who.Viewer())
+	if m, ok := p.c.Catalog.(marker); ok {
+		cards := make([]*api.Card, len(out))
+		for i := range out {
+			cards[i] = &out[i].Card
+		}
+		if err := m.Mark(r.Context(), who.Viewer(), cards); err != nil {
+			return err
+		}
+	}
+	return api.WriteJSON(w, r, http.StatusOK, out)
 }
 
 // said turns an error with words for people into an answer. The rest is logged by the
@@ -119,14 +136,31 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 		return err
 	}
 	if in.Still != nil && (*in.Still < 0 || *in.Still > api.MaxStillHours) {
-		return bad("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+		return bad(api.StillHoursSay)
 	}
 	if m := in.StillMinutes; m != nil && *m != 0 && *m != 15 && *m != 30 {
 		return bad(api.StillMinutesSay)
 	}
 	s, c, err := p.play.Play(r.Context(), who.Viewer(), who.Away, in)
 	reachable(s, who)
+	if err == nil && s != nil && in.Beside == "" {
+		p.wentOn(r.Context(), who, in.Target.Key)
+	}
 	return played(w, r, s, c, err)
+}
+
+// wentOn: a screen plays key. Where it asks for a PIN every time and one had opened something else, that is shut again. What
+// plays already goes on without it (play.goesOn), and so does what key now stands beside.
+func (p *Playback) wentOn(ctx context.Context, who api.Who, key string) {
+	if p.c.Auth == nil || who.Opened == "" || who.Opened == p.c.Store.Resolve(key) {
+		return
+	}
+	shut, err := p.c.Auth.Left(ctx, who.Screen.ID, who.Opened)
+	if err != nil {
+		p.log.Error("app: shutting what a PIN had opened", "error", err)
+	} else if shut {
+		p.c.Hub.ToScreen(who.Screen.ID, "changed", api.Changed{What: "locks"})
+	}
 }
 
 func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) error {
@@ -135,9 +169,9 @@ func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) err
 		return err
 	}
 	if in.Start <= 0 {
-		return bad("Say which moment.")
+		return bad("Choose a time.")
 	}
-	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in.Start, in.Last)
+	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in)
 	reachable(s, who)
 	return played(w, r, s, c, err)
 }
@@ -217,7 +251,7 @@ func (p *Playback) nameDevice(w http.ResponseWriter, r *http.Request, _ api.Who)
 	}
 	name := strings.Join(strings.Fields(in.Name), " ")
 	if _, err := netip.ParseAddr(in.Addr); err != nil || len(name) > 60 {
-		return bad("Give the device a name of up to 60 letters.")
+		return bad("Enter a device name of up to 60 characters.")
 	}
 	var err error
 	if name == "" {
@@ -229,6 +263,7 @@ func (p *Playback) nameDevice(w http.ResponseWriter, r *http.Request, _ api.Who)
 		return err
 	}
 	p.nameDevices(r.Context())
+	p.c.Hub.ToAdults("changed", api.Changed{What: "house"}) // the settings list the names
 	look, cancel := context.WithTimeout(r.Context(), lookAfterName)
 	defer cancel()
 	p.line.Look(look) // so that the lamp says it at once
@@ -256,18 +291,19 @@ func (p *Playback) answer(w http.ResponseWriter, r *http.Request, who api.Who) e
 func number(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That isn't here."}
+		return 0, &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "This is no longer available."}
 	}
 	return id, nil
 }
 
-func (p *Playback) byID(do func(context.Context, model.Viewer, int64) error) api.Handler {
+// deletes is a DELETE by number. ?stamp= is that of the thing as it was pressed on: another one by now keeps it.
+func (p *Playback) deletes(do func(context.Context, model.Viewer, int64, string) error) api.Handler {
 	return func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		id, err := number(r)
 		if err != nil {
 			return err
 		}
-		if err := do(r.Context(), who.Viewer(), id); err != nil {
+		if err := do(r.Context(), who.Viewer(), id, r.URL.Query().Get("stamp")); err != nil {
 			return said(err)
 		}
 		api.NoContent(w)
@@ -276,8 +312,7 @@ func (p *Playback) byID(do func(context.Context, model.Viewer, int64) error) api
 }
 
 func (p *Playback) record(w http.ResponseWriter, r *http.Request, who api.Who) error {
-	h := p.house.Load()
-	in := api.RecordRequest{PadStart: h.PadStart, PadStop: h.PadStop} // for what is left out
+	var in api.RecordRequest
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}

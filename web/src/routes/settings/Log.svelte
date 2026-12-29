@@ -6,9 +6,10 @@
   import { Button, EmptyState, Skeleton } from '../../lib/ui';
   import { folded } from './log';
   import Item from './Item.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
-  /** Who had the line, by day. It settles arguments between grown-ups, and is no record of what a child does. */
+  /** What streamed, by day. It settles arguments between adults, and is no record of what a child does. */
   const log = laterData.lineLog();
   let older = $state.raw<LineEntry[]>([]);
   let from = $state<number>();
@@ -24,7 +25,7 @@
     return out;
   });
   const h24 = $derived(session.prefs.clock24);
-  const who = (e: LineEntry) => (e.who && e.where ? `${e.who}, on ${e.where}` : e.who || e.where || 'The house');
+  const who = (e: LineEntry) => (e.who && e.where ? `${e.who}, on ${e.where}` : e.who || e.where || 'Your server');
 
   async function earlier() {
     busy = true;
@@ -46,24 +47,25 @@
       older = [];
       from = undefined;
       invalidate('line/log');
-      notices.say('The log is empty.', { kind: 'good' });
+      notices.say('Activity log cleared.', { kind: 'good' });
     } catch (err) {
       notices.fail(err);
     }
   }
 </script>
 
-<Item id="log">
+<Item id="log" title="Streaming activity">
   <p class="t-body ink-2">
-    One thing can come in at a time. This is what it was, who wanted it and how it ended, for the last 30 days. Only
-    grown-ups see it, and kids go by "Kids".
+    Tallylamp plays one stream from your provider at a time. These are the last 30 days: who watched, what played and
+    why it ended. Only adults see this, and a child's entries don't say which child.
   </p>
   {#if days.length}
+    {#if sure}<p class="t-small ink-2">Clearing deletes the whole log. This can't be undone.</p>{/if}
     <div class="clear">
       {#if sure}
-        <Button onclick={() => void clear()}>Yes, clear it</Button>
-        <Button kind="quiet" onclick={() => (sure = false)}>Keep it</Button>
-      {:else}<Button icon="trash" onclick={() => (sure = true)}>Clear the log</Button>{/if}
+        <Button onclick={() => void clear()}>Clear log</Button>
+        <Button kind="quiet" onclick={() => (sure = false)}>Cancel</Button>
+      {:else}<Button icon="trash" onclick={() => (sure = true)}>Clear log</Button>{/if}
     </div>
   {/if}
 </Item>
@@ -72,12 +74,12 @@
     <h2 class="t-head">{d.name}</h2>
     <ol>
       {#each d.list as e (e.id)}
-        <li tabindex="-1" data-item={look.tv ? '' : undefined}>
+        <li tabindex="-1" data-item={look.remote ? '' : undefined}>
           <span class="t-label num at">{clockTime(e.at, h24)}</span>
           <span class="words">
-            <span class="t-label">{e.what}{e.also ? ` and ${e.also} more in passing` : ''}</span>
+            <span class="t-label">{e.what}{e.also ? ` and ${e.also} more, briefly` : ''}</span>
             <span class="t-small ink-2 num">
-              {who(e)}{e.until ? `, for ${span(e.until - e.at)}` : ', still on'}{e.why ? `. ${e.why}` : ''}
+              {who(e)}{e.until ? `, for ${span(e.until - e.at)}` : ', still streaming'}{e.why ? `. ${e.why}` : ''}
             </span>
           </span>
         </li>
@@ -85,14 +87,12 @@
     </ol>
   </section>
 {:else}
-  {#if log.data}<EmptyState small title="Nothing yet" say="The first time something plays, it is written here." />
+  {#if log.data}<EmptyState small title="No streaming activity yet" say="Streams appear here once something plays." />
   {:else if log.error}
-    <EmptyState small title="The log didn't load" say={log.error.message}>
-      <Button onclick={() => void log.refresh()}>Try again</Button>
-    </EmptyState>
+    <Unread title="Couldn't load the log" why={log.error.message} busy={log.busy} again={() => log.refresh()} />
   {:else}<Skeleton w="50%" /><Skeleton w="70%" /><Skeleton w="60%" />{/if}
 {/each}
-{#if more}<Button {busy} onclick={() => void earlier()}>Earlier days</Button>{/if}
+{#if more}<Button {busy} onclick={() => void earlier()}>Load earlier activity</Button>{/if}
 
 <style>
   .clear {
@@ -109,7 +109,8 @@
   }
   .at {
     flex: none;
-    width: 4.75rem;
+    width: 5.25em; /* "12:30 AM" at whatever size a time has here */
+    white-space: nowrap;
     color: var(--ink-2);
   }
   .words {
@@ -117,5 +118,12 @@
     flex: 1;
     gap: 0.125rem;
     min-width: 0;
+  }
+  /* Large text on a phone: the time stands over what happened. */
+  @media (max-width: 18rem) {
+    li {
+      flex-direction: column;
+      gap: 0.125rem;
+    }
   }
 </style>

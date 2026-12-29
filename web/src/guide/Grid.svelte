@@ -110,9 +110,10 @@
     const now = clock.now();
     const c = p.cell;
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
-    if (!c?.p) return `${p.channel.name}, no listings`;
+    if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
-    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when]
+    const planned = programs().recordWords(p.channel.key, c.p);
+    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when, planned]
       .filter(Boolean)
       .join(', ');
   }
@@ -178,13 +179,33 @@
     if (h !== home) home = h;
   }
 
+  /**
+   * On its way there, from where and since when. It is moved here and not by the browser: when listings arrive the hours
+   * move under it, and the browser's own would stop at once, or go on from where it was.
+   */
+  let gliding: { x0: number; y0: number; x: number; y: number; since: number; frame: number } | undefined;
+  function halt(): void {
+    if (gliding) cancelAnimationFrame(gliding.frame);
+    gliding = undefined;
+  }
+  function onward(now: number): void {
+    const g = gliding;
+    if (!g || !scroller) return;
+    const left = Math.max(0, 1 - Math.max(0, now - g.since) / 450) ** 2;
+    scroller.scrollTo({ left: g.x + (g.x0 - g.x) * left, top: g.y + (g.y0 - g.y) * left, behavior: 'instant' });
+    if (left) g.frame = requestAnimationFrame(onward);
+    else gliding = undefined;
+  }
   /** Goes there smoothly when it is near; from far away it lands close by first. */
   function glide(left: number, top?: number, behavior: ScrollBehavior = calm() ? 'instant' : 'smooth'): void {
     if (!scroller) return;
+    halt();
     const x = Math.max(0, Math.min(left, scroller.scrollWidth - box.w));
-    if (behavior === 'smooth' && Math.abs(x - scroller.scrollLeft) > box.w * 1.4)
-      scroller.scrollLeft = x - Math.sign(x - scroller.scrollLeft) * box.w * 0.35;
-    scroller.scrollTo({ left: x, ...(top === undefined ? {} : { top: Math.max(0, top) }), behavior });
+    const y = Math.max(0, Math.min(top ?? scroller.scrollTop, scroller.scrollHeight - box.h));
+    if (behavior !== 'smooth') return scroller.scrollTo({ left: x, top: y, behavior: 'instant' });
+    let x0 = scroller.scrollLeft;
+    if (Math.abs(x - x0) > box.w * 1.4) x0 = x - Math.sign(x - x0) * box.w * 0.35;
+    gliding = { x0, y0: scroller.scrollTop, x, y, since: performance.now(), frame: requestAnimationFrame(onward) };
   }
   const seen = () => {
     if (scroller) painter!.moved(scroller.scrollTop, scroller.scrollLeft); // in the middle of a glide
@@ -251,7 +272,7 @@
     } else {
       const on = p.cell.s <= now && now < p.cell.e;
       // Before what is on now there is nothing to watch unless the channel can be played back.
-      const back = !look.tv && !!p.channel.catchup;
+      const back = !look.remote && !!p.channel.catchup;
       if (p.cell.bare || p.cell.s <= source.extent.from || (on && !back))
         to(at.row, time(), { head: true, live: at.live });
       else to(at.row, p.cell.s - 1);
@@ -318,12 +339,12 @@
   const ALONE = /^[bfhnrtvi]$/;
   let typed: { key: string; timer: ReturnType<typeof setTimeout> } | undefined;
   function keydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' && !look.tv && !e.shiftKey) {
+    if (e.key === 'Enter' && !look.remote && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) press();
       return;
     }
-    if (!ontype || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
+    if (!ontype || look.remote || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
     e.preventDefault();
     const key = e.key.toLowerCase();
     if (typed) {
@@ -468,7 +489,9 @@
       row: Math.round(size.row * r),
       minute: size.minute * r,
       ruler: Math.round(2 * r),
-      letter: 0.43 * r,
+      // About a letter of the cell role (styles/tokens.css), which is larger across the room. It decides what is cut
+      // with an ellipsis, so a guess that is too small lets a title run into the next box.
+      letter: (look.tv ? 0.65 : 0.47) * r,
     };
   };
   let placed = false;
@@ -515,7 +538,7 @@
       { scroller: scroller!, canvas: canvas!, ruler: ruler!, heads: heads!, rows: rows!, line: line!, tag: tag! },
       {
         star: (c) => marks.fav(c),
-        record: (c, s, e) => programs().records(c, s, e),
+        record: (c, p) => programs().recordState(c, p),
         bell: (c, s) => programs().reminded(c, s),
         say: () => {
           const c = here();
@@ -542,6 +565,8 @@
     }, 10_000);
     for (const name of ['pointermove', 'keydown', 'wheel', 'touchstart'] as const)
       scroller!.addEventListener(name, awake, { passive: true });
+    for (const name of ['pointerdown', 'wheel', 'touchstart'] as const)
+      scroller!.addEventListener(name, halt, { passive: true });
     const off = keys.bind('global', {
       menu: () => {
         const c = current();
@@ -556,6 +581,7 @@
       clearTimeout(dwell);
       clearTimeout(typed?.timer);
       cancelAnimationFrame(coast);
+      halt();
       sized.disconnect();
       p.destroy();
       painter = undefined;
@@ -574,6 +600,7 @@
       const t0 = other ? seen().t0 : 0; // before the hours are counted from another start
       painter.use(s);
       if (other) {
+        halt();
         scroller!.scrollTop = 0;
         scroller!.scrollLeft = painter.x(t0);
         at.row = 0;
@@ -595,6 +622,7 @@
     void size.row;
     void size.head;
     void size.minute;
+    void rem();
     untrack(() => void fit());
   });
   // Something arrived.
@@ -611,7 +639,9 @@
       begin = from;
       painter.fit();
       if (moved) {
-        scroller.scrollLeft -= (moved / 60) * painter.metrics.minute;
+        const by = (moved / 60) * painter.metrics.minute;
+        scroller.scrollLeft -= by;
+        if (gliding) gliding = { ...gliding, x0: gliding.x0 - by, x: gliding.x - by };
         painter.moved(scroller.scrollTop, scroller.scrollLeft);
         painter.measure(painter.metrics, box.w, box.h);
         painter.tick(clock.now());
@@ -630,7 +660,12 @@
     }
     if (at.row >= source.total) at.row = Math.max(0, source.total - 1);
   }
-  const settle = () => settleCursor(!last || (!byMouse && last.channel.key !== source.row(at.row)?.channel.key));
+  /** What is said of the ring's box is said anew when its listing comes, or is another one now. */
+  function settle(): void {
+    if (byMouse) hot = ''; // and of the mouse's at its next move
+    const p = here();
+    settleCursor(!last || (!byMouse && (last.channel.key !== p?.channel.key || last.cell?.p !== p.cell?.p)));
+  }
   // A star, a recording or a reminder changed: here at once, or on another screen. What the rows brought themselves is drawn with them.
   let marked = untrack(() => `${programs().marks} ${marks.stars}`);
   $effect(() => {
@@ -647,6 +682,9 @@
         painter.tick(clock.now());
       }
       if (box.h) draw();
+      // The box the ring is on may stand where it stood: what is said of it is said anew.
+      const p = here();
+      if (p) painter.active?.setAttribute('aria-label', describe(p));
     });
   });
 
@@ -741,9 +779,10 @@
     top: 0.5rem;
     padding-left: 0.5rem;
     color: var(--ink-2);
-    font-size: var(--t-small);
-    line-height: var(--t-small-l);
-    font-stretch: 92%;
+    font-size: var(--t-cell);
+    line-height: var(--t-cell-l);
+    font-stretch: var(--t-cell-w);
+    font-weight: var(--t-cell-wt);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -760,7 +799,7 @@
   }
   .ruler :global(.day) {
     color: var(--ink-1);
-    font-weight: 600;
+    font-weight: var(--t-button-wt);
   }
   /* The time, where the line begins. */
   .tag {
@@ -774,7 +813,7 @@
     border-radius: var(--cell);
     background: var(--lamp);
     color: var(--on-lamp);
-    font-weight: 620;
+    font-weight: var(--t-button-wt);
     white-space: nowrap;
   }
 
@@ -818,11 +857,12 @@
     }
     .number {
       flex: none;
-      width: 1.875rem;
+      width: 2.25em; /* four digits, at whatever size a number has here */
       color: var(--ink-3);
-      font-size: var(--t-small);
+      font-size: var(--t-cell);
       line-height: 1;
-      font-stretch: 84%;
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-cell-wt);
       font-variant-numeric: tabular-nums;
       text-align: right;
     }
@@ -871,8 +911,8 @@
       min-width: 0;
       font-size: var(--t-cell);
       line-height: var(--t-cell-l);
-      font-stretch: 84%;
-      font-weight: 520;
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-cell-wt);
       overflow-wrap: break-word;
     }
     .name.long {
@@ -967,14 +1007,14 @@
     /* One block with one or two lines, so there is one thing to lay out and at most one to clip. */
     .in {
       padding: calc((var(--high) - 2px - var(--t-cell-l)) / 2) 0.5rem 0;
-      font-size: var(--t-small);
-      line-height: var(--t-small-l);
-      font-stretch: 86%;
-      font-weight: 440;
+      font-size: var(--t-cell);
+      line-height: var(--t-cell-l);
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-small-wt); /* the second line is lighter than the title above it */
       white-space: pre;
     }
     .two .in {
-      padding-top: calc((var(--high) - 2px - var(--t-cell-l) - var(--t-small-l)) / 2);
+      padding-top: calc((var(--high) - 2px - 2 * var(--t-cell-l)) / 2);
     }
     .long .in {
       overflow: hidden;
@@ -984,10 +1024,7 @@
       visibility: hidden;
     }
     .title {
-      font-size: var(--t-cell);
-      line-height: var(--t-cell-l);
-      font-stretch: 84%;
-      font-weight: 520;
+      font-weight: var(--t-cell-wt);
     }
     .sub {
       color: var(--ink-2);
@@ -1009,6 +1046,16 @@
       vertical-align: -0.03125rem;
       border-radius: 50%;
       background: var(--lamp);
+    }
+    /* To come: a ring. Lost its time: the sign of something to decide. */
+    .due .title::before {
+      background: none;
+      box-shadow: inset 0 0 0 2px var(--lamp);
+    }
+    .clash .title::before {
+      border-radius: 0;
+      background: var(--warn);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
     }
     .bellOn {
       display: none;
@@ -1057,7 +1104,7 @@
 
   /* The ring is on the box, not around the whole grid. */
   .grid:focus-visible :global(.at),
-  :global([data-tv]) .grid:focus :global(.at) {
+  :global([data-remote]) .grid:focus :global(.at) {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: calc(-1 * var(--focus));
   }

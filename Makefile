@@ -29,9 +29,12 @@ web/e2e/node_modules/.package-lock.json: web/e2e/package.json web/e2e/package-lo
 	@touch $@
 
 .PHONY: types
-types: ## regenerate the TypeScript types from the Go contract
-	go run github.com/gzuidhof/tygo@v0.2.21 generate
-	sed -i -E 's#any /\* (model\.[A-Za-z]+) \*/#\1#g' web/src/lib/api/types.ts
+types: ## regenerate the TypeScript and Kotlin types from the Go contract
+	scripts/types.sh
+
+.PHONY: types-check
+types-check: ## fail when the generated types are not what the Go contract says
+	scripts/types.sh --check
 
 .PHONY: fmt-check
 fmt-check:
@@ -44,7 +47,7 @@ check: quick ## the gate: format, vet, tests, web types and tests, size budgets
 	go test -timeout 20m ./...
 
 .PHONY: quick
-quick: fmt-check $(WEB_DEPS) $(E2E_DEPS) ## everything in check but the Go tests
+quick: fmt-check types-check $(WEB_DEPS) $(E2E_DEPS) ## everything in check but the Go tests
 	go vet ./...
 	cd web/e2e && npm run check
 ifdef HAS_WEB

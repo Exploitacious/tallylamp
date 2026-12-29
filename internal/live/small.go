@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/media/ff"
@@ -41,21 +42,37 @@ type rung struct {
 	name   string
 	height int  // 0: sound only
 	halve  bool // 50 and 60 pictures a second become 25 and 30
-	rate   string
-	peak   string
+	rate   int  // kbit/s of the picture, aimed at where the encoder aims at a rate
+	peak   int  // and at most
 	crf    string
-	kbps   int // what a viewer should expect, sound included
+	kbps   int  // what a viewer should expect, sound included
+	capped bool // never more than the picture of the segment takes as it came
 }
 
 // Sizes for a home that uploads 8 Mbps: two people watch 720 at once, or five 480.
 var rungs = map[string]*rung{
-	"full":  {name: "full", height: 1080, rate: "7M", peak: "9M", crf: "20", kbps: 7000},
-	"720":   {name: "720", height: 720, rate: "2600k", peak: "3200k", crf: "23", kbps: 2800},
-	"480":   {name: "480", height: 480, halve: true, rate: "1000k", peak: "1300k", crf: "24", kbps: 1150},
+	"full": {name: "full", height: 1080, rate: 7000, peak: 9000, crf: "20", kbps: 7000},
+	// The same size for whoever saves data or asked for a smaller picture, and the screen cannot take what came.
+	"capped": {name: "capped", height: 1080, rate: 7000, peak: 9000, crf: "20", kbps: 7000, capped: true},
+	// Smaller sizes are asked for to spare the connection, so they never take more than what came.
+	"720":   {name: "720", height: 720, rate: 2600, peak: 3200, crf: "23", kbps: 2800, capped: true},
+	"480":   {name: "480", height: 480, halve: true, rate: 1000, peak: 1300, crf: "24", kbps: 1150, capped: true},
 	"audio": {name: "audio", kbps: 160},
 }
 
 var full = rungs["full"]
+
+// whole says that the picture keeps its size: it is converted only because the screen cannot take it.
+func (g *rung) whole() bool { return g.height == full.height }
+
+// within is the rung held to what the picture of a segment took as it came, in bytes of the picture itself: the packets
+// around it take as much again when it is sent. An encoder may spend its buffer, a second of the most it takes, on top
+// of that rate, so the segment counts as a second longer than it is.
+func (g rung) within(bytes int, dur int64) *rung {
+	most := max(int(float64(bytes)*8/1000/(seconds(dur)+1)), 50) // none at all would mean no limit to ffmpeg
+	g.rate, g.peak = min(g.rate, most), min(g.peak, most)
+	return &g
+}
 
 // rendition is something made from one segment, or being made: its picture in another form, or its
 // sound.
@@ -259,6 +276,9 @@ func (r *Reel) makePicture(ctx context.Context, q *rendition, before []*segment,
 	q.size = size
 	waited, beside := q.waited(), len(r.pictures.run)
 	r.mu.Unlock()
+	if g.capped {
+		g = g.within(x.data, s.dur)
+	}
 	p := picturing{rung: g, step: size, in: s.in, first: x.first, fps: float64(x.fields) / 2 / seconds(s.dur), preset: usualPreset}
 	if waited || s.dur < quickBelow || r.hurries(s.in) {
 		p.preset = quickPreset // somebody looks at a dark screen or a still one, or soon would
@@ -315,13 +335,15 @@ type extract struct {
 	first  int64 // time of the first picture shown
 	fields int   // twice the number of pictures
 	key    int   // where the last key picture begins
+	data   int   // bytes of the pictures themselves, without the packets around them
+	buf    []byte
 }
 
 // leadIn says that what was read so far only leads up to what is wanted. From its last key picture on is
 // enough for that, which saves decoding the rest.
 func (x *extract) leadIn() {
 	x.b, x.key = x.b[x.key:], 0
-	x.first, x.fields = ts.NoTime, 0
+	x.first, x.fields, x.data = ts.NoTime, 0, 0
 }
 
 func (x *extract) read(path string) error {
@@ -340,6 +362,10 @@ func (x *extract) read(path string) error {
 			x.first = u.PTS
 		}
 		x.b = append(x.b, u.Raw...)
+		if u.Kind == ts.Video {
+			x.buf = ts.Data(x.buf[:0], u.Raw)
+			x.data += len(x.buf)
+		}
 	})
 }
 
@@ -387,7 +413,7 @@ func (p picturing) args() []string {
 		if bright {
 			filters += "," + ff.ToSDR(p.in.Transfer)
 		}
-		a = append(a, encode(p.gpu, p.preset, filters, p.rate, p.peak, p.crf)...)
+		a = append(a, encode(p.gpu, p.preset, filters, kbit(p.rate), kbit(p.peak), p.crf)...)
 	default:
 		// The card makes it smaller too: what goes back and forth is then a quarter of a 4K picture.
 		h := min(p.step.height, p.in.Height)
@@ -397,11 +423,14 @@ func (p picturing) args() []string {
 		} else {
 			filters += ":format=nv12"
 		}
-		a = append(append(a, "-vf", filters), coder(p.gpu, p.preset, p.rate, p.peak, p.crf)...)
+		a = append(append(a, "-vf", filters), coder(p.gpu, p.preset, kbit(p.rate), kbit(p.peak), p.crf)...)
 	}
 	a = append(a, "-fps_mode", "passthrough", "-enc_time_base", "1:90000")
 	return append(a, tsOut()...)
 }
+
+// kbit is a rate as ffmpeg takes it.
+func kbit(n int) string { return strconv.Itoa(n) + "k" }
 
 // standard is the frame rate meant by a measured one.
 func standard(fps float64) float64 {

@@ -1,5 +1,5 @@
-import { KEYMAP, type ActionId, type Binding, type Scope } from './keymap';
-import { move, setRepeating, topLayer, type Dir } from './engine';
+import { GLOBAL_KEYS, type ActionId, type Binding, type Scope } from './keymap';
+import { isRemote, move, setRepeating, topLayer, type Dir } from './engine';
 import { afterFrame } from '../quiet';
 import { keyboard } from './keyboard.svelte';
 
@@ -89,26 +89,24 @@ export function nameOf(
   return key;
 }
 
-const byScope = (scope: Scope) => (KEYMAP as readonly Binding[]).filter((b) => b.scope === scope);
-const TABLE: Record<Scope, Binding[]> = {
-  player: byScope('player'),
-  guide: byScope('guide'),
-  global: byScope('global'),
-};
-
 const typing = (el: Element | null) =>
   !!el?.closest(
     'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]),textarea,[contenteditable=true]',
   );
 
 class Keys {
+  /** What each scope answers to. Those of a page come with it (`bind`). */
+  #tables: Partial<Record<Scope, readonly Binding[]>> = { global: GLOBAL_KEYS };
   #bound = new Map<Scope, Handlers[]>();
   #hold: ReturnType<typeof setTimeout> | undefined;
   #held = false;
   #down: Element | null = null;
 
-  /** Binds handlers while a component lives: `onMount(() => keys.bind('player', {...}))`. */
-  bind(scope: Scope, handlers: Handlers): () => void {
+  /** Binds handlers while a component lives: `onMount(() => keys.bind('player', {...}, PLAYER_KEYS))`. */
+  bind(scope: 'global', handlers: Handlers): () => void;
+  bind(scope: Scope, handlers: Handlers, table: readonly Binding[]): () => void;
+  bind(scope: Scope, handlers: Handlers, table?: readonly Binding[]): () => void {
+    if (table) this.#tables[scope] = table;
     const list = this.#bound.get(scope) ?? [];
     list.unshift(handlers);
     this.#bound.set(scope, list);
@@ -125,13 +123,15 @@ class Keys {
   /** The bindings the help sheet shows: what works right here, nearest first. */
   help(): Binding[] {
     return (['player', 'guide', 'global'] as const).flatMap((s) =>
-      this.active(s) ? TABLE[s].filter((b) => !b.quiet) : [],
+      this.active(s) ? (this.#tables[s]?.filter((b) => !b.quiet) ?? []) : [],
     );
   }
 
   /** Runs an action as if its key had been pressed. */
   run(id: ActionId, press: Partial<Press> = {}): boolean {
-    const b = (KEYMAP as readonly Binding[]).find((x) => x.id === id);
+    const b = Object.values(this.#tables)
+      .flat()
+      .find((x) => x.id === id);
     return b ? this.#offer(b, { key: '', repeat: false, digit: 0, ...press }) : false;
   }
 
@@ -141,7 +141,7 @@ class Keys {
     const scopes: Scope[] = inLayer ? ['global'] : ['player', 'guide', 'global'];
     const press: Press = { key: name, repeat, digit: Number(name) };
     for (const scope of scopes) {
-      for (const b of TABLE[scope]) {
+      for (const b of this.#tables[scope] ?? []) {
         if (!b.keys.includes(name)) continue;
         if (inLayer && !['back', 'help', 'menu'].includes(b.id) && !b.id.startsWith('media')) continue;
         if (repeat && !b.repeat) {
@@ -154,8 +154,14 @@ class Keys {
     const dir = DIRS[name];
     if (dir) {
       setRepeating(repeat);
-      // On a TV an arrow with nowhere to go does nothing; the page never scrolls away from under the focus.
-      return move(dir) || document.documentElement.hasAttribute('data-tv');
+      // On a TV an arrow with nowhere to go does nothing; the page never scrolls away from under the focus. In a sheet
+      // it goes on to the words past the last thing to press.
+      if (move(dir)) return true;
+      if (inLayer && isRemote() && (dir === 'up' || dir === 'down'))
+        topLayer()
+          .querySelector('.content')
+          ?.scrollBy(0, dir === 'up' ? -200 : 200);
+      return isRemote();
     }
     return false;
   }
@@ -169,7 +175,6 @@ class Keys {
   }
 
   start(): () => void {
-    const tv = () => document.documentElement.hasAttribute('data-tv');
     const down = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       const name = nameOf(e);
@@ -179,7 +184,7 @@ class Keys {
         const input = el as HTMLInputElement;
         const vertical = name === 'ArrowUp' || name === 'ArrowDown';
         const edge =
-          tv() &&
+          isRemote() &&
           ((name === 'ArrowLeft' && input.selectionStart === 0 && input.selectionEnd === 0) ||
             (name === 'ArrowRight' && input.selectionStart === input.value?.length));
         if (
@@ -192,7 +197,7 @@ class Keys {
           return;
       }
       // A held OK opens the menu; a short one presses. Only in TV mode, where there is no right button.
-      if (name === 'Enter' && tv() && el && el !== document.body && !typing(el)) {
+      if (name === 'Enter' && isRemote() && el && el !== document.body && !typing(el)) {
         e.preventDefault();
         if (e.repeat || this.#down) return;
         this.#down = el;
@@ -221,80 +226,24 @@ class Keys {
     addEventListener('keydown', down);
     addEventListener('keyup', up);
     addEventListener('blur', gone);
-    // Asking for gamepads wakes a part of the browser: not before the page is on screen.
+    // Most have none: the code for gamepads comes when the browser says that there is one. Waiting for that wakes a part of the
+    // browser, so not before the page is on screen.
     let stopPads: (() => void) | undefined;
-    const later = afterFrame(() => (stopPads = this.#gamepads()));
+    let over = false;
+    const pad = () =>
+      void import('./pads').then(
+        (m) => !over && (stopPads = m.watchPads((name, repeat) => this.press(name, repeat))),
+        (err: unknown) => console.warn('gamepads are not listened to', err),
+      );
+    const later = afterFrame(() => addEventListener('gamepadconnected', pad, { once: true }));
     return () => {
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
       removeEventListener('blur', gone);
+      over = true;
       later();
+      removeEventListener('gamepadconnected', pad);
       stopPads?.();
-    };
-  }
-
-  /** Gamepads: the pad and left stick are arrows, the rest are the keys a remote would have. */
-  #gamepads(): () => void {
-    const BUTTONS: Record<number, string> = {
-      0: 'Enter',
-      1: 'Back',
-      2: 'MediaPlayPause',
-      3: 'ContextMenu',
-      4: 'ChannelDown',
-      5: 'ChannelUp',
-      6: 'MediaRewind',
-      7: 'MediaFastForward',
-      8: 'Info',
-      9: 'Guide',
-      12: 'ArrowUp',
-      13: 'ArrowDown',
-      14: 'ArrowLeft',
-      15: 'ArrowRight',
-    };
-    const since = new Map<string, { at: number; next: number }>();
-    let frame = 0;
-    const fire = (name: string, repeat: boolean) => {
-      if (name === 'Enter') {
-        if (!repeat) (document.activeElement as HTMLElement | null)?.click();
-      } else this.press(name, repeat);
-    };
-    const poll = () => {
-      frame = 0;
-      const pads = navigator.getGamepads().filter((p): p is Gamepad => !!p);
-      if (pads.length === 0) return;
-      const now = performance.now();
-      const down = new Set<string>();
-      for (const p of pads) {
-        p.buttons.forEach((b, i) => b.pressed && BUTTONS[i] && down.add(BUTTONS[i]));
-        const [x = 0, y = 0] = p.axes;
-        if (x < -0.6) down.add('ArrowLeft');
-        else if (x > 0.6) down.add('ArrowRight');
-        if (y < -0.6) down.add('ArrowUp');
-        else if (y > 0.6) down.add('ArrowDown');
-      }
-      for (const name of since.keys()) if (!down.has(name)) since.delete(name);
-      if (!document.hasFocus()) down.clear();
-      for (const name of down) {
-        const s = since.get(name);
-        if (!s) {
-          since.set(name, { at: now, next: now + 420 });
-          fire(name, false);
-        } else if (now >= s.next) {
-          s.next = now + 90;
-          fire(name, true);
-        }
-      }
-      if (down.size === 0) setRepeating(false);
-      frame = requestAnimationFrame(poll);
-    };
-    const wake = () => {
-      if (!frame) frame = requestAnimationFrame(poll);
-    };
-    if (!('getGamepads' in navigator)) return () => undefined;
-    addEventListener('gamepadconnected', wake);
-    return () => {
-      removeEventListener('gamepadconnected', wake);
-      cancelAnimationFrame(frame);
     };
   }
 }

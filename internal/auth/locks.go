@@ -14,7 +14,8 @@ import (
 //   - for a kid anywhere. Only a grown-up on a screen of their own is let in without one;
 //   - any grown-up's PIN will do, and wrong ones are counted as when somebody switches to them;
 //   - it opens what it was typed for, the channels, the settings or the app, for as long as the screen
-//     says. With "always ask" that is the one channel, long enough to begin it: what plays goes on.
+//     says. With "always ask" that is the one channel, long enough to begin it: what plays goes on,
+//     and once the screen plays something else it asks again.
 //   - whoever takes the screen after them has to ask again.
 const (
 	oneChannelFor = 2 * time.Minute
@@ -29,7 +30,7 @@ const (
 )
 
 // ErrNoPIN refuses a lock that nobody could open.
-var ErrNoPIN = refuse(http.StatusConflict, "no_pin", "No grown-up here has a PIN yet. Give one a PIN first, under People in Settings.")
+var ErrNoPIN = refuse(http.StatusConflict, "no_pin", "Set a PIN for an adult profile first, in Settings under Profiles.")
 
 // Asks reports whether what the house locked needs a PIN on a screen, as things are.
 func Asks(d store.Device, adult bool) bool { return d.Trust != store.TrustPersonal || !adult }
@@ -102,9 +103,26 @@ func (s *Service) Unlock(ctx context.Context, screen, what, key, pin string) (st
 	return d, s.st.SetOpened(ctx, d.ID, d.Open)
 }
 
-// Relock closes everything a PIN has opened on a screen.
-func (s *Service) Relock(ctx context.Context, d store.Device) (store.Device, error) {
-	d.Open = store.Opened{Closed: d.Open.Closed}
+// Left closes the one thing a PIN had opened on a screen that asks every time, now that the screen has gone on to something
+// else: whoever comes back to it is asked again. It says whether there was anything to close.
+func (s *Service) Left(ctx context.Context, screen, key string) (bool, error) {
+	s.people.Lock()
+	defer s.people.Unlock()
+	d, err := s.st.Device(ctx, screen)
+	if err != nil || key == "" || d.Open.Key != key {
+		return false, err
+	}
+	d.Open.Key, d.Open.KeyUntil = "", 0
+	return true, s.st.SetOpened(ctx, d.ID, d.Open)
+}
+
+// Relock closes what a PIN has opened on a screen: the settings alone, or everything.
+func (s *Service) Relock(ctx context.Context, d store.Device, what string) (store.Device, error) {
+	if what == OpenSettings {
+		d.Open.Door = 0
+	} else {
+		d.Open = store.Opened{Closed: d.Open.Closed}
+	}
 	return d, s.st.SetOpened(ctx, d.ID, d.Open)
 }
 
@@ -129,7 +147,7 @@ func (s *Service) Started(ctx context.Context, d store.Device) (store.Device, er
 // settings. A change from another screen grants nobody on this one that time.
 func (s *Service) SetLocks(ctx context.Context, screen, by string, l store.Locks) (store.Device, error) {
 	if !slices.Contains([]int{store.UntilStart, 0, 10, 30, 60, 120}, l.Minutes) {
-		return store.Device{}, refuse(http.StatusBadRequest, "bad_minutes", "A PIN is good for one channel, 10, 30, 60 or 120 minutes, or until the app starts again.")
+		return store.Device{}, refuse(http.StatusBadRequest, "bad_minutes", "Choose one channel, 10 minutes, 30 minutes, 1 hour, 2 hours or until the app restarts.")
 	}
 	s.people.Lock()
 	defer s.people.Unlock()

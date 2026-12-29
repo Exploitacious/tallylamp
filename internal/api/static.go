@@ -120,7 +120,7 @@ func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request, _ Who) error {
 	if a == nil {
 		// A missing file is missing; any other address is a page of the app.
 		if ext := path.Ext(name); ext != "" && ext != ".html" && contentTypes[ext] != "" {
-			return fail(http.StatusNotFound, "not_found", "That file isn't here.")
+			return fail(http.StatusNotFound, "not_found", "That file doesn't exist.")
 		}
 		a = s.web.index
 	}

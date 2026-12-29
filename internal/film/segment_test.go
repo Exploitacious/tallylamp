@@ -256,6 +256,13 @@ func TestNoIndex(t *testing.T) {
 	if end := all[len(all)-1].start + all[len(all)-1].dur; math.Abs(end-40) > 0.1 {
 		t.Errorf("the film ends at %.2f s", end)
 	}
-	whole := save(t, "all.mp4", whole(t, b, "v.m3u8"))
-	samePictures(t, decoded(t, whole), decoded(t, film(t, "plain.mkv")), 0.0011)
+	made := whole(t, b, "v.m3u8")
+	file := save(t, "all.mp4", made)
+	got := decoded(t, file)
+	defer func() { // it has failed twice on GitHub and never here: this says whose doing it is
+		if t.Failed() {
+			t.Logf("made again it is the same: %v; decoded again it is the same: %v; segments: %v", bytes.Equal(made, whole(t, b, "v.m3u8")), slices.Equal(got, decoded(t, file)), all)
+		}
+	}()
+	samePictures(t, got, decoded(t, film(t, "plain.mkv")), 0.0011)
 }

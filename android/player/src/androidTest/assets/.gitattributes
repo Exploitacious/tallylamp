@@ -1,0 +1,5 @@
+# Transport streams, not TypeScript.
+*.ts binary
+*.m4s binary
+*.mp4 binary
+*.mkv binary

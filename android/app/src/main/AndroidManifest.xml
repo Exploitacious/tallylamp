@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- An update comes from the house's own server; the system asks before it is put in. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Search by voice, with the box's own speech service. It is asked for at the first press on the microphone, and a box without one has no such button. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- A trailer is opened by whatever the box has for it. -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <!-- Another app that plays videos, such as VLC. -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" android:mimeType="video/*" /></intent>
+        <!-- A file with subtitles is chosen with whatever the box has for that, which mostly is nothing. -->
+        <intent><action android:name="android.intent.action.GET_CONTENT" /><category android:name="android.intent.category.OPENABLE" /><data android:mimeType="*/*" /></intent>
+    </queries>
+
+    <!-- Coming to the front by itself, at the start of the box, as it wakes up and for a reminder: from Android 10 on only who may draw over other apps can. Somebody has to allow it by hand
+         (Settings, This TV). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Reminders, to the minute, and the screen on for one when somebody wants that. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- WakeWatch, which is there only while "Open when the box wakes up" is on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Watch Next and a row of our own on the box's home screen. The name is Android's: it is the right to write into the box's list of programs, of which an app sees and changes only its own lines.
+         Whoever has the right to read all of it (READ_TV_LISTINGS, which launchers and TV guides ask for) reads ours too: the titles, and the words that open them. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
+    <uses-feature android:name="android.software.leanback" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Nothing is backed up: the sign-in is as good as the household's password, and what was chosen is kept by the house. Back is a key here, and Android 16 only passes it on as one when it is told so. -->
+    <application
+        android:name="tallylamp.tv.box.TvApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/nothing_leaves"
+        android:enableOnBackInvokedCallback="false"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/icon"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network"
+        android:theme="@style/Theme.Tallylamp">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- A tile on the box's home screen starts this, and so can any app: see there. It has a place of its own among the recent apps, and is in no list of them. -->
+        <activity
+            android:name="tallylamp.tv.launcher.OpensActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity="tallylamp.tv.opens"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- The pictures of those tiles. The launcher is another app, and which one is not known, so whoever knows the name of a picture may have it. -->
+        <provider
+            android:name="tallylamp.tv.launcher.TilePictures"
+            android:authorities="${applicationId}.tiles"
+            android:exported="true" />
+        <receiver
+            android:name="tallylamp.tv.launcher.LauncherAsks"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.tv.action.WATCH_NEXT_PROGRAM_BROWSABLE_DISABLED" />
+                <action android:name="android.media.tv.action.PREVIEW_PROGRAM_BROWSABLE_DISABLED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="tallylamp.tv.launcher.MakesAgain"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name="tallylamp.tv.box.Starts"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- In a process of its own, which is a tenth of the app and may stay. -->
+        <service
+            android:name="tallylamp.tv.box.WakeWatch"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":wake">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Brings the TV app to the front when the box wakes up, because somebody has chosen that." />
+        </service>
+        <receiver
+            android:name="tallylamp.tv.box.Wakes"
+            android:exported="false" />
+        <!-- Nothing to see: it asks the box for a file with subtitles. -->
+        <activity
+            android:name="tallylamp.tv.words.PickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="tallylamp.tv.picks"
+            android:theme="@style/Theme.Nothing" />
+        <!-- Nothing to see: it turns the screen on for a reminder and is gone. -->
+        <activity
+            android:name="tallylamp.tv.remind.WakesActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:taskAffinity="tallylamp.tv.wakes"
+            android:theme="@style/Theme.Nothing"
+            android:turnScreenOn="true" />
+        <receiver
+            android:name="tallylamp.tv.remind.Rings"
+            android:exported="false" />
+        <service
+            android:name="tallylamp.tv.remind.LooksAgain"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

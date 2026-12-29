@@ -18,12 +18,6 @@ export function shortDate(t: number): string {
   return `${DAYS[d.getDay()]!.slice(0, 3)} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** "Jan 9, 2027": the day a moment falls on here. */
-export function fullDate(t: number): string {
-  const d = date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
 /** A calendar day as the guide writes it, "2019-12-04": "Dec 4, 2019". It is a day, not a moment, so no time zone moves it. */
 export function dateOf(day: string): string {
   const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)/.exec(day) ?? [];
@@ -38,6 +32,10 @@ export function clockTime(t: number, h24 = false): string {
   const m = two(d.getMinutes());
   return h24 ? `${two(h)}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
+
+/** A round hour as the person's clock writes it: "5 AM", or "05:00". Never the bare "05", which reads as anything. */
+export const hourTime = (t: number, h24 = false): string =>
+  h24 ? clockTime(t, true) : clockTime(t).replace(':00', '');
 
 /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. */
 export function clockRange(from: number, to: number, h24 = false): string {
@@ -72,15 +70,17 @@ export function when(t: number, now: number, h24 = false): string {
   return day === 'Today' ? clockTime(t, h24) : `${day} ${clockTime(t, h24)}`;
 }
 
-const minutes = (secs: number) => Math.max(1, Math.round(secs / 60));
+const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
 
-/** "42 min", "1 h 5 min", "3 h". */
-export function span(secs: number): string {
-  const m = minutes(secs);
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+/** A length in full words, as the server writes it: "30 minutes", "1 hour", "1 hour 30 minutes". */
+export function duration(minutes: number): string {
+  return (
+    [count(Math.floor(minutes / 60), 'hour'), count(minutes % 60, 'minute')].filter(Boolean).join(' ') || '0 minutes'
+  );
 }
+
+/** How long something is or takes, by the clock: never "0 minutes" for what has only just begun. */
+export const span = (secs: number): string => duration(Math.max(1, Math.round(secs / 60)));
 
 /** "18 min left". */
 export const left = (secs: number) => `${span(secs)} left`;
@@ -94,16 +94,16 @@ export function around(t: number, now: number, h24 = false): string {
   return when(t, now, h24);
 }
 
-/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "Records tomorrow 8:00 PM". */
+/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "until Saturday", "ends today at 5:06 PM". */
 export const midway = (s: string) =>
-  s.replace(/^(?:Started|Starting|Just|Tomorrow|Yesterday|Today)/, (w) => w.toLowerCase());
+  s.replace(/^(Started|Starting|Just|Today|Tomorrow|Yesterday|Tonight|In)\b/, (w) => w.toLowerCase());
 
 /** Long ago in few words: "5 min ago", "2 h ago", "Yesterday", "Tue Dec 1". */
 export function ago(t: number, now: number): string {
   const d = now - t;
   if (d < 60) return 'Just now';
-  if (d < 3600) return `${Math.round(d / 60)} min ago`;
-  if (daysBetween(t, now) === 0) return `${Math.round(d / 3600)} h ago`;
+  if (d < 3600) return `${count(Math.round(d / 60), 'minute')} ago`;
+  if (daysBetween(t, now) === 0) return `${count(Math.round(d / 3600), 'hour')} ago`;
   return dayName(t, now);
 }
 
@@ -115,22 +115,7 @@ export function place(secs: number): string {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-/** "1 hour 14 minutes": the same, for a screen reader. */
-export function placeSpoken(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
-  const say = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'} ` : '');
-  const h = Math.floor(s / 3600);
-  return (
-    (say(h, 'hour') + say(Math.floor((s % 3600) / 60), 'minute') + (h ? '' : say(s % 60, 'second'))).trim() ||
-    '0 seconds'
-  );
-}
-
 /** How far through something that has a start and an end, 0 to 1. */
 export function through(start: number, stop: number, now: number): number {
   return stop > start ? Math.min(1, Math.max(0, (now - start) / (stop - start))) : 0;
 }
-
-/** A day or time in the middle of a sentence: "until tomorrow", "until Saturday", "ends today at 5:06 PM". */
-export const within = (words: string): string =>
-  words.replace(/^(Today|Tomorrow|Yesterday|Tonight|In|Just)\b/, (w) => w.toLowerCase());

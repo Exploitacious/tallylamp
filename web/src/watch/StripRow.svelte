@@ -10,8 +10,11 @@
     current: boolean;
     tabindex: number;
     onpress: () => void;
+    /** Why it did not come, and the way to ask again. */
+    failed?: string | undefined;
+    again?: () => void;
   }
-  let { of, current, tabindex, onpress }: Props = $props();
+  let { of, current, tabindex, onpress, failed, again }: Props = $props();
   const now = $derived(clock.minute);
   const shows = $derived(of && onAt(of, now));
 </script>
@@ -31,11 +34,16 @@
     <span class="words">
       <span class="t-label cut">{of.channel.name}</span>
       <span class="t-small cut now">
-        {shows.on?.t ?? (shows.next ? `Next: ${shows.next.t}` : of.channel.lock === 'shut' ? 'Locked' : 'No listings')}
+        {shows.on?.t ??
+          (shows.next ? `Next: ${shows.next.t}` : of.channel.lock === 'shut' ? 'Locked' : 'No program information')}
       </span>
       {#if shows.on}<span class="bar"><Progress value={through(shows.on.s, shows.on.e, now)} hue /></span>{/if}
     </span>
     {#if shows.on}<span class="t-small num left">{left(shows.on.e - now)}</span>{/if}
+  </button>
+{:else if failed}
+  <button type="button" class="row" {tabindex} data-item onclick={again}>
+    <span class="words"><span class="t-label cut">{failed}</span><span class="t-small">Try again</span></span>
   </button>
 {:else}
   <div class="row blank"><Skeleton kind="tube" w="3.5rem" h="2.1875rem" /><Skeleton w="10rem" /></div>
@@ -88,5 +96,21 @@
   }
   .blank {
     padding-left: 3rem;
+  }
+  /* Large text in a narrow window: the bar says how far what is on has got, and the names have the words' room. */
+  @media (max-width: 19rem), (min-width: 700px) and (max-width: 43rem) {
+    .left {
+      display: none;
+    }
+  }
+  /* And on a narrow phone the number and the logo would leave them none at all. */
+  @media (max-width: 19rem) {
+    .row {
+      padding-left: var(--s8);
+    }
+    .row > :global(.plate),
+    .n {
+      display: none;
+    }
   }
 </style>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { marks, notices, type Card, type Taste } from '../api';
 import { ApiError } from '../api/client';
+import { forget } from '../api/turns';
 import { setTaste, startOver } from './say';
 
 /** What was sent, and what the server answers. */
@@ -27,8 +28,8 @@ const taste = (more: Card[] = [], less: Card[] = []): Taste => ({
 
 beforeEach(() => {
   vi.useFakeTimers();
-  h.put.mockResolvedValue(undefined);
-  h.del.mockResolvedValue(undefined);
+  h.put.mockResolvedValue({ undo: 'put' });
+  h.del.mockResolvedValue({ undo: 'press' }); // a removal answers with what takes it back
   marks.clear();
   notices.items = [];
 });
@@ -45,7 +46,7 @@ describe('not for me', () => {
     await vi.advanceTimersByTimeAsync(6000);
     expect(sent()).toEqual([]);
     await vi.advanceTimersByTimeAsync(400);
-    expect(sent()).toEqual(['PUT taste/m%3Aa less']);
+    expect(sent()).toEqual(['PUT taste/m%3Aa?undo=1 less']);
     expect(marks.taste(card('m:a'))).toBe('less');
   });
   it('is never sent once it was taken back, and what was said before stands again', async () => {
@@ -60,13 +61,13 @@ describe('not for me', () => {
     expect(marks.taste(card('s:b', { kind: 'show' }))).toBe('less');
     expect(marks.taste(card('s:b/1/1', { kind: 'episode' }))).toBe('less');
     await vi.advanceTimersByTimeAsync(7000);
-    expect(sent()).toEqual(['PUT taste/s%3Ab less']);
+    expect(sent()).toEqual(['PUT taste/s%3Ab?undo=1 less']);
   });
   it('gives way to "more like this" said while it still waited', async () => {
     setTaste(card('m:a'), 'less');
     setTaste(card('m:a'), 'more');
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(sent()).toEqual(['PUT taste/m%3Aa more']);
+    expect(sent()).toEqual(['PUT taste/m%3Aa?undo=1 more']);
     expect(marks.taste(card('m:a'))).toBe('more');
   });
 });
@@ -77,7 +78,7 @@ describe('more like this', () => {
     await flush();
     setTaste(card('m:a', { taste: 'more' }), '');
     await flush();
-    expect(sent()).toEqual(['PUT taste/m%3Aa more', 'DELETE taste/m%3Aa']);
+    expect(sent()).toEqual(['PUT taste/m%3Aa?undo=1 more', 'DELETE taste/m%3Aa?undo=1']);
     expect(marks.taste(card('m:a', { taste: 'more' }))).toBe('');
   });
   it('takes itself back when the server refuses', async () => {
@@ -98,18 +99,18 @@ describe('another screen', () => {
   it('is believed about a title once it has spoken of it', async () => {
     setTaste(card('m:a'), 'less');
     await vi.advanceTimersByTimeAsync(7000);
-    marks.forget('taste', 'm:a');
+    forget('taste', 'm:a');
     expect(marks.taste(card('m:a', { taste: 'more' }))).toBe('more');
   });
   it('does not take back what still waits for Undo here', () => {
     setTaste(card('m:a'), 'less');
-    marks.forget('taste', 'm:a');
+    forget('taste', 'm:a');
     expect(marks.taste(card('m:a'))).toBe('less');
   });
   it('starting over there clears what was said here', async () => {
     setTaste(card('m:a'), 'more', true);
     await flush();
-    marks.forget('taste');
+    forget('taste');
     expect(marks.taste(card('m:a'))).toBe('');
   });
 });

@@ -220,7 +220,7 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 			here = append(here, c)
 		}
 	}
-	add("in-house", "In the house", "wide", here, "/library/house", 1)
+	add("in-house", "Saved on server", "wide", here, "/library/house", 1)
 
 	p := v.picked()
 	films, _ := v.wall(model.Film)
@@ -445,7 +445,15 @@ func (v *view) lead(ctx context.Context, list []going, hs []habit, games []int32
 	if l := v.b.house.Line(v.who); l != nil && l.Card != nil && l.Join != nil && !l.Mine {
 		c := *l.Card
 		c.Play = l.Join
-		return &api.Lead{Card: c, Reason: text.OnWhere(l.Where, l.Use != model.UseExternal), Action: "Join", Plot: v.plotOf(ctx, c)}
+		// A recording is on nobody's screen: without this the reason is a bare "On".
+		reason := "On now"
+		switch {
+		case l.Use == model.UseRecording:
+			reason = "Recording now"
+		case l.Where != "":
+			reason = text.OnWhere(l.Where, l.Use != model.UseExternal)
+		}
+		return &api.Lead{Card: c, Reason: reason, Action: "Join", Plot: v.plotOf(ctx, c)}
 	}
 	for _, i := range games {
 		if e := &v.s.Live.Events[i]; v.follows(e) && stateOf(e, v.now) == live {

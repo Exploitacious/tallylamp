@@ -51,7 +51,7 @@ func TestACopyThatSpeaksAnotherLanguageThanItsLabel(t *testing.T) {
 	h.until(10*time.Second, "what was learnt", func() bool {
 		sam.do(http.MethodGet, "/api/titles/"+film.Key, nil, &page, http.StatusOK)
 		return slices.ContainsFunc(page.Copies, func(c api.CopyLine) bool {
-			return c.Source == odd && strings.HasPrefix(c.Label, "German, labelled English") && !c.Best
+			return c.Source == odd && strings.HasPrefix(c.Label, "German, labeled English") && !c.Best
 		})
 	})
 	two := sam.play(film.Key, func(r *api.PlayRequest) { r.Target.Source = odd })

@@ -8,6 +8,11 @@ import type { IconName } from './icons';
  * Menus: right click, a long press, the Menu key, the `.` key, or a held OK on a remote. One menu is open at a time; it is
  * drawn by `MenuHost`, as a menu near the pointer or as a sheet from the bottom on a phone.
  *
+ * A line does what its words said when the menu opened. So the lines are made then, by a function that is handed what they
+ * act on, and a `run` reads nothing that can change meanwhile (run.test.ts). A thing with a stamp goes with that stamp,
+ * and the server refuses it once it has another; of anything else the line says with `moved` when its words are not so
+ * any more.
+ *
  *   <a {@attach contextMenu(() => itemsFor(card), () => card.title)}>
  *   menu.open(items, { at: button, title: 'Sort' })
  */
@@ -23,7 +28,10 @@ export interface MenuItem {
   hint?: string;
   /** How many there are of it, at the right. */
   count?: number | undefined;
-  run: () => void;
+  /** Left out: the row only says something, such as who else is watching. It is not drawn as something to press. */
+  run?: (() => void) | undefined;
+  /** A sentence once what the line speaks of is not so any more: the menu closes and says it. */
+  moved?: (() => string | undefined) | undefined;
 }
 /** `null` draws a line between groups. */
 export type MenuItems = (MenuItem | null | false | undefined)[];
@@ -64,6 +72,9 @@ class MenuStore {
     const show = (all: MenuItems): boolean => {
       const list = all.filter((i): i is MenuItem | null => i !== false && i !== undefined);
       if (!list.some(Boolean)) return false;
+      // A line stands between two groups: none where the group above or below it has nothing in it for this one.
+      while (list[0] === null) list.shift();
+      while (list.at(-1) === null) list.pop();
       this.close();
       this.now = { items: list, title: opts.title ?? '', at, point, match: opts.match ?? false, back };
       this.#drop = router.pushLayer(() => this.#closed());
@@ -94,7 +105,7 @@ class MenuStore {
     });
   }
   choose(item: MenuItem): void {
-    if (item.disabled) return;
+    if (item.disabled || !item.run) return;
     this.close();
     item.run();
   }

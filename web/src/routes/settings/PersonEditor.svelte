@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Avatar from '../../frame/Avatar.svelte';
   import { ApiError, invalidate, notices, session, type Profile, type ProfileRequest } from '../../lib/api';
-  import { Button, Chips, Field, PinPad, Sheet } from '../../lib/ui';
+  import { Button, Chips, Field, Pending, PinPad, Sheet } from '../../lib/ui';
   import { later } from '../../lib/api/later';
 
   /**
-   * One person: name, color, grown-up or kid, PIN, and for a kid what they may see. A house with a kid in it needs a PIN on
-   * every adult, so when that is what stands in the way, the PINs are set right here instead of being an error.
+   * One profile: name, color, adult or child, PIN, and for a child what they may see. With a child among them every adult
+   * needs a PIN, so when that is what stands in the way, the PINs are set right here instead of being an error.
    */
   interface Props {
     open: boolean;
@@ -20,16 +21,28 @@
     { value: 'film', label: 'Pink' },
     { value: 'kids', label: 'Yellow' },
     { value: 'docs', label: 'Teal' },
-    { value: 'music', label: 'Violet' },
-    { value: 'general', label: 'Grey' },
+    { value: 'music', label: 'Purple' },
+    { value: 'general', label: 'Gray' },
   ];
   const people = $derived(session.boot?.profiles ?? []);
+  const REACH = [
+    {
+      id: 'kids',
+      name: 'Children and family titles',
+      say: "Children's channels, and family and animated movies and shows. Nothing else appears, not even in search.",
+    },
+    {
+      id: 'family',
+      name: 'All except adult content',
+      say: 'General TV, movies and shows. Only adult content is blocked.',
+    },
+  ];
 
   let name = $state('');
   let kind = $state<string>('adult');
   let color = $state('news');
   let sees = $state('kids');
-  /** undefined: as it was. Empty: none. */
+  /** undefined: unchanged. Empty: none. */
   let pin = $state<string>();
   /** Whose PIN is being typed: this one's, or that of an adult who needs one before a kid can join. */
   let setting = $state<'own' | Profile>();
@@ -37,6 +50,9 @@
   let busy = $state(false);
   let sure = $state(false);
   let filled = false;
+  const fields = (): ProfileRequest => ({ name: name.trim(), kind, color, ...(kind === 'kid' ? { sees } : {}) });
+  /** The form as it was filled in, to tell what was changed in it. */
+  let began: ProfileRequest = {};
   $effect.pre(() => {
     if (!open) {
       filled = false;
@@ -53,6 +69,7 @@
     setting = undefined;
     wrong = undefined;
     sure = false;
+    began = untrack(fields);
   });
 
   const hasPin = $derived(pin === undefined ? !!person?.hasPin : pin !== '');
@@ -61,7 +78,9 @@
     kind === 'kid' ? people.filter((p) => p.kind === 'adult' && !p.hasPin && p.id !== person?.id) : [],
   );
 
-  async function run(work: () => Promise<unknown>): Promise<boolean> {
+  const pending = new Pending();
+  const run = (work: () => Promise<unknown>): Promise<boolean> => pending.track(send(work));
+  async function send(work: () => Promise<unknown>): Promise<boolean> {
     busy = true;
     wrong = undefined;
     try {
@@ -77,16 +96,17 @@
     }
   }
   async function save() {
-    const e: ProfileRequest = {
-      name: name.trim(),
-      kind,
-      color,
-      ...(pin !== undefined ? { pin } : {}),
-      ...(kind === 'kid' ? { sees } : {}),
-    };
+    const form = fields();
+    // Of somebody who is there, only what was changed here: the rest may have been changed elsewhere since this opened.
+    const e: ProfileRequest = person
+      ? Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== began[k as keyof ProfileRequest]))
+      : form;
+    // A PIN to set, or the removal of one that is there.
+    if (pin || (pin === '' && person?.hasPin)) e.pin = pin;
+    if (person && !Object.keys(e).length) return void (open = false);
     if (await run(() => (person ? later.saveProfile(person.id, e) : later.addProfile(e)))) {
       invalidate('home', 'guide', 'browse', 'shelves', 'search');
-      notices.say(person ? `${e.name} is saved.` : `${e.name} can watch now.`, { kind: 'good' });
+      notices.say(person ? `Saved ${form.name}'s profile.` : `Added ${form.name}'s profile.`, { kind: 'good' });
       open = false;
     }
   }
@@ -98,8 +118,7 @@
     }
     const who = setting;
     if (!who) return undefined;
-    if (!(await run(() => later.saveProfile(who.id, { name: who.name, kind: who.kind, color: who.color, pin: p }))))
-      return wrong;
+    if (!(await run(() => later.saveProfile(who.id, { pin: p })))) return wrong;
     setting = undefined;
     return undefined;
   }
@@ -107,21 +126,21 @@
     if (!person) return;
     const gone = person;
     if (await run(() => later.removeProfile(gone.id))) {
-      notices.say(`${gone.name} is gone, with everything they saved.`);
+      notices.say(`Deleted ${gone.name}'s profile and everything saved with it.`);
       open = false;
     }
   }
 </script>
 
-<Sheet bind:open title={person ? person.name : 'Someone new'}>
+<Sheet bind:open title={person ? person.name : 'New profile'} settle={pending.settle}>
   {#if setting}
     <div class="pin">
       <PinPad
-        label={setting === 'own' ? `A PIN for ${name.trim() || 'them'}` : `A PIN for ${setting.name}`}
+        label={setting === 'own' ? `New PIN for ${name.trim() || 'this profile'}` : `New PIN for ${setting.name}`}
         ok="Set"
         onpin={typed}
       />
-      <Button kind="quiet" onclick={() => (setting = undefined)}>Not now</Button>
+      <Button kind="quiet" onclick={() => (setting = undefined)}>Cancel</Button>
     </div>
   {:else}
     <form
@@ -151,23 +170,23 @@
         </div>
       </div>
       <div class="group">
-        <h3 class="t-label ink-2">Who they are</h3>
+        <h3 class="t-label ink-2">Profile type</h3>
         <Chips
-          label="Who they are"
+          label="Profile type"
           wrap
           value={kind}
           chips={[
-            { value: 'adult', label: 'A grown-up' },
-            { value: 'kid', label: 'A kid' },
+            { value: 'adult', label: 'Adult' },
+            { value: 'kid', label: 'Child' },
           ]}
           onchange={(k) => (kind = k)}
         />
       </div>
       {#if kind === 'kid'}
         <div class="group">
-          <h3 class="t-label ink-2">What they may see</h3>
-          <div class="reach" role="radiogroup" aria-label="What they may see">
-            {#each [{ id: 'kids', name: "Kids' things", say: "Kids' channels, family and animated movies and shows. Nothing else can be found or opened." }, { id: 'family', name: 'Everything for the family', say: 'All of it, except what is for adults only.' }] as r (r.id)}
+          <h3 class="t-label ink-2">Allowed content</h3>
+          <div class="reach" role="radiogroup" aria-label="Allowed content">
+            {#each REACH as r (r.id)}
               <button type="button" role="radio" aria-checked={sees === r.id} onclick={() => (sees = r.id)}>
                 <span class="t-label">{r.name}</span><span class="t-small ink-2">{r.say}</span>
               </button>
@@ -177,11 +196,11 @@
       {/if}
       {#if bare.length}
         <div class="need" role="note">
-          <p class="t-label">Grown-ups need a PIN first</p>
-          <p class="t-body ink-2">Otherwise a kid could simply switch to them.</p>
+          <p class="t-label">Set a PIN for each adult profile</p>
+          <p class="t-body ink-2">Otherwise a child could switch to one of them.</p>
           <div class="who">
             {#each bare as p (p.id)}<Button icon="lock" onclick={() => (setting = p)}>
-                Set one for {p.name}
+                Set PIN for {p.name}
               </Button>{/each}
           </div>
         </div>
@@ -190,31 +209,35 @@
         <h3 class="t-label ink-2">PIN</h3>
         <p class="t-body">
           {pin
-            ? 'A new PIN, once you save.'
+            ? 'Save to apply the new PIN.'
             : hasPin
-              ? 'Has a PIN.'
+              ? 'PIN set.'
               : pin === ''
-                ? 'No PIN, once you save.'
-                : 'No PIN: anyone can switch to them.'}
+                ? 'Save to remove the PIN.'
+                : 'Anyone can choose this profile without a PIN.'}
         </p>
         <div class="who">
-          <Button icon="lock" onclick={() => (setting = 'own')}>{hasPin ? 'Change it' : 'Set a PIN'}</Button>
-          {#if hasPin}<Button kind="quiet" onclick={() => (pin = '')}>Remove it</Button>{/if}
+          <Button icon="lock" onclick={() => (setting = 'own')}>{hasPin ? 'Change PIN' : 'Set a PIN'}</Button>
+          {#if hasPin}<Button kind="quiet" onclick={() => (pin = '')}>Remove PIN</Button>{/if}
         </div>
       </div>
       {#if person && people.length > 1}
         <div class="group last">
           {#if sure}
-            <p class="t-body">
-              {person.name}'s favorites, watchlist, history and places in movies go too. This can't be undone.
-            </p>
-            <div class="who">
-              <Button icon="trash" {busy} onclick={() => void remove()}>Yes, remove {person.name}</Button>
-              <Button kind="quiet" onclick={() => (sure = false)}>Keep them</Button>
+            <!-- It opens at the end of the form: the question and both answers are brought into sight together. -->
+            <div class="ask" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
+              <p class="t-body">
+                Deleting {person.name}'s profile also deletes their favorites, watchlist, viewing history and saved
+                places. This can't be undone.
+              </p>
+              <div class="who">
+                <Button icon="trash" {busy} onclick={() => void remove()}>Delete profile</Button>
+                <Button kind="quiet" onclick={() => (sure = false)}>Keep profile</Button>
+              </div>
             </div>
           {:else}
             <div>
-              <Button kind="quiet" icon="trash" class="out" onclick={() => (sure = true)}>Remove {person.name}</Button>
+              <Button kind="quiet" icon="trash" class="out" onclick={() => (sure = true)}>Delete profile</Button>
             </div>
           {/if}
         </div>
@@ -226,7 +249,7 @@
     {#if !setting}
       <Button onclick={() => (open = false)}>Cancel</Button>
       <Button kind="primary" type="submit" form="person" {busy} disabled={!name.trim() || bare.length > 0}>
-        {person ? 'Save' : 'Add them'}
+        {person ? 'Save' : 'Add profile'}
       </Button>
     {/if}
   {/snippet}
@@ -237,13 +260,15 @@
     display: grid;
     gap: var(--s24);
   }
+  /* The name's field stands under the face where large text leaves none beside it. */
   .face {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s16);
   }
   .face > :global(.field) {
-    flex: 1;
+    flex: 1 1 8rem;
   }
   .group {
     display: grid;
@@ -295,6 +320,11 @@
   }
   .need .who :global(.plain) {
     background: var(--glass-3);
+  }
+  .ask {
+    display: grid;
+    gap: var(--s8);
+    scroll-margin-block: var(--s16);
   }
   .last {
     padding-top: var(--s16);

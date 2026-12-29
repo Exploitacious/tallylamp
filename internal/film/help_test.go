@@ -146,16 +146,41 @@ func film(t testing.TB, name string) string {
 	t.Helper()
 	made.Lock()
 	defer made.Unlock()
-	path := filepath.Join(made.dir, name)
-	err, ok := made.done[name]
-	if !ok {
-		err = generate(name, path)
-		made.done[name] = err
-	}
-	if err != nil {
+	if err := fixture(name); err != nil {
 		t.Fatalf("making %s: %v", name, err)
 	}
-	return path
+	return filepath.Join(made.dir, name)
+}
+
+func fixture(name string) error {
+	err, ok := made.done[name]
+	if !ok {
+		path := filepath.Join(made.dir, name)
+		if seen, blind := strings.CutPrefix(name, "blind-"); !blind {
+			err = generate(name, path)
+		} else if err = fixture(seen); err == nil {
+			err = unindexed(filepath.Join(made.dir, seen), path)
+		}
+		made.done[name] = err
+	}
+	return err
+}
+
+// unindexed is the same film written to a pipe: no index, no length. The very same pictures, copied: encoded once more they
+// are not the same to the last pixel on every processor.
+func unindexed(from, to string) error {
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	var stderr strings.Builder
+	c := exec.Command("ffmpeg", "-v", "error", "-nostdin", "-i", from, "-map", "0", "-c", "copy", "-f", "matroska", "pipe:1")
+	c.Stdout, c.Stderr = struct{ io.Writer }{out}, &stderr // hide that it is a file
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("%w: %s", err, stderr.String())
+	}
+	return nil
 }
 
 func generate(name, path string) error {
@@ -164,11 +189,7 @@ func generate(name, path string) error {
 			return err
 		}
 	}
-	pipe := false
 	recipe := films[name]
-	if strings.HasPrefix(name, "blind-") { // the same film written to a pipe: no index, no length
-		recipe, pipe = films[strings.TrimPrefix(name, "blind-")], true
-	}
 	args := []string{"-hide_banner", "-loglevel", "error", "-y", "-nostdin"}
 	for _, a := range strings.Fields(recipe) {
 		var rate string
@@ -202,19 +223,6 @@ func generate(name, path string) error {
 		args = append(args, "-pix_fmt", "yuv420p")
 	}
 	var stderr strings.Builder
-	if pipe {
-		out, err := os.Create(path)
-		if err != nil {
-			return err
-		}
-		defer out.Close()
-		c := exec.Command("ffmpeg", append(args, "-f", "matroska", "pipe:1")...)
-		c.Stdout, c.Stderr = struct{ io.Writer }{out}, &stderr // hide that it is a file
-		if err := c.Run(); err != nil {
-			return fmt.Errorf("%w: %s", err, stderr.String())
-		}
-		return nil
-	}
 	c := exec.Command("ffmpeg", append(args, path)...)
 	c.Stderr = &stderr
 	if err := c.Run(); err != nil {

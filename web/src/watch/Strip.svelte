@@ -7,6 +7,7 @@
   import { cardOf } from '../lib/player/lineup.svelte';
   import { Button, Chips, EmptyState, Field, IconButton, Skeleton, VirtualRows } from '../lib/ui';
   import { router } from '../router';
+  import Unread from '../lib/ui/Unread.svelte';
   import { stage } from './stage.svelte';
   import StripRow from './StripRow.svelte';
 
@@ -83,16 +84,26 @@
   class={['strip', { inline }]}
   aria-label="Channels"
   data-layer={inline ? undefined : ''}
+  data-over-picture
   onkeydown={(e) => {
     // Typing goes to the filter from anywhere in the list.
-    if (inline || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
+    if (inline || look.remote || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
     const input = box?.querySelector('input');
     if (input && document.activeElement !== input) input.focus();
   }}
 >
   <header>
     {#if chips.length}
-      <div class="chips"><Chips label="Which channels" {chips} value={list.scope} onchange={scope} /></div>
+      <div class="chips"><Chips label="Channel list" {chips} value={list.scope} onchange={scope} /></div>
+    {:else if !scopes.data && scopes.error}
+      <Unread
+        title="Couldn't load your lists"
+        why={scopes.error.message}
+        busy={scopes.busy}
+        again={() => scopes.refresh()}
+      />
+    {:else if !scopes.data}
+      <Skeleton w="14rem" />
     {/if}
     <div class="find">
       <Field
@@ -100,7 +111,7 @@
         label="Filter channels"
         quiet
         icon="filter"
-        placeholder="Filter these channels"
+        placeholder="Filter channels"
         clear
         oninput={filter}
         onfocusout={() => typed !== list.q && filter()}
@@ -119,14 +130,14 @@
           }
         }}
       />
-      {#if !inline}<IconButton icon="close" label="Close the channels" onclick={() => (stage.panel = '')} />{/if}
+      {#if !inline}<IconButton icon="close" label="Close channel list" onclick={() => (stage.panel = '')} />{/if}
     </div>
   </header>
 
   <div class="scroll">
     {#if list.problem && list.total < 0}
       <div class="none">
-        <EmptyState small title="The channels didn't come" say={list.problem.message} icon="warn">
+        <EmptyState small title="Couldn't load channels" say={list.problem.message} icon="warn">
           <Button size="s" onclick={() => list.refresh()}>Try again</Button>
         </EmptyState>
       </div>
@@ -140,9 +151,9 @@
       <div class="none">
         <EmptyState
           small
-          title={typed ? `No channel here has "${typed}" in its name` : 'Nothing in this list'}
+          title={typed ? 'No matching channels' : 'This list is empty'}
           say={typed
-            ? 'Search looks through everything.'
+            ? 'Use Search to look through every channel.'
             : list.scope === 'fav'
               ? `${starHint()}.`
               : 'Choose another list above.'}
@@ -161,12 +172,19 @@
         name="strip"
       >
         {#snippet row(l, { tabindex, index })}
-          <StripRow of={l} current={l?.channel.key === here} {tabindex} onpress={() => tune(index)} />
+          <StripRow
+            of={l}
+            current={l?.channel.key === here}
+            {tabindex}
+            onpress={() => tune(index)}
+            failed={list.problem?.message}
+            again={() => list.need(index, index + 1)}
+          />
         {/snippet}
       </VirtualRows>
     {/if}
   </div>
-  {#if session.kid && !inline}<p class="t-small foot">Only the channels that are yours are here.</p>{/if}
+  {#if session.kid && !inline}<p class="t-small foot">Only your channels are shown.</p>{/if}
 </section>
 
 <style>
@@ -193,6 +211,11 @@
   }
   .chips {
     min-width: 0;
+  }
+  /* What goes on past the edge fades there: a word cut in half reads as a mistake. */
+  .chips :global(.chips) {
+    padding-right: var(--s32);
+    mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
   }
   .find {
     display: flex;

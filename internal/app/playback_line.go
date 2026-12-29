@@ -55,7 +55,7 @@ func (h hub) Send(screen, event string, data any) {
 }
 
 // CallAdults implements play.Caller.
-func (h hub) CallAdults(ctx context.Context, title, body string, until time.Time) int {
+func (h hub) CallAdults(ctx context.Context, say func(profile string) (title, body string), until time.Time) int {
 	if h.out == nil {
 		return 0
 	}
@@ -69,6 +69,7 @@ func (h hub) CallAdults(ctx context.Context, title, body string, until time.Time
 	n := 0
 	for _, p := range people {
 		if p.Kind == store.Adult {
+			title, body := say(p.ID) // each as they read a clock
 			n += h.out.ToProfile(ctx, p.ID, push.Note{Title: title, Body: body, Tag: "question", Until: until})
 		}
 	}
@@ -139,8 +140,13 @@ func (p *Playback) logLine(ctx context.Context) {
 		st := p.line.Status()
 		p.seeDevices(ctx, st, seen, save)
 		now := holding(st)
-		if st.Use.Glance { // hundreds of them a night, a few seconds each: nobody asks who had the line then
+		switch {
+		case st.Use.Glance: // hundreds of them a night, a few seconds each: nobody asks who had the line then
 			now = ""
+		case st.Grant != "" && len(st.Use.Viewers) == 0 && st.Use.Use != model.UseRecording && st.Use.Use != model.UseFetch:
+			// Ours with nobody on it is being let go: the end of the stretch before, and none of its own. A recording that
+			// was stopped leaves the line so for a moment, and why it ended is said when the line is free.
+			now = last
 		}
 		switch {
 		case now != last:
@@ -226,7 +232,7 @@ func (w watchers) names() string {
 
 // kids is what every child goes by in the house log. It settles arguments between grown-ups;
 // it is no record of what a child does.
-const kids = "Kids"
+const kids = "Children"
 
 func inLog(v model.Viewer) string {
 	if v.Adult || v.External {
@@ -247,7 +253,7 @@ func entry(use model.LineUse, on watchers) store.LineEntry {
 	switch use.Use {
 	case model.UseFetch:
 		e.Who = "Tallylamp"
-		e.Why = "Fetched for later"
+		e.Why = "Saved for later"
 	case model.UseRecording:
 		e.Who = "Recording"
 	}
@@ -275,7 +281,7 @@ func whyEnded(st model.LineStatus) string {
 	case time.Since(e.At) > 10*time.Second:
 		return "" // it was let go, not taken
 	case e.To != nil:
-		return e.To.Client + " asked for the line"
+		return e.To.Client + " started streaming"
 	case e.For.Priority == model.PriPerson && e.For.Who.Private:
 		return inLog(e.By) + " switched to something private"
 	case e.For.Priority == model.PriPerson && e.For.Title != "":

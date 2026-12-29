@@ -21,7 +21,7 @@ const nearLive = 2 * time.Minute
 
 // around says what comes before and after what a session shows. from and to are the stretch; to is zero for a
 // channel as it is now, of which from is where its reel begins.
-func (p *Player) around(channel, key string, days int, from, to time.Time) (before, after *api.Stretch) {
+func (p *Player) around(channel, key string, days int, from, to time.Time) (before, after *api.Onward) {
 	now := time.Now()
 	kept := now.Add(-time.Duration(days) * 24 * time.Hour)
 	spans := p.d.Live.Span(channel)
@@ -42,7 +42,7 @@ func (p *Player) around(channel, key string, days int, from, to time.Time) (befo
 			}
 		}
 		if !start.IsZero() {
-			before = &api.Stretch{Target: api.Target{Key: key, Start: start.Add(time.Second - 1).Unix(), Stop: from.Unix()}, At: from.Unix()}
+			before = &api.Onward{Target: api.Target{Key: key, Start: start.Add(time.Second - 1).Unix(), Stop: from.Unix()}, At: from.Unix()}
 		}
 	}
 	if !to.IsZero() {
@@ -51,9 +51,9 @@ func (p *Player) around(channel, key string, days int, from, to time.Time) (befo
 			if end.After(now) {
 				end = now // what has not been on is no part of a stretch
 			}
-			after = &api.Stretch{Target: api.Target{Key: key, Start: to.Unix(), Stop: end.Unix()}, At: to.Unix()}
+			after = &api.Onward{Target: api.Target{Key: key, Start: to.Unix(), Stop: end.Unix()}, At: to.Unix()}
 		} else {
-			after = &api.Stretch{Target: api.Target{Key: key}, At: now.Unix(), Live: true}
+			after = &api.Onward{Target: api.Target{Key: key}, At: now.Unix(), Live: true}
 		}
 	}
 	return before, after
@@ -74,7 +74,7 @@ func (p *Player) offers(s *session, l *api.LiveInfo, it *item, channel string, d
 		}
 	}
 	var offered []api.Target
-	for _, x := range []*api.Stretch{l.Before, l.After} {
+	for _, x := range []*api.Onward{l.Before, l.After} {
 		if x != nil {
 			offered = append(offered, x.Target)
 		}

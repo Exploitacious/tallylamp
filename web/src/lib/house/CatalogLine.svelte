@@ -5,7 +5,7 @@
   import { many } from '../format/words';
   import { Lamp } from '../ui';
 
-  /** How the lists are doing, in one line that is true at every moment: coming in, here, or in trouble. */
+  /** How loading the provider's channels and movies goes, in one line that is true at every moment. */
   const c = $derived(session.boot?.catalog);
   const loading = $derived(c?.state === 'loading' || (c?.state === 'empty' && session.state === 'ready'));
   const counts = $derived(
@@ -22,15 +22,19 @@
 {#if c}
   <div class="line" role="status">
     {#if loading}
-      <p class="t-label">Reading the lists{c.stage ? `: ${c.stage.toLowerCase()}` : ''}</p>
+      <p class="t-label">Loading channels and movies{c.stage ? `: ${c.stage.toLowerCase()}` : ''}</p>
       <!-- Four parts, because that is how they come: channels, guide, movies, shows. -->
       <span class="parts" aria-hidden="true">
         {#each [c.channels, c.guide, c.films, c.shows] as n, i (i)}<span class={{ on: n > 0 }}></span>{/each}
       </span>
     {:else if c.problem}
       <p class="t-label problem"><Lamp state="unknown" />{c.problem}</p>
-    {:else}
-      <p class="t-label">Up to date{c.updated ? `, read ${ago(c.updated, clock.minute).toLowerCase()}` : ''}</p>
+    {:else if c.state === 'stale'}
+      <p class="t-label">
+        Last refreshed {ago(c.updated, clock.minute).toLowerCase()}. Newer channels and movies may be missing.
+      </p>
+    {:else if c.state === 'ready'}
+      <p class="t-label">Up to date{c.updated ? `, refreshed ${ago(c.updated, clock.minute).toLowerCase()}` : ''}</p>
     {/if}
     {#if counts.length}<p class="t-small ink-2 num">{counts.join(', ')}{loading ? ' so far' : ''}</p>{/if}
   </div>

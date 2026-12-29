@@ -327,6 +327,20 @@ func TestInvalidTraktAppEditLeavesAccountsConnected(t *testing.T) {
 	}
 }
 
+// A page that was not asked for another app sends the new secret alone: the app and who is connected to it stay.
+func TestATraktSecretAloneKeepsTheApp(t *testing.T) {
+	h, f := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	setUpServices(sam)
+	connect(h, f, sam)
+	secret := "a-new-secret"
+	var all api.Services
+	sam.do("PUT", "/api/services/trakt", api.TraktHouseEdit{ClientSecret: &secret}, &all, 200)
+	if all.Trakt.ClientID != trakttest.ClientID || !all.Trakt.HasSecret || len(all.Trakt.People) != 1 {
+		t.Errorf("after a secret alone: %+v", all.Trakt)
+	}
+}
+
 func TestPrivateViewingTakesBackAnEarlyTraktStart(t *testing.T) {
 	h, f := servicedHouse(t)
 	sam := h.signIn("Desk", h.sam)

@@ -241,7 +241,7 @@ func (r recordings) Recordings(ctx context.Context) ([]keep.Rec, error) {
 	out := make([]keep.Rec, len(rows))
 	for i, v := range rows {
 		out[i] = keep.Rec{
-			ID: v.ID, Channel: v.Channel, Event: v.Event, Title: v.Title, Sub: v.Snap.Sub, Code: v.Code, Aired: v.Aired, About: v.About, Age: v.Snap.Age,
+			ID: v.ID, Channel: v.Channel, Event: v.Event, Title: v.Title, Sub: v.Snap.Sub, Code: v.Code, Aired: v.Aired, About: v.About, Age: v.Snap.Age, OfProgram: v.Snap.Of,
 			Start: time.Unix(v.Start, 0), Stop: time.Unix(v.Stop, 0), PadStart: minutes(v.PadStart), PadStop: minutes(v.PadStop), Must: v.Must,
 			Series: v.Rule, Asked: v.Asked, Held: v.Held, Profile: v.Profile, State: keep.State(v.State), Note: v.Note, Archive: v.File == fromArchive,
 			Bytes: v.Bytes, Created: time.Unix(v.Created, 0), GoDays: v.GoDays,
@@ -258,7 +258,7 @@ func (r recordings) SaveRecording(ctx context.Context, v keep.Rec) (int64, error
 		ID: v.ID, Profile: v.Profile, Channel: v.Channel, Event: v.Event, Title: v.Title, Code: v.Code, Aired: v.Aired, About: v.About,
 		Start: v.Start.Unix(), Stop: v.Stop.Unix(), PadStart: int(v.PadStart / time.Minute), PadStop: int(v.PadStop / time.Minute),
 		State: string(v.State), Note: v.Note, Bytes: v.Bytes, Rule: v.Series, Asked: v.Asked, Held: v.Held, Must: v.Must,
-		GoDays: v.GoDays, Snap: store.Snap{Kind: "recording", Title: v.Title, Sub: v.Sub, Age: v.Age},
+		GoDays: v.GoDays, Snap: store.Snap{Kind: "recording", Title: v.Title, Sub: v.Sub, Age: v.Age, Of: v.OfProgram},
 	}
 	if !v.GoSince.IsZero() {
 		row.GoSince = v.GoSince.Unix()

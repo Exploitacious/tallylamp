@@ -1,0 +1,96 @@
+{
+  "groups": [
+    {
+      "cards": [
+        {
+          "hue": "film",
+          "key": "s:harbor-lights-2020",
+          "kind": "show",
+          "poster": "3d5ef4c1642c49f2f1706914",
+          "rating": 8,
+          "title": "Harbor Lights",
+          "wide": "d69f6d38b01436dabd2c957d",
+          "year": 2020
+        }
+      ],
+      "id": "shows",
+      "title": "Shows",
+      "total": 1
+    },
+    {
+      "cards": [
+        {
+          "fav": true,
+          "hue": "news",
+          "key": "c:us:harbor-news",
+          "kind": "channel",
+          "number": 1,
+          "on": {
+            "next": "Late Watch",
+            "start": 1931122800,
+            "stop": 1931126400,
+            "title": "Evening Watch"
+          },
+          "play": {
+            "key": "c:us:harbor-news"
+          },
+          "title": "Harbor News"
+        }
+      ],
+      "id": "channels",
+      "title": "Channels",
+      "total": 1
+    },
+    {
+      "cards": [
+        {
+          "hue": "kids",
+          "key": "m:harbor-pups-at-sea-2031",
+          "kind": "film",
+          "play": {
+            "key": "m:harbor-pups-at-sea-2031"
+          },
+          "poster": "2aec7f20580ffab040c8fe28",
+          "rating": 7,
+          "title": "Harbor Pups at Sea",
+          "year": 2031
+        },
+        {
+          "hue": "film",
+          "key": "m:the-glass-harbor-2030",
+          "kind": "film",
+          "listed": true,
+          "play": {
+            "key": "m:the-glass-harbor-2030"
+          },
+          "poster": "8b8d2d02b612168d069381e9",
+          "rating": 7.9,
+          "title": "The Glass Harbor",
+          "year": 2030
+        }
+      ],
+      "id": "films",
+      "title": "Movies",
+      "total": 2
+    }
+  ],
+  "query": "harbor",
+  "tookUs": 120,
+  "top": {
+    "fav": true,
+    "hue": "news",
+    "key": "c:us:harbor-news",
+    "kind": "channel",
+    "number": 1,
+    "on": {
+      "next": "Late Watch",
+      "start": 1931122800,
+      "stop": 1931126400,
+      "title": "Evening Watch"
+    },
+    "play": {
+      "key": "c:us:harbor-news"
+    },
+    "title": "Harbor News"
+  }
+}

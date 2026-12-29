@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { part } from '../lib/part';
+  import { onMount, tick, untrack } from 'svelte';
   import { data, marks, notices, session, type Card } from '../lib/api';
   import { starting } from '../lib/actions';
   import { focus, focusFirst, keys } from '../lib/focus';
@@ -11,6 +12,7 @@
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { clockTime, place } from '../lib/format/time';
+  import { calledOf } from '../lib/format/words';
   import { Button, IconButton, menu } from '../lib/ui';
   import { router } from '../router';
   import Banner from '../watch/Banner.svelte';
@@ -24,6 +26,8 @@
   import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
+  import { PLAYER_KEYS } from '../lib/focus/keymap-player';
+  import { named } from '../lib/focus/named';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
   import Timeline from '../watch/Timeline.svelte';
   import Titles from '../watch/Titles.svelte';
@@ -38,13 +42,20 @@
   const stacked = $derived(stage.stacked);
   const live = $derived(player.isLive);
   const channel = $derived(player.card?.kind === 'channel' || player.card?.kind === 'event');
-  const tv = $derived(look.tv);
+  const remote = $derived(look.remote);
   /** The controls lie over the picture and may go away. */
   const shown = $derived(stacked || (deck.shown && stage.panel !== 'strip'));
   const up = $derived(!stacked && shown);
   const noFoot = $derived(!shown || stage.panel === 'keep' || (stage.low && player.tune?.how === 'card'));
   /** Nothing to press on a card that says why there is no picture, except the way out and other channels. */
   const usable = $derived(!!player.session && player.status !== 'failed' && !player.tune && !player.zapping);
+  /**
+   * Another than what is loaded is asked about, over its name: nothing of the old one's picture, place and details
+   * belongs beside that.
+   */
+  const away = $derived(
+    !!player.session && player.elsewhere && (player.status === 'conflict' || player.tune?.how === 'card'),
+  );
   const skipTo = $derived(
     player.session && !live ? skippable(player.position, player.duration, player.session.chapters) : undefined,
   );
@@ -52,13 +63,20 @@
   let pane = $state<HTMLElement>();
   /** On a TV nothing shows a tooltip: the name of the button in focus stands above it. */
   let focused = $state({ say: '', x: 0 });
+  let unname: (() => void) | undefined;
   /** The channel before this one, offered for a few seconds after a change. */
   let offer = $state.raw<Card>();
   const recordings = data.recordings();
 
   const later = (load: () => Promise<{ default: import('svelte').Component }>) => {
     let had: Promise<{ default: import('svelte').Component }> | undefined;
-    return () => (had ??= load());
+    // One that did not come is let go of, its panel closed, so that the next press asks again.
+    return () =>
+      (had ??= part(load, () => {
+        had = undefined;
+        asked = asked.filter((p) => p !== stage.panel);
+        stage.panel = '';
+      }));
   };
   const PANELS: Partial<Record<Panel, () => Promise<{ default: import('svelte').Component }>>> = {
     keep: later(() => import('../watch/Keep.svelte')),
@@ -86,7 +104,7 @@
 
   /** Opened by its address: a reload, a bookmark, a link from another screen. Anything pressed in the app has started already. */
   function begin() {
-    if (!key || player.target?.key === key || starting.key === key) return;
+    if (leaving || !key || player.target?.key === key || starting.key === key) return;
     const left = takeLeft();
     if (left && left.target.key === key) return player.restore(left);
     void player.play({ key }, { again: byItself(key) });
@@ -102,10 +120,16 @@
     const e = page?.seasons?.flatMap((s) => s.episodes).find((x) => x.key === k);
     return page && (e ? { ...page.card, key: k, kind: 'episode', ...(e.name ? { sub: e.name } : {}) } : page.card);
   }
-  // Surfing and the next episode change what this page is about.
+  // Surfing and the next episode change what this page is about. A closed question may send it back instead, also one
+  // that was closed while this page was still on its way.
+  let leaving = false;
   $effect(() => {
     const on = player.target?.key;
-    if (on && untrack(() => on !== key && router.match?.name === 'watch'))
+    if (player.back) {
+      player.back = false;
+      leaving = true;
+      untrack(() => router.back());
+    } else if (on && untrack(() => on !== key && router.match?.name === 'watch'))
       router.go(router.href('watch', { key: on }), { replace: true });
   });
   // Another address on the same page: Forward, or a link.
@@ -118,7 +142,7 @@
     });
   });
   $effect(() => {
-    if (player.card) router.title = player.card.title;
+    if (player.card) router.title = calledOf(player.card, session.prefs.clock24);
   });
   $effect(() => {
     if (player.changedAt < 0 || !player.previous || player.previous.key === player.card?.key || !player.session) {
@@ -150,10 +174,13 @@
 
   // ---- what follows a stretch of the past, the disk, and the second picture ----
 
-  // A stretch of the archive is over: on into the next one, up to where live is.
+  // A stretch of the archive is over: on into the next one, up to where live is. Once: a question it ran into, closed
+  // without an answer, leaves it at its end.
+  let went: typeof player.session;
   $effect(() => {
     const next = player.live?.after;
-    if (player.status !== 'ended' || !next || upNext.shown || player.tune) return;
+    if (player.status !== 'ended' || !next || upNext.shown || player.tune || player.session === went) return;
+    went = player.session;
     untrack(() => void player.play(next.target, { how: 'still', card: player.card }));
   });
   $effect(() => {
@@ -162,6 +189,13 @@
   });
 
   // ---- when the controls are there ----
+
+  /* What the player says or offers lies over the picture, which may have to be taller for it (the styles below). */
+  $effect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-asks', stacked && (!!player.failure || player.status === 'ended' || upNext.shown));
+    return () => root.removeAttribute('data-asks');
+  });
 
   $effect(() => deck.hold('menu', !!menu.now));
   $effect(() => deck.hold('panel', stage.panel !== ''));
@@ -172,7 +206,7 @@
   $effect(() => {
     if (up || !bottom?.contains(document.activeElement)) return;
     // What had the focus is going away: on a TV the picture takes it, elsewhere nothing needs it.
-    if (tv) pane?.focus({ preventScroll: true });
+    if (remote) pane?.focus({ preventScroll: true });
     else (document.activeElement as HTMLElement).blur();
   });
   let atX = -1;
@@ -196,25 +230,26 @@
 
   // ---- keys ----
 
-  /** The focus is on something that is there to be pressed: the arrows move it, on a TV. */
+  /** The focus is on something that is there to be pressed: a remote's arrows move it. All of an upright phone's page is. */
   const inBar = () =>
-    tv &&
-    ((deck.shown && !!bottom?.contains(document.activeElement)) ||
+    remote &&
+    (stacked ||
+      (deck.shown && !!bottom?.contains(document.activeElement)) ||
       !!document.activeElement?.closest('header, .next, .over, .ways, .actions, .facts'));
   const onLine = () => !!(document.activeElement as HTMLElement | null)?.closest('[role=slider]');
-  /** An arrow sideways: moves the focus while the controls are open on a TV, and the picture otherwise. */
+  /** An arrow sideways: moves the focus while the controls are open for a remote, and the picture otherwise. */
   function sideways(way: -1 | 1, repeat: boolean): void | false {
     if (inBar() && !onLine()) {
       deck.poke(6000);
       return false;
     }
     // Left is the channel list from the first moment, also while the controls still show what was tuned.
-    if (tv && channel && player.atEdge && !onLine() && (way < 0 || !deck.shown)) {
+    if (remote && channel && player.atEdge && !onLine() && (way < 0 || !deck.shown)) {
       if (way < 0) stage.panel = 'strip';
       else wake();
       return;
     }
-    if (!usable) return tv ? false : undefined;
+    if (!usable) return remote ? false : undefined;
     skipBy(player.step(way, repeat));
     if (!stacked) deck.poke();
   }
@@ -224,7 +259,7 @@
       return false;
     }
     if (channel) return player.zap(way);
-    if (tv) return wake();
+    if (remote) return wake();
     louder(way * 0.05);
   }
   function open(p: Panel) {
@@ -234,14 +269,14 @@
     if (!canRecord() || !bottom) return;
     deck.poke();
     const at = bottom.querySelector('[aria-label^="Record"]') ?? bottom;
-    menu.open(recordMenu(running(recordings.data)), { at, title: 'Record or keep' });
+    menu.open(recordMenu(running(recordings.data)), { at, title: 'Recording options' });
   }
   function star() {
     const c = player.card;
     if (!c || c.kind !== 'channel') return false;
     const on = !marks.fav(c);
     marks.setFavorite(c.key, on, c.title);
-    if (on) stage.say({ kind: 'say', say: `${c.title} is a favorite` });
+    if (on) stage.say({ kind: 'say', say: `Added ${c.title} to Favorites` });
   }
   function skipOrList() {
     if (skipTo) return void player.seek(skipTo.to);
@@ -253,43 +288,48 @@
 
   onMount(() => {
     begin();
-    deck.poke(tv ? 6000 : undefined);
+    deck.poke(remote ? 6000 : undefined);
     const off = [
-      keys.bind('player', {
-        toggle: playPause,
-        skipBack: () => (skip(-1), deck.poke()),
-        skipAhead: () => (skip(1), deck.poke()),
-        nudgeBack: (p) => sideways(-1, p.repeat),
-        nudgeAhead: (p) => sideways(1, p.repeat),
-        up: () => upDown(1),
-        down: () => upDown(-1),
-        channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
-        channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
-        channels: () => (channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false),
-        last: () => player.last(),
-        mute: () => {
-          player.toggleMute();
-          stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+      keys.bind(
+        'player',
+        {
+          toggle: playPause,
+          skipBack: () => (skip(-1), deck.poke()),
+          skipAhead: () => (skip(1), deck.poke()),
+          nudgeBack: (p) => sideways(-1, p.repeat),
+          nudgeAhead: (p) => sideways(1, p.repeat),
+          up: () => upDown(1),
+          down: () => upDown(-1),
+          channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
+          channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
+          channels: () =>
+            channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false,
+          last: () => player.last(),
+          mute: () => {
+            player.toggleMute();
+            stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+          },
+          fullscreen: () => void player.toggleFull(),
+          pip: () => void player.togglePip(),
+          captions: () => open('tracks'),
+          audio: () => open('tracks'),
+          quality: () => open('quality'),
+          favorite: star,
+          record,
+          skip: skipOrList,
+          next: () => (upNext.shown ? upNext.now() : player.playNext()),
+          live: () => (live ? player.toLive() : false),
+          info: () => void (stage.nerd = !stage.nerd),
         },
-        fullscreen: () => void player.toggleFull(),
-        pip: () => void player.togglePip(),
-        captions: () => open('tracks'),
-        audio: () => open('tracks'),
-        quality: () => open('quality'),
-        favorite: star,
-        record,
-        skip: skipOrList,
-        next: () => (upNext.shown ? upNext.now() : player.playNext()),
-        live: () => (live ? player.toLive() : false),
-        info: () => void (stage.nerd = !stage.nerd),
-      }),
+        PLAYER_KEYS,
+      ),
       // Back takes away what lies over the picture before it leaves it.
       keys.bind('global', {
         back: () => {
           if (router.layers > 0) return false;
           if (upNext.refuse()) return;
           if (player.status === 'ended') return void player.stop(); // nothing goes on in the corner
-          if (tv && deck.shown && player.status === 'playing') return deck.hide();
+          if (remote && !stacked && deck.shown && player.status === 'playing') return deck.hide();
           return false;
         },
       }),
@@ -311,14 +351,27 @@
     if (player.status === 'idle' && last && !starting.key)
       untrack(() => router.match?.name === 'watch' && router.back());
   });
+  // The channel list takes the controls away, and the focus with them. Closed, it goes back to what it was opened from,
+  // as it does after the sheets: noted before the controls have gone.
+  let opener: HTMLElement | null = null;
+  $effect.pre(() => {
+    if (stage.panel === 'strip') return void (opener ??= document.activeElement as HTMLElement | null);
+    const back = opener;
+    opener = null;
+    if (back)
+      void tick().then(() => {
+        const at = document.activeElement;
+        if (back.isConnected && (!at || at === document.body)) back.focus({ preventScroll: true });
+      });
+  });
   // What had the focus is gone (the next episode was refused, trouble is over): OK has to reach something.
   $effect(() => {
-    if (!tv || up || upNext.shown || player.failure || stage.panel) return;
+    if (!remote || up || upNext.shown || player.failure || stage.panel) return;
     const t = setTimeout(() => document.activeElement === document.body && pane?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   });
   $effect(() => {
-    if (tv && !up && pane && !document.activeElement?.closest('[data-layer], .page')) focus(pane);
+    if (remote && !up && pane && !document.activeElement?.closest('[data-layer], .page')) focus(pane);
   });
 </script>
 
@@ -330,23 +383,23 @@
 />
 
 <div
-  class={['page', { stacked, bare: !shown && !stage.panel, tv }]}
+  class={['page', { stacked, bare: !shown && !stage.panel, tv: look.tv, away }]}
   data-theme="dark"
   style:opacity={player.pull ? Math.max(0, 1 - player.pull / 260) : null}
 >
-  {#if tv}<button
+  {#if remote && !stacked}<button
       bind:this={pane}
       type="button"
       class="pane"
       data-autofocus
-      aria-label="{player.card?.title ?? 'The picture'}. Press OK for the controls"
+      aria-label="{player.card?.title ?? 'Video'}. Press OK for the controls"
       onclick={wake}
     ></button>{/if}
 
-  <header class={['top', { gone: !shown }]} inert={!shown} {...holds('top')}>
+  <header class={['top', { gone: !shown }]} inert={!shown} data-over-picture {...holds('top')}>
     <IconButton
       icon={stacked ? 'down' : 'back'}
-      label={stacked ? 'Make it small' : 'Back'}
+      label={stacked ? 'Minimize player' : 'Back'}
       hint="Escape"
       kind="bare"
       onclick={() => router.back()}
@@ -363,7 +416,7 @@
           pressed={player.other.on}
           onclick={() => void player.pickOther()}
         />{/if}
-      {#if player.canPip && !tv && usable}<IconButton
+      {#if player.canPip && !look.tv && usable}<IconButton
           icon="pip"
           label="Picture in picture"
           hint="p"
@@ -373,7 +426,7 @@
         />{/if}
       {#if !stacked}<IconButton
           icon="info"
-          label="What the picture really is"
+          label="Playback statistics"
           hint="i"
           kind="bare"
           pressed={stage.nerd}
@@ -385,14 +438,14 @@
           kind="bare"
           onclick={() => void player.toggleFull()}
         />{/if}
-      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private</span>{/if}
-      {#if tv || player.isFull}<span class="t-head num clock">
+      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private viewing</span>{/if}
+      {#if look.tv || player.isFull}<span class="t-head num clock">
           {clockTime(clock.minute, session.prefs.clock24)}
         </span>{/if}
     </div>
   </header>
 
-  {#if stage.nerd}<div class="facts"><Facts /></div>{/if}
+  {#if stage.nerd && !stacked}<div class="facts"><Facts /></div>{/if}
 
   <div class="over">
     <Flash />
@@ -404,16 +457,16 @@
       </span>
     {/if}
     {#if skipTo && !stage.panel}
-      <span class={['skip', { raised: up && !stacked }]}>
+      <span class={['skip', { raised: up && !stacked }]} data-over-picture>
         <Button kind="over" icon="next" onclick={() => player.seek(skipTo.to)}>{skipTo.label}</Button>
       </span>
     {/if}
     {#if player.slip !== undefined && !stage.panel}
-      <span class={['last', { raised: up && !stacked }]}>
+      <span class={['last', { raised: up && !stacked }]} data-over-picture>
         <Button kind="over" size="s" icon="back" onclick={player.regret}>Back to {place(player.slip)}</Button>
       </span>
     {:else if earlier && was && !skipTo && !stage.panel && player.status !== 'ended'}
-      <span class={['last', { raised: up && !stacked }]}>
+      <span class={['last', { raised: up && !stacked }]} data-over-picture>
         <Button
           kind="over"
           size="s"
@@ -426,7 +479,7 @@
       </span>
     {/if}
     {#if offer && !player.zapping && !stage.panel}
-      <span class={['last', { raised: up && !stacked, low: !player.tune }]}>
+      <span class={['last', { raised: up && !stacked, low: !player.tune }]} data-over-picture>
         <Button kind="over" size="s" icon="back" onclick={() => player.last()}>Back to {offer.title}</Button>
       </span>
     {/if}
@@ -437,12 +490,14 @@
   <NextUp raised={up && !stacked} />
 
   {#if stacked}
-    <div class="under">
+    <div class={['under', { stats: stage.nerd }]}>
       <div class="lead"><Titles roomy /></div>
       <div class={{ idle: !usable }} inert={!usable}><Timeline under /></div>
       <div inert={!player.session}><Buttons part="transport" block /></div>
       <Buttons part="tools" block />
-      {#if channel}
+      {#if stage.nerd}
+        <div class="facts"><Facts /></div>
+      {:else if channel}
         {#await strip() then m}<m.default inline />{/await}
       {:else if player.card?.kind === 'episode'}
         <div class="list">{#await list() then m}<m.default />{/await}</div>
@@ -451,15 +506,21 @@
   {:else}
     <footer
       bind:this={bottom}
+      data-over-picture
       class={['bottom', { gone: noFoot }]}
       inert={noFoot}
       {...holds('bottom')}
       onfocusin={(e) => {
         const el = (e.target as HTMLElement).closest('button[aria-label]');
-        const r = el?.getBoundingClientRect();
-        focused = { say: el?.getAttribute('aria-label') ?? '', x: r ? r.left + r.width / 2 : 0 };
+        unname?.();
+        if (!el) return void (focused = { say: '', x: 0 });
+        const r = el.getBoundingClientRect();
+        unname = named(el, (say) => (focused = { say, x: r.left + r.width / 2 }));
       }}
-      onfocusout={() => (focused = { say: '', x: 0 })}
+      onfocusout={() => {
+        unname?.();
+        focused = { say: '', x: 0 };
+      }}
     >
       {#if player.tune?.how !== 'card' && !player.failure?.opening}
         <div class={{ idle: !usable }} inert={!usable}><Timeline /></div>
@@ -467,7 +528,7 @@
       <div class="rows">
         <Buttons part="transport" />
         <Buttons part="tools" />
-        {#if tv && focused.say}<p class="t-label word" aria-hidden="true" style:left="{focused.x}px">
+        {#if remote && focused.say}<p class="t-label word" aria-hidden="true" style:left="{focused.x}px">
             {focused.say}
           </p>{/if}
       </div>
@@ -475,7 +536,7 @@
   {/if}
 
   {#if stage.panel === 'strip' && !stacked}
-    <button type="button" class="aside" tabindex="-1" aria-label="Close the channels" onclick={() => (stage.panel = '')}
+    <button type="button" class="aside" tabindex="-1" aria-label="Close channel list" onclick={() => (stage.panel = '')}
     ></button>
     {#await strip() then m}<m.default />{/await}
   {/if}
@@ -524,6 +585,8 @@
   .bottom {
     bottom: 0;
     display: grid;
+    /* No wider than the window: large text would stretch the bar with the buttons under it. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
     padding: var(--s72) calc(var(--s24) + env(safe-area-inset-right, 0px))
       calc(var(--s16) + env(safe-area-inset-bottom, 0px)) calc(var(--s24) + env(safe-area-inset-left, 0px));
@@ -590,6 +653,10 @@
   .facts {
     position: absolute;
     top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    /* Over the bar and not on it, however large the text: what does not fit scrolls. */
+    max-height: calc(100% - 11.25rem);
+    overflow-y: auto;
+    pointer-events: auto;
     right: calc(var(--s24) + env(safe-area-inset-right, 0px));
     z-index: 3;
   }
@@ -599,6 +666,12 @@
   }
   .over > :global(*) {
     pointer-events: none;
+  }
+  /* Hidden and not taken away: a second video goes on under the question. */
+  .away > :global(:not(header, .under, .pane)),
+  .away > .under > :global(:not(.lead)),
+  .away .right > :global(:not(.clock)) {
+    visibility: hidden;
   }
   .skip,
   .last {
@@ -651,6 +724,28 @@
   }
   .rows {
     position: relative;
+    flex-wrap: wrap;
+  }
+  .rows > :global(.tools) {
+    margin-left: auto;
+  }
+  /* A desktop's window with large text: the buttons give up some width, so that they keep to one row under the bar. */
+  @media (min-width: 1000px) and (max-width: 50rem) {
+    .rows,
+    .rows > :global(*) {
+      gap: 0;
+    }
+    .rows :global(.ib) {
+      width: min(var(--control), 4.4vw);
+      height: min(var(--control), 4.4vw);
+    }
+    .rows :global(.ib.l) {
+      width: min(calc(var(--control) + 0.75rem), 5.4vw);
+      height: min(calc(var(--control) + 0.75rem), 5.4vw);
+    }
+    .rows :global(svg) {
+      max-width: 100%;
+    }
   }
   .word {
     position: fixed;
@@ -671,12 +766,18 @@
   .tv .last.raised {
     transform: translateY(-8.5rem);
   }
+  /* A way back or a skip, raised over the controls, stands where the second video's lower right corner is: while one is
+     offered, that video is in the upper right. */
+  .page:not(.stacked) .over:has(.last, .skip) ~ .over > :global(.second.c2) {
+    top: 5rem;
+    bottom: auto;
+  }
 
   /* A phone held upright: a bar, the picture, and the rest of the room for everything else. */
   .stacked {
     display: flex;
     flex-direction: column;
-    --pic: 56.25vw;
+    --pic: var(--pic-asks, 56.25vw);
   }
   .stacked .top {
     position: static;
@@ -690,19 +791,6 @@
     top: calc(3.25rem + env(safe-area-inset-top, 0px));
     bottom: auto;
     height: var(--pic);
-  }
-  /* Under the picture it is about, over the words it repeats. */
-  .stacked .facts {
-    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--pic));
-    inset-inline: 0;
-    display: grid;
-    padding: var(--s8);
-    background: var(--glass-0);
-  }
-  .stacked .facts > :global(aside) {
-    width: 100%;
-    max-width: none;
-    background: var(--glass-1);
   }
   .stacked .skip,
   .stacked .last {
@@ -744,5 +832,81 @@
   .under > :global(.strip) {
     box-shadow: 0 -1px var(--line-1);
     padding-top: var(--s12);
+  }
+  /* A desktop's window with large text: the way back stands under the top bar, not on what the banner says below. */
+  @media (min-width: 1000px) and (max-width: 60rem) {
+    .last {
+      top: 7rem;
+      bottom: auto;
+    }
+    .last.raised {
+      transform: none;
+    }
+  }
+  /* Large text on a narrow phone: the way back takes the picture's width. */
+  @media (max-width: 19rem) {
+    .stacked .last {
+      max-width: calc(100% - 2 * var(--s8));
+    }
+  }
+  /* Large text on a narrow phone: its words and buttons are taller than a picture 16 to 9, and lay on the bar above. */
+  @media (max-width: 19rem) {
+    :global(:root[data-asks]) {
+      --pic-asks: min(70vh, max(56.25vw, 22rem));
+    }
+  }
+  /* Where the title and the buttons take more than the screen has left, at large text, the lower half scrolls. */
+  .under {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Narrow or short in the text's size: the list keeps room for a row, and the page scrolls to it. */
+  @media (max-width: 19rem), (max-height: 44rem) {
+    .under > :global(.strip),
+    .under > .list {
+      min-height: 9rem;
+    }
+  }
+  @media (max-width: 19rem) {
+    .stacked .top {
+      gap: var(--s4);
+    }
+    .stacked .top :global(.ib) {
+      width: min(var(--control), 17vw);
+      height: min(var(--control), 17vw);
+    }
+    .private {
+      white-space: normal;
+    }
+  }
+  /*
+   * Playback statistics have the room of the list until they are closed: laid over the page they took the title and the
+   * buttons with it. What does not fit scrolls, on a short screen the whole lower half.
+   */
+  .under.stats {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .under > .facts {
+    position: static;
+    flex: 1;
+    max-height: none;
+    min-height: 9rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--s8);
+    padding-bottom: calc(var(--s8) + env(safe-area-inset-bottom, 0px));
+  }
+  .under > .facts > :global(aside) {
+    width: 100%;
+    max-width: none;
+    background: var(--glass-1);
+  }
+  /* Two columns on a tablet; a row is not split between them. */
+  .under > .facts :global(dl) {
+    columns: 19rem;
+  }
+  .under > .facts :global(dl > div) {
+    break-inside: avoid;
   }
 </style>

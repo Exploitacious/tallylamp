@@ -4,7 +4,7 @@
   import { Button, Field, Icon } from '../../lib/ui';
   import { later } from '../../lib/api/later';
 
-  /** Step 1: where the channels come from, proved by asking, and then a name and a password for the house. */
+  /** Step 1: where the channels come from, proved by asking, and then a name and the household password. */
   interface Props {
     ondone: () => void;
   }
@@ -112,14 +112,14 @@
   <Field
     bind:value={token}
     label="Setup token"
-    hint="The server printed it when it started, so only you can do this. With Docker: docker logs tallylamp"
+    hint="Find it in the Tallylamp startup log. With Docker, run docker logs tallylamp."
     error={wrong?.at === 'token' ? wrong.say : undefined}
     autocapitalize="characters"
     autofocus
   />
   <Field
     bind:value={source.url}
-    label="Address of your Dispatcharr or Xtream server"
+    label="Dispatcharr or Xtream server URL"
     inputmode="url"
     placeholder="http://192.168.1.20:9191"
     error={wrong?.at === 'url' ? wrong.say : undefined}
@@ -137,26 +137,26 @@
 
   {#if more}
     <fieldset>
-      <legend class="t-label">If a TV app uses the same provider</legend>
+      <legend class="t-label">TV app priority</legend>
       <p class="t-body ink-2">
-        With the login your TV app uses in Dispatcharr, Tallylamp steps aside the moment the TV wants the line.
+        Enter the TV app's Dispatcharr login. When the TV app starts playing, Tallylamp stops its own stream.
       </p>
       <div class="two">
-        <Field bind:value={source.tvUsername} label="TV app's username" />
-        <Field bind:value={source.tvPassword} label="TV app's password" type="password" autocomplete="off" />
+        <Field bind:value={source.tvUsername} label="TV app username" />
+        <Field bind:value={source.tvPassword} label="TV app password" type="password" autocomplete="off" />
       </div>
       <Field
         bind:value={source.adminKey}
         label="Dispatcharr API key"
         type="password"
         autocomplete="off"
-        hint="Lets Tallylamp see what the TV is watching, so it can offer to join."
+        hint="Lets Tallylamp see what the TV is watching, and offer to join it."
       />
     </fieldset>
   {:else}
     <div>
       <Button kind="quiet" size="s" icon="tv" class="more" onclick={() => (more = true)}>
-        A TV app uses this provider too (optional)
+        Set up TV app priority (optional)
       </Button>
     </div>
   {/if}
@@ -166,12 +166,12 @@
   {#if !good}
     <div>
       <Button kind="primary" size="l" type="submit" {busy} disabled={!full}>
-        {busy ? 'Asking the server' : 'Test the connection'}
+        {busy ? 'Testing connection' : 'Test connection'}
       </Button>
     </div>
   {:else}
     <div class="found" bind:this={foundBox}>
-      <p class="t-label" role="status"><Icon name="check" size={1.25} />It works. This is what it has:</p>
+      <p class="t-label" role="status"><Icon name="check" size={1.25} />Connection successful. It has:</p>
       <dl>
         {#each counts as [n, what] (what)}
           <div>
@@ -182,17 +182,17 @@
       </dl>
       {#if found?.problem}
         <p class="t-label" role="alert">
-          <Icon name="warn" size={1.25} />{found.problem} You can go on and set that right later.
+          <Icon name="warn" size={1.25} />{found.problem} You can continue and fix that later.
         </p>
       {/if}
       <div class="two">
         <Field bind:value={name} label="Your name" autocomplete="given-name" autocapitalize="words" />
         <Field
           bind:value={password}
-          label="A password for the house"
+          label="Household password"
           type="password"
           autocomplete="new-password"
-          hint="8 characters or more. Each new screen asks for it once."
+          hint="At least 8 characters. Each new device asks for it once."
           error={wrong?.at === 'house' ? wrong.say : undefined}
         />
       </div>

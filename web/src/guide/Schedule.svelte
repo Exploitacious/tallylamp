@@ -6,7 +6,9 @@
   import { clockTime, dayName, left, span, through } from '../lib/format/time';
   import { midnight } from '../lib/guide/axis';
   import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
+  import { cancelOf } from '../lib/guide/covers';
   import { look } from '../lib/look.svelte';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
 
   /**
@@ -76,9 +78,17 @@
   }
   function record(p: Program) {
     const mine = programs();
-    if (mine.records(on.key, p.s, p.e)) void mine.unrecord(on, p);
+    if (mine.records(on.key, p)) void mine.unrecord(on, p, mine.recordingOf(on.key, p));
     else void mine.record(on, p);
   }
+  const lineMenu = (p: Program) =>
+    menuOf(on, p, now, [{ label: 'Program details', icon: 'info', run: () => onabout(p) }]);
+  /** What the button of a program that is set would take away: its name, and its hours where those are not the program's. */
+  const cancels = (p: Program) => {
+    const made = programs().recordingOf(on.key, p);
+    const c = made && cancelOf(made, p, h24);
+    return c ? [c.label, c.note].filter(Boolean).join(', ') : 'Cancel recording';
+  };
 </script>
 
 <div bind:this={box} class={['days', { inside }]} data-nav="list">
@@ -96,7 +106,8 @@
 
 {#snippet line(p: Program)}
   {const phase = $derived(phaseOf(p, now))}
-  {const records = $derived(programs().records(on.key, p.s, p.e))}
+  {const records = $derived(programs().records(on.key, p))}
+  {const planned = $derived(programs().recordState(on.key, p))}
   {const told = $derived(programs().reminded(on.key, p.s))}
   <li
     class={['line', phase, { came: p.s === at }]}
@@ -111,14 +122,14 @@
       data-item
       onclick={() => press(p)}
       {@attach contextMenu(
-        () => [...menuOf(on, p, now), { label: 'All about it', icon: 'info', run: () => onabout(p) }],
+        () => lineMenu(p),
         () => p.t,
       )}
     >
       <span class="time t-label num">{clockTime(p.s, h24)}</span>
       <span class="words">
         <span class="t-label name">
-          {#if records}<span class="lamp"></span>{/if}
+          {#if planned}<RecordMark state={planned} />{/if}
           {#if told}<Icon name="bellOn" size={0.9375} />{/if}
           <span class="cut">{p.t}</span>
         </span>
@@ -136,7 +147,7 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records ? "Don't record" : 'Record'}
+          label={records ? cancels(p) : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}
@@ -144,7 +155,7 @@
         />
         {#if phase === 'ahead' && !look.touch}<IconButton
             icon={told ? 'bellOn' : 'bell'}
-            label={told ? "Don't remind me" : 'Remind me'}
+            label={told ? 'Cancel reminder' : 'Remind me'}
             pressed={told}
             size="s"
             onclick={() => programs().remind(on, p, !told)}
@@ -155,10 +166,14 @@
 {/snippet}
 
 <style>
+  /* Its own width, counted in the text's size: a narrow phone and a large text leave the same little room. */
+  .days {
+    container-type: inline-size;
+  }
   section {
     content-visibility: auto;
     contain-intrinsic-size: auto calc(var(--n) * 3.5rem + 2.75rem);
-    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem));
+    scroll-margin-top: var(--stand, 0rem); /* the bar is the page's own padding (base.css) */
     /* Room for the rounded ends of the lines: what reaches out of a section is cut. */
     margin: 0 calc(-1 * var(--s8));
     padding: 0 var(--s8);
@@ -186,7 +201,7 @@
     margin: 0 calc(-1 * var(--s8));
     padding-right: var(--s8);
     border-radius: var(--round);
-    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem) + 2.75rem);
+    scroll-margin-top: calc(var(--stand, 0rem) + 2.75rem);
   }
   .inside .line {
     scroll-margin-top: 2.75rem;
@@ -205,7 +220,8 @@
   }
   .time {
     flex: none;
-    width: 4.5rem;
+    width: 5em; /* "12:30 AM" at whatever size a time has here */
+    white-space: nowrap;
     color: var(--ink-2);
   }
   .words {
@@ -219,13 +235,6 @@
     align-items: center;
     gap: 0.375rem;
     min-width: 0;
-  }
-  .lamp {
-    flex: none;
-    width: 0.5625rem;
-    height: 0.5625rem;
-    border-radius: 50%;
-    background: var(--lamp);
   }
   .bar {
     max-width: 14rem;
@@ -254,6 +263,13 @@
   .long {
     margin-left: auto;
   }
+  /* On a phone "1 hour 30 minutes" takes two lines, and the program's name keeps its room. */
+  @media (max-width: 999px) {
+    :global(:root:not([data-tv])) .long {
+      max-width: 4.5rem;
+      text-align: right;
+    }
+  }
   @media (hover: hover) {
     .line:not(.past) .tools {
       min-width: calc(2 * (var(--control) - 0.5rem)); /* one button or two: the lengths stand in line */
@@ -267,6 +283,70 @@
     }
     .line:not(.on):hover {
       background: var(--glass-2);
+    }
+  }
+  /* On the narrowest, how long it runs gives its room to the name: the next line's time says it too. In rem, as large text counts. */
+  @media (max-width: 29.9375rem) {
+    :global(:root:not([data-tv])) .long {
+      display: none;
+    }
+    .hit {
+      gap: var(--s8);
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+    /* No lengths to keep in line, so a row with one button holds no room for a second. */
+    .line.line .tools {
+      min-width: 0;
+    }
+  }
+  /* Two buttons stand above each other where side by side they would leave the name a few letters. */
+  @media (max-width: 22.4375rem) {
+    .line.line .tools {
+      flex-direction: column;
+    }
+  }
+  /* Where a time and a name do not fit side by side, the name goes under the time and the buttons under both. */
+  @container (max-width: 17rem) {
+    .line {
+      flex-wrap: wrap;
+    }
+    .hit {
+      display: grid;
+      flex-basis: 100%;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.125rem var(--s8);
+    }
+    .time {
+      grid-area: 1 / 1;
+      width: auto;
+    }
+    .go {
+      grid-area: 1 / 2;
+    }
+    .words {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .long {
+      display: none;
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .line.line .tools {
+      flex-direction: row;
+      min-width: 0;
+      margin-left: auto;
     }
   }
 </style>

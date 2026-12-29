@@ -903,7 +903,7 @@ func (rd *Reader) way(s *segment) (way, error) {
 	// A browser that comes to the beginning of a stretch later may want to start with a piece that has no key
 	// picture, and cannot. One that has watched since then has it already, and began before it.
 	if err == nil && s.key == ts.NotKey && s.n < rd.born && w.rung == nil && !w.mp4 && rd.asked && !rd.ask.Caps.TS && s.in != nil && s.in.Video != "" && rd.r.cfg.FFmpeg != "" {
-		w.rung = full
+		w.rung = anew(rd.ask)
 	}
 	return w, err
 }
@@ -1074,7 +1074,7 @@ func (rd *Reader) Rate() float64 {
 	return rate
 }
 
-// Path says what happens to the stream on its way: "as is", "repackaged", "sound converted", "converted" or
+// Path says what happens to the stream on its way: "as is", "repackaged", "audio converted", "converted" or
 // "converted (GPU)".
 func (rd *Reader) Path() string {
 	rd.r.mu.Lock()
@@ -1090,9 +1090,9 @@ func (rd *Reader) Path() string {
 	case picture, rd.in != nil && rd.in.path != direct:
 		return "converted"
 	case w.voice != nil:
-		return "sound converted"
+		return "audio converted"
 	case w.rung != nil:
-		return "sound only"
+		return "audio only"
 	case w.mp4:
 		return "repackaged"
 	}

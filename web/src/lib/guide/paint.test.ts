@@ -71,7 +71,7 @@ beforeEach(() => {
   rows = Array.from({ length: 200 }, (_, n) => row(n));
   parts = { scroller: el(), canvas: el(), ruler: el(), heads: el(), rows: el(), line: el(), tag: el() };
   parts.tag.append('');
-  painter = new Painter(parts, { star: () => false, record: () => false, bell: () => false, say: () => '' });
+  painter = new Painter(parts, { star: () => false, record: () => undefined, bell: () => false, say: () => '' });
   painter.use(source);
   left = px(10);
   painter.moved(0, left);
@@ -147,5 +147,30 @@ describe('listings that arrive', () => {
     for (const r of rows) r.stamp++;
     painter.paint();
     expect(touched().size).toBeGreaterThan(15);
+  });
+});
+
+describe('a planned recording', () => {
+  it('is marked in its cell by what became of it', () => {
+    const states = ['recording', 'scheduled', 'waiting', 'conflict'] as const;
+    document.body.replaceChildren();
+    parts = { scroller: el(), canvas: el(), ruler: el(), heads: el(), rows: el(), line: el(), tag: el() };
+    parts.tag.append('');
+    painter = new Painter(parts, {
+      star: () => false,
+      // The first four rows, one state each.
+      record: (c) => states[Number(c.slice(1))],
+      bell: () => false,
+      say: () => '',
+    });
+    painter.use(source);
+    painter.moved(0, left);
+    painter.measure({ head: 232, row: 48, minute: MINUTE, ruler: 32, letter: 7 }, 1232, 752);
+    painter.tick(T0 + 10 * HOUR);
+    painter.rest();
+    const marks = [...parts.rows.querySelectorAll('.row')]
+      .slice(0, 5)
+      .map((r) => ['keeps', 'due', 'clash'].filter((m) => r.querySelector('.box')!.classList.contains(m)).join(' '));
+    expect(marks).toEqual(['keeps', 'keeps due', 'keeps due', 'keeps clash', '']);
   });
 });

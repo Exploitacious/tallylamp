@@ -48,12 +48,12 @@ const playing = (app: App) =>
 async function secondPicture(app: App, title: string, channel: string) {
   await app.page.goto(`${app.url}/watch/${encodeURIComponent(channel)}`);
   await waitForPicture(app.page);
-  await more(app, /Second picture/);
+  await more(app, /Second video/);
   const choice = app.sheet.getByRole('button', { name: new RegExp(title) });
   await expect(choice).toBeVisible();
   await shot(app, app.page.viewportSize()!.width < 600 ? 'picker-phone' : 'picker-desktop');
   await choice.click();
-  const corner = app.page.getByRole('region', { name: /^Second picture:/ });
+  const corner = app.page.getByRole('region', { name: /^Second video:/ });
   await expect(corner).toBeVisible();
   await expect.poll(() => playing(app), { timeout: 30_000 }).toBe(2);
   return corner;
@@ -68,42 +68,60 @@ test('a second picture stands beside the channel, and takes nothing from it', as
   // It has a session of its own, and the line still has the one channel.
   expect(await panel.ours()).toHaveLength(1);
   await app.wake();
-  await corner.getByRole('button', { name: 'Listen to this one' }).click();
+  await corner.getByRole('button', { name: 'Listen to this video' }).click();
   await expect
     .poll(() => app.page.evaluate(() => [...document.querySelectorAll('video')].filter((v) => !v.muted).length))
     .toBe(1);
   await app.page.waitForTimeout(7000); // both beat
   await expect(corner).toBeVisible();
-  await corner.getByRole('button', { name: 'Take the second picture away' }).click();
+  await corner.getByRole('button', { name: 'Close second video' }).click();
   await expect(corner).toBeHidden();
   await expect.poll(() => playing(app)).toBe(1);
 
   const phone = await otherScreen('Phone', 'phone');
   const small = await secondPicture(phone, title, channel);
   await shot(phone, 'second-phone');
-  await phone.page.getByRole('button', { name: 'Make it small' }).click(); // leaving the player takes it away
+  await phone.page.getByRole('button', { name: 'Minimize player' }).click(); // leaving the player takes it away
   await expect(small).toBeHidden();
 });
 
+test('the way back to the last channel does not stand on the second picture', async ({ app, panel }) => {
+  const title = await film(panel, 'mp4');
+  await fetched(app, title);
+  const corner = await secondPicture(app, title, await keyOf(app, news.name));
+  await app.wake();
+  await corner.getByRole('button', { name: 'Move to another corner' }).click(); // from the upper right to the lower right
+  await app.wake();
+  await app.page.getByRole('button', { name: 'Channel up' }).click();
+  const back = app.page.getByRole('button', { name: `Back to ${news.name}` });
+  await expect(back).toBeVisible();
+  await expect(corner).toBeVisible();
+  // With the controls up the way back is raised over them, to where that corner is.
+  await app.wake();
+  await app.page.waitForTimeout(500);
+  const [a, b] = [(await back.boundingBox())!, (await corner.boundingBox())!];
+  const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  expect(apart, `the way back ${JSON.stringify(a)} and the second picture ${JSON.stringify(b)}`).toBe(true);
+});
 test('watching privately says that something is on, not what', async ({ app, otherScreen }) => {
   const channel = await keyOf(app, news.name);
   await app.page.goto(`${app.url}/watch/${encodeURIComponent(channel)}`);
   await waitForPicture(app.page);
-  await more(app, /Watch privately/);
-  await expect(app.page.getByText('Private', { exact: true })).toBeVisible();
+  await more(app, /Private viewing/);
+  await expect(app.page.getByText('Private viewing', { exact: true })).toBeVisible();
   const tv = await otherScreen('Sofa', 'desktop');
   await expect.poll(async () => (await tv.api<{ say: string }>('GET', 'line')).say).toBe('Desk: something');
   await shot(app, 'private-desktop');
   await shot(tv, 'private-other');
 
   await app.page.goto(`${app.url}/settings/screen`);
-  const off = app.page.getByRole('switch', { name: 'Watch privately' });
+  const off = app.page.getByRole('switch', { name: 'Private viewing' });
   await expect(off).toBeChecked();
   await shot(app, 'settings-screen');
   await off.click();
   await expect(off).not.toBeChecked();
   await app.page.goto(`${app.url}/settings/you`);
-  await app.page.getByRole('button', { name: /Still watching\?/ }).click();
+  await app.page.getByRole('button', { name: /Inactivity timer/ }).click();
   await app.page
     .getByRole('option', { name: 'After 15 minutes' })
     .or(app.page.getByRole('menuitem', { name: 'After 15 minutes' }))
@@ -118,7 +136,7 @@ test('another app gets an address that plays without signing in', async ({ app, 
   await app.page.goto(`${app.url}/watch/${encodeURIComponent(channel)}`);
   await waitForPicture(app.page);
   await more(app, /Open in another app/);
-  const address = app.sheet.getByLabel('Address');
+  const address = app.sheet.getByLabel('Stream URL');
   await expect(address).toHaveValue(new RegExp(`^${app.url}/m/`));
   await shot(app, 'outside-desktop');
   const stranger = await playwright.request.newContext(); // no cookie

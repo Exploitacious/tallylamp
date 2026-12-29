@@ -1,0 +1,19 @@
+[
+  {
+    "fav": true,
+    "hue": "news",
+    "key": "c:us:harbor-news",
+    "kind": "channel",
+    "number": 1,
+    "on": {
+      "next": "Late Watch",
+      "start": 1931122800,
+      "stop": 1931126400,
+      "title": "Evening Watch"
+    },
+    "play": {
+      "key": "c:us:harbor-news"
+    },
+    "title": "Harbor News"
+  }
+]

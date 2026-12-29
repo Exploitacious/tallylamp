@@ -1,6 +1,10 @@
+import type { GUIDE_KEYS } from './keymap-guide';
+import type { PLAYER_KEYS } from './keymap-player';
+
 /**
- * Every key the app answers to, in one table. Handlers bind to the ids (`keys.bind`); the help sheet is drawn from it with the words in
- * keywords.ts, so a key that is not here does not exist.
+ * Every key the app answers to: here those that work everywhere, and those of the guide and of the player in files that come with
+ * those pages, because everything in here is part of the first script. Handlers bind to the ids (`keys.bind`); the help sheet is
+ * drawn from the tables with the words in keywords.ts, so a key that is in none of them does not exist.
  *
  * Names are `KeyboardEvent.key` values, with letters in lower case, `Space` for the space bar, `Mod` for Ctrl or Cmd and the
  * remote-control names from `NAMES` in keys.ts. Order matters only within one scope.
@@ -17,7 +21,7 @@ export interface Binding {
   repeat?: boolean;
 }
 
-export const KEYMAP = [
+export const GLOBAL_KEYS = [
   { id: 'search', scope: 'global', keys: ['/', 'Mod+k', 'Search'] },
   { id: 'help', scope: 'global', keys: ['?'] },
   { id: 'back', scope: 'global', keys: ['Escape', 'Back'] },
@@ -28,42 +32,6 @@ export const KEYMAP = [
   { id: 'openPlayer', scope: 'global', keys: ['Enter+Shift', 'v'] },
   { id: 'mediaToggle', scope: 'global', keys: ['MediaPlayPause', 'MediaPlay', 'MediaPause'], quiet: true },
   { id: 'mediaStop', scope: 'global', keys: ['MediaStop'], quiet: true },
-
-  { id: 'now', scope: 'guide', keys: ['n', 'Home', 'ColorGreen'] },
-  { id: 'tonight', scope: 'guide', keys: ['t'] },
-  { id: 'dayNext', scope: 'guide', keys: ['Shift+ArrowRight', 'MediaTrackNext'] },
-  { id: 'dayPrev', scope: 'guide', keys: ['Shift+ArrowLeft', 'MediaTrackPrevious'] },
-  { id: 'pageDown', scope: 'guide', keys: ['PageDown', 'ChannelDown'], repeat: true },
-  { id: 'pageUp', scope: 'guide', keys: ['PageUp', 'ChannelUp'], repeat: true },
-  { id: 'filter', scope: 'guide', keys: ['f'] },
-  { id: 'star', scope: 'guide', keys: ['b', 'ColorYellow'] },
-  { id: 'recordProgram', scope: 'guide', keys: ['r', 'MediaRecord', 'ColorRed'] },
-  { id: 'details', scope: 'guide', keys: ['i', 'Info'] },
-  { id: 'scopes', scope: 'guide', keys: ['ColorBlue'], quiet: true },
-
-  { id: 'toggle', scope: 'player', keys: ['Space', 'k', 'MediaPlayPause', 'MediaPlay', 'MediaPause'] },
-  { id: 'skipBack', scope: 'player', keys: ['j', 'MediaRewind'], repeat: true },
-  { id: 'skipAhead', scope: 'player', keys: ['l', 'MediaFastForward'], repeat: true },
-  { id: 'nudgeBack', scope: 'player', keys: ['ArrowLeft'], repeat: true },
-  { id: 'nudgeAhead', scope: 'player', keys: ['ArrowRight'], repeat: true },
-  { id: 'up', scope: 'player', keys: ['ArrowUp'], repeat: true },
-  { id: 'down', scope: 'player', keys: ['ArrowDown'], repeat: true },
-  { id: 'channelUp', scope: 'player', keys: ['PageUp', 'ChannelUp', 'MediaTrackNext'], repeat: true },
-  { id: 'channelDown', scope: 'player', keys: ['PageDown', 'ChannelDown', 'MediaTrackPrevious'], repeat: true },
-  { id: 'channels', scope: 'player', keys: ['g', 'Guide'] },
-  { id: 'last', scope: 'player', keys: ['z', 'Backspace', 'Last'] },
-  { id: 'mute', scope: 'player', keys: ['m', 'AudioVolumeMute'] },
-  { id: 'fullscreen', scope: 'player', keys: ['f'] },
-  { id: 'pip', scope: 'player', keys: ['p'] },
-  { id: 'captions', scope: 'player', keys: ['c', 'Subtitle'] },
-  { id: 'audio', scope: 'player', keys: ['a'] },
-  { id: 'quality', scope: 'player', keys: ['q'] },
-  { id: 'favorite', scope: 'player', keys: ['b', 'ColorYellow'] },
-  { id: 'record', scope: 'player', keys: ['r', 'MediaRecord', 'ColorRed'] },
-  { id: 'skip', scope: 'player', keys: ['s'] },
-  { id: 'next', scope: 'player', keys: ['n'] },
-  { id: 'live', scope: 'player', keys: ['End'] },
-  { id: 'info', scope: 'player', keys: ['i', 'Info'] },
 ] as const satisfies readonly Binding[];
 
-export type ActionId = (typeof KEYMAP)[number]['id'];
+export type ActionId = (typeof GLOBAL_KEYS | typeof GUIDE_KEYS | typeof PLAYER_KEYS)[number]['id'];

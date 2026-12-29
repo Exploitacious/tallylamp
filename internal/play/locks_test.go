@@ -38,6 +38,32 @@ func TestALockedChannelNeedsThePIN(t *testing.T) {
 	})
 }
 
+// What a PIN let in plays on when its time is over, and for as long names itself to whoever watches it, and to nobody else.
+func TestWhatPlaysHereMayBeRead(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.cat.locked["c:us:espn"] = true
+		room := model.Viewer{Profile: sam.Profile, Name: "Sam", Screen: "tv", Where: "TV", Adult: true, Shut: true}
+		if key := h.p.OpenHere(room); key != "" {
+			t.Errorf("nothing is on: %q", key)
+		}
+		with := room
+		with.Opened = "c:us:espn"
+		s := h.play(with, "c:us:espn")
+		if key := h.p.OpenHere(room); key != "c:us:espn" {
+			t.Errorf("it plays: %q", key)
+		}
+		other, child := room, room
+		other.Screen, child.Profile = "bed", mila.Profile
+		if a, b := h.p.OpenHere(other), h.p.OpenHere(child); a+b != "" {
+			t.Errorf("on another screen %q, for a child who is chosen there %q", a, b)
+		}
+		h.p.Stop(room, s.ID)
+		if key := h.p.OpenHere(room); key != "" {
+			t.Errorf("it is over: %q", key)
+		}
+	})
+}
+
 // Whoever may not see a locked channel hears that something is on, and not what.
 func TestTheLineSaysNothingAboutALockedChannel(t *testing.T) {
 	inHome(t, func(h *home) {
@@ -112,7 +138,7 @@ func TestWhatPlaysGoesOnWhenThePINIsOver(t *testing.T) {
 			h.watch(room, s, 0, 3*time.Minute)
 			if key != "r:7" {
 				for range 2 { // and from there once more
-					n, c, err := h.p.Seek(h.t.Context(), room, s.ID, time.Now().Add(-90*time.Second).Unix(), nil)
+					n, c, err := h.p.Seek(h.t.Context(), room, s.ID, api.SeekRequest{Start: time.Now().Add(-90 * time.Second).Unix()})
 					if err != nil || c != nil {
 						t.Fatalf("%s: a jump: %+v %v", key, c, err)
 					}
@@ -143,7 +169,7 @@ func TestWhatPlaysGoesOnWhenThePINIsOver(t *testing.T) {
 		h.under(func() { h.cat.locked[espn] = false })
 		s := h.play(room, espn)
 		h.under(func() { h.cat.locked[espn] = true })
-		_, _, err := h.p.Seek(h.t.Context(), room, s.ID, time.Now().Add(-time.Minute).Unix(), nil)
+		_, _, err := h.p.Seek(h.t.Context(), room, s.ID, api.SeekRequest{Start: time.Now().Add(-time.Minute).Unix()})
 		if _, body := Explain(err); body.Code != "locked" || body.Key != espn {
 			t.Errorf("a jump in what was locked just now: %+v", body)
 		}
@@ -162,7 +188,7 @@ func TestTheQuestionAboutARecordingOfALockedChannel(t *testing.T) {
 		go func() { h.p.AskAboutRecording(h.t.Context(), d) }()
 		synctest.Wait()
 	}
-	const plain, named = "A recording starts at 12:10 but the living room TV has the line.", "The Big Fight records at 12:10 but the living room TV has the line."
+	const plain, named = "A recording starts at 12:10 AM, but the living room TV is streaming.", "The Big Fight records at 12:10 AM, but the living room TV is streaming."
 	inHome(t, func(h *home) {
 		room := ada
 		room.Shut = true

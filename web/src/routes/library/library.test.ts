@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryItem } from '../../lib/api/types';
 import { byDay, lastWeek, weekIsShort } from './days';
-import { around, between, moveTo, toTop } from './order';
+import { around, between, moveTo, putBack, toTop } from './order';
+
+describe('putting back what one press took off', () => {
+  const had = ['lumen', 'meridian', 'rally'];
+
+  it('puts each where it stood, in whichever order the presses are taken back', () => {
+    // Lumen was taken off, then Meridian: each press knows the list as it found it.
+    const first = putBack(['rally'], ['lumen'], had);
+    expect(putBack(first, ['meridian'], ['meridian', 'rally'])).toEqual(had);
+    const other = putBack(['rally'], ['meridian'], ['meridian', 'rally']);
+    expect(putBack(other, ['lumen'], had)).toEqual(had);
+  });
+
+  it('keeps what was added since, and adds nothing twice', () => {
+    expect(putBack(['meridian', 'new'], ['lumen'], had)).toEqual(['lumen', 'meridian', 'new']);
+    expect(putBack(['new', 'lumen'], ['lumen'], had)).toEqual(['new', 'lumen']);
+    expect(putBack(['new'], ['meridian', 'rally'], had)).toEqual(['new', 'meridian', 'rally']);
+  });
+});
 
 describe('order', () => {
   const l = ['a', 'b', 'c', 'd'];

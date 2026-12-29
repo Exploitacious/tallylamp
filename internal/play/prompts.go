@@ -22,7 +22,7 @@ const (
 	waitAtMost = 6 * time.Hour
 )
 
-var errNoPrompt = &Problem{http.StatusGone, "answered", "That question is no longer open."}
+var errNoPrompt = &Problem{http.StatusGone, "answered", "This request has ended."}
 
 type prompt struct {
 	api.Prompt
@@ -34,13 +34,35 @@ type prompt struct {
 	about string            // the channel its title names something on
 	plain string            // and the title for a screen that may not hear of that, "" when there is no such thing
 	read  map[string]string // the title each screen has; needs Player.mu
+	// timed writes the title, and the plain one, with the time of day as clock writes it: the way its reader reads a
+	// clock, or as the moment (Prompt.TitleTimed). Nil when the title names no time.
+	timed func(clock func(time.Time) string) (title, plain string)
+}
+
+// titles are the two titles as one person writes their times.
+func (p *Player) titles(pr *prompt, who model.Viewer) (title, plain string) {
+	if pr.timed == nil {
+		return pr.Title, pr.plain
+	}
+	h24 := p.clock24(who)
+	return pr.timed(func(t time.Time) string { return Clock(t.In(p.o.Zone()), h24) })
 }
 
 // titled is a question as a viewer may read it.
 func (p *Player) titled(pr *prompt, who model.Viewer) api.Prompt {
 	q := pr.Prompt
-	if pr.plain != "" && !p.may(who, pr.about) {
-		q.Title = pr.plain
+	title, plain := p.titles(pr, who)
+	q.Title = title
+	hidden := plain != "" && !p.may(who, pr.about)
+	if hidden {
+		q.Title = plain
+	}
+	if pr.timed != nil {
+		timed, timedPlain := pr.timed(Stamp)
+		q.TitleTimed = timed
+		if hidden {
+			q.TitleTimed = timedPlain
+		}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -83,11 +105,14 @@ func (p *Player) askAdults(ctx context.Context, pr *prompt, told string, wait ti
 	}
 	away := 0
 	if c, ok := p.d.Hub.(Caller); ok {
-		title := pr.Title
-		if pr.plain != "" && p.shut(model.Viewer{Adult: true, Shut: true}, pr.about) {
-			title = pr.plain
-		}
-		away = c.CallAdults(ctx, title, told, time.Now().Add(wait))
+		hidden := pr.plain != "" && p.shut(model.Viewer{Adult: true, Shut: true}, pr.about)
+		away = c.CallAdults(ctx, func(profile string) (string, string) {
+			title, plain := p.titles(pr, model.Viewer{Profile: profile, Adult: true})
+			if hidden {
+				title = plain
+			}
+			return title, told
+		}, time.Now().Add(wait))
 	}
 	if len(on)+away == 0 {
 		return answer{}
@@ -148,7 +173,7 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 		return errNoPrompt
 	}
 	if !slices.ContainsFunc(pr.Options, func(o api.PromptOption) bool { return o.ID == option }) {
-		return &Problem{http.StatusBadRequest, "no_such_option", "That isn't one of the answers."}
+		return &Problem{http.StatusBadRequest, "no_such_option", "Choose one of the available options."}
 	}
 	select {
 	case pr.answer <- answer{option, who.Screen}:
@@ -214,8 +239,9 @@ func (p *Player) toldNo(who model.Viewer, on []model.Viewer) string {
 }
 
 // askHolder asks everybody watching whether they would switch. Nil, nil means yes,
-// or that there is nobody to ask any more, and the line gives way.
-func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*api.Conflict, error) {
+// or that there is nobody to ask any more, and the line gives way. epoch is the household who asks in: when a file
+// replaces it meanwhile, that ends what plays, which is nobody's yes, and the question, which is nobody's no.
+func (p *Player) askHolder(ctx context.Context, epoch int, who model.Viewer, it *item) (*api.Conflict, error) {
 	st := p.d.Line.Status()
 	use := st.Use
 	if st.Grant == "" {
@@ -256,6 +282,10 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 				return nil, err
 			}
 			p.mu.Lock()
+			if epoch != p.epoch {
+				p.mu.Unlock()
+				return nil, ErrSuperseded
+			}
 			p.nos[[2]string{who.Profile, a.by.Screen}] = no{time.Now().Add(noFor), a.says}
 			p.mu.Unlock()
 			return p.saidNo(who, use, a.by), nil
@@ -267,6 +297,10 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 		return p.busyWith(who, it, &model.Busy{Holder: p.d.Line.Status().Use, CanTake: who.Adult}), nil
 	}
 	p.mu.Lock()
+	if epoch != p.epoch {
+		p.mu.Unlock()
+		return nil, ErrSuperseded
+	}
 	p.agreed[use.Source] = time.Now().Add(agreedFor)
 	for _, s := range minding {
 		s.gave = true
@@ -327,7 +361,7 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 			s.there, s.gave, s.anew = true, false, time.Now() // the film asks for the line again by itself
 			p.mu.Unlock()
 		case a.option == "ask":
-			c, err := p.askHolder(s.ctx, s.who, it)
+			c, err := p.askHolder(s.ctx, s.epoch, s.who, it)
 			if err == nil && c != nil {
 				p.send(s.who.Screen, "notice", api.Notice{Say: c.Title, Kind: "info"})
 			}
@@ -528,20 +562,22 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 	if use.Use == model.UseExternal || tv != nil && !d.Must {
 		// One question for all adults: the first answer counts. A screen that comes first is asked itself about a
 		// must-have one only; whoever sits there wants to watch.
-		h24, where := false, appOf(use.Viewers)
+		where := appOf(use.Viewers)
 		if use.Use != model.UseExternal {
 			where = tv.Where
-		}
-		for _, o := range p.d.Hub.Online() {
-			h24 = h24 || o.Adult && p.clock24(o)
 		}
 		note := "Stops " + text.InSentence(where)
 		if p.forKids(use.Key) {
 			note = sayStopsKids(where)
 		}
-		at := Clock(d.Start.In(p.o.Zone()), h24)
-		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: sayRecordingDueApp("", at, where), Prompt: api.Prompt{
-			Title: sayRecordingDueApp(d.Title, at, where),
+		say := func(clock func(time.Time) string) (string, string) {
+			at := clock(d.Start)
+			return sayRecordingDueApp(d.Title, at, where), sayRecordingDueApp("", at, where)
+		}
+		title, plain := say(func(t time.Time) string { return Clock(t.In(p.o.Zone()), false) })
+		moment, _ := say(Stamp)
+		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: plain, timed: say, Prompt: api.Prompt{
+			Title: title, TitleTimed: moment,
 			Options: []api.PromptOption{
 				{ID: "record", Label: sayRecordIt, Note: note}, {ID: "skip", Label: saySkip},
 			},
@@ -565,10 +601,15 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			def = "switch"
 		}
 		h := p.hear(o, use)
+		say := func(clock func(time.Time) string) (string, string) {
+			at := clock(d.Start)
+			return sayRecordingDue(d.Title, at, d.On, h.channel), sayRecordingDue("", at, "", h.channel)
+		}
+		title, plain := say(func(time.Time) string { return at })
 		q := api.Prompt{
-			Title: sayRecordingDue(d.Title, at, d.On, h.channel),
+			Title: title,
 			Options: []api.PromptOption{
-				{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
+				{ID: "switch", Label: saySwitchAt(d.On, at), LabelTimed: saySwitchAt(d.On, Stamp(d.Start))}, {ID: "skip", Label: saySkipRec},
 			},
 			Default: def,
 		}
@@ -580,7 +621,7 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			}
 		}
 		p.spawn(func() {
-			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile, about: d.Channel, plain: sayRecordingDue("", at, "", h.channel)}, []model.Viewer{o}, wait)
+			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile, about: d.Channel, plain: plain, timed: say}, []model.Viewer{o}, wait)
 		})
 	}
 	// Everybody watching has to agree to switch; one of them can skip it.

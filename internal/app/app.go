@@ -55,11 +55,13 @@ type Config struct {
 	Services    config.Services // stand-ins for the online services, for tests
 	Lengths     config.Lengths  // and for the table of film lengths, by name
 
-	FFmpeg     string          // "ffmpeg" when empty
-	Ear        recognize.Tools // what films are listened to with; without them they are not
-	GPU        string          // render node; empty: none
-	Dial       upstream.Config // deadlines, for tests; the address and login are the household's
-	ArchiveLag time.Duration   // for tests: how long after its end the provider's archive has a program
+	FFmpeg     string           // "ffmpeg" when empty
+	Ear        recognize.Tools  // what films are listened to with; without them they are not
+	GPU        string           // render node; empty: none
+	Dial       upstream.Config  // deadlines, for tests; the address and login are the household's
+	ArchiveLag time.Duration    // for tests: how long after its end the provider's archive has a program
+	StillAfter time.Duration    // for tests: see config.Config.TestStillAfter
+	Now        func() time.Time // for tests: the clock the lists and pages go by; nil: the clock
 }
 
 // App is the server. Make it with New, serve it, call Run, and Close it when Run has
@@ -107,6 +109,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		Joins:   func() bool { return a.Playback.Joins() },
 		Moved:   func(moves map[model.SourceID]model.SourceID) { a.Playback.Moved(moves) },
 		Minutes: standIn(cfg.Lengths),
+		Now:     cfg.Now,
 	})
 	if err != nil {
 		return a, err
@@ -123,7 +126,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.Playback, err = NewPlayback(ctx, PlaybackConfig{
 		Subtitles: a.online, Watcher: a.online,
 		Store: cfg.Store, Hub: a.hub, Catalog: a.Catalog.Playable(), Media: cfg.MediaDir, BasePath: cfg.BasePath,
-		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, ArchiveLag: cfg.ArchiveLag,
+		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, Auth: cfg.Auth, ArchiveLag: cfg.ArchiveLag, StillAfter: cfg.StillAfter,
 	})
 	if err != nil {
 		return a, err
@@ -131,6 +134,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	parts := a.Playback.Parts()
 	a.Catalog.Parts(&parts)
 	a.Catalog.Meet(a.Playback, parts.Line)
+	parts.Importing = a.importing
 	parts.Push = a.push
 	parts.Secrets = func() []string { // what a screen's log must not repeat, beside what the store holds
 		p := cfg.Provider
@@ -185,6 +189,26 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		}
 	}
 	return a, nil
+}
+
+// importing holds still everything that keeps a part of what people decided in memory, while a file replaces it, and
+// then has it read again (api.Parts.Importing). The catalog's own part is api.Parts.Imported and Regrouped.
+func (a *App) importing(ctx context.Context) (func(context.Context, bool) error, error) {
+	a.saving.Lock() // a page of settings that is being saved would write what it read of the household before
+	playback, err := a.Playback.importing(ctx)
+	if err != nil {
+		a.saving.Unlock()
+		return nil, err
+	}
+	return func(ctx context.Context, replaced bool) error {
+		defer a.saving.Unlock()
+		err := playback(ctx, replaced)
+		if replaced {
+			err = errors.Join(err, a.homes.imported(ctx))
+			a.guides.Rematch() // the guides and the choices of them are the file's
+		}
+		return err
+	}, nil
 }
 
 // adopt connects to the saved engine with what the environment says laid over it. That is

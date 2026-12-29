@@ -188,10 +188,10 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, who api.Who) erro
 			src = api.WithSaved(src, saved)
 		}
 		if src.Username == "" || src.Password == "" {
-			return bad("Enter the engine's username and password.")
+			return bad("Enter the provider username and password.")
 		}
 		if stays, _ := overlaid(src, a.cfg.Engine); stays != src {
-			return bad("That is set in the environment of the server (" + strings.Join(differs(src, a.cfg.Engine), ", ") + "). Change it there, and start Tallylamp again.")
+			return bad("This is set on the server (" + strings.Join(differs(src, a.cfg.Engine), ", ") + "). Change it there and restart Tallylamp.")
 		}
 		a.homes.again(src.URL)
 	}
@@ -221,6 +221,8 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, who api.Who) erro
 		a.Catalog.Rebuild()
 	}
 	a.Playback.settings(ctx, keep)
+	// A page left open elsewhere would otherwise go on from the old values, and put them back.
+	a.hub.ToAdults("changed", api.Changed{What: "house"})
 	now, err := a.readHouse(ctx)
 	if err != nil {
 		return err
@@ -268,28 +270,28 @@ func checkHouse(h *api.House) error {
 	case len(h.Countries) == 0 || len(h.Countries) > 100 || slices.ContainsFunc(h.Countries, func(l string) bool { return !code(l, 2, 4) }):
 		return bad("Choose at least one country.")
 	case h.Numbers != "" && h.Numbers != catalog.NumbersProvider:
-		return bad("Channels have our numbers or the provider's.")
+		return bad("Choose Tallylamp or provider channel numbers.")
 	case len(h.Market) > 100:
 		return bad("Choose a city from the list.")
 	case h.ReelHours < 1 || h.ReelHours > 48:
-		return bad("Live TV can be kept for 1 to 48 hours.")
+		return bad("Keep live TV for 1 to 48 hours.")
 	case h.ReelGB < 2 || h.ReelGB > 20_000 || h.FilmGB < 5 || h.FilmGB > 100_000:
 		return bad("Give live TV at least 2 GB and movies at least 5 GB.")
 	case h.AwayKbps != 0 && (h.AwayKbps < 300 || h.AwayKbps > 100_000):
-		return bad("The limit away from home is at least 300 kbps, or 0 for none.")
+		return bad("Set the away-from-home limit to at least 300 kbps, or 0 for no limit.")
 	case !slices.Contains([]string{"free", "hours", "never"}, h.FetchWhen):
-		return bad("Movies come in whenever nobody watches, at set hours, or never.")
+		return bad("Save movies when nothing is streaming, during set hours or never.")
 	case h.FetchFrom < 0 || h.FetchFrom > 23 || h.FetchTo < 0 || h.FetchTo > 23:
-		return bad("Hours run from 0 to 23.")
+		return bad("Choose an hour from 0 to 23.")
 	case h.RecordDays < 0 || h.RecordDays > 3650:
-		return bad("Recordings can stay for a number of days, or 0 for until somebody deletes them.")
+		return bad("Set how many days to keep recordings, or 0 to keep them until deleted.")
 	case h.PadStart < 0 || h.PadStart > 60 || h.PadStop < 0 || h.PadStop > 180:
-		return bad("Recordings can start up to 60 minutes early and run up to 180 over.")
+		return bad("Recordings can start up to 60 minutes early and end up to 180 minutes late.")
 	case len(h.Names) > 200:
-		return bad("That is too many devices.")
+		return bad("Too many devices.")
 	}
 	if _, err := time.LoadLocation(h.Zone); err != nil || h.Zone == "" || h.Zone == "Local" {
-		return bad("That time zone doesn't exist. Use one such as America/New_York.")
+		return bad("Unknown time zone. Use a name like America/New_York.")
 	}
 	for _, n := range h.Names {
 		if _, err := netip.ParseAddr(n.Addr); err != nil {

@@ -40,12 +40,13 @@
     display: flex;
     align-items: center;
     gap: var(--s8);
-    max-width: 20rem;
+    /* Never wider than the window: a longer one takes a second line. */
+    max-width: min(20rem, calc(100vw - 16px));
     padding: 0.375rem 0.625rem;
     border-radius: 6px;
     background: var(--glass-3);
     color: var(--ink-1);
     pointer-events: none;
-    white-space: nowrap;
+    flex-wrap: wrap;
   }
 </style>

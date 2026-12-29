@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -35,6 +36,7 @@ func (s *Server) libraryRoutes() {
 	s.Handle("PUT /api/seen/{key...}", s.markSeen(true))
 	s.Handle("DELETE /api/seen/{key...}", s.markSeen(false))
 	s.Handle("DELETE /api/progress/{key...}", s.unsave("progress", s.st.RemoveProgress))
+	s.Handle("POST /api/undo/{id}", s.undo)
 	s.Handle("GET /api/reminders", s.getReminders)
 	s.Handle("PUT /api/reminders/{key...}", s.putReminder)
 	s.Handle("DELETE /api/reminders/{key...}", s.unsave("reminders", s.st.DeleteReminder))
@@ -60,7 +62,7 @@ const (
 // checkKey refuses anything that could not be a key of one of the given kinds.
 func checkKey(key string, kinds ...string) error {
 	if key == "" || len(key) > 300 || !utf8.ValidString(key) || strings.ContainsFunc(key, unicode.IsControl) {
-		return badRequest("That isn't a key.")
+		return badRequest("That key isn't valid.")
 	}
 	if len(kinds) > 0 && !slices.ContainsFunc(kinds, func(k string) bool { return strings.HasPrefix(key, k) && len(key) > len(k) }) {
 		return badRequest("That can't be saved here.")
@@ -68,7 +70,7 @@ func checkKey(key string, kinds ...string) error {
 	return nil
 }
 
-var errNotYours = fail(http.StatusNotFound, "not_found", "That isn't here.")
+var errNotYours = fail(http.StatusNotFound, "not_found", "This is no longer available.")
 
 // snapshot looks a key up for this viewer and returns what to keep of it. A
 // child can only save what the catalog shows them; an adult can save a key the
@@ -148,11 +150,24 @@ func (s *Server) save(what string, put saver, kinds ...string) Handler {
 		if err != nil {
 			return err
 		}
-		if err := put(r.Context(), who.Profile.ID, key, snap); err != nil {
+		return s.put(w, r, who, what, key, func(ctx context.Context) error { return put(ctx, who.Profile.ID, key, snap) })
+	}
+}
+
+// put runs a press that puts key into one of a person's sets. Asked with ?undo=1 it answers with the id that takes it
+// back, which is empty when the press changed nothing.
+func (s *Server) put(w http.ResponseWriter, r *http.Request, who Who, what, key string, do func(context.Context) error) error {
+	if !undoWanted(r) {
+		if err := do(r.Context()); err != nil {
 			return err
 		}
 		return s.done(w, who, what, key)
 	}
+	id, err := s.st.PutUndoable(r.Context(), who.Profile.ID, what, key, do)
+	if err != nil {
+		return err
+	}
+	return s.doneUndoable(w, r, who, what, key, id)
 }
 
 func (s *Server) unsave(what string, remove unsaver) Handler {
@@ -161,11 +176,61 @@ func (s *Server) unsave(what string, remove unsaver) Handler {
 		if err := checkKey(key); err != nil {
 			return err
 		}
+		if from := store.Removal(what); undoWanted(r) && slices.Contains(undoable, from) {
+			id, err := s.st.RemoveUndoable(r.Context(), who.Profile.ID, from, key)
+			if err != nil {
+				return err
+			}
+			return s.doneUndoable(w, r, who, what, key, id)
+		}
 		if err := remove(r.Context(), who.Profile.ID, key); err != nil {
 			return err
 		}
 		return s.done(w, who, what, key)
 	}
+}
+
+// ---- taking a press back ----
+
+// undoable are the sets whose removals can be taken back; watched marks can too.
+var undoable = []store.Removal{store.OffFavorites, store.OffWatchlist, store.OffTaste, store.OffFollows}
+
+// undoWanted: a client that can name a press later asks for its id. One that doesn't gets the answer it always got.
+func undoWanted(r *http.Request) bool { return r.URL.Query().Get("undo") == "1" }
+
+func (s *Server) doneUndoable(w http.ResponseWriter, r *http.Request, who Who, what, key, id string) error {
+	s.changed(who, what, key)
+	return WriteJSON(w, r, http.StatusOK, Undoable{Undo: id})
+}
+
+// NotUndone says why an Undo gave nothing back.
+func NotUndone(err error) error {
+	switch {
+	case errors.Is(err, store.ErrUndoGone):
+		return fail(http.StatusGone, "gone", "It's too late to undo this.")
+	case errors.Is(err, store.ErrUndoStale):
+		return fail(http.StatusConflict, "changed_since", "This has changed again since, so it was left as it is.")
+	}
+	return err
+}
+
+// undo gives back what one press wrote over, in one step.
+func (s *Server) undo(w http.ResponseWriter, r *http.Request, who Who) error {
+	touched, err := s.st.Undo(r.Context(), who.Profile.ID, r.PathValue("id"))
+	if err != nil {
+		return NotUndone(err)
+	}
+	for _, table := range touched {
+		switch table {
+		case "places": // where somebody was before: nothing on screen lists it
+		case "saved_programs":
+			s.changed(who, "watchlist", "")
+		default:
+			s.changed(who, table, "")
+		}
+	}
+	NoContent(w)
+	return nil
 }
 
 // hideMany hides or brings back many things at once.
@@ -175,7 +240,7 @@ func (s *Server) hideMany(w http.ResponseWriter, r *http.Request, who Who) error
 		return err
 	}
 	if len(in.Keys) == 0 || len(in.Keys) > maxHides {
-		return badRequest("Say which ones, 20,000 at most.")
+		return badRequest("Choose up to 20,000 items.")
 	}
 	items := make([]store.Item, len(in.Keys))
 	for i, key := range in.Keys {
@@ -201,23 +266,22 @@ func (s *Server) judge(w http.ResponseWriter, r *http.Request, who Who) error {
 		return err
 	}
 	if strings.Contains(key, "/") {
-		return badRequest("Say it about the show, not about an episode.")
+		return badRequest("Rate the show, not an episode.")
 	}
 	var in TasteChoice
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
 	if in.Verdict != "more" && in.Verdict != "less" {
-		return badRequest("The verdict is more or less.")
+		return badRequest("Choose more or less.")
 	}
 	snap, err := s.snapshot(who, key)
 	if err != nil {
 		return err
 	}
-	if err := s.st.Judge(r.Context(), who.Profile.ID, key, in.Verdict == "less", snap); err != nil {
-		return err
-	}
-	return s.done(w, who, "taste", key)
+	return s.put(w, r, who, "taste", key, func(ctx context.Context) error {
+		return s.st.Judge(ctx, who.Profile.ID, key, in.Verdict == "less", snap)
+	})
 }
 
 func (s *Server) forgetVerdicts(w http.ResponseWriter, r *http.Request, who Who) error {
@@ -233,7 +297,7 @@ func (s *Server) orderFavorites(w http.ResponseWriter, r *http.Request, who Who)
 		return err
 	}
 	if len(in.Keys) > maxKeys {
-		return badRequest("That is too many favorites.")
+		return badRequest("You can have up to 2,000 favorites.")
 	}
 	if err := s.st.OrderFavorites(r.Context(), who.Profile.ID, in.Keys); err != nil {
 		return err
@@ -249,7 +313,10 @@ func (s *Server) markMany(w http.ResponseWriter, r *http.Request, who Who) error
 		return err
 	}
 	if len(in.Keys) == 0 || len(in.Keys) > maxMarks {
-		return badRequest("Say which ones, 1,000 at most.")
+		return badRequest("Choose up to 1,000 items.")
+	}
+	if undoWanted(r) {
+		return s.markUndoable(w, r, who, in.Keys, in.Seen, "")
 	}
 	for _, key := range in.Keys {
 		if err := s.mark(r.Context(), who, key, in.Seen); err != nil {
@@ -262,6 +329,9 @@ func (s *Server) markMany(w http.ResponseWriter, r *http.Request, who Who) error
 func (s *Server) markSeen(seen bool) Handler {
 	return func(w http.ResponseWriter, r *http.Request, who Who) error {
 		key := r.PathValue("key")
+		if undoWanted(r) {
+			return s.markUndoable(w, r, who, []string{key}, seen, key)
+		}
 		if err := s.mark(r.Context(), who, key, seen); err != nil {
 			return err
 		}
@@ -269,16 +339,37 @@ func (s *Server) markSeen(seen bool) Handler {
 	}
 }
 
-func (s *Server) mark(ctx context.Context, who Who, key string, seen bool) error {
-	if err := checkKey(key, "m:", "s:", "r:"); err != nil {
+// markUndoable marks all of the keys or none, and answers with the id that takes it back. say is the key the change is told as.
+func (s *Server) markUndoable(w http.ResponseWriter, r *http.Request, who Who, keys []string, seen bool, say string) error {
+	snaps := make([]store.Snap, len(keys))
+	for i, key := range keys {
+		var err error
+		if snaps[i], err = s.markSnapshot(who, key); err != nil {
+			return err
+		}
+	}
+	id, err := s.st.MarkSeenUndoable(r.Context(), who.Profile.ID, keys, seen, snaps)
+	if err != nil {
 		return err
+	}
+	return s.doneUndoable(w, r, who, "seen", say, id)
+}
+
+// markSnapshot checks that a key can be marked, and returns what to keep with the mark.
+func (s *Server) markSnapshot(who Who, key string) (store.Snap, error) {
+	if err := checkKey(key, "m:", "s:", "r:"); err != nil {
+		return store.Snap{}, err
 	}
 	// A season or episode is looked up by its show.
 	about := key
 	if i := strings.IndexByte(key, '/'); i > 0 && strings.HasPrefix(key, "s:") {
 		about = key[:i]
 	}
-	snap, err := s.snapshot(who, about)
+	return s.snapshot(who, about)
+}
+
+func (s *Server) mark(ctx context.Context, who Who, key string, seen bool) error {
+	snap, err := s.markSnapshot(who, key)
 	if err != nil {
 		return err
 	}
@@ -349,22 +440,20 @@ func (s *Server) putReminder(w http.ResponseWriter, r *http.Request, who Who) er
 	in.Title = strings.TrimSpace(in.Title)
 	switch {
 	case in.Title == "" || len(in.Title) > 300:
-		return badRequest("A reminder needs a title.")
+		return badRequest("Enter a title for the reminder.")
 	case in.Start < now.Add(-time.Hour).Unix() || in.Start > now.AddDate(0, 0, 60).Unix():
-		return badRequest("A reminder is for something in the next two months.")
+		return badRequest("You can set reminders up to 60 days ahead.")
 	case in.Before < 0 || in.Before > 720:
-		return badRequest("Warning time runs from 0 to 720 minutes.")
+		return badRequest("Choose a reminder from 0 to 720 minutes before the start.")
 	}
 	snap, err := s.snapshot(who, in.Channel)
 	if err != nil {
 		return err
 	}
-	err = s.st.SetReminder(r.Context(), store.Reminder{Profile: who.Profile.ID, Key: key, Channel: in.Channel,
-		Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap})
-	if err != nil {
-		return err
-	}
-	return s.done(w, who, "reminders", key)
+	return s.put(w, r, who, "reminders", key, func(ctx context.Context) error {
+		return s.st.SetReminder(ctx, store.Reminder{Profile: who.Profile.ID, Key: key, Channel: in.Channel,
+			Title: in.Title, Start: in.Start, Lead: in.Before, Snap: snap, IfNone: in.IfNone})
+	})
 }
 
 // ---- lists ----
@@ -374,7 +463,7 @@ func listScope(l store.List) Scope {
 	for i, it := range l.Items {
 		keys[i] = it.Key
 	}
-	return Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: keys}
+	return Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: keys, Stamp: l.Stamp(false)}
 }
 
 // listID takes "4" or the scope id "list:4".
@@ -412,10 +501,10 @@ func (s *Server) saveList(w http.ResponseWriter, r *http.Request, who Who) error
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || utf8.RuneCountInString(in.Name) > 60 || strings.ContainsFunc(in.Name, unicode.IsControl) {
-		return badRequest("Give the list a name of up to 60 characters.")
+		return badRequest("Enter a list name of up to 60 characters.")
 	}
 	if len(in.Keys) > maxKeys {
-		return badRequest("That is too many channels for one list.")
+		return badRequest("A channel list can hold up to 2,000 channels.")
 	}
 	var items []store.Item
 	seen := map[string]bool{}
@@ -446,7 +535,9 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request, who Who) err
 	if err != nil {
 		return err
 	}
-	if err := s.st.DeleteList(r.Context(), who.Profile.ID, id); err != nil {
+	if name, err := s.st.DeleteList(r.Context(), who.Profile.ID, id, r.URL.Query().Get("stamp")); errors.Is(err, store.ErrStale) {
+		return NotDeleted(name)
+	} else if err != nil {
 		return err
 	}
 	return s.done(w, who, "lists", "list:"+strconv.FormatInt(id, 10))
@@ -461,7 +552,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, who Who) error 
 	if q := r.URL.Query().Get("before"); q != "" {
 		var err error
 		if before, err = strconv.ParseInt(q, 10, 64); err != nil || before < 0 {
-			return badRequest("before is a time in seconds.")
+			return badRequest("Before must be a time in seconds.")
 		}
 	}
 	only, err := s.playableOnly(r, who.Profile.ID)
@@ -470,6 +561,13 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, who Who) error 
 	}
 	out, err := s.historyFrom(r.Context(), who, before, only)
 	if err != nil {
+		return err
+	}
+	cards := make([]*Card, len(out.Items))
+	for i := range out.Items {
+		cards[i] = &out.Items[i].Card
+	}
+	if err := s.markCards(r.Context(), who, cards); err != nil {
 		return err
 	}
 	return WriteJSON(w, r, http.StatusOK, out)

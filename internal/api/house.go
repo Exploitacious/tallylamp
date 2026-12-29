@@ -10,13 +10,13 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/push"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 func (s *Server) houseRoutes() {
@@ -40,7 +40,7 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 	out := []Screen{}
 	for _, d := range devices {
 		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, LastSeen: d.LastSeen,
-			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID, Private: d.Private && d.ID == who.Screen.ID}
+			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID, Private: d.Private && d.ID == who.Screen.ID && who.Adult()}
 		if s.parts.Playing != nil {
 			v.Playing = s.parts.Playing.Playing(d.ID)
 		}
@@ -60,6 +60,23 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 			v.Playing = &c
 		}
 		out = append(out, v)
+	}
+	// The card of what a screen plays was made for whoever is on that screen. Its place stays theirs; the marks
+	// are those of whoever asks.
+	var cards []*Card
+	var places []*Progress
+	for i := range out {
+		if out[i].Playing != nil {
+			c := *out[i].Playing
+			out[i].Playing = &c
+			cards, places = append(cards, &c), append(places, c.Progress)
+		}
+	}
+	if err := s.markCards(ctx, who, cards); err != nil {
+		return nil, err
+	}
+	for i, c := range cards {
+		c.Progress = places[i]
 	}
 	return out, nil
 }
@@ -95,6 +112,7 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	}
 	if d.Profile == "" {
 		s.hub.SetProfile(d.ID, "", false)
+		s.hub.ToScreen(d.ID, "changed", Changed{What: "locks"}) // nobody is on it now: it has to ask who is
 	}
 	s.hub.Broadcast("changed", Changed{What: "screens"})
 	return s.writeScreens(w, r, who)
@@ -125,13 +143,13 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, who Who) error 
 	}
 	switch {
 	case !slices.Contains(commands, c.Do):
-		return badRequest("That isn't something a screen can be told to do.")
+		return badRequest("A device can't do that.")
 	case c.Do == "play" && (c.Target == nil || checkKey(c.Target.Key) != nil):
-		return badRequest("Say what to play.")
+		return badRequest("Choose what to play.")
 	case (c.Do == "seek" || c.Do == "volume") && c.Value == nil:
-		return badRequest("Say how far.")
+		return badRequest("Choose how far to skip.")
 	case c.Do == "key" && (c.Key == "" || len(c.Key) > 24):
-		return badRequest("Say which key.")
+		return badRequest("Choose a button.")
 	}
 	d, err := s.st.Device(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -185,11 +203,11 @@ func (s *Server) regroup(kinds ...string) Handler {
 		}
 		switch {
 		case !sourceID.MatchString(string(in.Source)) || !slices.Contains(kinds, kind):
-			return badRequest("That isn't a row this page can move.")
+			return badRequest("That row can't be moved.")
 		case in.Verb != "apart" && in.Verb != "join":
-			return badRequest("A correction is either apart or join.")
+			return badRequest("Choose apart or join.")
 		case in.Verb == "join" && checkKey(in.Key, "c:", "m:", "s:") != nil:
-			return badRequest("Say which one it belongs with.")
+			return badRequest("Choose what to join it with.")
 		}
 		if in.Verb == "apart" {
 			in.Key = ""
@@ -218,11 +236,11 @@ func (s *Server) setFirst(w http.ResponseWriter, r *http.Request, who Who) error
 			return err
 		}
 		if kind, _, _ := strings.Cut(string(in.Source), ":"); kind != "live" || !sourceID.MatchString(string(in.Source)) {
-			return badRequest("That isn't a version of a channel.")
+			return badRequest("That isn't a feed of a channel.")
 		}
 		if s.parts.Catalog != nil {
 			if item, ok := s.parts.Catalog.Item(s.st.Resolve(key), who.Sees()); ok && !slices.Contains(item.Sources, in.Source) {
-				return badRequest("That version belongs to another channel.")
+				return badRequest("That feed belongs to another channel.")
 			}
 		}
 	}
@@ -270,14 +288,14 @@ func (s *Server) remind(ctx context.Context) error {
 	for _, r := range due {
 		start := time.Unix(r.Start, 0)
 		if s.parts.Shut != nil && s.parts.Shut(ShutViewer, r.Channel) {
-			r.Title = "Something on a locked channel" // it is said on every screen they are on
+			r.Title = "A program on a locked channel" // it is said on every screen they are on
 		}
 		if now.Sub(start) <= remindLate {
 			outside := 0
 			if s.parts.Push != nil {
-				body := "Is starting"
+				body := "Starting now"
 				if mins := int(math.Ceil(start.Sub(now).Minutes())); mins > 0 {
-					body = "Starts in " + strconv.Itoa(mins) + " min"
+					body = "Starts in " + text.Length(mins)
 				}
 				outside = s.parts.Push.ToProfile(ctx, r.Profile, push.Note{Title: r.Title, Body: body, Path: "watch/" + s.st.Resolve(r.Channel),
 					Tag: "remind " + r.Key, Until: start.Add(remindLate)})
@@ -287,7 +305,7 @@ func (s *Server) remind(ctx context.Context) error {
 			}
 			say := r.Title + " is starting"
 			if mins := int(math.Ceil(start.Sub(now).Minutes())); mins > 0 {
-				say = r.Title + " starts in " + strconv.Itoa(mins) + " min"
+				say = r.Title + " starts in " + text.Length(mins)
 			}
 			s.hub.ToProfile(r.Profile, "", "notice", Notice{Say: say, Kind: "info",
 				Action: &Action{ID: "watch", Label: "Watch", Target: &Target{Key: s.st.Resolve(r.Channel)}}})

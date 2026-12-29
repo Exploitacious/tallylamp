@@ -3,6 +3,7 @@
   import { data, session, type EventCard } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { focusFirst } from '../lib/focus';
+  import { atClock } from '../lib/format/before';
   import { around } from '../lib/format/time';
   import { columnsOf, fit, isLive, type Game, type When } from '../lib/guide/board';
   import { gameMenu, games, playGame } from '../lib/guide/games.svelte';
@@ -13,6 +14,7 @@
   import GameSheet from '../events/GameSheet.svelte';
 
   const WHENS: When[] = ['now', 'today', 'week', 'undated'];
+  const SPAN: Record<When, string> = { now: 'right now', today: 'today', week: 'this week', undated: 'without a time' };
   const asked = $derived(router.match?.params.when as When | undefined);
   const when = $derived<When>(asked && WHENS.includes(asked) ? asked : 'today');
   const sport = $derived(router.match?.query.get('sport') ?? '');
@@ -42,23 +44,29 @@
     { value: 'now' as const, label: 'On now', count: counts?.now },
     { value: 'today' as const, label: 'Today', count: counts?.today },
     { value: 'week' as const, label: 'This week', count: counts?.week },
-    { value: 'undated' as const, label: 'No time given', count: counts?.undated },
+    { value: 'undated' as const, label: 'Time unknown', count: counts?.undated },
   ]);
+  /** This week holds every other day: with nothing in it there is nowhere else to send somebody. */
+  const inWeek = $derived(when !== 'week' && !!counts?.week);
   const chips = $derived([
     { value: '', label: 'All' },
     ...(given?.sports ?? []).map((s) => ({ value: s.id, label: s.name, count: s.count })),
   ]);
 
-  // Columns as wide as a team's name needs, as many as there is room for.
-  let width = $state(0);
+  // Columns as wide as a team's name needs, as many as there is room for. A name has two lines: with long ones among
+  // those shown a column is wider, and there are fewer of them.
+  const long = $derived(events.some((e) => Math.max(e.home?.name.length ?? 0, e.away?.name.length ?? 0) > 24));
+  let px = $state(0);
+  const width = $derived(px / rem());
   onMount(() => {
     const el = document.querySelector('main');
     if (!el) return;
-    const watch = new ResizeObserver(() => (width = el.clientWidth / rem()));
+    const watch = new ResizeObserver(() => (px = el.clientWidth));
     watch.observe(el);
     return () => watch.disconnect();
   });
-  const most = $derived(Math.max(1, Math.floor((width - 3) / (look.tv ? 17 : 15))));
+  const least = $derived(look.tv ? (long ? 20 : 17) : long ? 16 : 15); // rem
+  const most = $derived(Math.max(1, Math.floor((width - 3) / least)));
   const wide = $derived(most >= 2);
   const fresh = $derived(when === 'undated' ? events.filter((e) => !e.stale) : events);
   const old = $derived(when === 'undated' ? events.filter((e) => e.stale) : []);
@@ -90,7 +98,7 @@
   // A remote starts on the first game, not on the tabs above it, once the games are here.
   let begun = false;
   $effect(() => {
-    if (begun || !look.tv || !columns.length) return;
+    if (begun || !look.remote || !columns.length) return;
     begun = true;
     void tick().then(() => {
       if (document.activeElement?.closest('.tabs, main') && !document.activeElement.closest('.game'))
@@ -150,7 +158,8 @@
   </div>
 {/if}
 
-{#if given}
+<!-- An empty answer kept from before is waited out: it is no proof that there are still no games. -->
+{#if given && (answer.confirmed || given.events.length)}
   {#if mine.length}
     <div class="mine">
       <Shelf title="Your teams" items={mine} width={17} height={8.25} key={(e) => e.key} name="teams" first>
@@ -168,41 +177,50 @@
   {/if}
   {#if columns.length}
     {#if when === 'undated'}
-      <p class="t-body ink-2 say">
-        The provider lists these without a time. They may be on, or not: opening one is the way to find out.
-      </p>
+      <p class="t-body ink-2 say">Your provider gives no time for these. Open one to see whether it's on.</p>
     {/if}
     <Board {columns} byTime={when === 'week'} {wide} onpress={press} {items} />
-  {:else if !old.length}
-    {#if q}
+  {:else if !old.length && answer.confirmed}
+    {#if sport && all.length}
+      <!-- Nothing in the chosen sport, which says nothing about the others. -->
+      <EmptyState title="No games {SPAN[when]} in this sport" say="There are games in other sports." icon="events">
+        <Button kind="primary" onclick={() => router.query({ sport: undefined })}>Show all sports</Button>
+      </EmptyState>
+    {:else if q}
       <EmptyState
-        title="No game matches that"
-        say="It may be under another day, or under the name of its league."
+        title="No matching games"
+        say={inWeek ? 'Try another day, or search for the league.' : 'Try another team or league.'}
         icon="search"
       >
-        {#if when !== 'week'}<Button kind="primary" onclick={() => go('week')}>Look at the whole week</Button>{/if}
-        <Button onclick={() => (words = '')}>Clear the search</Button>
+        {#if inWeek}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
+        <Button onclick={() => (words = '')}>Clear search</Button>
       </EmptyState>
     {:else if when === 'now'}
       <EmptyState
         title="No games right now"
         say={next
-          ? `Next is ${next.title}, ${around(next.begins, now, session.prefs.clock24)}.`
-          : 'Look at what is coming up this week.'}
+          ? `Next is ${next.title}, ${atClock(around(next.begins, now, session.prefs.clock24))}.`
+          : inWeek
+            ? "See what's coming up this week."
+            : 'Games appear here when your provider lists them.'}
         icon="events"
       >
         {#if next}<Button kind="primary" icon="bell" onclick={() => about({ e: next })}>{next.title}</Button>{/if}
-        <Button onclick={() => go(next ? 'today' : 'week')}>{next ? 'See today' : 'See this week'}</Button>
+        {#if next || inWeek}
+          <Button onclick={() => go(next ? 'today' : 'week')}>{next ? 'Show today' : 'Show this week'}</Button>
+        {/if}
       </EmptyState>
     {:else if when === 'undated'}
-      <EmptyState title="Every game has a time" say="Nothing here needs guessing." icon="events" />
+      <EmptyState title="All games have a time" say="Nothing is listed without one." icon="events" />
     {:else}
       <EmptyState
-        title="No games {when === 'today' ? 'today' : 'this week'}"
-        say="They show up here when the provider names them."
+        title="No games {SPAN[when]}"
+        say={session.kid
+          ? 'Only games this profile may watch appear here.'
+          : 'Games appear here when your provider lists them.'}
         icon="events"
       >
-        {#if when === 'today'}<Button kind="primary" onclick={() => go('week')}>See this week</Button>{/if}
+        {#if when === 'today' && inWeek}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
       </EmptyState>
     {/if}
   {/if}
@@ -210,7 +228,7 @@
     <div class="old">
       <Button kind="quiet" onclick={() => (leftovers = !leftovers)} aria-expanded={leftovers}>
         <span class="fold">
-          <Icon name={leftovers ? 'down' : 'right'} size={1} />Left over from earlier days, {old.length}
+          <Icon name={leftovers ? 'down' : 'right'} size={1} />From earlier days ({old.length})
         </span>
       </Button>
       {#if leftovers}
@@ -229,7 +247,7 @@
     </div>
   {/if}
 {:else if answer.error}
-  <EmptyState title="The games didn't load" say={answer.error.message} icon="refresh">
+  <EmptyState title="Couldn't load events" say={answer.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void answer.refresh()}>Try again</Button>
   </EmptyState>
 {:else}
@@ -248,6 +266,7 @@
 <style>
   .head {
     position: relative;
+    container-type: inline-size;
   }
   .find {
     position: absolute;
@@ -259,6 +278,13 @@
     position: static;
     width: auto;
     margin-top: var(--s12);
+  }
+  /* Where large text makes the tabs run into the search field, the field has a line of its own. */
+  @container (max-width: 50rem) {
+    .find {
+      position: static;
+      margin-top: var(--s12);
+    }
   }
   .sports {
     display: flex;
@@ -272,8 +298,11 @@
     padding-left: var(--gutter);
     overflow: hidden;
   }
+  /* What goes on past the edge fades there: a word cut in half reads as a mistake. */
   .line :global(.chips) {
     margin-right: 0;
+    padding-right: var(--s32);
+    mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
   }
   .mine {
     margin-top: var(--s16);

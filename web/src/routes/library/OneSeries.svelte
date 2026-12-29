@@ -1,20 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { playCard } from '../../lib/actions';
-  import { invalidate, notices, session, type Recording } from '../../lib/api';
+  import { invalidate, notices, session, type Recording, type Series } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { focusFirst } from '../../lib/focus';
   import { clockTime, dayName, left } from '../../lib/format/time';
+  import { toldRecording } from '../../lib/record';
   import { many, size } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { ask } from '../../lib/series/ask';
   import { upNext, type Group } from '../../lib/series/shelf';
-  import { Button, IconButton, menu, RowCard } from '../../lib/ui';
+  import { Button, IconButton, menu, RowCard, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
   import Head from './Head.svelte';
-  import { endSeries, isGone, recordingMenu, removeAll, lengthOf } from './recordings';
+  import { ended, endSeries, isGone, recordingMenu, removeAll, lengthOf } from './recordings';
 
   /** One show that was recorded: its episodes, what comes next, what is left out and why, and the rule to change. */
   let { group, seen }: { group: Group; seen: (r: Recording) => boolean } = $props();
@@ -33,7 +34,9 @@
       .filter(Boolean)
       .join(', ');
   const card = (r: Recording) => ({ ...r.card, title: named(r) || date(r), seen: seen(r) });
-  /** "Resume Ada Park, 24 min left". With one episode its name says nothing. */
+  /** Over a menu nothing stands beside the day: the hour goes with it, as two can be of one day. */
+  const headed = (r: Recording) => named(r) || `${date(r)} at ${clockTime(r.start, h24)}`;
+  /** "Resume Ada Park, 24 minutes left". With one episode its name says nothing. */
   const verb = (r: Recording) => {
     const p = r.card.progress;
     const what = group.episodes.length > 1 ? ` ${named(r) || date(r)}` : '';
@@ -51,43 +54,52 @@
   // With a remote the way goes on from the button, not from the places on the left.
   let buttons = $state<HTMLElement>();
   onMount(() => {
-    if (!look.tv) return;
+    if (!look.remote) return;
     const t = setTimeout(() => buttons && focusFirst(buttons), 80);
     return () => clearTimeout(t);
   });
 
+  /** A locked one is unlocked and read before the form is drawn: it would show, and could save, "Locked". */
+  function edit(s: Series) {
+    if (s.card.lock !== 'shut') return openSeries({ series: s });
+    ask.now(s.id).then((series) => openSeries({ series }), notices.fail);
+  }
+
   let asking = $state<number>();
-  async function anyway(start: number, title: string) {
+  async function anyway(start: number) {
     if (!s) return;
     asking = start;
     try {
-      await ask.anyway(s.id, start);
+      const rec = await ask.anyway(s.id, start);
       invalidate('recordings', 'series', 'library', 'program');
-      notices.say(`${title} will be recorded.`, { kind: 'good' });
+      toldRecording(rec);
     } catch (err) {
       notices.fail(err);
     }
     asking = undefined;
   }
+  const lines = (watched: Recording[], rule: Series | undefined, title: string): MenuItems => [
+    watched.length > 0 && {
+      label: `Delete ${many(watched.length, 'watched episode')}`,
+      icon: 'trash',
+      moved: () =>
+        watched.every((w) => done.some((r) => r.id === w.id))
+          ? undefined
+          : `The watched episodes of ${title} were changed meanwhile.`,
+      run: () => void removeAll(watched, title),
+    },
+    rule && {
+      label: rule.rule.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
+      note: 'Recorded episodes are kept',
+      icon: 'stop',
+      moved: ended(rule),
+      run: () => {
+        void endSeries(rule).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
+      },
+    },
+  ];
   const more = (e: MouseEvent) =>
-    menu.open(
-      [
-        done.length > 0 && {
-          label: `Delete ${many(done.length, 'watched episode')}`,
-          icon: 'trash',
-          run: () => void removeAll(done, group.title),
-        },
-        s && {
-          label: s.rule.minutes ? 'Stop recording this time' : 'Stop recording this show',
-          note: 'What is here stays',
-          icon: 'stop',
-          run: () => {
-            void endSeries(s).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
-          },
-        },
-      ],
-      { at: e.currentTarget as Element, title: group.title },
-    );
+    menu.open(lines(done, s, group.title), { at: e.currentTarget as Element, title: group.title });
 </script>
 
 <p class="back">
@@ -98,29 +110,29 @@
   <div class="top">
     <p class="t-body">{says}</p>
     {#if group.bytes}<p class="t-small ink-2 num">
-        {many(group.episodes.length, 'episode')}, {group.unseen ? `${group.unseen} not watched` : 'all watched'}, {size(
+        {many(group.episodes.length, 'episode')}, {group.unseen ? `${group.unseen} unwatched` : 'all watched'}, {size(
           group.bytes,
         )}
       </p>{/if}
     <div class="do" data-nav="row" bind:this={buttons}>
       {#if next}<Button kind="primary" icon="play" onclick={() => playCard(next.card)}>{verb(next)}</Button>{/if}
-      {#if grown && s}<Button onclick={() => openSeries({ series: s })}>Change</Button>{/if}
+      {#if grown && s}<Button onclick={() => edit(s)}>Edit rule</Button>{/if}
       {#if grown && (s || done.length)}<IconButton icon="more" label="More for {group.title}" onclick={more} />{/if}
     </div>
   </div>
 
   {#if s}
     <section aria-labelledby="o-next">
-      <h2 id="o-next" class="t-head">Next</h2>
+      <h2 id="o-next" class="t-head">Upcoming</h2>
       {#if coming.length}<Coming list={coming} ruleOf={() => s} own />
         {#if s.archive}<p class="t-small ink-2 note">
-            If somebody has the line then, it is fetched from the archive afterwards.
+            If the provider connection is busy then, it is saved from catch-up afterwards.
           </p>{:else if coming.some((r) => !r.must && !r.clash)}<p class="t-small ink-2 note">
-            If somebody has the line then, they are asked first. {s.channelName} has no archive to fetch it from later.
+            If someone is streaming then, they are asked first. {s.channelName} has no catch-up to save it from later.
           </p>{/if}
       {:else}<p class="t-label ink-2">{s.wait}</p>{/if}
       {#if s.leftOut.length}
-        <h3 class="t-label ink-2">Left out</h3>
+        <h3 class="t-label ink-2">Skipped episodes</h3>
         <ul class="out" data-nav="list">
           {#each s.leftOut as x (x.start)}
             <li>
@@ -128,13 +140,13 @@
                 {dayName(x.start, now)}<span class="t-small ink-2">{clockTime(x.start, h24)}</span>
               </span>
               <span class="what">
-                <span class="t-label cut">{x.why}</span>
+                <span class="t-label cut-2">{x.why}</span>
                 {#if x.sub || x.code}<span class="t-small ink-2 cut">
                     {[x.sub, x.code].filter(Boolean).join(', ')}
                   </span>{/if}
               </span>
-              {#if grown}<Button size="s" busy={asking === x.start} onclick={() => void anyway(x.start, x.title)}>
-                  Record it anyway
+              {#if grown}<Button size="s" busy={asking === x.start} onclick={() => void anyway(x.start)}>
+                  Record anyway
                 </Button>{/if}
             </li>
           {/each}
@@ -149,27 +161,25 @@
       <div class="rows" data-nav="list">
         {#each group.episodes as r (r.id)}
           <div class="episode">
-            <RowCard card={card(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
+            <RowCard card={card(r)} heading={headed(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
               {#snippet trailing()}
-                {#if r.note || r.goes || r.keep}<span class="t-small ink-2 fate cut">
-                    {r.keep ? 'Kept' : r.note || r.goes}
-                  </span>{/if}
+                {#if r.goes || r.keep}<span class="t-small ink-2 fate cut">{r.keep ? 'Protected' : r.goes}</span>{/if}
                 {#if seen(r)}<span class="t-small ink-2">Watched</span>{/if}
                 <IconButton
                   icon="more"
-                  label="More for {named(r) || date(r)}"
+                  label="More for {headed(r)}"
                   size="s"
                   tabindex={-1}
-                  onclick={(e) =>
-                    menu.open(recordingMenu(r, s), { at: e.currentTarget as Element, title: named(r) || date(r) })}
+                  onclick={(e) => menu.open(recordingMenu(r, s), { at: e.currentTarget as Element, title: headed(r) })}
                 />
               {/snippet}
             </RowCard>
+            {#if r.note}<p class="t-small ink-2 say">{r.note}</p>{/if}
             {#if r.about && !seen(r)}<p class="t-small ink-2 cut-2 say">{r.about}</p>{/if}
           </div>
         {/each}
       </div>
-    {:else}<p class="t-label ink-2">Nothing recorded yet.</p>{/if}
+    {:else}<p class="t-label ink-2">No episodes recorded yet.</p>{/if}
   </section>
 </div>
 
@@ -245,6 +255,14 @@
     }
     .fate {
       display: none;
+    }
+    /* "Record anyway" goes under the reason where the two do not fit beside each other. */
+    .out li {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .what {
+      flex-basis: 9rem;
     }
     .say {
       margin-left: var(--s8);

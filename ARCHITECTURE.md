@@ -87,7 +87,7 @@ Two ideas carry the design:
 | `internal/app` | the assembly: what each package gets from the others, the household's settings, starting and stopping in order | hold logic that belongs to a package |
 | `internal/browse` | the catalog as one person sees it: cards, Home, the guide, walls, title pages, search, the library | ask the engine |
 | `internal/apk` | the TV app the house gives: one file in a folder, the version in its manifest, its hash | install or run anything |
-| `internal/api` | request and response types (the source of the TypeScript types), handlers, routes, server-sent events | hold business rules |
+| `internal/api` | request and response types (the source of the TypeScript and Kotlin types), handlers, routes, server-sent events | hold business rules |
 | `internal/upstream` | the Xtream client: lists, guide, title info, opening live, film ranges and catch-up | log a URL or credential |
 | `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
 | `internal/curate` | pure functions from raw rows to channels, events and titles; rules are data with golden tests | do I/O |
@@ -117,7 +117,11 @@ Two ideas carry the design:
 | `internal/trakt` | the Trakt API and what is told and asked for each person | tell anything of a child's profile, a channel, or a title without a number |
 | `internal/media/*` | formats: `ts`, `mkv`, `mp4`, `hls`, `vtt`; pure, no network, no line | |
 | `cmd/fakepanel` | a synthetic Xtream server with one line, generated streams and a messy catalog: development, tests, demo | contain real names or art |
+| `cmd/genwire` | the Kotlin types of the contract, from the same Go files as the TypeScript ones | need anything outside the standard library |
 | `web` | the app: Svelte 5, TypeScript, Vite | call anything but `/api`, `/m`, `/img` |
+| `android/core` | what the TV app knows without Android: the contract, the client, tuning ([android/README.md](android/README.md)) | import `android.*`, or draw |
+| `android/player` | the TV app's one player and its surface, over Media3 ([android/player/README.md](android/player/README.md)) | know a channel, a session or the line; let Media3 show through |
+| `android/app` | the TV app itself: the frame every screen stands on, the screens, the keys, what is kept on the box ([android/app/README.md](android/app/README.md)) | speak HTTP by itself, or decide what plays: the first is `core`'s client, the second its tuner |
 
 ## Identity
 
@@ -251,7 +255,7 @@ adults too; they are reached by their own group in the guide or `genre=adult`.
 2. `play` resolves the target to a source. For channels: what was measured, then the label. For films and episodes `copies.Order` decides, the same function that
    orders the copies on the title page, so what the page promises is what plays.
 3. If the bytes are already in the house (the reel of the channel that is on, a fetched film, a recording) it plays at once
-   and the line is not involved.
+   and the line is not involved. A film whose first copy is elsewhere asks for the line; when that is taken, a copy that is in the house plays.
 4. Otherwise it asks `line` for a grant. Granted: ingest starts. Not granted: the answer is `409` with a `Conflict`, whose
    words and options the server wrote.
 5. The answer carries a media URL under `/m/<token>/`. The first playlist request waits on the server until the first
@@ -265,7 +269,8 @@ says how many seconds ago it was, never at what time. Every session carries the 
 date is older than that of the place it has. So a screen that wakes up, comes back to the network, reloads, plays on by itself or is closed moves
 nothing that was decided elsewhere since, whatever sessions have ended or servers restarted in between, and two screens at once need no referee. What a screen does by
 itself (coming back, a reload, the episode after a countdown) carries the date of the last act on that screen, so an episode somebody let run is theirs and one in an empty
-room is not. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
+room is not. A screen that played on while the server was away says later where it was and how long ago (`Beat.late`), and that is sorted in by the same two dates: when somebody
+last did something there, and when it was at that place. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
 and offered as a way back until ten minutes have been watched at the new one. The code is `internal/play/place.go` and `store.SaveProgress`.
 A movie has a place for each length it comes in: versions of very different lengths share no moments, so a write from one of them keeps the place it replaces
 apart (a row of `places` with `moved = 0`, `store/apart.go`), and it holds again when a version of its length plays.
@@ -342,8 +347,8 @@ provider. A label is only shown as one, and only while nothing better is known.
 Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
 episodes with one answer. How long the copies of a film run is asked for the same way (`catalog/lengths.go`): a page takes its turn in that queue, and only a press on Play asks at once and waits, 2 s at most. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
 
-`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
-and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
+`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then a file known to have the subtitles they want, then what this screen shows as it is, then the picture, HDR and sound, then what is here
+and what the provider is fast enough for. Subtitles come before conversion so that a film keeps them from one play to the next, once the house has looked into its other copies. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
 in the first one's language or without a language are tried after it; the others are offered on the sheet (`internal/play/others.go`). When nobody can say in advance what a copy speaks, its header does as it is opened: one that is
 in a language the person doesn't understand is closed before the browser hears of it, which gives the line back, and the next one is opened. That costs the usual film nothing: the header has to be read anyway.
 
@@ -400,7 +405,8 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 - `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.
 - `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
   disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
-- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`).
+- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`). They go by the number
+  of their recording, which is only good within one house: what no recording in the list is of (an imported file leaves it out, or gives its number to another one) is put in `keep/aside`, not deleted (`internal/app/playback_aside.go`).
 
 ## Security
 

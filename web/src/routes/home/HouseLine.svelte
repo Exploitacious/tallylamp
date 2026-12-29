@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { part } from '../../lib/part';
   import { house } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
@@ -24,15 +25,18 @@
 </script>
 
 {#if line.taken?.waiting}
-  {#await import('../../frame/Taken.svelte') then m}<m.default taken={line.taken} />{/await}
+  {#await part(() => import('../../frame/Taken.svelte')) then m}<m.default taken={line.taken} />{/await}
 {:else if words}
   <button type="button" class="t-label" onclick={() => keys.press('h')}>
-    <Lamp state={lampOf(line, house.prompts)} size={0.75} /><span class="cut num">{words}</span>
+    <!-- When a recording ends is read whole. -->
+    <Lamp state={lampOf(line, house.prompts)} size={0.75} /><span class={['num', 'grow', { cut: !line.recording }]}>
+      {words}
+    </span>
     <Icon name="right" size={1} />
   </button>
 {/if}
 {#if line.unnamed}
-  {#await import('../../frame/NameDevice.svelte') then m}
+  {#await part(() => import('../../frame/NameDevice.svelte')) then m}
     {#if line.unnamed}<m.default device={line.unnamed} />{/if}
   {/await}
 {/if}
@@ -48,7 +52,7 @@
     background: var(--glass-2);
     text-align: left;
   }
-  .cut {
+  .grow {
     flex: 1;
   }
 </style>

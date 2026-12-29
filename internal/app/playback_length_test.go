@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/config"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
 // A provider lists other movies under a film's name (cmd/fakepanel: The Tin Meridian and Small Hours
@@ -45,13 +47,35 @@ func TestPlayOnAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	}
 	sam.stop(on.Session.ID)
 	p := page(two.Key)
-	if len(p.Copies) != 2 || p.Copies[0].Source != on.Session.Source || !p.Copies[1].Odd || !strings.HasPrefix(p.Copies[1].Here, "Runs 8 min instead of 2 min: probably another movie") || p.Title.RuntimeMin != 2 {
+	if len(p.Copies) != 2 || p.Copies[0].Source != on.Session.Source || !p.Copies[1].Odd || !strings.HasPrefix(p.Copies[1].Here, "Runs 8 minutes instead of 2 minutes: probably another movie") || p.Title.RuntimeMin != 2 {
 		t.Errorf("the page says %d min, %+v", p.Title.RuntimeMin, p.Copies)
+	}
+
+	// A child picks the other movie from the versions: told who can play it, and nothing is kept. One that was picked
+	// before does not count for them either.
+	if _, err := h.au.SaveProfile(t.Context(), h.mila.ID, auth.ProfileEdit{Name: h.mila.Name, Kind: h.mila.Kind, Color: h.mila.Color, Sees: store.SeesFamily}); err != nil {
+		t.Fatal(err)
+	}
+	kid := h.signIn("Room", h.mila)
+	code, said, err := kid.call(http.MethodPut, "/api/titles/"+two.Key+"/copy", api.CopyChoice{Source: p.Copies[1].Source}, nil)
+	if err != nil || code != http.StatusUnprocessableEntity || !strings.Contains(string(said), `"may_be_another","message":"This may be another movie. An adult can play it."`) {
+		t.Errorf("a child is told %d %s, %v", code, said, err)
+	}
+	if kept, err := h.st.Picked(t.Context(), h.mila.ID, two.Key); err != nil || kept != "" {
+		t.Errorf("kept %q, %v", kept, err)
+	}
+	if err := h.st.SavePicked(t.Context(), h.mila.ID, two.Key, p.Copies[1].Source); err != nil {
+		t.Fatal(err)
+	}
+	var theirs api.TitlePage
+	kid.do(http.MethodGet, "/api/titles/"+two.Key, nil, &theirs, http.StatusOK)
+	if x := theirs.Copies; len(x) != 2 || x[0].Source != on.Session.Source || !x[0].Best || x[1].Picked || theirs.Title.RuntimeMin != 2 {
+		t.Errorf("the child's page says %d min, %+v", theirs.Title.RuntimeMin, x)
 	}
 
 	one := film("Small Hours in Vell")
 	c := sam.sheet(one.Key)
-	if c.Title != "This may be another movie" || c.Body != "The only version of Small Hours in Vell runs 8 min, but the movie is 2 min long." || len(c.Options) != 1 || c.Options[0].Label != "Play it anyway" {
+	if c.Title != "This may be another movie" || c.Body != "The only version of Small Hours in Vell runs 8 minutes, but the movie is 2 minutes long." || len(c.Options) != 1 || c.Options[0].Label != "Play it anyway" {
 		t.Fatalf("%+v", c)
 	}
 	if n := len(h.opened()); n != 1 {

@@ -145,7 +145,7 @@
         { value: 'comfortable', label: 'Comfortable' },
       ]}
     />
-    <Button pressed={look.tv} onclick={() => look.setTv(!look.tv)}>TV mode</Button>
+    <Button pressed={look.remote} onclick={() => look.setTv(!look.remote)}>TV mode</Button>
     <Button pressed={look.lean} onclick={() => look.setLean(!look.lean)}>Lean</Button>
   </div>
 </header>
@@ -237,7 +237,7 @@
         ]}
       />
       <Switch bind:checked={on} label="Play the next episode" note="With ten seconds to say no." />
-      <Switch bind:checked={off} label="Show scores" />
+      <Switch bind:checked={off} label="Open on the last channel" />
       <Stepper
         label="Skip ahead"
         note="By 5 seconds"

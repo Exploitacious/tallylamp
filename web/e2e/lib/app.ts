@@ -7,6 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { accounts } from './stack.ts';
 import { waitForPicture } from './picture.ts';
 import { literal } from './catalog.ts';
+import { frame, nav } from './words.ts';
 
 interface Boot {
   state: string;
@@ -59,8 +60,27 @@ export class App {
       .toBe('ready');
   }
 
-  nav(place: 'Home' | 'Guide' | 'Events' | 'Movies' | 'Shows' | 'Library'): Locator {
+  nav(place: (typeof nav)[keyof typeof nav]): Locator {
     return this.page.getByRole('navigation').getByRole('link', { name: place, exact: true }).first();
+  }
+
+  /**
+   * A menu or sheet that closed takes its entry in the history with it a moment later, and a page asked for in that
+   * moment, by its address or by a reload, is cancelled by it (net::ERR_ABORTED): wait for that first.
+   */
+  async settled() {
+    await expect
+      .poll(
+        () => this.page.evaluate(() => (history.state as { layer?: number } | null)?.layer ?? 0),
+        'a menu or sheet is still open',
+      )
+      .toBe(0);
+  }
+
+  /** A page by its address. */
+  async visit(path: string) {
+    await this.settled();
+    await this.page.goto(`${this.url}/${path}`);
   }
 
   /** Adds somebody to the household. Once there is a child, the grown-up here gets a PIN, as the app would ask. */
@@ -80,17 +100,22 @@ export class App {
   // ---- search ----
 
   get searchPanel(): Locator {
-    return this.page.getByRole('dialog', { name: 'Search' });
+    return this.page.getByRole('dialog', { name: frame.search });
   }
 
   async search(query: string) {
-    await this.page.keyboard.press('/');
-    await this.searchPanel.getByRole('searchbox').fill(query);
+    // A page that has just loaded, or loads itself anew for another person, does not listen yet: the key is pressed until the field is there.
+    const box = this.searchPanel.getByRole('searchbox');
+    await expect(async () => {
+      if (!(await box.isVisible())) await this.page.keyboard.press('/');
+      await expect(box).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await box.fill(query);
   }
 
   /** The best answer, once it is about what was typed. */
   best(name: string): Locator {
-    return this.searchPanel.getByRole('region', { name: 'Best answer' }).filter({ hasText: literal(name) });
+    return this.searchPanel.getByRole('region', { name: frame.bestAnswer }).filter({ hasText: literal(name) });
   }
 
   /** Search and press Enter, which does what the best answer's first button says: plays, or opens a show nobody has started. */
@@ -117,7 +142,7 @@ export class App {
 
   /** The bar of the player. */
   get bar(): Locator {
-    return this.page.getByRole('slider', { name: /^place/i });
+    return this.page.getByRole('slider', { name: frame.place });
   }
 
   /** Tune a channel from search and wait for the picture. */
@@ -165,14 +190,14 @@ export class App {
 
   /** The picture in the corner, while the player page is closed. */
   get small(): Locator {
-    return this.page.getByRole('region', { name: 'Small player' });
+    return this.page.getByRole('region', { name: frame.smallPlayer });
   }
 
   /** Leave the player: the picture goes on in the corner, so close that too. */
   async close() {
     await this.page.keyboard.press('Escape');
     await this.small.hover();
-    await this.small.getByRole('button', { name: 'Stop', exact: true }).click();
+    await this.small.getByRole('button', { name: frame.stop, exact: true }).click();
     await expect
       .poll(async () => this.page.evaluate(() => [...document.querySelectorAll('video')].some((v) => !v.paused)))
       .toBe(false);

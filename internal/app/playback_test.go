@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -281,7 +282,7 @@ func TestTheTVIsNeverLeftHanging(t *testing.T) {
 		if c.mine != film.Key { // a film goes on from what is here
 			h.until(3*time.Second, "the screen to be told", func() bool { return len(heard[api.Stopped](sam, "stopped")) > before })
 			st := heard[api.Stopped](sam, "stopped")[before]
-			if !strings.HasPrefix(st.Title, "The TV switched to ") || len(st.Options) == 0 || st.Options[len(st.Options)-1].Label != "Take it back" {
+			if !strings.HasPrefix(st.Title, "The TV switched to ") || len(st.Options) == 0 || st.Options[len(st.Options)-1].Label != "Switch back" {
 				t.Errorf("%s: told %+v", c.name, st)
 			}
 		}
@@ -369,7 +370,7 @@ func TestWithoutTheTVsLogin(t *testing.T) {
 		t.Error("it is still asked for after somebody thought better of it")
 	}
 	sam.do(http.MethodPost, "/api/titles/"+film.Key+"/fetch", struct{}{}, &st, http.StatusOK)
-	set.FetchFrom, set.FetchTo = hour, (hour+1)%24
+	set.FetchFrom, set.FetchTo = hour, (hour+2)%24 // the next hour may begin while it comes in
 	sam.do(http.MethodPut, "/api/house", set, nil, http.StatusOK)
 	h.until(40*time.Second, "the film to come in", func() bool { return h.p.FilmStatus(film.Copies[0].Source).Complete })
 	h.noTwo()
@@ -464,7 +465,7 @@ func TestProviderTrouble(t *testing.T) {
 		if err := h.panel.SetFault("*", panel.Fault{Mode: "404"}); err != nil {
 			t.Fatal(err)
 		}
-		if c := sam.sheet(h.cat.plain(t, 9, nil)[8].Key); !strings.HasSuffix(c.Title, "isn't coming through right now.") {
+		if c := sam.sheet(h.cat.plain(t, 9, nil)[8].Key); !strings.HasSuffix(c.Title, "is temporarily unavailable.") {
 			t.Errorf("sheet %+v", c)
 		}
 	})
@@ -584,6 +585,16 @@ func TestRecordings(t *testing.T) {
 	p := sam.play(rec.Card.Key)
 	sam.toFirst(p)
 	sam.stop(p.Session.ID)
+
+	// What a change does not say stays as it is, the minutes in front and behind too.
+	soon := api.Recording{}
+	sam.do(http.MethodPost, "/api/recordings", api.RecordRequest{Channel: ch.Key, Start: now.Add(26 * time.Hour).Unix(), Stop: now.Add(27 * time.Hour).Unix(), Title: "Tomorrow", PadStart: new(7), PadStop: new(9)}, &soon, http.StatusOK)
+	one := fmt.Sprintf("/api/recordings/%d", soon.ID)
+	sam.do(http.MethodPut, one, api.RecordRequest{Channel: ch.Key, Must: true}, &soon, http.StatusOK)
+	if soon.PadStart != 7 || soon.PadStop != 9 || !soon.Must {
+		t.Errorf("after a change of something else: %+v", soon)
+	}
+	sam.do(http.MethodDelete, one, struct{}{}, nil, http.StatusNoContent)
 
 	// A series is a rule, and rules can be listed and ended.
 	pr := h.cat.Programs(ch.Key, now.Add(2*time.Hour), now.Add(12*time.Hour))

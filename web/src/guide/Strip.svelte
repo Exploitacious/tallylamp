@@ -71,18 +71,18 @@
   <div class="day">
     <IconButton
       icon="left"
-      label="A day back"
+      label="Previous day"
       hint="Shift+ArrowLeft"
       size="s"
       disabled={first}
       onclick={() => onday(-1)}
     />
-    <Button kind="quiet" size="s" onclick={pick} aria-label="Day: {label}. Choose another">
+    <Button kind="quiet" size="s" onclick={pick} aria-label="Day: {label}. Choose another day">
       <span class="date num">{label}</span>
     </Button>
     <IconButton
       icon="right"
-      label="A day ahead"
+      label="Next day"
       hint="Shift+ArrowRight"
       size="s"
       disabled={last}
@@ -162,6 +162,20 @@
     padding-inline: var(--gutter);
   }
   .tight .find {
-    flex: 0 1 11rem;
+    flex: 0 1 11.75rem; /* its hint in full, at any text size */
+  }
+  .date {
+    white-space: nowrap;
+  }
+  /* Large text in a narrow window: the filter takes a line of its own. */
+  @media (max-width: 39rem) {
+    .tight {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 3.25rem;
+    }
+    .tight .find {
+      flex: 1 1 11rem;
+    }
   }
 </style>

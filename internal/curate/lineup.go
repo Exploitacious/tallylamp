@@ -218,6 +218,9 @@ func (r *ruleset) finish(b *building, home *house) {
 	p := b.rows[0]
 	c := &b.ch
 	c.Name, c.Type, c.Country, c.SlotLabel = p.name, p.typ, p.country, p.slot
+	if strings.TrimSpace(c.Name) == "" { // a row without a name still has to be told from the others
+		c.Name = "Channel " + strconv.Itoa(p.raw.ID)
+	}
 	labels := map[string]int{}
 	mainRegion := home.region(p.region)
 	for i, q := range b.rows {

@@ -2,12 +2,14 @@
   import { untrack } from 'svelte';
   import { play, playCard } from '../../lib/actions';
   import { cardMenu } from '../../lib/menus';
-  import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { ApiError, invalidate, keepsItself, marks, notices, session, type HistoryItem } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
+  import { remove } from '../../lib/api/turns';
   import { clock } from '../../lib/clock.svelte';
+  import { atClock } from '../../lib/format/before';
   import { clockTime, left, span } from '../../lib/format/time';
-  import { episodeCode } from '../../lib/format/words';
-  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch } from '../../lib/ui';
+  import { calledOf, episodeCode, hourOf } from '../../lib/format/words';
+  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch, type MenuItems } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
   import { later, laterData } from '../../lib/api/later';
@@ -23,9 +25,12 @@
   let problem = $state.raw<ApiError>();
   let sure = $state(false);
 
+  /** Counted up when `older` is another list: an answer still on its way belongs to the one before. */
+  let run = 0;
   $effect(() => {
     void only; // another list: what was older belongs to the other one
     untrack(() => {
+      run++;
       older = [];
       more = undefined;
     });
@@ -49,10 +54,13 @@
     if (!end) return;
     busy = true;
     problem = undefined;
+    const mine = run;
     try {
       const h = await later.history(end.at, undefined, only ? 1 : 0);
-      older = [...older, ...h.items];
-      more = h.more;
+      if (mine === run) {
+        older = [...older, ...h.items];
+        more = h.more;
+      }
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       problem = err;
@@ -60,6 +68,39 @@
       busy = false;
     }
   }
+  /**
+   * The older pages are kept here, so here is where they are read again when the history changed: as far back as they went,
+   * taking their place all at once.
+   */
+  async function reread(): Promise<void> {
+    const last = older[older.length - 1]?.at;
+    if (last === undefined) return;
+    const mine = ++run;
+    try {
+      let from = (await newest.refresh())?.items.at(-1)?.at;
+      const got: HistoryItem[] = [];
+      let on: boolean | undefined;
+      while (from !== undefined && from > last) {
+        const h = await later.history(from, undefined, only ? 1 : 0);
+        got.push(...h.items);
+        on = h.more;
+        from = h.more ? h.items.at(-1)?.at : undefined;
+      }
+      if (mine !== run) return;
+      older = got;
+      more = on;
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      problem = err;
+    }
+  }
+  $effect(() =>
+    keepsItself(
+      'history',
+      () => void reread(),
+      (only) => (!only || only({ key: 'history', watched: true, peek: () => older })) && (older = []),
+    ),
+  );
   // The week is only told when all of it is here.
   $effect(() => {
     if (!only && weekIsShort(all, goesOn, now) && !busy && !problem) untrack(() => void read());
@@ -73,22 +114,37 @@
     return () => watch.disconnect();
   };
 
+  const recorded = (h: HistoryItem) => {
+    const at = hourOf(h.card, clock.minute, h24);
+    return at ? `Recorded ${atClock(at)}` : '';
+  };
   const say = (h: HistoryItem) =>
     [
       h.then ?? '',
+      recorded(h),
       h.card.kind === 'episode' ? episodeCode(h.card.key) : '',
       `${span(h.secs)}${h.where && h.where !== session.screen?.name ? ` on ${h.where}` : ''}`,
     ]
       .filter(Boolean)
       .join(', ');
+  /** The channel as it is now, beside the program of then. */
+  const live = (h: HistoryItem) => (h.replay ? 'Watch live' : 'Watch');
   const again = (h: HistoryItem) => {
     const p = h.card.progress;
-    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? 'Watch' : 'Play again';
+    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? live(h) : 'Play again';
   };
+  /** Everything a pointer can do on a row: a remote, and a finger that holds it, have only this. */
+  const items = (h: HistoryItem): MenuItems => [
+    !!h.replay && { label: 'Watch again', icon: 'restart', run: () => play(h.replay!, h.card) },
+    h.replay ? null : undefined,
+    ...cardMenu(h.card, live(h)),
+    null,
+    { label: 'Remove from history', icon: 'close', run: () => forget(h) },
+  ];
   function forget(h: HistoryItem) {
-    marks.remove({
+    remove({
       id: `history/${h.id}`,
-      say: `${h.card.title} is out of your history.`,
+      say: `Removing ${calledOf(h.card, h24)} from your history.`,
       send: (o) => later.forgetHistory(h.id, o),
       stale: ['history'],
     });
@@ -97,12 +153,13 @@
     sure = false;
     try {
       await later.forgetHistory();
+      run++;
       older = [];
       more = false;
       newest.patch(() => ({ items: [], more: false }));
       unfiltered.patch(() => ({ items: [], more: false }));
       invalidate('history', 'home');
-      notices.say('Your history is empty.', { kind: 'good' });
+      notices.say('History cleared.', { kind: 'good', about: ['history'] });
     } catch (err) {
       notices.fail(err);
     }
@@ -116,8 +173,8 @@
 <div class="only">
   <Switch
     checked={only}
-    label="Only what can still be played"
-    note="Leaves out what no archive or recording has any more."
+    label="Show playable items only"
+    note="Hides programs that can no longer be played."
     onchange={(v) => setPrefs({ historyPlayable: v })}
   />
 </div>
@@ -134,7 +191,8 @@
           <span class="bar">
             <span class={{ today: i === 6 }} style:height="{d.secs ? Math.max(4, (d.secs / most) * 100) : 0}%"></span>
           </span>
-          <span class="t-small ink-2" aria-hidden="true">{d.name.slice(0, 2)}</span>
+          <!-- Two letters, or one where two would run into the next day's. -->
+          <span class="day t-small ink-2" aria-hidden="true">{d.name[0]}<span>{d.name[1]}</span></span>
           <span class="vh">{d.name}, {d.secs ? span(d.secs) : 'nothing'}</span>
         </li>
       {/each}
@@ -149,18 +207,7 @@
             <div class="line">
               <span class="time t-small ink-2 num">{clockTime(h.at, h24)}</span>
               <div class="card">
-                <RowCard
-                  card={h.card}
-                  shape="wide"
-                  sub={say(h)}
-                  menu={h.replay
-                    ? () => [
-                        { label: 'Watch it again', icon: 'restart', run: () => play(h.replay!, h.card) },
-                        null,
-                        ...cardMenu(h.card),
-                      ]
-                    : undefined}
-                >
+                <RowCard card={h.card} shape="wide" sub={say(h)} menu={() => items(h)}>
                   {#snippet trailing()}
                     <span class="tools">
                       {#if h.replay}<Button
@@ -170,12 +217,12 @@
                           tabindex={-1}
                           onclick={() => play(h.replay!, h.card)}
                         >
-                          Watch it again
+                          Watch again
                         </Button>{/if}
                       {#if h.replay}<span class="again">
                           <IconButton
                             icon="restart"
-                            label="Watch it again"
+                            label="Watch again"
                             size="s"
                             tabindex={-1}
                             onclick={() => play(h.replay!, h.card)}
@@ -186,7 +233,7 @@
                       </Button>
                       <IconButton
                         icon="close"
-                        label="Take {h.card.title} out of the history"
+                        label="Remove {calledOf(h.card, h24)} from history"
                         size="s"
                         tabindex={-1}
                         onclick={() => forget(h)}
@@ -204,16 +251,16 @@
   {#if problem}
     <p class="end t-label">{problem.message} <Button size="s" onclick={() => void read()}>Try again</Button></p>
   {:else if goesOn}
-    <div class="end" {@attach near}><Button size="s" {busy} onclick={() => void read()}>Show earlier</Button></div>
+    <div class="end" {@attach near}><Button size="s" {busy} onclick={() => void read()}>Show older</Button></div>
   {/if}
 {:else if newest.data}
   <EmptyState
-    title={only && unfiltered.data?.items.length ? 'Nothing here can be played any more' : 'Nothing watched yet'}
-    say="What you watch, on any screen in the house, is listed here by day."
+    title={only && unfiltered.data?.items.length ? 'Nothing here can be played anymore' : 'No viewing history'}
+    say="Channels, movies and episodes you watch on any device are listed here by day."
     icon="clock"
   />
 {:else if newest.error}
-  <EmptyState title="Your history didn't load" say={newest.error.message} icon="refresh">
+  <EmptyState title="Couldn't load your history" say={newest.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void newest.refresh()}>Try again</Button>
   </EmptyState>
 {:else}
@@ -223,11 +270,9 @@
 {/if}
 
 <Sheet bind:open={sure} title="Clear your history?" size="s">
-  <p class="t-body ink-2">
-    Everything you watched is forgotten, on every screen. What you are in the middle of stays in Continue watching.
-  </p>
+  <p class="t-body ink-2">This removes everything you watched, on every device. Items in Continue watching stay.</p>
   {#snippet actions()}
-    <Button onclick={() => (sure = false)}>Keep it</Button>
+    <Button onclick={() => (sure = false)}>Cancel</Button>
     <Button kind="primary" onclick={() => void clear()}>Clear history</Button>
   {/snippet}
 </Sheet>
@@ -255,13 +300,33 @@
   }
   ol {
     display: flex;
-    gap: var(--s12);
+    gap: clamp(var(--s4), 2vw, var(--s12));
+    max-width: 100%;
   }
+  /* On a small phone, or with large text, seven of them are wider than their card: they give way together. */
   ol li {
     display: grid;
+    flex: 0 1 1.75rem;
+    /* Said as well as the basis: a container's width does not come from what is in it. */
+    width: 1.75rem;
     justify-items: center;
     gap: var(--s4);
-    width: 1.75rem;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  @container (max-width: 1.3em) {
+    .day > span {
+      display: none;
+    }
+  }
+  /* Large text on a phone: the week has the card from side to side. */
+  @media (max-width: 18rem) {
+    .week {
+      padding-inline: var(--s8);
+    }
+    ol {
+      gap: 0.125rem;
+    }
   }
   .bar {
     display: flex;
@@ -283,9 +348,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
     max-width: 60rem;
+    container-type: inline-size;
   }
   h2 {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--s12);
     margin-bottom: var(--s4);
@@ -295,9 +362,11 @@
     align-items: center;
     gap: var(--s4);
   }
+  /* As wide as "12:24 AM" is in its own letters, which are larger on a TV. */
   .time {
     flex: none;
-    width: 4.25rem;
+    width: 5.25em;
+    white-space: nowrap;
   }
   .card {
     flex: 1;
@@ -345,6 +414,52 @@
   }
   /* A narrow window has no room for words beside the name; the row's menu has the rest. */
   @media (max-width: 699px) {
+    /* The time and the buttons get a line of their own, so that the channel and the program have the width. */
+    .line {
+      position: relative;
+      display: block;
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      width: auto;
+      min-height: var(--control);
+      padding: 0 var(--s8);
+    }
+    .tools {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    .card :global(.nr) {
+      display: none;
+    }
+    .tools > :global(.button) {
+      display: none;
+    }
+    .again {
+      display: contents;
+    }
+  }
+  /* The same where large text has made the column narrow, at whatever width of window. */
+  @container (max-width: 30rem) {
+    .line {
+      position: relative;
+      display: block;
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      width: auto;
+      min-height: var(--control);
+      padding: 0 var(--s8);
+    }
+    .tools {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    .card :global(.nr),
     .tools > :global(.button) {
       display: none;
     }

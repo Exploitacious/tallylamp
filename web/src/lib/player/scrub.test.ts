@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { chapterPieces, Drag, Hold, joined, momentAt, partOf, programPieces, skippable, within } from './scrub';
+import {
+  beginsAt,
+  chapterPieces,
+  Drag,
+  Hold,
+  joined,
+  momentAt,
+  partOf,
+  programPieces,
+  reelSpan,
+  skippable,
+  within,
+} from './scrub';
 
 const film = { from: 0, to: 6000 };
 
@@ -14,7 +26,7 @@ describe('a finger on the bar', () => {
   it('moves slower the further it is pulled away, and never jumps when it returns', () => {
     const d = new Drag(film, 1000, 500);
     d.move(film, 500, 130);
-    expect(d.say).toBe('Slow');
+    expect(d.say).toBe('Slow seeking');
     expect(d.move(film, 600, 130)).toBeCloseTo(3000 + 100 * 6 * 0.2);
     expect(d.move(film, 610, 250)).toBeCloseTo(3120 + 10 * 6 * 0.05);
     const before = d.at;
@@ -127,5 +139,31 @@ describe('what can be skipped', () => {
     expect(skippable(99, 2600, ch)).toBeUndefined();
     expect(skippable(500, 2600, ch)).toBeUndefined();
     expect(skippable(500, 2600, undefined)).toBeUndefined();
+  });
+});
+
+describe('the ends of the bar of live television', () => {
+  const live = { windowStart: 10_000, edge: 10_060, programs: [] };
+  it('are ten minutes apart at least, from before what can be played on a channel that just came on', () => {
+    expect(reelSpan(live, 10_060, true)).toEqual({ from: 9460, to: 10_060 });
+  });
+  it('are where the buffer begins and now, once there is more than that', () => {
+    expect(reelSpan({ ...live, edge: 13_000 }, 12_000, true)).toEqual({ from: 10_000, to: 13_000 });
+  });
+  it('begin with the program that is on where the provider keeps the past', () => {
+    const on = { t: 'News', s: 9000, e: 14_000 };
+    expect(reelSpan({ ...live, catchup: 3, programs: [on] }, 10_060, true).from).toBe(9000);
+  });
+});
+
+describe('the words about where the buffer begins', () => {
+  it('stand where it begins, and never past the end of the bar', () => {
+    expect(beginsAt(100, 120, 800, undefined)).toBe(100);
+    expect(beginsAt(760, 120, 800, undefined)).toBe(680);
+  });
+  it('give way to the time on the knob', () => {
+    expect(beginsAt(760, 120, 800, { at: 700, wide: 60 })).toBeUndefined();
+    expect(beginsAt(100, 120, 800, { at: 260, wide: 60 })).toBe(100);
+    expect(beginsAt(400, 120, 800, { at: 100, wide: 60 })).toBe(400);
   });
 });

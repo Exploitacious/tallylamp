@@ -1,5 +1,7 @@
 import { onDestroy, tick, type Component } from 'svelte';
+import { again } from '../again';
 import { afterFrame } from '../quiet';
+import { leaveFor, leaving } from './leave';
 import { compile, queryString, type Compiled, type Params, type Query } from './paths';
 
 /**
@@ -82,7 +84,7 @@ export class Router<R extends Record<string, RouteDef>> {
   #routes: { name: string; def: RouteDef; compiled: Compiled }[];
   #entries = new Map<string, Entry>();
   #savers = new Map<string, () => unknown>();
-  #layers: { close: () => void }[] = [];
+  #layers: { close: (back?: boolean) => void }[] = [];
   #dead = 0; // layers closed on screen whose history entry is still there
   #timer: ReturnType<typeof setTimeout> | undefined;
   #popping = false; // we asked the browser to drop such entries and wait for it
@@ -187,7 +189,7 @@ export class Router<R extends Record<string, RouteDef>> {
   ): void {
     const url = new URL(href, document.baseURI);
     if (!this.resolve(url)) {
-      location.assign(url);
+      leaveFor(url.href);
       return;
     }
     if (this.#popping) {
@@ -270,9 +272,10 @@ export class Router<R extends Record<string, RouteDef>> {
 
   /**
    * Opens something above the page that Back should close. Returns the function that closes it from our side.
-   * `close` is called once, whoever closes it.
+   * `close` is called once, whoever closes it. `back`: a Back press on this page did, which what has a reason to stay can
+   * answer with a new layer; otherwise the page under it is going away.
    */
-  pushLayer(close: () => void): () => void {
+  pushLayer(close: (back?: boolean) => void): () => void {
     const layer = { close };
     this.#layers.push(layer);
     const depth = this.#layers.length;
@@ -296,7 +299,7 @@ export class Router<R extends Record<string, RouteDef>> {
         // Nothing took the entries over: drop them.
         const n = this.#dead;
         this.#dead = 0;
-        if (n === 0) return;
+        if (n === 0 || leaving()) return;
         this.#popping = true;
         history.go(-n);
         setTimeout(() => this.#popped(), POP_DEADLINE);
@@ -354,7 +357,7 @@ export class Router<R extends Record<string, RouteDef>> {
         this.#run++;
         this.going = null;
       }
-      for (const l of this.#layers.splice(layer).reverse()) l.close();
+      for (const l of this.#layers.splice(layer).reverse()) l.close(true);
       this.#address(this.entryId);
       return;
     }
@@ -387,11 +390,7 @@ export class Router<R extends Record<string, RouteDef>> {
   async #load(m: Match): Promise<Component> {
     const have = this.#loaded.get(m.name);
     if (have) return have;
-    // A connection that blinks fails one file: ask once more before saying the page did not load.
-    const mod = await m.def.load().catch(async () => {
-      await new Promise((done) => setTimeout(done, 600));
-      return m.def.load();
-    });
+    const mod = await again(m.def.load);
     this.#loaded.set(m.name, mod.default);
     return mod.default;
   }

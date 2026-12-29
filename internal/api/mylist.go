@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,17 @@ type ProgramView interface {
 	// Replays says of entries of somebody's history whether what they were of can still be played, in the
 	// order given.
 	Replays(ctx context.Context, who model.Viewer, rows []store.Watched) ([]Replay, error)
+	// Mark puts this person's marks on cards that were made for nobody in particular, or for somebody else, and
+	// their places on those that have none.
+	Mark(ctx context.Context, who model.Viewer, cards []*Card) error
+}
+
+// markCards puts on cards what whoever asks said of them.
+func (s *Server) markCards(ctx context.Context, who Who, cards []*Card) error {
+	if s.parts.Programs == nil {
+		return nil
+	}
+	return s.parts.Programs.Mark(ctx, who.Viewer(), cards)
 }
 
 // Replay is what can still be had of something that was watched.
@@ -36,6 +48,7 @@ type Replay struct {
 func (s *Server) myListRoutes() {
 	s.Handle("DELETE /api/watchlist", s.emptyList)
 	s.Handle("POST /api/watchlist/restore", s.restoreList)
+	s.Handle("POST /api/watchlist/remove", s.removeNamed)
 }
 
 // programKey takes "c:us:abc@1767000000" apart. A channel's key alone, or a film's, is none.
@@ -61,10 +74,19 @@ func (s *Server) putListed(w http.ResponseWriter, r *http.Request, who Who) erro
 	if err != nil {
 		return err
 	}
-	if err := s.st.SaveProgram(r.Context(), p); errors.Is(err, store.ErrFull) {
-		return fail(http.StatusConflict, "list_full", "That list is full. Take some programs off it first.")
+	press := ""
+	if undoWanted(r) {
+		press, err = s.st.SaveProgramUndoable(r.Context(), p)
+	} else {
+		err = s.st.SaveProgram(r.Context(), p)
+	}
+	if errors.Is(err, store.ErrFull) {
+		return fail(http.StatusConflict, "list_full", "Your Watchlist is full. Remove some programs first.")
 	} else if err != nil {
 		return err
+	}
+	if undoWanted(r) {
+		return s.doneUndoable(w, r, who, "watchlist", r.PathValue("key"), press)
 	}
 	return s.done(w, who, "watchlist", r.PathValue("key"))
 }
@@ -73,6 +95,13 @@ func (s *Server) removeListed(w http.ResponseWriter, r *http.Request, who Who) e
 	channel, start, ok := programKey(r.PathValue("key"))
 	if !ok {
 		return s.unsave("watchlist", s.st.RemoveWatch)(w, r, who)
+	}
+	if undoWanted(r) {
+		id, err := s.st.RemoveProgramUndoable(r.Context(), who.Profile.ID, channel, start)
+		if err != nil {
+			return err
+		}
+		return s.doneUndoable(w, r, who, "watchlist", r.PathValue("key"), id)
 	}
 	if err := s.st.RemoveProgram(r.Context(), who.Profile.ID, channel, start); err != nil {
 		return err
@@ -88,7 +117,7 @@ func listKinds(r *http.Request) ([]string, error) {
 	case "all":
 		return []string{store.ListFilms, store.ListShows, store.ListPrograms}, nil
 	}
-	return nil, badRequest("Say what to empty: films, shows, programs or all.")
+	return nil, badRequest("Choose what to remove: movies, shows, programs or all.")
 }
 
 func (s *Server) emptyList(w http.ResponseWriter, r *http.Request, who Who) error {
@@ -117,6 +146,41 @@ func (s *Server) restoreList(w http.ResponseWriter, r *http.Request, who Who) er
 	return WriteJSON(w, r, http.StatusOK, WatchlistEmptied{Count: n})
 }
 
+// removeNamed takes what was counted or ticked off the list, and nothing else.
+func (s *Server) removeNamed(w http.ResponseWriter, r *http.Request, who Who) error {
+	var in WatchlistRemove
+	if err := ReadMany(w, r, &in); err != nil {
+		return err
+	}
+	if len(in.Titles)+len(in.Programs)+len(in.Reminders) > maxHides {
+		return badRequest("Choose up to 20,000 items.")
+	}
+	for _, key := range slices.Concat(in.Titles, in.Reminders) {
+		if err := checkKey(key); err != nil {
+			return err
+		}
+	}
+	programs := make([]store.SavedProgram, len(in.Programs))
+	for i, key := range in.Programs {
+		channel, start, ok := programKey(key)
+		if !ok {
+			return badRequest("That key isn't valid.")
+		}
+		programs[i] = store.SavedProgram{Channel: channel, Start: start}
+	}
+	went, id, err := s.st.TakeOff(r.Context(), who.Profile.ID, in.Titles, programs, in.Reminders)
+	if err != nil {
+		return err
+	}
+	if went[0]+went[1] > 0 {
+		s.changed(who, "watchlist", "")
+	}
+	if went[2] > 0 {
+		s.changed(who, "reminders", "")
+	}
+	return WriteJSON(w, r, http.StatusOK, WatchlistRemoved{Titles: went[0], Programs: went[1], Reminders: went[2], Undo: id})
+}
+
 // ---- history ----
 
 // playableOnly is whether what can't be played is left out: the request says, else the person.
@@ -130,7 +194,7 @@ func (s *Server) playableOnly(r *http.Request, profile string) (bool, error) {
 		p, err := s.prefs(r.Context(), profile)
 		return p.HistoryPlayable, err
 	}
-	return false, badRequest("playable is 1 or 0.")
+	return false, badRequest("Playable must be 1 or 0.")
 }
 
 // historyFrom reads a page of somebody's history from before a moment. Entries are left out for a child,
@@ -170,7 +234,7 @@ func (s *Server) historyFrom(ctx context.Context, who Who, before int64, only bo
 			if now := replays[i].Card; now != nil {
 				card = *now
 			} else if card.Title == "" && strings.HasPrefix(row.Key, "r:") {
-				card = Card{Key: row.Key, Kind: "recording", Title: "A recording that was deleted"}
+				card = Card{Key: row.Key, Kind: "recording", Title: "Deleted recording"}
 			}
 			if card.Play == nil {
 				card.Play = &Target{Key: row.Key}

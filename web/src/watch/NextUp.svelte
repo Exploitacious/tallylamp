@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { session as person } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { atClock } from '../lib/format/before';
   import { clockTime } from '../lib/format/time';
-  import { episodeCode } from '../lib/format/words';
+  import { episodeCode, hourOf } from '../lib/format/words';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
@@ -16,6 +18,8 @@
   let { raised }: Props = $props();
   const next = $derived(player.next);
   const program = $derived(next?.kind === 'program');
+  /** Of a recording that goes by its channel: which one comes, as its name does not say. */
+  const hour = $derived(next && hourOf(next, clock.minute, person.prefs.clock24));
   const which = $derived(
     !next
       ? ''
@@ -23,21 +27,46 @@
         ? next.starts
           ? `, ${clockTime(next.starts, person.prefs.clock24)}`
           : ''
-        : `: ${episodeCode(next.key)}`,
+        : hour
+          ? `, ${atClock(hour)}`
+          : `: ${episodeCode(next.key)}`,
   );
   let box = $state<HTMLElement>();
+  /**
+   * At the foot it must not lie on the player's buttons: on an upright screen, where they reach that far down (a small
+   * one, or large text), it lies on the picture. Measured, as no width or height says where the buttons end.
+   */
+  let high = $state(false);
+  $effect(() => {
+    const el = box;
+    const page = el?.parentElement;
+    const under = page?.querySelector(':scope > .under');
+    if (!el || !page || !under) return void (high = false);
+    const rows = [...under.children].filter((c): c is HTMLElement => !c.matches('.list, .strip, .facts'));
+    const sized = new ResizeObserver(() => {
+      const foot = page.clientHeight - el.offsetHeight - 1.5 * parseFloat(getComputedStyle(el).fontSize);
+      high = rows.some((r) => r.offsetTop + r.offsetHeight > foot);
+    });
+    [page, el, ...rows].forEach((x) => sized.observe(x));
+    return () => sized.disconnect();
+  });
   onMount(() => {
     const step = 250;
     const t = setInterval(() => upNext.tick(step), step);
     return () => clearInterval(t);
   });
   $effect(() => {
-    if (box && (look.tv || player.status === 'ended')) focusFirst(box);
+    if (box && (look.remote || player.status === 'ended')) focusFirst(box);
   });
 </script>
 
 {#if upNext.shown && next}
-  <section bind:this={box} class={['next', { raised }]} aria-label={program ? 'What came next' : 'Next episode'}>
+  <section
+    bind:this={box}
+    class={['next', { raised, high }]}
+    aria-label={program ? 'Up next' : 'Next episode'}
+    data-over-picture
+  >
     <button type="button" class="still" tabindex="-1" aria-hidden="true" onclick={() => upNext.now()}>
       <Wide card={{ ...next, progress: undefined }} width={176} eager />
     </button>
@@ -49,7 +78,9 @@
           <Button kind="primary" size="s" icon="play" data-autofocus onclick={() => upNext.now()}>Play now</Button>
           {#if upNext.counts}<span class="time"><i style:transform="scaleX({upNext.part})"></i></span>{/if}
         </span>
-        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">in {upNext.left} s</span>{/if}
+        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">
+            in {upNext.left === 1 ? '1 second' : `${upNext.left} seconds`}
+          </span>{/if}
       </div>
     </div>
     <span class="no">
@@ -95,10 +126,12 @@
   .two {
     color: var(--over-ink-2);
   }
+  /* The count goes below where it would take room from the button's words. */
   .do {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s12);
+    gap: var(--s4) var(--s12);
     margin-top: var(--s8);
   }
   .note {
@@ -108,6 +141,7 @@
   }
   .play {
     position: relative;
+    flex: none;
   }
   /* The ten seconds, along the foot of the button they end in. */
   .time {
@@ -145,8 +179,19 @@
       gap: var(--s12);
     }
     .still {
-      width: 8rem;
+      width: 6rem;
     }
+  }
+  /* On the narrowest phones the picture makes room: the words say which episode it is, and the button keeps its line. */
+  @media (max-width: 22.5rem) {
+    .still {
+      display: none;
+    }
+  }
+  /* Under the bar, on the picture of an upright screen. */
+  .next.high {
+    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--s8));
+    bottom: auto;
   }
   @keyframes in {
     from {

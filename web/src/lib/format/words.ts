@@ -1,4 +1,16 @@
 import type { Card } from '../api/types';
+import { clockRange, clockTime, when } from './time';
+
+/** A recording by hand that nobody named goes by its channel, which is what stands under it as well. */
+const byChannel = (c: Card) => c.kind === 'recording' && c.sub === c.title && !!c.starts;
+/** Of such a one, its day and hour: they are what tells it from the next. While it runs, with when it ends. */
+export const hourOf = (c: Card, now: number, h24: boolean) =>
+  byChannel(c) ? (c.on ? clockRange(c.starts!, c.on.stop, h24) : when(c.starts!, now, h24)) : undefined;
+/** What stands under a card's name. */
+export const subOf = (c: Card, now: number, h24: boolean) => hourOf(c, now, h24) ?? c.sub;
+/** What a sentence or a menu calls it, where no hours stand beside it: "Marigold at 6:15 PM". */
+export const calledOf = (c: Card, h24: boolean) =>
+  byChannel(c) ? `${c.title} at ${clockTime(c.starts!, h24)}` : c.title;
 
 /** "26,502". By hand for the same reason as the times (time.ts). */
 export const count = (n: number) => String(Math.round(n)).replace(/\B(?=(?:\d{3})+$)/g, ',');
@@ -6,6 +18,8 @@ export const count = (n: number) => String(Math.round(n)).replace(/\B(?=(?:\d{3}
 export const many = (n: number, one: string, more = `${one}s`) => `${count(n)} ${n === 1 ? one : more}`;
 /** "4.2 GB" */
 export function size(bytes: number): string {
+  // Nothing is nothing: "1 MB" is for the little that is there.
+  if (bytes <= 0) return '0 MB';
   const gb = bytes / 1e9;
   return gb >= 100
     ? `${Math.round(gb)} GB`

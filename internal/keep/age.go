@@ -24,8 +24,8 @@ const (
 )
 
 var (
-	errDays     = problem(http.StatusBadRequest, "bad_days", "Give a number of days, 0 for what the house does, or -1 to keep it.")
-	errGoverned = problem(http.StatusConflict, "series_governs", "Its series says how long it stays.")
+	errDays     = problem(http.StatusBadRequest, "bad_days", "Choose a number of days, 0 for the shared setting or -1 to keep it.")
+	errGoverned = problem(http.StatusConflict, "series_governs", "The series setting decides how long this is kept.")
 )
 
 // ages is the choice that holds for a recording: after how many days, and since when; no days for never.
@@ -93,6 +93,10 @@ func (k *Keeper) aged(recs []Rec, seen []Viewing, now time.Time, on func(id int6
 
 // GoAfter answers PUT /api/recordings/{id}/goes: how many days one recording stays.
 func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days int) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -124,6 +128,8 @@ func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days i
 
 // Reconsider looks again at what goes when, after the house has chosen something else.
 func (k *Keeper) Reconsider(ctx context.Context) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.tidy(ctx, time.Now())
 	k.o.Changed()
 }

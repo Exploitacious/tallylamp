@@ -175,7 +175,11 @@ func oclock(t time.Time, h24 bool) string {
 func (r *Rule) Say(channel string, h24 bool) string {
 	if r.Span > 0 {
 		from := time.Date(2000, 1, 1, 0, r.At, 0, 0, time.UTC)
-		return r.kept(r.Title + ", " + cmp.Or(nightsSaid(r.Nights), "every day") + " from " + oclock(from, h24) + " to " + oclock(from.Add(r.Span), h24) + " on " + channel)
+		when := cmp.Or(nightsSaid(r.Nights), "every day") + " from " + oclock(from, h24) + " to " + oclock(from.Add(r.Span), h24) + " on " + channel
+		if r.Title == channel { // called after its channel: once is enough
+			return r.kept(strings.ToUpper(when[:1]) + when[1:])
+		}
+		return r.kept(r.Title + ", " + when)
 	}
 	who := listed(r.Names, "or")
 	when := nightsSaid(r.Nights)
@@ -192,15 +196,15 @@ func (r *Rule) Say(channel string, h24 bool) string {
 		if when == "" {
 			when = "every night"
 		}
-		when += " about " + oclock(time.Date(2000, 1, 1, 0, r.At, 0, 0, time.UTC), h24)
+		when += " around " + oclock(time.Date(2000, 1, 1, 0, r.At, 0, 0, time.UTC), h24)
 	} else if when == "" {
-		when = "whenever it is"
+		when = "at any time"
 	}
 	s := r.Title + ", " + strings.TrimSuffix(when, ",") + " on " + channel
 	if r.New {
 		s += ", new episodes"
 	} else {
-		s += ", repeats too"
+		s += ", including repeats"
 	}
 	return r.kept(s)
 }
@@ -209,18 +213,18 @@ func (r *Rule) Say(channel string, h24 bool) string {
 func (r *Rule) kept(s string) string {
 	switch {
 	case r.Keep == KeepLast && r.KeepN == 1:
-		s += ", keeps only the newest"
+		s += ", keeps only the latest episode"
 	case r.Keep == KeepLast:
-		s += fmt.Sprintf(", keeps the last %d", r.KeepN)
+		s += fmt.Sprintf(", keeps the latest %d", r.KeepN)
 	case r.Keep == KeepWatched && r.KeepN == 0:
-		s += ", gone once it is watched"
+		s += ", deletes after watching"
 	case r.Keep == KeepWatched:
-		s += ", gone " + many(r.KeepN, "day") + " after it is watched"
+		s += ", deletes " + many(r.KeepN, "day") + " after watching"
 	default:
-		s += ", keeps them all"
+		s += ", keeps all episodes"
 	}
 	if r.Must {
-		s += ", whoever is watching"
+		s += ", records even if someone is watching"
 	}
 	return s
 }

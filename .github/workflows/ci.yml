@@ -42,8 +42,9 @@ jobs:
       GOFLAGS: -buildvcs=false # the files belong to somebody else in here, and git stops at that
       XDG_CACHE_HOME: /cache # what Go compiled, and the films of the demo provider
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends ffmpeg
       - uses: actions/checkout@v7
+      - run: scripts/ci-ffmpeg.sh
+        timeout-minutes: 10
       - uses: actions/cache@v6
         with:
           path: |
@@ -52,9 +53,88 @@ jobs:
           key: tests-${{ strategy.job-index }}-${{ hashFiles('go.sum', 'cmd/fakepanel/**') }}
       - run: scripts/test-part.sh ${{ matrix.part }}
 
+  # The browser tests: real video through the whole server, in the Google Chrome that GitHub's image has. In parts, because all
+  # of them take far longer than a quarter hour on one machine, and by test rather than by file. The robot's walk has parts
+  # of its own: its tests are by far the longest, and a part by count would put all of them on one machine.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 1, run: "'specs/(?!walk)' harness.spec.ts --shard=1/6" }
+          - { part: 2, run: "'specs/(?!walk)' harness.spec.ts --shard=2/6" }
+          - { part: 3, run: "'specs/(?!walk)' harness.spec.ts --shard=3/6" }
+          - { part: 4, run: "'specs/(?!walk)' harness.spec.ts --shard=4/6" }
+          - { part: 5, run: "'specs/(?!walk)' harness.spec.ts --shard=5/6" }
+          - { part: 6, run: "'specs/(?!walk)' harness.spec.ts --shard=6/6" }
+          - { part: walk-desk, run: "specs/walk.spec.ts -g 'on a desk|the door|every route|the robot sees'" }
+          - { part: walk-phone, run: "specs/walk.spec.ts -g 'on a phone'" }
+          - { part: walk-tv, run: "specs/walk.spec.ts -g 'on a tv'" }
+          - { part: walk-tablet, run: "specs/walk.spec.ts -g 'on a tablet'" }
+          - { part: walk-random, run: "specs/walk.spec.ts -g 'presses at random'" }
+    env:
+      WALK_SEED: "1,2,3" # what the walk at random presses, two minutes each
+      WALK_SECONDS: "120"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            web/e2e/package-lock.json
+      - run: sudo scripts/ci-ffmpeg.sh
+        timeout-minutes: 10
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/tallylamp # the films and pictures of the demo provider, slow to make
+          key: browser-media-${{ hashFiles('cmd/fakepanel/**') }}
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm ci --no-audit --no-fund
+        working-directory: web/e2e
+      - run: npx playwright test --fully-parallel ${{ matrix.run }}
+        working-directory: web/e2e
+      # The trace of a failed test shows every step of it. The house and everything in it are made up.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-${{ matrix.part }}
+          path: |
+            /tmp/tallylamp-e2e/results
+            /tmp/tallylamp-e2e/report
+          retention-days: 7
+
+  # The TV app: its rules are tested on the JVM, and the app has to build. What takes a screen is android/app/evening.sh.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle # what Gradle downloaded, and what it built from the same sources
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/libs.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" >/dev/null
+      - run: ./gradlew --no-daemon :core:test :player:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+
   image:
     if: github.ref_type == 'tag'
-    needs: [quick, go]
+    needs: [quick, go, android]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

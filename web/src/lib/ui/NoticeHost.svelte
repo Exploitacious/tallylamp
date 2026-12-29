@@ -4,6 +4,11 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
 
+  /**
+   * Past this the sentence and its button do not share a line, and the button goes under: beside it the words stood in a narrow
+   * column, and on a small phone the close button was off the screen. A letter of the button counts four times: it never wraps.
+   */
+  const LONG = 90;
   let home = $state<HTMLElement>();
   let box = $state<HTMLElement>();
   let last = 0;
@@ -69,7 +74,8 @@
   >
     {#each notices.items as n (n.id)}
       <div
-        class={['notice', n.kind]}
+        class={['notice', n.kind, { long: n.action && n.say.length + 4 * n.action.label.length > LONG }]}
+        data-over-picture
         role="group"
         onpointerenter={() => notices.hold(n.id)}
         onpointerleave={() => notices.release(n.id)}
@@ -132,16 +138,38 @@
   }
   .act {
     flex: none;
-    min-height: 2rem;
+    min-height: max(2rem, var(--hit));
     padding: 0 0.625rem;
     border-radius: 6px;
-    font-weight: 640;
+    font-weight: var(--t-button-wt);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.25em;
   }
   .act:hover {
     background: var(--glass-4);
+  }
+  .long {
+    display: grid;
+    row-gap: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'mark say shut'
+      '. act act';
+  }
+  .long .mark {
+    grid-area: mark;
+  }
+  .long p {
+    grid-area: say;
+  }
+  .long .act {
+    grid-area: act;
+    justify-self: end;
+  }
+  .long > :global(:last-child) {
+    grid-area: shut;
+    align-self: start;
   }
   @media (max-width: 999px) {
     :global(:root:not([data-tv])) .notices {
@@ -160,6 +188,47 @@
   @media (min-width: 1000px) {
     :global(:root[data-picture][data-strip]) .notices {
       left: calc(28rem + var(--gutter));
+    }
+  }
+  /* Large text on a narrow phone: the buttons stand beside and under the sentence, never past the window. */
+  @media (max-width: 19rem) {
+    .notices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .notice {
+      display: grid;
+      gap: 0 var(--s4);
+      padding-left: var(--s8);
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'say shut'
+        'act act';
+    }
+    /* The sentence says what the mark would. */
+    .mark {
+      display: none;
+    }
+    p {
+      grid-area: say;
+      overflow-wrap: anywhere;
+    }
+    .act {
+      grid-area: act;
+      justify-self: end;
+    }
+    .notice > :global(:last-child) {
+      grid-area: shut;
+      align-self: start;
+      max-width: max(44px, 13vw);
+    }
+    /* With something to press the sentence has the whole width, or it stands a word to a line and ends above the window. */
+    .notice:has(.act) {
+      grid-template-areas:
+        'say say'
+        'shut act';
+    }
+    .notice:has(.act) > :global(:last-child) {
+      justify-self: start;
     }
   }
   @keyframes in {

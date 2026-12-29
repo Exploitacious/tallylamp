@@ -45,7 +45,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^\d$/.test(e.key)) add(e.key);
       else if (e.key === 'Backspace') erase();
-      else if (e.key === 'Enter' && pin.length >= LEAST && !(look.tv && document.activeElement?.closest('.keys')))
+      else if (e.key === 'Enter' && pin.length >= LEAST && !(look.remote && document.activeElement?.closest('.keys')))
         void go();
       else return;
       e.preventDefault();
@@ -58,7 +58,7 @@
 
 <div class="pad" role="group" aria-label={label}>
   <p class="t-label label">{label}</p>
-  <p class="dots" role="status" aria-label="{pin.length} digits typed">
+  <p class="dots" role="status" aria-label="{pin.length} {pin.length === 1 ? 'digit' : 'digits'} typed">
     {#each { length: Math.max(LEAST, pin.length) } as _, i (i)}
       <span class={{ on: i < pin.length }}></span>
     {/each}
@@ -90,7 +90,8 @@
     display: grid;
     justify-items: center;
     gap: var(--s8);
-    width: 15rem;
+    /* With large text its own width is more than a phone's sheet has. */
+    width: min(15rem, 100%);
     margin-inline: auto;
   }
   .label {

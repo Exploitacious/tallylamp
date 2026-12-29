@@ -16,7 +16,7 @@
 <div class={['volume', { held }]}>
   <IconButton
     icon={quiet ? 'mute' : player.volume < 0.5 ? 'volumeLow' : 'volume'}
-    label={quiet ? 'Sound on' : 'Mute'}
+    label={quiet ? 'Unmute' : 'Mute'}
     hint="m"
     kind="bare"
     onclick={() => player.toggleMute()}

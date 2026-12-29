@@ -44,7 +44,7 @@ func refused(err error) error {
 	case errors.As(err, &no):
 		return bad(no.Say)
 	case errors.Is(err, store.ErrNotFound):
-		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That guide isn't here anymore."}
+		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That program guide no longer exists."}
 	}
 	return err
 }
@@ -121,11 +121,11 @@ func (a *App) guideOptions(w http.ResponseWriter, r *http.Request, _ api.Who) er
 	key := a.Catalog.Playable().resolve(r.PathValue("key"))
 	c, ok := a.Catalog.Current().Matchable(key)
 	if !ok {
-		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That channel isn't here anymore."}
+		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "This channel no longer exists."}
 	}
 	q := r.URL.Query().Get("q")
 	if len(q) > 200 {
-		return bad("That is a lot to search for. Try a few words.")
+		return bad("That search is too long. Try fewer words.")
 	}
 	list, err := a.guides.Guides(r.Context())
 	if err != nil {
@@ -146,7 +146,7 @@ func (a *App) chooseGuide(w http.ResponseWriter, r *http.Request, _ api.Who) err
 	key := a.Catalog.Playable().resolve(r.PathValue("key"))
 	c, ok := a.Catalog.Current().Channel(key)
 	if !ok {
-		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That channel isn't here anymore."}
+		return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "This channel no longer exists."}
 	}
 	var err error
 	if r.Method == http.MethodDelete {

@@ -73,7 +73,7 @@ const (
 // Decision is how to play a film on a screen.
 type Decision struct {
 	Mode string // AsFile, AsHLS, or "" when it cannot be played there
-	Path string // "as is", "repackaged", "sound converted", "converted", "sound only"
+	Path string // "as is", "repackaged", "audio converted", "converted", "audio only"
 	Say  string // why, in plain words
 
 	Convert bool // the picture
@@ -140,12 +140,15 @@ func (c Screen) Hears(codec string) bool {
 	return false
 }
 
+// sayAsIs is for a file that the screen's player takes as it is.
+const sayAsIs = "Plays without conversion."
+
 // Decide picks the lightest way that works: the file as it is, the same picture
 // repackaged, or a conversion.
 func Decide(f File, ask Ask) Decision {
 	if ask.Original {
 		ask.Caps.MKV = true // it finds the tracks in the file by itself
-		return Decision{Mode: AsFile, Path: "as is", Say: "The file as it is, for the other app.", Caps: ask.Caps}
+		return Decision{Mode: AsFile, Path: "as is", Say: "The original file, for the other app.", Caps: ask.Caps}
 	}
 	if ask.Safe {
 		ask.Caps.AC3, ask.Caps.EAC3, ask.Caps.DTS, ask.Caps.TrueHD, ask.Caps.MP2 = false, false, false, false, false
@@ -154,24 +157,24 @@ func Decide(f File, ask Ask) Decision {
 	wish := cmp.Or(ask.Quality, "auto")
 	if wish == "audio" {
 		d.Silent = true
-		d.Path, d.Say = "sound only", "Sound only, as you chose."
+		d.Path, d.Say = "audio only", "Audio only, as you chose."
 		for _, s := range f.Sound {
 			if s.Convertee || s.Packable && ask.Caps.Hears(s.Codec) {
 				return d
 			}
 		}
-		return Decision{Say: "There is no sound in this copy that can be played on its own."}
+		return Decision{Say: "This version has no audio that can play on its own."}
 	}
 	if opened(f, ask, wish) {
-		return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
+		return Decision{Mode: AsFile, Path: "as is", Say: sayAsIs, Caps: ask.Caps}
 	}
 
 	if why := d.picture(f, ask, wish); why != "" {
 		if !f.CanConvert {
-			return Decision{Say: why + " Converting it needs ffmpeg, which this server does not have."}
+			return Decision{Say: why + " Converting it needs ffmpeg, which isn't installed on the server."}
 		}
 		if f.DV == 5 && !ask.Caps.DV { // nothing here knows how to turn those colors into ordinary ones
-			return Decision{Say: why + " Another copy will look right."}
+			return Decision{Say: why + " Choose another version."}
 		}
 		d.Convert, d.SDR, d.Weave = true, f.HDR, f.Interlaced
 		d.Path, d.Say = "converted", why
@@ -185,35 +188,35 @@ func Decide(f File, ask Ask) Decision {
 	}
 	if len(f.Sound) > 0 && heard == 0 {
 		if !f.CanConvert {
-			return Decision{Say: fmt.Sprintf("This screen can't play %s sound, and converting it needs ffmpeg, which this server does not have.", loud(f.Sound[0].Codec))}
+			return Decision{Say: fmt.Sprintf("This device can't play %s audio, and the server can't convert it without ffmpeg.", loud(f.Sound[0].Codec))}
 		}
 		d.size(f, ask, wish)
 		d.Convert, d.SDR, d.Weave = true, f.HDR, f.Interlaced
-		d.Path, d.Say = "converted", fmt.Sprintf("This screen can't play %s sound.", loud(f.Sound[0].Codec))
+		d.Path, d.Say = "converted", fmt.Sprintf("This device can't play %s audio.", loud(f.Sound[0].Codec))
 		return d
 	}
 	if !f.Packable { // an MP4 without an index of its frames
-		return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
+		return Decision{Mode: AsFile, Path: "as is", Say: sayAsIs, Caps: ask.Caps}
 	}
 	one := len(f.Sound) == 0 || len(f.Sound) == 1 && (f.Sound[0].Codec == "mp3" || f.Sound[0].Packable && ask.Caps.Hears(f.Sound[0].Codec))
 	if f.Container == "mp4" {
 		switch {
 		case f.Tag == "hev1" && ask.Caps.NativeHLS:
-			d.Say = "Apple screens need this file's HEVC video labeled differently, so it is repackaged. Picture and sound are untouched."
+			d.Say = "Apple devices need a different label on this file's HEVC video, so it is repackaged. Video and audio are unchanged."
 		case len(f.Sound) > 1:
-			d.Say = "The file has several sound tracks, so it is repackaged to let you choose. The picture is untouched."
+			d.Say = "The file has several audio tracks, so it is repackaged to let you choose one. The video is unchanged."
 		case f.Texts > 0:
-			d.Say = "The file has subtitles inside, so it is repackaged to show them. The picture is untouched."
+			d.Say = "The file has built-in subtitles, so it is repackaged to show them. The video is unchanged."
 		case one && !(ask.Caps.opens(f.Container) && (lacksDV(f, ask.Caps) || lost(f, ask) != "")):
-			return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
+			return Decision{Mode: AsFile, Path: "as is", Say: sayAsIs, Caps: ask.Caps}
 		}
 	} else {
-		d.Say = fmt.Sprintf("Browsers can't open %s files, so it is repackaged. Picture and sound are untouched.", loud(f.Container))
+		d.Say = fmt.Sprintf("Browsers can't open %s files, so it is repackaged. Video and audio are unchanged.", loud(f.Container))
 	}
 	d.Path = "repackaged"
 	if len(f.Sound) > 0 && !(f.Sound[0].Packable && ask.Caps.Hears(f.Sound[0].Codec)) {
-		d.Path = "sound converted"
-		d.Say = fmt.Sprintf("This screen can't play %s sound, so the sound is converted. The picture is untouched.", loud(f.Sound[0].Codec))
+		d.Path = "audio converted"
+		d.Say = fmt.Sprintf("This device can't play %s audio, so the audio is converted. The video is unchanged.", loud(f.Sound[0].Codec))
 	}
 	if ask.Caps.opens(f.Container) {
 		d.repackaging(f, ask)
@@ -229,39 +232,39 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	switch f.Video {
 	case "h264":
 		if f.Depth > 8 && !(c.AVC10 && f.Depth == 10) || f.Chroma != 1 {
-			return "This copy uses a kind of H.264 that browsers can't show, so the picture is converted."
+			return "Browsers can't play this version's type of H.264, so the video is converted."
 		}
 	case "hevc":
 		if !c.HEVC || f.Depth > 8 && !c.HEVC10 {
-			return "This screen can't show HEVC video, so the picture is converted."
+			return "This device can't play HEVC video, so it is converted."
 		}
 		if f.Depth > 10 || f.Chroma != 1 {
-			return "This copy uses a kind of HEVC that browsers can't show, so the picture is converted."
+			return "Browsers can't play this version's type of HEVC, so the video is converted."
 		}
 	case "av1":
 		if !c.AV1 {
-			return "This screen can't show AV1 video, so the picture is converted."
+			return "This device can't play AV1 video, so it is converted."
 		}
 	default:
 		switch {
 		case f.Packable && c.Shows(f): // a channel: its segments are the stream as it came
 		case !c.opens(f.Container):
-			return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
+			return fmt.Sprintf("Browsers can't play %s video, so it is converted.", loud(f.Video))
 		case !c.Shows(f):
-			return fmt.Sprintf("This screen can't show %s video, so the picture is converted.", loud(f.Video))
+			return fmt.Sprintf("This device can't play %s video, so it is converted.", loud(f.Video))
 		default:
 			// Unless a limit below says why it does not get the file, it is the sound.
-			fileOnly = fmt.Sprintf("%s video can only reach this screen in the file itself, which has no sound it can play, so the film is converted.", loud(f.Video))
+			fileOnly = fmt.Sprintf("This device plays %s video only from the original file, whose audio it can't play, so the video is converted.", loud(f.Video))
 		}
 	}
 	if f.DV == 5 && !c.DV {
-		return "This copy's colors are for Dolby Vision screens only."
+		return "This version's colors work only on Dolby Vision screens."
 	}
 	if why := lost(f, ask); why != "" && !f.Packable && c.opens(f.Container) { // nor can it be repackaged
 		return why + ", so it is converted."
 	}
 	if !f.Packable && f.Tag == "" && fileOnly == "" {
-		return fmt.Sprintf("Only a conversion can play this copy: %s.", cmp.Or(f.Why, "its index is unusual"))
+		return fmt.Sprintf("This version has to be converted to play: %s.", cmp.Or(f.Why, "its index is unusual"))
 	}
 	return cmp.Or(d.limits(f, ask, wish), fileOnly)
 }
@@ -271,22 +274,22 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 func (d *Decision) limits(f File, ask Ask, wish string) string {
 	c := ask.Caps
 	if ask.Safe {
-		return "This screen could not play the picture as it is, so it is converted."
+		return "This device couldn't play the original video, so it is converted."
 	}
 	if wish == "original" {
 		return ""
 	}
 	if f.Leans && c.MSE && f.CanConvert {
-		return "Browsers stop with an error when you jump around in this copy, so the picture is converted."
+		return "Browsers fail when you skip around in this version, so the video is converted."
 	}
 	if f.HDR && !c.HDR && !c.MapsHDR {
-		return "This screen has no HDR, so the colors are converted."
+		return "Your screen doesn't support HDR, so the colors are converted."
 	}
 	if f.Interlaced && !c.Interlaced {
-		return "The picture is interlaced, so it is converted for a smooth image."
+		return "The video is interlaced, so it is converted for smooth motion."
 	}
 	if most := max(c.MaxHeight, c.Tallest); most > 0 && f.Height > most+most/16 {
-		return fmt.Sprintf("This screen shows at most %d lines, so the picture is made smaller.", most)
+		return fmt.Sprintf("Your screen shows up to %dp, so the video is scaled down.", most)
 	}
 	switch wish {
 	case "720", "480":
@@ -295,10 +298,10 @@ func (d *Decision) limits(f File, ask Ask, wish string) string {
 		}
 	default:
 		if ask.Away && over(f, ask) {
-			return "You're away from home, so the picture is made smaller to fit the connection."
+			return "You're away from home, so the video is scaled down to fit the connection."
 		}
 		if ask.Save && f.Kbps > SaveKbps {
-			return "The picture is made smaller to save data, as you prefer."
+			return "The video is scaled down to save data, as you prefer."
 		}
 	}
 	return ""
@@ -349,6 +352,12 @@ func (d *Decision) size(f File, ask Ask, wish string) {
 	if ask.Away && ask.AwayKbps > 0 {
 		d.Kbps = max(min(d.Kbps, ask.AwayKbps-192), 300) // the sound takes its share
 	}
+	// Whoever saves data, or asks for a smaller picture, is never sent more than the file itself takes, sound included; a
+	// file of hardly any rate keeps half of it for the picture. A conversion nobody asked for keeps its cap: H.264 needs
+	// more than HEVC or AV1 to look the same.
+	if f.Kbps > 0 && (ask.Save || wish == "720" || wish == "480") {
+		d.Kbps = min(d.Kbps, max(f.Kbps-192, f.Kbps/2))
+	}
 }
 
 var names = map[string]string{
@@ -382,14 +391,14 @@ func remade(f *model.Facts, height int, sdr bool) string {
 	to := ClassOf(0, height)
 	switch {
 	case sdr:
-		return "This screen gets " + to.String() + " without HDR"
+		return "Converted to " + to.String() + " without HDR"
 	case f != nil && f.Height > 0 && ClassOf(f.Width, f.Height) == to:
-		return "The picture is converted for this screen"
+		return "Video converted for this device"
 	}
-	return "This screen gets " + to.String()
+	return "Converted to " + to.String()
 }
 
-// ChannelHere says in words how a channel reaches a screen: "This screen gets 1080p without HDR, and
+// ChannelHere says in words how a channel reaches a screen: "Converted to 1080p without HDR. Audio:
 // stereo, made from 5.1". Empty when nothing is changed.
 func ChannelHere(f *model.Facts, g Gets, s Screen) string {
 	picture, sound := "", ""
@@ -397,29 +406,29 @@ func ChannelHere(f *model.Facts, g Gets, s Screen) string {
 	case g.Convert:
 		picture = remade(f, g.Height, g.SDR)
 	case !g.Silent && f.HDR() && !s.HDR:
-		picture = "This screen shows it without HDR"
+		picture = "Plays without HDR"
 	}
 	if has := f.Channels(); g.Channels > 0 {
 		switch {
 		case has > g.Channels:
 			sound = SoundName(g.Channels) + ", made from " + SoundName(has)
 		case has > 2:
-			sound = SoundName(has) + ", converted for this screen"
+			sound = SoundName(has) + ", converted for this device"
 		case picture == "" && !g.Silent: // also a commercial in stereo in the middle of a program in 5.1
-			sound = "the sound is converted for this screen"
+			sound = "audio converted for this device"
 		default:
 			sound = SoundName(has) + ", converted"
 		}
 	}
 	switch {
 	case g.Silent && sound == "":
-		return "Sound only"
+		return "Audio only"
 	case g.Silent:
-		return "Sound only, " + sound
+		return "Audio only, " + sound
 	case picture == "":
 		return capital(sound)
 	case sound == "":
 		return picture
 	}
-	return picture + ". Sound: " + sound
+	return picture + ". Audio: " + sound
 }

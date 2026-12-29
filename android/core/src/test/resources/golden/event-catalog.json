@@ -1,0 +1,28 @@
+{
+  "data": {
+    "channels": 8000,
+    "details": {
+      "known": 1,
+      "most": 1500,
+      "of": 2,
+      "state": "waiting",
+      "today": 0
+    },
+    "events": 7000,
+    "films": 6000,
+    "guide": 1931130000,
+    "rawRows": 9000,
+    "shows": 5000,
+    "state": "ready",
+    "updated": 1931130000,
+    "work": {
+      "dividers": 1,
+      "emptySlots": 1,
+      "filmRows": 1,
+      "liveRows": 1,
+      "loops": 1,
+      "showRows": 1
+    }
+  },
+  "event": "catalog"
+}

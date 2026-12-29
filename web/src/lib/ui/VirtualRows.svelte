@@ -23,8 +23,7 @@
   const kept = untrack(() => router.remember(`rows:${name}`, () => ({ at, top: span.scroller?.scrollTop ?? 0 })));
   if (kept) at = untrack(() => kept.at);
   let el = $state<HTMLElement>();
-  let px = $state(rem());
-  const size = $derived(height * px);
+  const size = $derived(height * rem());
   const span = new Span('y', () => ({ count: total, size, over }));
 
   const shown = $derived.by(() => {
@@ -40,10 +39,7 @@
   });
   $effect(() => {
     if (!el) return;
-    const watch = new ResizeObserver(() => (px = rem()));
-    watch.observe(document.documentElement);
     if (kept?.top && span.scroller) span.scroller.scrollTop = kept.top;
-    return () => watch.disconnect();
   });
 
   /** Brings a row into sight; `center` puts it in the middle. */

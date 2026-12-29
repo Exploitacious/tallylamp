@@ -1,8 +1,12 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
+  import { session } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { left } from '../lib/format/time';
-  import { IconButton, Progress } from '../lib/ui';
+  import { hourOf } from '../lib/format/words';
+  import { IconButton, Progress, rem } from '../lib/ui';
   import { router } from '../router';
   import PictureTools from './PictureTools.svelte';
 
@@ -16,7 +20,7 @@
   const MAX = 48;
   interface Place {
     corner: string;
-    /** Width in rem. */
+    /** Width in rem at the usual text size: a picture has no reason to grow with the text (`.corner`). */
     wide: number;
   }
   let at = $state<Place>(read());
@@ -41,6 +45,70 @@
       console.warn('the corner of the small picture was not kept', err);
     }
   }
+
+  /**
+   * At large text a picture at the foot covers much of a short window: the page ends that far lower (Frame.svelte), so that
+   * what stands last on it can be scrolled clear. Not the guide, which fills the window and keeps a place for it.
+   */
+  const clear = (set: HTMLElement) => {
+    const root = document.documentElement;
+    if (look.tv || rem() <= 16 || at.corner[0] !== 'b' || router.match?.name === 'guide') return;
+    const watch = new ResizeObserver(() => root.style.setProperty('--corner', `${set.offsetHeight}px`));
+    watch.observe(set);
+    return () => (watch.disconnect(), root.style.removeProperty('--corner'));
+  };
+
+  // ---- a remote: out of the way of the ring ----
+
+  /** Where it stands for now; undefined: where it belongs. */
+  let spot = $state<string>();
+  const home = $derived(look.tv ? 'br' : at.corner);
+  /**
+   * What a remote's ring is on is whole and readable: the picture goes to a corner clear of it, and of its words, and back
+   * home once that is clear.
+   */
+  const dodge = (set: HTMLElement) => {
+    if (!look.remote) return;
+    const [v, h] = home;
+    const [other, across] = [v === 't' ? 'b' : 't', h === 'l' ? 'r' : 'l'];
+    const corners = [home, other + h, v + across, other + across];
+    let frame = 0;
+    const place = () => {
+      const on = document.activeElement;
+      // With the tile or row it is in: its words are there.
+      const what =
+        on && on !== document.body && !set.contains(on) && !on.closest('[data-layer]')
+          ? (on.closest('li') ?? on).getBoundingClientRect()
+          : undefined;
+      const clear = (corner: string) => {
+        spot = corner;
+        flushSync();
+        const it = set.getBoundingClientRect();
+        const ring = 8;
+        return (
+          !what ||
+          what.right + ring <= it.left ||
+          what.left - ring >= it.right ||
+          what.bottom + ring <= it.top ||
+          what.top - ring >= it.bottom
+        );
+      };
+      if (!corners.some(clear)) spot = home;
+    };
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    soon();
+    addEventListener('focusin', soon);
+    addEventListener('scroll', soon, { passive: true, capture: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener('focusin', soon);
+      removeEventListener('scroll', soon, { capture: true });
+      spot = undefined;
+    };
+  };
 
   // ---- a desktop: carried to a corner, or pulled larger by its inner one ----
 
@@ -76,19 +144,21 @@
       e.preventDefault();
     }
   };
-  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const limit = (w: number) => Math.min(MAX, Math.max(MIN, Math.min(w, (innerWidth * 0.6) / rem())));
+  /** Pixels to one of that width, as it is drawn now. */
+  let per = 16;
+  const limit = (w: number) => Math.min(MAX, Math.max(MIN, Math.min(w, (innerWidth * 0.6) / per)));
   function grab(e: PointerEvent) {
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     sizing = at.wide;
+    per = (e.currentTarget as Element).parentElement!.clientWidth / at.wide;
     from = { x: e.clientX, y: e.clientY, id: -1, t: 0 };
   }
   function size(e: PointerEvent) {
     if (sizing === undefined) return;
     const x = (e.clientX - from.x) * (at.corner[1] === 'r' ? -1 : 1);
     const y = (e.clientY - from.y) * (at.corner[0] === 'b' ? -1 : 1);
-    at = { ...at, wide: limit(sizing + Math.max(x, y * (16 / 9)) / rem()) };
+    at = { ...at, wide: limit(sizing + Math.max(x, y * (16 / 9)) / per) };
   }
   function sized() {
     if (sizing === undefined) return;
@@ -130,7 +200,12 @@
   const card = $derived(player.card);
   const live = $derived(player.isLive);
   const sub = $derived(
-    (live ? (player.program?.t ?? card?.on?.title) : undefined) ??
+    // Of a recording that goes by its channel, its hour: the name says nothing more.
+    (card && hourOf(card, clock.minute, session.prefs.clock24)) ??
+      // Until the server has answered, as after a reload, what was on when the page was left, if it still is.
+      (live || (!player.session && (card?.on?.stop ?? 0) > clock.now())
+        ? (player.program?.t ?? card?.on?.title)
+        : undefined) ??
       card?.sub ??
       (player.duration ? left(player.duration - player.position) : ''),
   );
@@ -141,7 +216,7 @@
 {#if card}
   {#if look.frame === 'phone'}
     <section
-      aria-label="Small player"
+      aria-label="Mini player"
       class={['dock', { held: slide !== 0 || lift !== 0 }]}
       data-dock
       data-fixed
@@ -153,17 +228,12 @@
       onpointercancel={swiped}
       onclickcapture={click}
     >
-      <button type="button" class="pic" aria-label="Back to the picture" onclick={open} {@attach player.asSlot}
-      ></button>
+      <button type="button" class="pic" aria-label="Return to player" onclick={open} {@attach player.asSlot}></button>
       <button type="button" class="words" onclick={open} tabindex="-1">
         <span class="t-label cut">{card.title}</span>
         {#if sub}<span class="t-small ink-2 num cut">{sub}</span>{/if}
       </button>
-      {#if player.tapForSound}<IconButton
-          icon="mute"
-          label="Turn the sound on"
-          onclick={() => player.toggleMute()}
-        />{/if}
+      {#if player.tapForSound}<IconButton icon="mute" label="Unmute" onclick={() => player.toggleMute()} />{/if}
       <IconButton icon={going ? 'pause' : 'play'} label={going ? 'Pause' : 'Play'} onclick={() => player.toggle()} />
       <IconButton icon="close" label="Stop" onclick={() => void player.stop()} />
       {#if player.duration && !live}<span class="line">
@@ -172,10 +242,10 @@
     </section>
   {:else}
     <section
-      aria-label="Small player"
-      class={['corner', at.corner, look.frame, { drag, sizing: sizing !== undefined }]}
+      aria-label="Mini player"
+      class={['corner', spot ?? home, look.frame, { drag, sizing: sizing !== undefined }]}
       style:transform={drag ? `translate(${drag.x}px, ${drag.y}px)` : null}
-      style:--wide={look.tv ? null : `${at.wide}rem`}
+      style:--wide={look.tv ? null : at.wide}
       onpointerdown={down}
       onpointermove={move}
       onpointerup={up}
@@ -183,6 +253,8 @@
       onclickcapture={click}
       data-dock
       data-fixed
+      {@attach clear}
+      {@attach dodge}
     >
       <div class={['set', { through: player.failure }]} data-mini {@attach player.asSlot}>
         {#if !look.tv && !player.failure}
@@ -197,7 +269,7 @@
         <span
           class="grip"
           role="presentation"
-          title="Pull to make it larger or smaller"
+          title="Drag to resize"
           onpointerdown={grab}
           onpointermove={size}
           onpointerup={sized}
@@ -213,7 +285,8 @@
   .corner {
     position: fixed;
     z-index: 42;
-    width: var(--wide, 22.5rem);
+    /* At large text its name and buttons get a third of the window and not more: the page under it is there to be read. */
+    width: calc(var(--wide) * min(1rem, max(16px, 1.42vw)));
     padding: 0;
     border-radius: var(--tube);
     pointer-events: none;
@@ -228,10 +301,15 @@
     cursor: grabbing;
   }
   .br {
-    inset: auto var(--s24) calc(var(--s24) + var(--foot)) auto;
+    inset: auto var(--s24) calc(min(var(--s24), 24px) + var(--foot)) auto;
   }
   .bl {
-    inset: auto auto calc(var(--s24) + var(--foot)) var(--s24);
+    inset: auto auto calc(min(var(--s24), 24px) + var(--foot)) var(--s24);
+  }
+  /* No taller than what is between a page's tools and its foot: the picture gives way to them. */
+  .br,
+  .bl {
+    max-width: max(240px, calc((100vh - var(--head, var(--bar)) - var(--foot, 0px) - 24px - 2.25rem) * 16 / 9));
   }
   .tr {
     inset: calc(var(--bar) + var(--s16)) var(--s24) auto auto;
@@ -240,8 +318,16 @@
     inset: calc(var(--bar) + var(--s16)) auto auto var(--s24);
   }
   .tv {
-    inset: auto var(--gutter) 1.8334rem auto;
     width: 18rem;
+  }
+  .tv:is(.br, .bl) {
+    bottom: 1.8334rem;
+  }
+  .tv:is(.br, .tr) {
+    right: var(--gutter);
+  }
+  .tv:is(.bl, .tl) {
+    left: var(--gutter);
   }
   .set,
   .cap,
@@ -304,6 +390,10 @@
     cursor: nesw-resize;
   }
 
+  /* PlayerParts.svelte keeps this much free at the foot. */
+  :global(:root) {
+    --dock-h: 4rem;
+  }
   .dock {
     position: fixed;
     inset: auto 0 var(--tabs);
@@ -311,7 +401,7 @@
     display: flex;
     align-items: center;
     gap: var(--s4);
-    height: 4rem;
+    height: var(--dock-h);
     padding: 0 var(--s4) 0 var(--s8);
     background: var(--glass-1);
     box-shadow: 0 -1px var(--line-1);
@@ -337,5 +427,27 @@
   .line {
     position: absolute;
     inset: auto 0 0;
+  }
+  /* Large text on a narrow phone: the picture and two buttons leave a name nothing, so the name has a line of its own. */
+  @media (max-width: 19rem) {
+    :global(:root) {
+      --dock-h: 6rem;
+    }
+    .dock {
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: space-between;
+      row-gap: 0;
+    }
+    .words {
+      order: -1;
+      flex-basis: 100%;
+    }
+    /* It takes what the buttons leave: from its full width it sent the last one to a row of its own, under the tabs. */
+    .pic {
+      flex: 1 1 0;
+      max-width: 5.5rem;
+      min-width: 0;
+    }
   }
 </style>

@@ -78,7 +78,7 @@ func TestAWholeEvening(t *testing.T) {
 						case 0:
 							at := time.Now().Add(time.Duration(r.IntN(3600)-600) * time.Second)
 							_, err := k.Add(evening, who, api.RecordRequest{
-								Channel: keys[r.IntN(len(keys))], Title: "A show", Start: at.Unix(), Stop: at.Unix() + 300 + r.Int64N(1800), PadStart: r.IntN(3), Must: r.IntN(3) == 0,
+								Channel: keys[r.IntN(len(keys))], Title: "A show", Start: at.Unix(), Stop: at.Unix() + 300 + r.Int64N(1800), PadStart: new(r.IntN(3)), Must: r.IntN(3) == 0,
 							})
 							if err != nil && broken(err) {
 								t.Error(err)
@@ -222,7 +222,10 @@ func (houseStore) Place(context.Context, string, string) (play.Place, bool, erro
 }
 func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error)    { return false, nil }
 func (houseStore) KeptApart(context.Context, string, string) ([]play.Spot, error) { return nil, nil }
-func (houseStore) Leave(context.Context, string, string, play.Spot) error         { return nil }
+func (houseStore) Measure(context.Context, string, float64, func(float64) bool) ([]string, error) {
+	return nil, nil
+}
+func (houseStore) Leave(context.Context, string, string, play.Spot) error { return nil }
 func (houseStore) Before(context.Context, string, string) (play.Spot, bool, error) {
 	return play.Spot{}, false, nil
 }

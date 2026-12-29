@@ -93,14 +93,17 @@ func TestARuleInWords(t *testing.T) {
 		mod  func(*Rule)
 		want string
 	}{
-		{func(*Rule) {}, "The Daily Show, Mondays about 11 PM on Comedy Central, new episodes, keeps the last 10"},
-		{func(r *Rule) { r.Names, r.Either = []string{"Jon Stewart"}, true }, "The Daily Show, Mondays or any night with Jon Stewart, about 11 PM on Comedy Central, new episodes, keeps the last 10"},
-		{func(r *Rule) { r.Names = []string{"Jon Stewart"} }, "The Daily Show, Mondays with Jon Stewart about 11 PM on Comedy Central, new episodes, keeps the last 10"},
-		{func(r *Rule) { r.Nights, r.Names = 0, []string{"Jon Stewart", "Desi Lydic"} }, "The Daily Show, any night with Jon Stewart or Desi Lydic about 11 PM on Comedy Central, new episodes, keeps the last 10"},
-		{func(r *Rule) { r.Nights, r.Keep = monday|tuesday|wednesday|thursday, KeepAll }, "The Daily Show, Mondays to Thursdays about 11 PM on Comedy Central, new episodes, keeps them all"},
-		{func(r *Rule) { r.Nights, r.At, r.New = 0, anytime, false }, "The Daily Show, whenever it is on Comedy Central, repeats too, keeps the last 10"},
-		{func(r *Rule) { r.Nights, r.At, r.Keep, r.KeepN = 1<<6|sunday, 23*60+35, KeepWatched, 3 }, "The Daily Show, Saturdays and Sundays about 11:35 PM on Comedy Central, new episodes, gone 3 days after it is watched"},
-		{func(r *Rule) { r.Nights, r.Must, r.Keep, r.KeepN = 0, true, KeepWatched, 0 }, "The Daily Show, every night about 11 PM on Comedy Central, new episodes, gone once it is watched, whoever is watching"},
+		{func(*Rule) {}, "The Daily Show, Mondays around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
+		{func(r *Rule) { r.Span, r.Nights, r.Keep = 30*time.Minute, 0, KeepAll }, "The Daily Show, every day from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
+		{func(r *Rule) { r.Title, r.Span, r.Keep = "Comedy Central", 30*time.Minute, KeepAll }, "Mondays from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
+		{func(r *Rule) { r.Title, r.Span, r.Nights, r.Keep = "Comedy Central", 30*time.Minute, 0, KeepAll }, "Every day from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
+		{func(r *Rule) { r.Names, r.Either = []string{"Jon Stewart"}, true }, "The Daily Show, Mondays or any night with Jon Stewart, around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
+		{func(r *Rule) { r.Names = []string{"Jon Stewart"} }, "The Daily Show, Mondays with Jon Stewart around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
+		{func(r *Rule) { r.Nights, r.Names = 0, []string{"Jon Stewart", "Desi Lydic"} }, "The Daily Show, any night with Jon Stewart or Desi Lydic around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
+		{func(r *Rule) { r.Nights, r.Keep = monday|tuesday|wednesday|thursday, KeepAll }, "The Daily Show, Mondays to Thursdays around 11 PM on Comedy Central, new episodes, keeps all episodes"},
+		{func(r *Rule) { r.Nights, r.At, r.New = 0, anytime, false }, "The Daily Show, at any time on Comedy Central, including repeats, keeps the latest 10"},
+		{func(r *Rule) { r.Nights, r.At, r.Keep, r.KeepN = 1<<6|sunday, 23*60+35, KeepWatched, 3 }, "The Daily Show, Saturdays and Sundays around 11:35 PM on Comedy Central, new episodes, deletes 3 days after watching"},
+		{func(r *Rule) { r.Nights, r.Must, r.Keep, r.KeepN = 0, true, KeepWatched, 0 }, "The Daily Show, every night around 11 PM on Comedy Central, new episodes, deletes after watching, records even if someone is watching"},
 	} {
 		x := r
 		c.mod(&x)
@@ -109,7 +112,7 @@ func TestARuleInWords(t *testing.T) {
 		}
 	}
 	r.At = 5
-	if got := r.Say("X", true); !strings.Contains(got, "about 00:05 on X") {
+	if got := r.Say("X", true); !strings.Contains(got, "around 00:05 on X") {
 		t.Error(got)
 	}
 }
@@ -205,22 +208,22 @@ func TestChoose(t *testing.T) {
 			guide: []listing{{at: "2027-01-05 23:00", desc: vague}}, want: []string{"05 23:00"}},
 		{name: "recorded already, by whatever tells it", rule: nightly, recs: []Rec{kept(listing{at: "2026-12-07 23:00", code: "S31 E80"}, Done), kept(listing{at: "2026-12-08 23:01", sub: "Ada Park"}, Partial), kept(listing{at: "2026-12-09 23:02", aired: "2026-12-09"}, Done)},
 			guide: []listing{{at: "2027-01-04 23:00", code: "S31 E80"}, {at: "2027-01-05 23:00", sub: "Ada Park"}, {at: "2027-01-06 23:00", aired: "2026-12-09"}},
-			out:   []string{"04 23:00 Recorded already, on December 7", "05 23:00 Recorded already, on December 8", "06 23:00 Recorded already, on December 9"}},
+			out:   []string{"04 23:00 Already recorded on December 7", "05 23:00 Already recorded on December 8", "06 23:00 Already recorded on December 9"}},
 		{name: "with repeats: only what is here already is left out", rule: with(func(r *Rule) { r.New, r.Nights, r.At = false, 0, anytime }), recs: []Rec{kept(listing{at: "2026-12-07 23:00", code: "S31 E80"}, Done)},
 			guide: []listing{{at: "2027-01-04 20:00", code: "S31 E80"}, {at: "2027-01-04 21:00", code: "S31 E70", flags: model.FlagRepeat}, {at: "2027-01-04 23:00", code: "S32 E1"}, {at: "2027-01-05 10:00", code: "S32 E1"}},
-			want:  []string{"04 21:00", "04 23:00"}, out: []string{"04 20:00 Recorded already, on December 7", "05 10:00 A repeat from January 4"}},
+			want:  []string{"04 21:00", "04 23:00"}, out: []string{"04 20:00 Already recorded on December 7", "05 10:00 A repeat from January 4"}},
 		{name: "two new ones in a row", rule: mondays, guide: []listing{{at: "2027-01-04 23:00", mins: 30, sub: "One"}, {at: "2027-01-04 23:30", mins: 30, sub: "Two"}}, want: []string{"04 23:00", "04 23:30"}},
 		{name: "Mondays, or whenever the guide names him", rule: with(func(r *Rule) { r.Names, r.Either = []string{"John Stewart"}, true }),
 			guide: []listing{{at: "2027-01-04 23:00"}, {at: "2027-01-05 23:00", desc: "Desi Lydic hosts."}, {at: "2027-01-06 23:00", cast: "Jon Stewart, Ada Park"}, {at: "2027-01-07 23:00"}},
 			want:  []string{"04 23:00", "06 23:00"}},
 		{name: "only when it names him", rule: with(func(r *Rule) { r.Names = []string{"Jon Stewart"} }), guide: []listing{{at: "2027-01-04 23:00", desc: vague}, {at: "2027-01-11 23:00", desc: "Jon Stewart hosts."}},
 			want: []string{"11 23:00"}, out: []string{"04 23:00 The guide doesn't name Jon Stewart"}},
-		{name: "taken off, and moved by the guide after that", rule: mondays, recs: []Rec{kept(listing{at: "2027-01-04 23:00"}, Skipped)}, guide: []listing{{at: "2027-01-04 23:30"}}, out: []string{"04 23:30 Taken off the schedule"}},
+		{name: "taken off, and moved by the guide after that", rule: mondays, recs: []Rec{kept(listing{at: "2027-01-04 23:00"}, Skipped)}, guide: []listing{{at: "2027-01-04 23:30"}}, out: []string{"04 23:30 Removed from the schedule"}},
 		{name: "a person wants the repeat", rule: mondays, recs: []Rec{func() Rec { r := kept(listing{at: "2027-01-04 23:00"}, Scheduled); r.Asked = true; return r }()},
 			guide: []listing{{at: "2027-01-04 23:00", flags: model.FlagRepeat}}, want: []string{"04 23:00"}},
 		{name: "it came to nothing, and is on again at night", rule: mondays, now: "2027-01-04 23:50", recs: []Rec{func() Rec {
 			r := kept(listing{at: "2027-01-04 23:00"}, Missed)
-			r.Note = "Mila had the line."
+			r.Note = "Mila was streaming."
 			return r
 		}()},
 			guide: []listing{{at: "2027-01-04 23:00"}, {at: "2027-01-05 00:15"}}, want: []string{"05 00:15"}},

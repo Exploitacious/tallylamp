@@ -4,9 +4,9 @@ import * as model from "./model";
 //////////
 // source: types.go
 /*
-Package api is the wire contract with the web app. The TypeScript types in
-web/src/lib/api/types.ts are generated from this file (make types), so it is
-the only place a field is named.
+Package api is the wire contract with the web app and the TV app. The TypeScript
+types in web/src/lib/api/types.ts and the Kotlin ones in android/core are generated
+from this file (make types), so it is the only place a field is named.
 
 Conventions: JSON; times are unix seconds, except time.Time fields inside model
 types, which are RFC 3339 strings;
@@ -66,6 +66,11 @@ export interface Boot {
   recent?: Card[];
   away: boolean; // this browser reaches us from outside the house network
   now: number /* int64 */;
+  /**
+   * Zone is the household's time zone, "America/New_York": the hours and days of a recording rule are in it. A screen in
+   * another one needs it to say them on its own clock.
+   */
+  zone?: string;
   demo?: boolean;
   /**
    * The TV app's side of the contract, told to everybody, also before signing in: a build that
@@ -183,7 +188,7 @@ export interface Prefs {
   skipBack: number /* int */;
   skipAhead: number /* int */;
   resumeLive: boolean; // open on the last channel
-  spoilers: boolean; // true: show scores and results in names
+  spoilers: boolean; // nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working
   homeRows?: string[];
   clock24: boolean;
   /**
@@ -219,8 +224,8 @@ export interface Prefs {
  * ProfileRequest is the body of POST and PUT /api/profiles.
  */
 export interface ProfileRequest {
-  name: string;
-  kind: string; // "adult", "kid"
+  name?: string; // empty keeps it, as with kind; a new profile needs both
+  kind?: string; // "adult", "kid"
   color?: string; // a model.Hue name; empty keeps or picks one
   pin?: string; // 4 to 8 digits; absent keeps it, "" removes it
   sees?: string; // as on Profile; empty keeps it, or "kids" on a new kid
@@ -234,7 +239,7 @@ export interface Screen {
   kind: string; // "desktop", "phone", "tablet", "tv"
   trust?: string; // "personal", "shared", "kid"
   first?: boolean; // it always comes first: it gets the line without a question (docs/LINE.md)
-  private?: boolean; // nothing watched on it is written down; told only to the screen itself
+  private?: boolean; // nothing watched on it is written down; told only to a grown-up on the screen itself
   lastSeen?: number /* int64 */;
   online?: boolean;
   playing?: Card;
@@ -355,11 +360,11 @@ export interface ScreenEdit {
   first?: boolean; // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockShut = "shut"; // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
 /**
- * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ * What a lock means on this screen: Card.Lock, EventCard.Lock, GuideChannel.Lock, Scope.Lock.
  */
 export const LockOpen = "open"; // the house locked it, and it is open here now
 /**
@@ -393,7 +398,11 @@ export interface Card {
   speech?: string; // films and shows: "Korean" when that is what is spoken and not theirs
   taste?: string; // what they said about it: "more", "less"
   why?: string; // on a shelf of picks: "Like The Godfather"
-  lock?: string; // channels and recordings: LockShut or LockOpen
+  lock?: string; // LockShut or LockOpen, on whatever is of a locked channel
+  /**
+   * SubTimed is Sub with its times of day as moments, when it names one: the hours of a stretch that can play beside.
+   */
+  subTimed?: string;
 }
 /**
  * OnAir is what a channel shows now and next.
@@ -442,7 +451,7 @@ export interface Lead {
   reason: string; // "On in the living room", "Continue", "Next episode"
   action: string; // the button: "Resume", "Join", "Play next"
   plot?: string;
-  left?: string; // "41 min left"
+  left?: string; // "41 minutes left"
 }
 /**
  * Row is a shelf.
@@ -468,6 +477,11 @@ export interface Scope {
   lock?: string; // as on Card: the whole group is locked
   sort?: string; // how this person sorts it, when they said so (ScopeChoice)
   was?: string; // its name in the lists, when it goes by another here
+  place?: number /* int */; // of a provider's group in their own order, from 1
+  /**
+   * Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ.
+   */
+  stamp?: string;
 }
 /**
  * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
@@ -535,6 +549,10 @@ export interface ChannelsChange {
   outOf?: string[]; // and take them out of these
   reset?: boolean; // first of all, back to how the lists have them
   try?: boolean; // only say how many that would be
+  /**
+   * Except are channels of Where that are not meant: all of the list but these.
+   */
+  except?: string[];
 }
 /**
  * ChannelFilter is a list of the guide as GET /api/guide has it.
@@ -547,7 +565,7 @@ export interface ChannelFilter {
   fav?: boolean;
 }
 /**
- * ChannelsChanged answers both.
+ * ChannelsChanged answers both, and POST /api/channels/undo/{id}, where Count is how many channels got something back.
  */
 export interface ChannelsChanged {
   count: number /* int */;
@@ -556,6 +574,15 @@ export interface ChannelsChanged {
    */
   say?: string;
   moved?: Renumbered[]; // channels nobody named that have another number now
+  /**
+   * Undo names this change for POST /api/channels/undo/{id}, for a day. It is there when the change was asked with
+   * ?undo=1 and left something to give back.
+   */
+  undo?: string;
+  /**
+   * Excepted is how many channels of the list ChannelsChange.Except took out of it; said when only asked (try).
+   */
+  excepted?: number /* int */;
 }
 export interface Renumbered {
   key: string;
@@ -599,6 +626,10 @@ export interface Group {
    */
   gone?: boolean;
   keys?: string[]; // of a group of the house: its channels in order, those that are away too
+  /**
+   * Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp).
+   */
+  stamp?: string;
 }
 /**
  * GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
@@ -643,7 +674,9 @@ export interface Locks extends LockRules {
   asks: boolean; // what is locked needs a PIN here
   open?: boolean; // and one has opened it
   until?: number /* int64 */; // until then; left out while it is open until the app starts again
+  keyUntil?: number /* int64 */; // "always ask": the one thing that was opened shuts again then
   door?: boolean; // the settings are open
+  doorUntil?: number /* int64 */; // and until then; left out where no lock holds them, or until the app starts again
   pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked
   any?: boolean; // the house has locked something
   closed?: boolean; // the app itself waits for one: Boot.State "closed"
@@ -878,6 +911,12 @@ export interface EventCard extends model.Event {
   follow?: boolean; // a side is followed
   reminder?: boolean;
   record?: boolean;
+  /**
+   * RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
+   * its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
+   */
+  recordState?: string;
+  lock?: string; // LockOpen: it is on locked channels alone, and open here now
 }
 /**
  * Browse is GET /api/browse/{films|shows}?sort&genre&decade&rating&lang&uhd&hdr&surround&subs&unseen&house&collection&q&offset&limit.
@@ -1019,7 +1058,7 @@ export interface CopyLine {
    * Films and episodes only.
    */
   lang?: string; // what is spoken, as far as anybody knows
-  labelled?: string; // "Labelled English", when that is not what is spoken
+  labelled?: string; // "Labeled English", when that is not what is spoken
   facts?: model.Facts; // absent: nobody has looked yet
   line?: string; // "4K HDR, 5.1, English subtitles"
   picture?: string;
@@ -1031,6 +1070,10 @@ export interface CopyLine {
   why?: string; // why it is the one that plays
   slow?: boolean; // the provider has not been fast enough for it lately
   picked?: boolean; // this person chose it
+  /**
+   * Theater: a camera in a movie theater made it. A screen says so beside it, and Label says it in words.
+   */
+  theater?: boolean;
   /**
    * Odd: it runs longer or shorter than the movie does, or than another version and nobody can say which is
    * right. Here begins with the sentence about it. One that is far off is never Best unless it was picked.
@@ -1086,6 +1129,15 @@ export interface SeenRequest {
   seen: boolean;
 }
 /**
+ * Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, PUT
+ * and DELETE on a favorite, a watchlist entry or a verdict, PUT on something hidden or a reminder, and DELETE on a
+ * followed team. POST /api/undo/{undo} gives back what was there. A PUT that changed nothing, because it was there
+ * already, answers with an empty Undo: there is nothing to offer. Without ?undo=1 they answer 204.
+ */
+export interface Undoable {
+  undo: string;
+}
+/**
  * Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
  * ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
  */
@@ -1131,6 +1183,25 @@ export interface SavedProgram {
 export interface WatchlistEmptied {
   count: number /* int */;
 }
+/**
+ * WatchlistRemove is POST /api/watchlist/remove: exactly these leave the Watchlist page, each named for what it is. A
+ * saved program and a reminder of one broadcast have the same key and are two things.
+ */
+export interface WatchlistRemove {
+  titles?: string[]; // movies and shows, by Card.Key
+  programs?: string[]; // saved programs, by SavedProgram.Key
+  reminders?: string[]; // by Reminder.Key
+}
+/**
+ * WatchlistRemoved says how many of each went: what was not there is not counted. POST /api/undo/{undo} brings back what
+ * this removal took and nothing else, and leaves what has been saved again since; empty when nothing went.
+ */
+export interface WatchlistRemoved {
+  titles: number /* int */;
+  programs: number /* int */;
+  reminders: number /* int */;
+  undo: string;
+}
 export interface Team {
   key: string;
   name: string;
@@ -1173,17 +1244,26 @@ export interface Recording {
   clash?: string;
   must?: boolean; // wins over whoever is watching here
   series?: number /* int64 */; // the rule that scheduled it
+  /**
+   * Event is the game it was asked for (EventCard.Key). One without a start time is known as recorded by this alone.
+   */
+  event?: string;
   code?: string; // "S4 E66", when the guide numbers episodes
   aired?: string; // first shown, YYYY-MM-DD, when the guide says so
   about?: string; // what the guide said about it
   keep?: boolean; // stays, however long its series keeps episodes
-  goes?: string; // when it goes by itself: "Deleted on January 9"
+  goes?: string; // when it goes by itself: "Deletes on January 9"
   /**
    * GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
    * (House.recordDays), -1 until somebody deletes it.
    */
   goAfter?: number /* int */;
   plan?: string; // what happens when the line is in use at that hour
+  /**
+   * Later: another recording wants that hour too, and this one is saved from catch-up afterwards, so Plan says of an
+   * overlap that costs nothing.
+   */
+  later?: boolean;
   /**
    * Since is from when a running recording has a picture; left out while it is still
    * waiting for the first one.
@@ -1193,6 +1273,49 @@ export interface Recording {
    * Secs is how much there is, of one that is partial and in the answer to POST /api/recordings/{id}/stop.
    */
   secs?: number /* int64 */;
+  /**
+   * PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running.
+   */
+  padStart?: number /* int */;
+  padStop?: number /* int */;
+  /**
+   * Say is what will really happen, in a sentence, in the answer to whoever has just asked for this recording or changed it
+   * (POST and PUT /api/recordings, POST /api/series/{id}/record). Show it instead of a sentence of the app's own: "will be
+   * recorded" is not true of one that something else has the time of. Warn: it is not simply what was asked for.
+   */
+  say?: string;
+  warn?: boolean;
+  /**
+   * Had: it was there before this was asked, so there is nothing of it to undo.
+   */
+  had?: boolean;
+  /**
+   * ClashTimed, PlanTimed, NoteTimed and SayTimed are Clash, Plan, Note and Say with each time of day left as the moment
+   * ("Times in sentences", docs/API.md). Left out where the sentence names no time.
+   */
+  clashTimed?: string;
+  planTimed?: string;
+  noteTimed?: string;
+  sayTimed?: string;
+  /**
+   * OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
+   * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
+   */
+  ofProgram?: boolean;
+  /**
+   * Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
+   * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
+   */
+  stamp?: string;
+  /**
+   * Until is when a running one ends, its extra minutes included. They give way where another recording needs the
+   * provider connection, so it is not always Stop and PadStop added up.
+   */
+  until?: number /* int64 */;
+  /**
+   * Part is what the channel shows now, where a running one keeps only a part of it.
+   */
+  part?: string;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1239,8 +1362,8 @@ export interface SeriesRule {
   names?: string[];
   either?: boolean; // the right night or the right name is enough; otherwise it takes both
   /**
-   * Minutes to begin early and to go on after the end. Left out: what the household set, and at least 10 after the end
-   * from 10 at night on, when programs run over.
+   * Minutes to begin early and to go on after the end. Left out, or HouseholdPad: what the household set, and at least 10
+   * after the end from 10 at night on, when programs run over.
    */
   padStart?: number /* int */;
   padStop?: number /* int */;
@@ -1263,6 +1386,10 @@ export interface SeriesShowing {
   code?: string;
   why?: string; // why it is left out: "A repeat from December 7"
   note?: string; // when it is recorded although the guide does not list it
+  /**
+   * WhyTimed is Why with its times of day as moments, when it names one.
+   */
+  whyTimed?: string;
 }
 /**
  * SeriesTry is what a rule would do.
@@ -1273,6 +1400,10 @@ export interface SeriesTry {
   coming: SeriesShowing[];
   leftOut: SeriesShowing[];
   wait?: string; // when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday."
+  /**
+   * WaitTimed is Wait with its time of day as the moment, when it names one.
+   */
+  waitTimed?: string;
   archive?: boolean; // what the line has no room for can be fetched later
   exists?: number /* int64 */; // the series that records this show already
 }
@@ -1320,13 +1451,36 @@ export interface Series {
   wait?: string; // when nothing is coming
   archive?: boolean; // what the line has no room for is fetched later
   bytes?: number /* int64 */; // on the disk
+  /**
+   * Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
+   * why, in sentences to show after Say.
+   */
+  warn?: string;
+  /**
+   * WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment.
+   */
+  warnTimed?: string;
+  waitTimed?: string;
+  /**
+   * Stamp is the rule in short, for the DELETE (as Recording.Stamp).
+   */
+  stamp?: string;
 }
+/**
+ * HouseholdPad, sent as padStart or padStop, is "Default": the household's minutes, as they are now. 0 is no extra
+ * minutes, and what is left out means what it always did.
+ */
+export const HouseholdPad = -1;
 export interface RecordRequest {
   channel: string;
   start: number /* int64 */; // 0: what the screen shows now, with what is here of its program
   stop: number /* int64 */; // 0, without a start: in two hours, or when somebody stops it
   title: string;
-  padStart?: number /* int */; // minutes; left out: what the household set
+  /**
+   * PadStart and PadStop are the minutes it starts early and ends late. Left out: what the household set, and in a PUT
+   * what the recording has. HouseholdPad: what the household set, also in a PUT.
+   */
+  padStart?: number /* int */;
   padStop?: number /* int */;
   fromReel: boolean; // keep what is already on the reel
   event?: string;
@@ -1365,6 +1519,11 @@ export interface ReminderRequest {
   start: number /* int64 */;
   title: string;
   before: number /* int */; // minutes of warning
+  /**
+   * IfNone is for an Undo that puts a canceled reminder back: only where there is none for this key by now, and the one
+   * that is there stays as it is.
+   */
+  ifNone?: boolean;
 }
 /**
  * Caps is what this screen can decode, probed once per browser build.
@@ -1454,6 +1613,12 @@ export interface PlayRequest {
    */
   beside?: string;
   /**
+   * Front says that of several pictures this is the one the screen is on, whatever it stands beside or
+   * takes the place of: it gets the line, and the sheets about it, as a picture that is alone does, and the
+   * others stand beside it from then on. Without it, what takes the place of a second picture is one.
+   */
+  front?: boolean;
+  /**
    * Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
    * "Watching privately"). A kid can't. A screen may also be private until that is turned off
    * (PUT /api/private).
@@ -1465,6 +1630,11 @@ export interface PlayRequest {
    * Such a session sends no beats.
    */
   external?: boolean;
+  /**
+   * Ask is a name the screen makes up for this request. Whoever stops waiting may have crossed with the
+   * answer and never learns the session's id: DELETE /api/play/{ask} ends what was opened for it.
+   */
+  ask?: string;
 }
 /**
  * Session is 200 from POST /api/play.
@@ -1561,6 +1731,12 @@ export interface LiveInfo {
   programs: model.Program[];
   catchup?: number /* int */;
   /**
+   * Now is set while something comes from the provider's archive that is still on. Edge is then how far the archive has
+   * been brought in, which is always a minute or two behind, and this is the present: how late somebody is counts from
+   * here. The newest picture is not in this session. For that, play the channel without a start.
+   */
+  now?: number /* int64 */;
+  /**
    * Comes replaces the fields of the same names in the Session: what comes in is known once it does,
    * and a channel changes under way, as from a program in 5.1 to commercials in stereo.
    */
@@ -1569,8 +1745,8 @@ export interface LiveInfo {
    * Before and After are what comes next to a stretch of the past (and before what the reel of a
    * live channel holds): what to ask for to go on, across programs, up to where live is.
    */
-  before?: Stretch;
-  after?: Stretch;
+  before?: Onward;
+  after?: Onward;
   /**
    * Room is said once to a screen, in one answer, when the disk is so full that live TV can't be wound
    * back as far as usual. In words.
@@ -1578,11 +1754,11 @@ export interface LiveInfo {
   room?: string;
 }
 /**
- * Stretch is where a picture goes on when it reaches an end of what it has: POST /api/play with
+ * Onward is where a picture goes on when it reaches an end of what it has: POST /api/play with
  * Target, with "beside" set to the session that is on to have it ready before that one is over, then
  * DELETE that one.
  */
-export interface Stretch {
+export interface Onward {
   target: Target;
   at: number /* int64 */; // the moment to go on at, unix seconds
   live?: boolean; // what comes next is the channel as it is now
@@ -1623,6 +1799,14 @@ export interface Beat {
   act?: string;
   ago?: number /* float64 */;
   /**
+   * Late is on the last beat of a session, when the screen knows or fears that the ones before
+   * it were not heard: how many seconds ago it was taken, more than 0. It counts also when the
+   * session is over by now and nobody did anything: a film plays on from a screen's memory
+   * while the house is away. Ago then says when somebody last did something about the place on
+   * that screen, whether the server has answered to that or not.
+   */
+  late?: number /* float64 */;
+  /**
    * Key says what this is about, so that an act still counts when its beat was held up
    * until the session was over.
    */
@@ -1632,6 +1816,11 @@ export interface Beat {
    * It is remembered for the show, or for the film or channel.
    */
   chose?: TracksChoice;
+  /**
+   * Front says that of several pictures this is the one the screen is on, because somebody has made the
+   * small one the large one: from now on the others stand beside it (PlayRequest.Front).
+   */
+  front?: boolean;
 }
 /**
  * SeekRequest is POST /api/play/{id}/seek.
@@ -1639,6 +1828,7 @@ export interface Beat {
 export interface SeekRequest {
   start: number /* int64 */;
   last?: Beat; // as in PlayRequest
+  ask?: string; // as in PlayRequest
 }
 /**
  * PromptAnswer is POST /api/prompts/{id}.
@@ -1673,8 +1863,12 @@ export interface BeatReply {
  * Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
  */
 export interface Conflict {
-  id: string; // names the exact holder this answer is about
+  id: string; // names the exact holder this answer is about; "" when it is about a film or the provider and holder says no more than its state
   title: string; // "The living room TV is watching ESPN"
+  /**
+   * TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>".
+   */
+  titleTimed?: string;
   body: string;
   holder: Line;
   options: ConflictOption[];
@@ -1733,6 +1927,11 @@ export interface Line {
    * Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
    */
   unnamed?: Unnamed;
+  /**
+   * Recording is the booking being recorded on the line, for whoever may hear of it: every screen calls it by its title,
+   * and says it ends at its until.
+   */
+  recording?: Recording;
 }
 /**
  * LineTaken is the line while it is kept from the TV it was taken from. The words are final.
@@ -1773,6 +1972,10 @@ export interface FetchLine {
 export interface Prompt {
   id: string;
   title: string;
+  /**
+   * TitleTimed is Title with its time of day as the moment, when it names one.
+   */
+  titleTimed?: string;
   body?: string;
   options: PromptOption[];
   deadline: number /* int64 */;
@@ -1781,6 +1984,10 @@ export interface Prompt {
 export interface PromptOption {
   id: string;
   label: string;
+  /**
+   * LabelTimed is Label with its time of day as the moment, when it names one.
+   */
+  labelTimed?: string;
   note?: string; // what it costs: "Stops the TV"
   play?: Target; // the app plays this when the option is chosen, or is the default at the deadline
 }
@@ -1807,6 +2014,11 @@ export interface Stage {
   ms: number /* int64 */; // since the request
   say: string;
   /**
+   * At is the moment an archive is wound on to, unix seconds. Say has it by the clock of the house; a screen that writes
+   * its times itself says it as it says all others.
+   */
+  at?: number /* int64 */;
+  /**
    * Usual is how long the provider usually takes to send the first bytes here, in
    * milliseconds; left out while nothing is known.
    */
@@ -1827,6 +2039,11 @@ export interface Stopped {
   saved: boolean; // the place was kept
   resume?: Card;
   /**
+   * Lost: nobody did that. The provider stopped sending it, and a screen may look by itself whether it is back
+   * (PlayRequest.again), as long as somebody is there and the line is free.
+   */
+  lost?: boolean;
+  /**
    * Options are what can be done about it, when that is more than resuming: another app, or a screen
    * that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.
    */
@@ -1835,7 +2052,7 @@ export interface Stopped {
 export interface Changed {
   /**
    * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "house": the household's settings; "channels": the
    * house changed something about its channels or groups, so names, numbers, logos, locks and
    * lists are to be read again; "locks": what needs a PIN on this screen; "config":
    * somebody else wrote this screen's settings; "all" after events were missed: refetch
@@ -2129,6 +2346,11 @@ export interface Health {
 export interface Beside {
   rows: Row[];
   full?: string; // why nothing more can stand beside, in words
+  /**
+   * Free says that nobody has the line and no picture of this screen brings anything in: any channel
+   * can stand beside too, and it is what comes in then.
+   */
+  free?: boolean;
 }
 /**
  * PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off.
@@ -2270,7 +2492,7 @@ export interface TraktHouse {
  * TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
  */
 export interface TraktHouseEdit {
-  clientId: string;
+  clientId?: string; // left out with a secret: the app there is
   clientSecret?: string; // left out: kept
 }
 /**

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,8 @@ type Snap struct {
 	Tone   string    `json:"tone,omitempty"`
 	Hue    model.Hue `json:"hue,omitempty"`
 	Age    int       `json:"age,omitempty"` // from what age it is, when the guide rated it
+	// Of: a recording that was asked for as the program the guide had then, not for hours somebody chose.
+	Of bool `json:"of,omitempty"`
 	// Sources are the engine rows behind the key; for an episode, include the
 	// show's "series:" rows.
 	Sources []model.SourceID `json:"src,omitempty"`
@@ -426,6 +429,57 @@ func (s *Store) SaveProgress(ctx context.Context, profile string, p Progress) (S
 		s.touch(profile)
 	}
 	return Saved{Saved: true, Finished: p.Finished}, nil
+}
+
+// Measure gives everybody's place in a recording that is over its real length: the position stays, and what seen says is
+// past the end by then counts as watched. The answer is whose places changed.
+func (s *Store) Measure(ctx context.Context, key string, dur float64, seen func(pos float64) bool) ([]string, error) {
+	type place struct {
+		profile, snap string
+		pos           float64
+		finished      bool
+		updated       int64
+	}
+	var all []place
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var x place
+		err := r.Scan(&x.profile, &x.pos, &x.finished, &x.snap, &x.updated)
+		all = append(all, x)
+		return err
+	}, "SELECT profile, pos, finished, snap, updated FROM progress WHERE key = ? AND pos > 0 AND abs(dur - ?) >= 1", key, dur)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	var moved []string
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		for _, x := range all {
+			done := x.finished || seen(x.pos)
+			// Not where somebody has watched on since it was read: that write knows the length, or is measured next time.
+			res, err := tx.ExecContext(ctx, "UPDATE progress SET dur = ?, pos = min(pos, ?), finished = ? WHERE profile = ? AND key = ? AND updated = ?",
+				dur, dur, done, x.profile, key, x.updated)
+			if err != nil {
+				return fmt.Errorf("store: the length of a place: %w", err)
+			}
+			if n, err := res.RowsAffected(); err != nil || n == 0 {
+				continue
+			}
+			moved = append(moved, x.profile)
+			if done && !x.finished {
+				if _, err := tx.ExecContext(ctx, putSeen, x.profile, key, true, x.updated/1000, x.snap); err != nil {
+					return fmt.Errorf("store: mark watched: %w", err)
+				}
+			}
+		}
+		// Where somebody was before is offered again only as far as there is something.
+		if _, err := tx.ExecContext(ctx, "UPDATE places SET dur = ?, pos = min(pos, ?) WHERE key = ?", dur, dur, key); err != nil {
+			return fmt.Errorf("store: the length of a place: %w", err)
+		}
+		return nil
+	})
+	for _, profile := range moved {
+		s.touch(profile)
+	}
+	return moved, err
 }
 
 // leave notes the places a write takes somebody away from: where this screen was
@@ -882,7 +936,9 @@ func (s *Store) SaveList(ctx context.Context, profile string, id int64, name str
 			if id, err = res.LastInsertId(); err != nil {
 				return fmt.Errorf("store: list: %w", err)
 			}
-		} else {
+			return s.fillList(ctx, tx, id, items)
+		}
+		return noting(ctx, tx, profile, id, func() error {
 			res, err := tx.ExecContext(ctx, "UPDATE lists SET name = ? WHERE id = ? AND profile = ?", name, id, profile)
 			if err != nil {
 				return fmt.Errorf("store: list: %w", err)
@@ -893,24 +949,108 @@ func (s *Store) SaveList(ctx context.Context, profile string, id int64, name str
 			if _, err := tx.ExecContext(ctx, "DELETE FROM list_items WHERE list = ?", id); err != nil {
 				return fmt.Errorf("store: list: %w", err)
 			}
-		}
-		for i, it := range items {
-			snap, err := encodeSnap(it.Snap)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO list_items (list, key, pos, snap) VALUES (?, ?, ?, ?)", id, s.Resolve(it.Key), i, snap); err != nil {
-				return fmt.Errorf("store: list: %w", err)
-			}
-		}
-		return nil
+			return s.fillList(ctx, tx, id, items)
+		})
 	})
 	return id, s.touched(profile, err)
 }
 
-// DeleteList removes a list the profile owns.
-func (s *Store) DeleteList(ctx context.Context, profile string, id int64) error {
-	return s.touched(profile, s.execOne(ctx, "DELETE FROM lists WHERE id = ? AND profile = ?", id, profile))
+func (s *Store) fillList(ctx context.Context, tx *sql.Tx, id int64, items []Item) error {
+	for i, it := range items {
+		snap, err := encodeSnap(it.Snap)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO list_items (list, key, pos, snap) VALUES (?, ?, ?, ?)", id, s.Resolve(it.Key), i, snap); err != nil {
+			return fmt.Errorf("store: list: %w", err)
+		}
+	}
+	return nil
+}
+
+// noting makes one change of a person's list in its transaction and remembers what it made of it, for a deletion that
+// follows (model.Wrote).
+func noting(ctx context.Context, tx *sql.Tx, profile string, id int64, change func() error) error {
+	stamp := func() (string, error) {
+		l, err := listNow(ctx, tx, ownList, id, profile)
+		return l.Stamp(false), err
+	}
+	was, err := stamp()
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	now, err := stamp()
+	if err == nil {
+		model.Wrote(ctx, "list/"+strconv.FormatInt(id, 10), was, now)
+	}
+	return err
+}
+
+// ownList reads a list of a profile for listNow.
+const ownList = "SELECT l.name, i.key FROM lists l LEFT JOIN list_items i ON i.list = l.id WHERE l.id = ? AND l.profile = ? ORDER BY i.pos, i.key"
+
+// Stamp is what a person can change of the list: its name, its channels and their order, and a group's lock.
+func (l List) Stamp(locked bool) string {
+	keys := make([]string, len(l.Items))
+	for i, it := range l.Items {
+		keys[i] = it.Key
+	}
+	return model.Stamp(l.Name, strings.Join(keys, "\n"), locked)
+}
+
+// DeleteList removes a list the profile owns. With a stamp (List.Stamp) it is compared in the same transaction: one that
+// differs keeps the list and answers ErrStale, with the name it has by now.
+func (s *Store) DeleteList(ctx context.Context, profile string, id int64, stamp string) (name string, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		if stamp != "" {
+			l, err := listNow(ctx, tx, ownList, id, profile)
+			if err != nil {
+				return err
+			}
+			if name = l.Name; model.Changed(ctx, "list/"+strconv.FormatInt(id, 10), stamp, l.Stamp(false)) {
+				return ErrStale
+			}
+		}
+		res, err := tx.ExecContext(ctx, "DELETE FROM lists WHERE id = ? AND profile = ?", id, profile)
+		if err != nil {
+			return fmt.Errorf("store: a list: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(ErrNotFound, err)
+		}
+		return nil
+	})
+	return name, s.touched(profile, err)
+}
+
+// listNow reads one list's name and keys inside a transaction. q selects them, a row for each channel, the key NULL for none.
+func listNow(ctx context.Context, tx *sql.Tx, q string, args ...any) (List, error) {
+	var l List
+	rows, err := tx.QueryContext(ctx, q, args...)
+	if err != nil {
+		return l, fmt.Errorf("store: a list: %w", err)
+	}
+	defer rows.Close()
+	found := false
+	for rows.Next() {
+		var key sql.NullString
+		if err := rows.Scan(&l.Name, &key); err != nil {
+			return l, fmt.Errorf("store: a list: %w", err)
+		}
+		if found = true; key.Valid {
+			l.Items = append(l.Items, Item{Key: key.String})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return l, fmt.Errorf("store: a list: %w", err)
+	}
+	if !found {
+		return l, ErrNotFound
+	}
+	return l, nil
 }
 
 // ---- reminders ----
@@ -925,6 +1065,7 @@ type Reminder struct {
 	Lead    int // minutes before
 	Fired   bool
 	Snap    Snap
+	IfNone  bool // only where there is none for this key by now: the one that is there stays
 }
 
 // SetReminder adds or moves a reminder; it fires again.
@@ -933,9 +1074,12 @@ func (s *Store) SetReminder(ctx context.Context, r Reminder) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.exec(ctx, `INSERT INTO reminders (profile, key, channel, title, start, lead, fired, snap) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-		ON CONFLICT (profile, key) DO UPDATE SET channel = excluded.channel, title = excluded.title,
-			start = excluded.start, lead = excluded.lead, fired = 0, snap = excluded.snap`,
+	over := `UPDATE SET channel = excluded.channel, title = excluded.title, start = excluded.start, lead = excluded.lead,
+		fired = 0, snap = excluded.snap`
+	if r.IfNone {
+		over = "NOTHING"
+	}
+	_, err = s.exec(ctx, "INSERT INTO reminders (profile, key, channel, title, start, lead, fired, snap) VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT (profile, key) DO "+over,
 		r.Profile, s.Resolve(r.Key), s.Resolve(r.Channel), r.Title, r.Start, r.Lead, snap)
 	return s.touched(r.Profile, err)
 }

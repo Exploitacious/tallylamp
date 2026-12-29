@@ -195,7 +195,7 @@ func (v *view) planned() []api.Recording {
 // eventCard is a game as pages show it; planned says which are to be recorded.
 func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 	e := &v.s.Live.Events[i]
-	c := api.EventCard{Event: *e, State: stateOf(e, v.now), Follow: v.follows(e)}
+	c := api.EventCard{Event: *e, State: stateOf(e, v.now), Follow: v.follows(e), Lock: v.openGame(e.Key)}
 	if v.who.Shut && v.who.Opened != e.Key && slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return v.shutKey(f.Channel) }) {
 		c.Feeds = slices.DeleteFunc(slices.Clone(e.Feeds), func(f model.Feed) bool { return v.shutKey(f.Channel) })
 	}
@@ -205,11 +205,33 @@ func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 	for _, r := range v.p.reminders {
 		c.Reminder = c.Reminder || r.Key == e.Key && !r.Fired
 	}
-	for _, r := range planned {
-		c.Record = c.Record || (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
-			r.Start < c.Ends && r.Stop > c.Begins
+	// The one asked for this game, else one that keeps all of it. What keeps a part is not said here: the game would be shown
+	// as recorded.
+	at := slices.IndexFunc(planned, func(r api.Recording) bool { return r.Event == e.Key })
+	if at < 0 {
+		at = slices.IndexFunc(planned, func(r api.Recording) bool {
+			if _, another := v.s.EventAt(r.Event); another || c.Begins == 0 {
+				return false // asked for another game that is on the same channel around then, or nobody knows the hour
+			}
+			return (r.Card.Title == e.Title || slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == r.Channel })) &&
+				model.Covers(r.Start, r.Stop, c.Begins, c.Ends, madeOf(r, e.Title), false) >= model.CoversAll
+		})
+	}
+	if at >= 0 {
+		c.Record, c.RecordState = true, recordState(planned[at])
 	}
 	return c
+}
+
+// recordState is what a mark says of one that is still to be made, as the web app reads it from a recording (lib/record.ts).
+func recordState(r api.Recording) string {
+	switch {
+	case r.State == "waiting", r.State == "recording" && r.Since == 0: // nothing of it is coming in yet
+		return "waiting"
+	case r.Clash != "":
+		return "conflict"
+	}
+	return r.State
 }
 
 // open reports a recording that is still to be made.
@@ -237,7 +259,7 @@ func (b *Browse) Events(ctx context.Context, who model.Viewer, when, sport, q st
 		when = "today"
 	}
 	if !slices.Contains([]string{"now", "today", "week", "undated"}, when) {
-		return nil, bad("Events are on now, today, this week or undated.")
+		return nil, bad("Choose now, today, this week or no time given.")
 	}
 	words := strings.Fields(text.Fold(q))
 	end := v.dayEnd()

@@ -2,14 +2,16 @@ package copies
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
-	"strings"
+	"strconv"
 )
 
 // A provider lists other movies under a movie's name, and files that were cut off. The length
 // says so: each copy's own, by the provider's record or the file's header, against what the film
 // should run.
+
+// AsksAdult is what a child is told of a version that is Far: who can play it.
+const AsksAdult = "This may be another movie. An adult can play it."
 
 // Fit is how a copy's length goes with its film's.
 type Fit uint8
@@ -191,13 +193,24 @@ func OtherLength(a, b float64) bool {
 	return plausible(int(short)) && plausible(int(long)) && long > farLonger*short && long > 1.03*short+240
 }
 
-// Span is a length as people read it: "1 h 56 min".
+// Span is a length as people read it: "1 hour 56 minutes".
 func Span(sec int) string {
 	m := (sec + 30) / 60
-	if m < 60 {
-		return fmt.Sprintf("%d min", m)
+	hours, minutes := many(m/60, "hour"), many(m%60, "minute")
+	switch {
+	case m < 60:
+		return minutes
+	case m%60 == 0:
+		return hours
 	}
-	return strings.TrimSuffix(fmt.Sprintf("%d h %d min", m/60, m%60), " 0 min")
+	return hours + " " + minutes
+}
+
+func many(n int, of string) string {
+	if n != 1 {
+		of += "s"
+	}
+	return strconv.Itoa(n) + " " + of
 }
 
 // Says is the sentence on a copy whose length does not fit, "" when there is nothing to say.

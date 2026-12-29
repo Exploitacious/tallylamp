@@ -34,7 +34,7 @@
       </header>
       {#each c.bunches as b, k (b.id)}
         <div class="bunch">
-          <h3 class="t-small num">{b.label}</h3>
+          {#if b.label}<h3 class="t-small num">{b.label}</h3>{/if}
           {#each shown(c, b) as game, n (game.e.key)}
             <GameTile
               {game}
@@ -47,7 +47,7 @@
           {/each}
           {#if shown(c, b).length < b.games.length}
             <button type="button" class="more t-small" data-item onclick={() => open.add(`${c.id}/${b.id}`)}>
-              {b.games.length - MANY} more in {b.label}
+              {b.games.length - MANY} more in {b.label || c.title}
             </button>
           {/if}
         </div>
@@ -67,18 +67,26 @@
     grid-template-columns: repeat(var(--n), minmax(0, 24rem));
     gap: var(--s16);
   }
+  /* The tiles ask how wide their column is (GameTile). */
   section {
     min-width: 0;
+    container-type: inline-size;
   }
   header {
     position: sticky;
     top: calc(var(--bar) + env(safe-area-inset-top, 0px));
     z-index: 1;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--s8);
     padding: var(--s8) 0;
     background: var(--glass-0);
+  }
+  /* What Tab brings back into sight stands under the sport's name, which stays at the top, not behind it. */
+  section :global(button),
+  section :global(a) {
+    scroll-margin-top: 3rem;
   }
   .n {
     margin-left: auto;
@@ -91,7 +99,6 @@
   h3 {
     padding: var(--s4) 0 0;
     color: var(--ink-2);
-    font-weight: 560;
   }
   .more {
     justify-self: start;
@@ -105,5 +112,11 @@
   }
   :global([data-tv]) header {
     position: static;
+  }
+  /* Large text on a phone: the board takes some of the margin, or "Wednesday" is broken in two. */
+  @media (max-width: 18rem) {
+    .board {
+      margin-inline: calc(-1 * var(--s8));
+    }
   }
 </style>

@@ -1,10 +1,12 @@
 <script lang="ts">
   import { ApiError, events, notices, session, type Guides, type GuideSource } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
-  import { ago, dayName, when, within } from '../../lib/format/time';
+  import { atClock } from '../../lib/format/before';
+  import { ago, dayName, midway, when } from '../../lib/format/time';
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { later, laterData } from '../../lib/api/later';
 
   const answer = $derived(laterData.guides());
@@ -43,33 +45,45 @@
     e.preventDefault();
     wrong = '';
     if (!/^https?:\/\/\S+$/i.test(address.trim())) {
-      wrong = 'The whole address, beginning with http:// or https://.';
+      wrong = 'Enter the whole address, starting with http:// or https://.';
       return;
     }
     const change = { address: address.trim(), ...(name.trim() ? { name: name.trim() } : {}) };
-    if (await ask('own', () => later.addGuide(change), 'Added. Its listings come in now.')) address = name = '';
+    if (await ask('own', () => later.addGuide(change), 'Guide added. Downloading its listings.')) address = name = '';
   }
 
   function standing(s: GuideSource): string {
     if (!s.on) return 'Off';
-    if (s.busy) return s.fetched ? 'Finding your channels in it' : 'Coming in for the first time';
-    if (s.problem && !s.channels) return 'Nothing from it yet';
-    const found = s.channels ? `${many(s.channels, 'channel')} of yours` : 'None of your channels are in it';
-    return [found, s.channels && s.until ? `until ${within(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
+    if (s.busy) return s.fetched ? 'Matching your channels' : 'Downloading listings';
+    if (s.problem && !s.channels) return 'No listings received';
+    const found = s.channels ? `${many(s.channels, 'channel')} of yours` : 'No matching channels';
+    return [found, s.channels && s.until ? `until ${midway(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
   }
-  const remove = (s: GuideSource) =>
-    void ask(s.id, () => later.removeGuide(s.id), `${s.name} is gone. The provider's own listings are back.`);
+  const remove = (s: GuideSource) => void ask(s.id, () => later.removeGuide(s.id), `Removed ${s.name}.`);
+  const sourceMenu = (s: GuideSource, at: Element) =>
+    menu.open(
+      [
+        {
+          label: 'Check for updates',
+          icon: 'refresh',
+          run: () => void ask(s.id, () => later.checkGuide(s.id), `Checking ${s.name} for updates.`),
+        },
+        null,
+        { label: 'Remove', note: 'Its listings go with it.', icon: 'trash', run: () => remove(s) },
+      ],
+      { at, title: s.name },
+    );
 </script>
 
 {#if g}
   <section>
     <p class="t-body ink-2">
       {#if g.own && g.own > now}
-        Your provider's own guide ends at {within(when(g.own, now, h24))} for most channels.
+        Most channels have listings through {atClock(when(g.own, now, h24))}.
       {:else}
-        Your provider's own guide has nothing for the hours to come.
+        Your provider has no upcoming listings.
       {/if}
-      An extra guide reaches days ahead, and knows episodes, new and live, and ratings for kids.
+      Another guide can add listings for days ahead, episode details and age ratings.
     </p>
     <Item id="guides-list">
       {#if g.sources.length}
@@ -80,29 +94,17 @@
                 checked={s.on}
                 label={s.name}
                 note={standing(s)}
-                onchange={(on) => void ask(s.id, () => later.editGuide(s.id, { on }))}
+                save={(on) => ask(s.id, () => later.editGuide(s.id, { on }))}
               />
               <div class="more">
                 <p class="t-small ink-3">
-                  {s.host}{#if s.fetched}, asked {within(ago(s.fetched, now))}{/if}
+                  {s.host}{#if s.fetched}, checked {midway(ago(s.fetched, now))}{/if}
                 </p>
                 <IconButton
                   icon="more"
                   label={`More for ${s.name}`}
                   size="s"
-                  onclick={(e: MouseEvent) =>
-                    menu.open(
-                      [
-                        {
-                          label: 'Look for a newer one now',
-                          icon: 'refresh',
-                          run: () => void ask(s.id, () => later.checkGuide(s.id), `${s.name} is being asked.`),
-                        },
-                        null,
-                        { label: 'Remove', icon: 'trash', run: () => remove(s) },
-                      ],
-                      { at: e.currentTarget as HTMLElement, title: s.name },
-                    )}
+                  onclick={(e: MouseEvent) => sourceMenu(s, e.currentTarget as Element)}
                 />
               </div>
               {#if s.problem && s.on}<p class="t-small trouble" role="status">{s.problem}</p>{/if}
@@ -113,8 +115,8 @@
         <EmptyState
           small
           icon="guide"
-          title="Only the provider's guide"
-          say="Add one below and tomorrow night fills in."
+          title="Using your provider's guide"
+          say="Add a guide below to see further ahead."
         />
       {/if}
     </Item>
@@ -133,7 +135,7 @@
               size="s"
               busy={busy === o.id}
               aria-label={`Add ${o.name}`}
-              onclick={() => void ask(o.id, () => later.addGuide({ offer: o.id }), `${o.name} is coming in.`)}
+              onclick={() => void ask(o.id, () => later.addGuide({ offer: o.id }), `Downloading ${o.name}.`)}
             >
               Add
             </Button>
@@ -146,11 +148,11 @@
   <section>
     <Item
       id="guides-free"
-      title="Free guides"
-      note={`Files a volunteer collects and gives away at ${g.offers[0]?.host ?? 'a public address'}. Nobody here runs it: it may be wrong, or gone tomorrow. Adding one lets this server fetch it once a day.`}
+      title="Community guides"
+      note={`Volunteers collect these listings from ${g.offers[0]?.host ?? 'a public source'}. Listings may be inaccurate or stop updating. Your server checks daily.`}
     >
       {#if ours.length}{@render offers(ours)}{:else}<p class="t-body ink-2">
-          You have the ones for your countries.
+          You already have the guides for your countries.
         </p>{/if}
       {#if more}{@render offers(others)}
       {:else if others.length}
@@ -160,17 +162,20 @@
   </section>
 
   <section>
-    <Item id="guides-own" title="A guide of your own" note="The address of an XMLTV file, packed (.gz) or not.">
+    <Item
+      id="guides-own"
+      title="Add a custom guide"
+      note="Enter the address of an XMLTV file. Compressed .gz files work too."
+    >
       <form class="own" onsubmit={(e) => void addOwn(e)}>
-        <Field bind:value={address} label="Address" type="url" inputmode="url" autocomplete="off" error={wrong} />
-        <Field bind:value={name} label="Name" hint="If you like" autocomplete="off" maxlength={60} />
-        <div><Button type="submit" busy={busy === 'own'}>Add this guide</Button></div>
+        <Field bind:value={address} label="Guide URL" type="url" inputmode="url" autocomplete="off" error={wrong} />
+        <Field bind:value={name} label="Name" hint="Optional" autocomplete="off" maxlength={60} />
+        <div><Button type="submit" busy={busy === 'own'}>Add guide</Button></div>
       </form>
     </Item>
   </section>
 {:else if answer.error}
-  <p class="t-body">{answer.error.message}</p>
-  <Button onclick={() => void answer.refresh()}>Try again</Button>
+  <Unread why={answer.error.message} busy={answer.busy} again={() => answer.refresh()} />
 {:else}
   <Skeleton w="60%" /><Skeleton w="80%" /><Skeleton w="40%" />
 {/if}

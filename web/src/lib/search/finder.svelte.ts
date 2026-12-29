@@ -1,5 +1,4 @@
 import { api, data, type ApiError, type Card, type Results } from '../api';
-import { recent } from './recent.svelte';
 
 /**
  * What is being looked for, shared by the search over a page and the search page itself.
@@ -102,10 +101,6 @@ export class Finder {
     if (this.#act) this.#act(open);
     else this.#owed = open;
   }
-  /** These words led somewhere: worth offering again. */
-  used(): void {
-    if (this.words && !this.command) recent.add(this.words);
-  }
 
   async #ask(anew = false): Promise<void> {
     const asked: Asked = { q: this.words, all: this.all };
@@ -145,7 +140,7 @@ export class Finder {
   }
 
   async #numbers(q: string): Promise<Card[]> {
-    if (!/^\d{1,4}$/.test(q)) return [];
+    if (!/^[1-9]\d{0,3}$/.test(q)) return []; // no channel's number begins with 0, and the server refuses to look for one
     try {
       return await api.tune(q);
     } catch {

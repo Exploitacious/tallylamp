@@ -1,0 +1,41 @@
+{
+  "data": {
+    "canStop": true,
+    "card": {
+      "hue": "general",
+      "key": "c:us:lumen",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 1,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:lumen"
+      },
+      "title": "Lumen"
+    },
+    "holder": "some-holder",
+    "mine": true,
+    "say": "Living room TV: Lumen",
+    "since": 1931130000,
+    "state": "busy",
+    "stops": "Stops Living room TV; your place is kept",
+    "use": "live",
+    "viewers": [
+      {
+        "adult": true,
+        "name": "Sam",
+        "profile": "sam",
+        "screen": "living-room-tv",
+        "where": "Living room TV"
+      }
+    ],
+    "watching": "Sam",
+    "where": "Living room TV"
+  },
+  "event": "line"
+}

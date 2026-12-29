@@ -2,6 +2,7 @@
   import { flushSync, tick, untrack } from 'svelte';
   import { keyboard } from '../lib/focus';
   import { look } from '../lib/look.svelte';
+  import { part } from '../lib/part';
   import { finder } from '../lib/search/finder.svelte';
   import { IconButton } from '../lib/ui';
   import { router } from '../router';
@@ -13,6 +14,8 @@
    */
   const panel = () => import('../routes/search/SearchPanel.svelte');
   const pad = () => import('../routes/search/LetterPad.svelte');
+  /** A part that does not come closes the search and says so: an empty sheet told nobody anything. */
+  const come = <M,>(load: () => Promise<M>): Promise<M> => part(load, () => finder.hide());
 
   let box = $state<HTMLDialogElement>();
   let field = $state<HTMLInputElement>();
@@ -77,7 +80,7 @@
   >
     <div class="in">
       {#if letters && !system}
-        {#await pad() then m}
+        {#await come(pad) then m}
           <m.default
             onsystem={() => {
               system = true;
@@ -95,7 +98,7 @@
       {/if}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="body" ontouchmove={() => field?.blur()}>
-        {#await panel() then m}<m.default />{/await}
+        {#await come(panel) then m}<m.default />{/await}
       </div>
     </div>
   </dialog>
@@ -161,6 +164,12 @@
   }
   .phone header {
     padding: 0 var(--s8) 0 var(--s4);
+  }
+  /* The way back keeps to a finger's width, for what is typed beside it. */
+  @media (max-width: 19rem) {
+    .phone header > :global(.ib) {
+      width: 44px;
+    }
   }
   .phone .body {
     padding: var(--s12) var(--s8) 45vh; /* the last answer can be pulled above the keyboard */

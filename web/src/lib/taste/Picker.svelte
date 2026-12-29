@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { marks, type Card } from '../api';
-  import { Button, EmptyState, Icon, Poster, Sheet, Skeleton } from '../ui';
+  import { marks, session, type Card } from '../api';
+  import { Button, EmptyState, Icon, Pending, Poster, Sheet, Skeleton } from '../ui';
   import { setTaste, tasteData } from './say';
 
-  /** "What do you like?": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
+  /** "Choose titles you like": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
   interface Props {
     open: boolean;
     onclose?: () => void;
@@ -18,10 +18,15 @@
   const liked = $derived(new Set(taste.data?.more.map((c) => c.key)));
   const on = (c: Card) => marks.taste({ key: c.key, taste: liked.has(c.key) ? 'more' : '' }) === 'more';
   const chosen = $derived(offer?.filter(on).length ?? 0);
+  /** Done and Esc wait for the taps: one that the server refuses has to be seen here, where its tick goes back. */
+  const pending = new Pending();
+  async function done() {
+    if (await pending.settle()) open = false;
+  }
 </script>
 
-<Sheet bind:open title="What do you like?" size="l" {onclose}>
-  <p class="t-body ink-2">Tap the ones you like. Home picks by them, and by what you watch.</p>
+<Sheet bind:open title="Choose titles you like" size="l" {onclose} settle={pending.settle}>
+  <p class="t-body ink-2">Select movies and shows you like. Home suggests more based on them and on what you watch.</p>
   {#if offer?.length}
     <ul data-nav="grid">
       {#each offer as c, i (c.key)}
@@ -30,7 +35,7 @@
             type="button"
             aria-pressed={on(c)}
             data-autofocus={i === 0 ? '' : undefined}
-            onclick={() => setTaste(c, on(c) ? '' : 'more', true)}
+            onclick={() => void pending.track(setTaste(c, on(c) ? '' : 'more', true))}
           >
             <span class="shot">
               <Poster card={c} width={160} />
@@ -43,9 +48,13 @@
       {/each}
     </ul>
   {:else if offer}
-    <EmptyState small title="Nothing to offer yet" say="The lists are still coming in." />
+    {#if session.boot?.catalog.state === 'loading'}
+      <EmptyState small title="No titles yet" say="Movies and shows are still loading." />
+    {:else}
+      <EmptyState small title="No titles to choose from" say="What you watch still shapes your recommendations." />
+    {/if}
   {:else if taste.error}
-    <EmptyState small title="The titles didn't load" say={taste.error.message}>
+    <EmptyState small title="Couldn't load titles" say={taste.error.message}>
       <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>
     </EmptyState>
   {:else}
@@ -54,8 +63,8 @@
     </ul>
   {/if}
   {#snippet actions()}
-    <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} chosen` : ''}</span>
-    <Button kind="primary" onclick={() => (open = false)}>Done</Button>
+    <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} selected` : ''}</span>
+    <Button kind="primary" onclick={() => void done()}>Done</Button>
   {/snippet}
 </Sheet>
 
@@ -97,11 +106,11 @@
     color: var(--on-ink);
     box-shadow: 0 0 0 2px var(--glass-0);
   }
-  :global([data-tv]) button:focus {
+  :global([data-remote]) button:focus {
     outline: none;
   }
   button:focus-visible .shot,
-  :global([data-tv]) button:focus .shot {
+  :global([data-remote]) button:focus .shot {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
   }

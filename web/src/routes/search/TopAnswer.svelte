@@ -1,13 +1,13 @@
 <script lang="ts">
   import { cardHref, cardPress } from '../../lib/actions';
-  import { cardMenu } from '../../lib/menus';
   import { marks, session, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { firstDo, secondDo, type Do } from '../../lib/does';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
   import { over } from './over';
-  import { teamCode } from '../../lib/format/words';
+  import { answerMenu, canSave, isSaved, saveLabel, toggleSaved } from './saved.svelte';
+  import { calledOf, subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import {
     Button,
@@ -66,7 +66,7 @@
       KIND[card.kind] ?? '',
       card.year ? String(card.year) : '',
       card.speech ?? '',
-      card.kind === 'show' ? '' : (card.sub ?? ''),
+      card.kind === 'show' ? '' : (subOf(card, now, h24) ?? ''),
     ];
   });
   const art = $derived(
@@ -76,7 +76,9 @@
         ? 'wide'
         : 'poster',
   );
-  const items = () => cardMenu(card);
+  const items = () => answerMenu(card);
+  /** Over its menu no hours stand beside the name. */
+  const name = () => calledOf(card, h24);
   function act(it: Do) {
     if (it.opens) return onopen(card);
     it.run();
@@ -84,7 +86,7 @@
   }
 </script>
 
-<section class="top" data-hue={card.hue} aria-label="Best answer" {@attach contextMenu(items, () => card.title)}>
+<section class="top" data-hue={card.hue} aria-label="Top result" {@attach contextMenu(items, name)}>
   <a class="art {art}" href={cardHref(card)} onclick={(e) => cardPress(card, e)} tabindex="-1" aria-hidden="true">
     {#if event?.sides}
       <Plate name={teamCode(event.sides[0])} hue={card.hue} width={phone ? 3.5 : 4.5} />
@@ -106,10 +108,10 @@
       {#each facts.filter(Boolean) as f, i (i)}<span class="cut">{f}</span>{/each}
       {#if card.rating}<span class="rate"><Icon name="starOn" size={0.8125} />{card.rating.toFixed(1)}</span>{/if}
       {#if card.badges?.includes('4K')}<span>4K</span>{/if}
-      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />In the house</span>{/if}
+      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
     </p>
     {#if card.kind === 'channel'}
-      <p class="t-label cut">{on?.title ?? 'No listings'}</p>
+      <p class="t-label cut">{on?.title ?? 'No program information'}</p>
       {#if on?.stop}
         <div class="rail t-small num">
           <Progress value={through(on.start, on.stop, now)} hue label={left(on.stop - now)} />
@@ -137,15 +139,22 @@
     {:else if card.kind === 'film' || card.kind === 'show'}
       <IconButton
         icon={kept ? 'check' : 'plus'}
-        label={kept ? 'Take off the watchlist' : 'Add to watchlist'}
+        label={kept ? 'Remove from watchlist' : 'Add to watchlist'}
         pressed={kept}
         onclick={() => marks.setListed(card.key, !kept, card.title)}
+      />
+    {:else if canSave(card)}
+      <IconButton
+        icon={isSaved(card) ? 'check' : 'plus'}
+        label={saveLabel(card)}
+        pressed={isSaved(card)}
+        onclick={() => toggleSaved(card)}
       />
     {/if}
     <IconButton
       icon="more"
       label="More for {card.title}"
-      onclick={(e) => menu.open(items(), { at: e.currentTarget, title: card.title })}
+      onclick={(e) => menu.open(items(), { at: e.currentTarget, title: name() })}
     />
   </div>
 </section>
@@ -222,7 +231,8 @@
     color: inherit;
     opacity: 0.72;
   }
-  @media (max-width: 1240px) {
+  /* Under the words where the two do not fit side by side: counted in the text's size, as large text takes that room. */
+  @media (max-width: 77.5rem) {
     .top {
       grid-template-columns: auto minmax(0, 1fr);
       gap: var(--s12) var(--s16);
@@ -253,6 +263,38 @@
   @media (max-width: 560px) {
     .do > :global(.plain.button) {
       display: none;
+    }
+  }
+  /* Large text in a narrow window: the facts and buttons take lines of their own, and the picture leaves the words its width. */
+  @media (max-width: 40rem) {
+    .facts,
+    .do {
+      flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 19rem) {
+    .rail {
+      flex-wrap: wrap;
+    }
+    .rail > :global(.progress) {
+      flex: 1 0 6rem;
+    }
+  }
+  @media (max-width: 17rem) {
+    :global(:root:not([data-tv])) .top {
+      grid-template-columns: minmax(0, 1fr);
+      margin: 0;
+      padding: var(--s12);
+    }
+    .art {
+      display: none;
+    }
+    h2 {
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+    .facts > span {
+      white-space: normal;
     }
   }
   /* The letters take their part of the width. */

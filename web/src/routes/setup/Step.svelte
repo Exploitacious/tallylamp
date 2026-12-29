@@ -71,4 +71,13 @@
       padding-left: 0;
     }
   }
+  /* Large text on a phone: the step's name has a line of its own, under its number. */
+  @media (max-width: 18rem) {
+    header {
+      flex-wrap: wrap;
+    }
+    .words {
+      flex-basis: 100%;
+    }
+  }
 </style>

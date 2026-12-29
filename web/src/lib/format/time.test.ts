@@ -12,7 +12,7 @@ import {
   through,
   when,
   dateOf,
-  within,
+  midway,
 } from './time';
 
 const at = (s: string) => Math.floor(new Date(s).getTime() / 1000);
@@ -39,17 +39,18 @@ describe('times in words', () => {
     expect(daysBetween(at('2027-03-13T12:00:00'), at('2027-03-14T12:00:00'))).toBe(1);
   });
   it('speaks about what is near', () => {
-    expect(around(now + 42 * 60, now)).toBe('in 42 min');
+    expect(around(now + 42 * 60, now)).toBe('in 42 minutes');
     expect(around(now + 20, now)).toBe('Starting now');
-    expect(around(now - 25 * 60, now)).toBe('Started 25 min ago');
+    expect(around(now - 25 * 60, now)).toBe('Started 25 minutes ago');
     expect(around(now + 4 * 3600, now)).toBe('Tomorrow 12:10 AM');
-    expect(ago(now - 7200, now)).toBe('2 h ago');
+    expect(ago(now - 7200, now)).toBe('2 hours ago');
+    expect(ago(now - 90, now)).toBe('2 minutes ago');
   });
   it('never says zero minutes', () => {
-    expect(left(5)).toBe('1 min left');
-    expect(span(3600)).toBe('1 h');
-    expect(span(3599)).toBe('1 h');
-    expect(span(3900)).toBe('1 h 5 min');
+    expect(left(5)).toBe('1 minute left');
+    expect(span(3600)).toBe('1 hour');
+    expect(span(3599)).toBe('1 hour');
+    expect(span(3900)).toBe('1 hour 5 minutes');
   });
   it('writes a place in a film', () => {
     expect(place(4462)).toBe('1:14:22');
@@ -65,7 +66,7 @@ describe('times in words', () => {
 it('days and times inside a sentence', () => {
   expect(dateOf('2019-12-04')).toBe('Dec 4, 2019');
   expect(dateOf('soon')).toBe('soon');
-  expect(within('Tomorrow')).toBe('tomorrow');
-  expect(within('Saturday')).toBe('Saturday');
-  expect(within('5:06 PM')).toBe('5:06 PM');
+  expect(midway('Tomorrow')).toBe('tomorrow');
+  expect(midway('Saturday')).toBe('Saturday');
+  expect(midway('5:06 PM')).toBe('5:06 PM');
 });

@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Conflict, ConflictOption } from '../lib/api';
+  import { house, session, type Conflict, type ConflictOption, type Line } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { around } from '../lib/format/time';
   import { focusFirst } from '../lib/focus';
   import { player } from '../lib/player';
   import { Button, Lamp, Plate, Poster, Sheet } from '../lib/ui';
   import FreeNow from './FreeNow.svelte';
+  import { upNext } from '../watch/upnext.svelte';
 
   // The question of who gets the line. Every word in it was written by the server.
   let shown = $state.raw<Conflict>();
@@ -39,6 +40,20 @@
       open = true;
     } else open = false;
   });
+  /**
+   * Whoever the question is about has let go, or somebody has joined them, so what it offers is no longer so. What was asked
+   * for is asked for again, and the server plays it, or asks in the words of now. Once for each thing the line says: an
+   * answer that is ahead of the line then stands.
+   */
+  let about: Line | undefined;
+  $effect(() => {
+    const line = house.line;
+    const was = player.conflict?.holder;
+    if (!was?.holder || line === about || line.state === 'unknown' || player.asking !== undefined) return;
+    if (line.holder === was.holder && line.stops === was.stops) return;
+    about = line;
+    untrack(() => player.target && void player.play(player.target, { card: player.card, how: 'card' }));
+  });
   const card = $derived(shown?.holder.card);
   /** What is on already leads the choices when it can be joined: it is not said twice. */
   const free = $derived(
@@ -46,7 +61,9 @@
   );
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   /** A recording says what it records in the title already; a sheet about time is not about who started when. */
-  const since = $derived(shown?.holder.since && !shown.holder.until ? around(shown.holder.since, clock.minute) : '');
+  const since = $derived(
+    shown?.holder.since && !shown.holder.until ? around(shown.holder.since, clock.minute, session.prefs.clock24) : '',
+  );
 
   // While somebody is being asked the sheet stays, with the time they have.
   let left = $state(0);
@@ -64,7 +81,10 @@
 
   function closed() {
     if (answered || !player.conflict) return;
+    // Asked because the next episode was to begin: left alone, it does not ask again every ten seconds.
+    const next = player.target?.key === player.next?.key;
     player.dismissConflict(); // with nothing left to play the player page leaves by itself
+    if (next) upNext.refuse();
   }
 </script>
 
@@ -91,7 +111,9 @@
             </span>
           {/if}
           <div>
-            {#if card}<p class="t-label cut-2">{card.on?.title ?? card.title}</p>{/if}
+            {#if card}<p class="t-label cut-2">
+                {shown.holder.recording?.card.title ?? card.on?.title ?? card.title}
+              </p>{/if}
             {#if card?.kind === 'episode' && card.sub}<p class="t-small ink-2 cut num">{card.sub}</p>{/if}
             {#if since}<p class="t-small ink-2 num">{since}</p>{/if}
             {#if shown.body}<p class="t-body ink-2">{shown.body}</p>{/if}
@@ -101,10 +123,10 @@
       {#if player.asking !== undefined}
         <div class="asking" role="status">
           <p class="t-label num">
-            <Lamp state="asking" size={0.75} />Asking {who}. {left ? `${left} s to answer` : 'One moment'}
+            <Lamp state="asking" size={0.75} />Asking {who}. {left ? `${left} seconds to answer` : 'One moment'}
           </p>
           <span class="time"><i style:transform="scaleX({left / 20})"></i></span>
-          <Button wide onclick={() => (open = false)}>Never mind</Button>
+          <Button wide onclick={() => (open = false)}>Cancel</Button>
         </div>
       {:else}
         <div class="do" data-nav="list" bind:this={ways}>
@@ -122,9 +144,7 @@
               </Button>
             {:else if i === sure.at}
               <!-- In the place of what was pressed, so a second tap by accident leaves it on. -->
-              <Button wide size="l" kind="primary" data-autofocus="" onclick={() => (sure = undefined)}>
-                Leave it on
-              </Button>
+              <Button wide size="l" kind="primary" data-autofocus="" onclick={() => (sure = undefined)}>Cancel</Button>
             {:else if i === (sure.at || 2) - 1}
               {@render stop()}
             {:else}
@@ -135,7 +155,9 @@
         </div>
       {/if}
       {#if free.length}
-        <div class="free"><FreeNow title="Plays right now" cards={free} onplay={() => (answered = true)} /></div>
+        <div class="free">
+          <FreeNow title="Available without interrupting anyone" cards={free} onplay={() => (answered = true)} />
+        </div>
       {/if}
     </div>
   {/if}
@@ -144,6 +166,7 @@
 <style>
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
   }
   .top {
@@ -170,6 +193,7 @@
   .do,
   .asking {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s8);
   }
   .asking p {
@@ -193,5 +217,15 @@
   .free {
     --gutter: var(--s24);
     min-width: 0;
+  }
+  /* A phone's sheet has less at its sides: a row that reaches further made the sheet go sideways. */
+  :global(.sheet.phone) .free {
+    --gutter: var(--s16);
+  }
+  /* Large text on a narrow phone: the picture would leave the words beside it a few letters each. */
+  @media (max-width: 19rem) {
+    .art {
+      display: none;
+    }
   }
 </style>

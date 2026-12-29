@@ -47,7 +47,7 @@ describe('the big button', () => {
     expect(primary(show([season(2, 6, 3)], next), seen)?.label).toBe('Play S2 E4');
     expect(
       primary(show([season(2, 6, 3)], { ...next, progress: { pos: 1560, dur: 2640, updated: 0 } }), seen)?.label,
-    ).toBe('Resume S2 E4, 18 min left');
+    ).toBe('Resume S2 E4, 18 minutes left');
     expect(primary(show([season(0, 2), season(1, 3, 3)]), seen)).toMatchObject({
       label: 'Watch again from S1 E1',
       target: { key: 's:x/1/1', at: 0 },

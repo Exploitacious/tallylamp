@@ -1,9 +1,10 @@
 <script lang="ts">
   import { session, type EventCard } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, span, when } from '../lib/format/time';
+  import { clockTime, when } from '../lib/format/time';
   import { isLive, isOver, leagueOf, slotOf, type Game } from '../lib/guide/board';
   import { games } from '../lib/guide/games.svelte';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { contextMenu, Icon, type MenuItems } from '../lib/ui';
 
   /** One game on the board: who plays, and only what its place on the board does not say already. */
@@ -25,25 +26,25 @@
   const live = $derived(isLive(e, now));
   const over = $derived(isOver(e, now));
   const told = $derived(games.reminded(e));
-  const records = $derived(games.records(e));
+  const planned = $derived(games.recordState(e));
   const follow = $derived(games.follows(e));
+  /** A time of day does not break before its AM or PM. */
+  const together = (t: string) => t.replace(/ (?=[AP]M\b)/g, '\u00a0');
   const state = $derived(
     live
       ? now - e.begins < 120
         ? 'Just started'
-        : `${span(now - e.begins)} in`
+        : `Started ${together(clockTime(e.begins, h24))}` // the hour: "1 hour 13 minutes ago" would cut the names
       : over
-        ? 'Over'
+        ? 'Ended'
         : !e.begins || (league && at === undefined)
           ? ''
           : at !== undefined && slotOf(e.begins) === at && e.begins === at
             ? ''
-            : at === undefined
-              ? when(e.begins, now, h24)
-              : clockTime(e.begins, h24),
+            : together(at === undefined ? when(e.begins, now, h24) : clockTime(e.begins, h24)),
   );
   const small = $derived(
-    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} at once` : (e.note ?? '')]
+    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} events at once` : (e.note ?? '')]
       .filter(Boolean)
       .join(', '),
   );
@@ -64,7 +65,7 @@
 >
   <span class="who t-label">
     {#if e.away && e.home}
-      <span class="cut">{e.away.name}</span><span class="cut">{e.home.name}</span>
+      <span class="cut-2">{e.away.name}</span><span class="cut-2">{e.home.name}</span>
     {:else}<span class="cut-2">{e.title}</span>{/if}
     {#if small}<span class="t-small small cut">{small}</span>{/if}
   </span>
@@ -75,7 +76,7 @@
     <span class="marks">
       {#if follow}<Icon name="starOn" size={0.875} />{/if}
       {#if told}<Icon name="bellOn" size={0.875} />{/if}
-      {#if records}<span class="rec" title="Will be recorded"></span>{/if}
+      {#if planned}<RecordMark state={planned} />{/if}
       {#if !game.parts && e.feeds.length > 1}<span class="feeds">{e.feeds.length} feeds</span>{/if}
     </span>
   </span>
@@ -105,10 +106,14 @@
   .game:focus-visible {
     transform: scale(var(--lift));
   }
+  /*
+   * The names keep their room: in a narrow column it is what stands beside them that gives way, down to its longest word, and
+   * a long name takes a second line of its own. The time stands at the top, beside the first name, however many lines follow.
+   */
   .who {
     display: grid;
     align-content: center;
-    flex: 1;
+    flex: 1 1 11rem;
     gap: 0.125rem;
     min-width: 0;
   }
@@ -120,7 +125,7 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: space-between;
-    flex: none;
+    flex: 0 100 auto;
     max-width: 55%;
     color: var(--ink-2);
   }
@@ -128,10 +133,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    white-space: nowrap;
+    text-align: right;
   }
-  .lamp,
-  .rec {
+  .lamp {
+    flex: none;
     width: 0.5625rem;
     height: 0.5625rem;
     border-radius: 50%;
@@ -144,13 +149,30 @@
     margin-top: auto;
     white-space: nowrap;
   }
-  .rec {
-    /* A lamp in a ring: not on yet, but it will be. */
-    background: none;
-    box-shadow: inset 0 0 0 2px var(--lamp);
-  }
-  .live .rec {
-    background: var(--lamp);
+  /* Large text in a narrow column: beside the time a team's name is a few letters, so the time goes under the names. */
+  @container (max-width: 14rem) {
+    .game {
+      flex-direction: column;
+    }
+    .who {
+      flex: none;
+    }
+    .who > .cut-2 {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow-wrap: anywhere;
+    }
+    .side {
+      flex: none;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--s8);
+      max-width: none;
+    }
+    .marks {
+      margin-top: 0;
+    }
   }
   @media (hover: hover) {
     .game:hover {

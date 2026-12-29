@@ -1,9 +1,10 @@
 <script lang="ts">
   import { invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { dayName, within } from '../lib/format/time';
-  import { Button, EmptyState, Field, Sheet, Skeleton } from '../lib/ui';
+  import { dayName, midway } from '../lib/format/time';
+  import { Button, EmptyState, Field, Pending, Sheet, Skeleton } from '../lib/ui';
   import { later, laterData } from '../lib/api/later';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** Where a channel's listings come from beside the provider, and the way to say that it is wrong. */
   interface Props {
@@ -14,8 +15,8 @@
   const guide = $derived(c.guide);
   const reason = $derived.by(() => {
     if (!guide) return '';
-    if (guide.why === 'chosen') return 'Somebody here chose it.';
-    if (guide.compared >= 3 && guide.agree >= 50) return "It shows the same as the provider's own listings.";
+    if (guide.why === 'chosen') return 'Someone in your household chose it.';
+    if (guide.compared >= 3 && guide.agree >= 50) return "It matches the provider's own listings.";
     return guide.why === 'call' ? 'It has the same call sign.' : 'It has the same name.';
   });
 
@@ -35,8 +36,9 @@
   const found = $derived(answer?.data ?? []);
   const isIt = (o: GuideOption) => o.guide === guide?.guide && o.id === guide.id;
 
-  async function choose(to: GuideOption | null | undefined, said: string) {
-    if (busy) return;
+  const pending = new Pending();
+  const choose = (to: GuideOption | null | undefined, said: string) => !busy && pending.track(send(to, said));
+  async function send(to: GuideOption | null | undefined, said: string): Promise<boolean> {
     busy = true;
     try {
       await later.chooseGuide(c.card.key, to && { guide: to.guide, id: to.id });
@@ -44,8 +46,10 @@
       open = false;
       // The server matches everything again; it is done in a moment.
       setTimeout(() => invalidate('channel', 'guide', 'program', 'guide-options'), 4000);
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -57,27 +61,29 @@
     <h3 class="t-label">Listings</h3>
     <p class="t-small ink-2">
       {#if guide}
-        From "{guide.channel}"{guide.until ? `, until ${within(dayName(guide.until, clock.minute))}` : ''}.
+        From “{guide.channel}”{guide.until ? `, until ${midway(dayName(guide.until, clock.minute))}` : ''}.
         {reason}
-        {#if guide.shift}Moved by {Math.abs(guide.shift / 3600)} h: this is another coast's feed.{/if}
+        {#if guide.shift}Shifted by {Math.abs(guide.shift / 3600) === 1
+            ? '1 hour'
+            : `${Math.abs(guide.shift / 3600)} hours`} because this is a feed for another time zone.{/if}
       {:else}
-        From the provider only.
+        Only the provider's listings.
       {/if}
     </p>
     {#if adult}
-      <div><Button kind="quiet" size="s" icon="guide" onclick={() => (open = true)}>Not right?</Button></div>
+      <div><Button kind="quiet" size="s" icon="guide" onclick={() => (open = true)}>Change listings</Button></div>
     {/if}
   </section>
 {/if}
 
-<Sheet bind:open title={`Listings for ${c.card.title}`} size="s">
+<Sheet bind:open title={`Listings for ${c.card.title}`} size="s" settle={pending.settle}>
   <div class="all">
     <Field
       bind:value={words}
-      label="Channel in a guide"
+      label="Channel in a program guide"
       quiet
       icon="search"
-      placeholder="Search the guides"
+      placeholder="Search program guides"
       clear
       data-autofocus
     />
@@ -89,29 +95,36 @@
             class="one"
             aria-pressed={isIt(o)}
             disabled={busy}
-            onclick={() => void choose(o, `${c.card.title} follows ${o.channel} now.`)}
+            onclick={() => void choose(o, `${c.card.title} now uses listings from ${o.channel}.`)}
           >
             <span class="t-label cut">{o.channel}</span>
-            <span class="t-small ink-2 cut">{o.from}{isIt(o) ? ', this one now' : ''}</span>
+            <span class="t-small ink-2 cut">{o.from}{isIt(o) ? ', in use' : ''}</span>
           </button>
         {/each}
       </div>
     {:else if answer?.error}
-      <EmptyState small title="The guides can't be searched" say={answer.error.message} />
+      <Unread
+        title="Couldn't search the program guides"
+        why={answer.error.message}
+        busy={answer.busy}
+        again={() => answer.refresh()}
+      />
     {:else if answer?.data}
       <EmptyState
         small
-        title={q ? 'No guide has a channel like that' : 'No guide has it by its name'}
-        say={q ? 'Try a shorter piece of its name.' : 'Search for it, or add a guide in Settings.'}
+        title={q ? 'No matching channel in any guide' : 'No guide lists a channel with this name'}
+        say={q ? 'Try part of the name.' : 'Search for it, or add a program guide in Settings.'}
       />
     {:else}
       <Skeleton w="70%" /><Skeleton w="50%" />
     {/if}
   </div>
   {#snippet actions()}
-    <Button disabled={busy} onclick={() => void choose(undefined, 'Found by itself again.')}>Find it by itself</Button>
+    <Button disabled={busy} onclick={() => void choose(undefined, 'Listings are matched automatically again.')}>
+      Match automatically
+    </Button>
     <Button disabled={busy} onclick={() => void choose(null, `${c.card.title} uses the provider's listings.`)}>
-      None of them
+      Use provider listings
     </Button>
   {/snippet}
 </Sheet>

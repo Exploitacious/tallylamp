@@ -48,7 +48,7 @@
         {#if next}<span class="mark">{part ? 'Continue' : 'Next'}</span>{/if}
         {#each line as x (x)}<span>{x}</span>{/each}
         {#if e.line}<span>{e.line}</span>{/if}
-        {#if e.inHouse}<span class="here"><Icon name="inHouse" size={1} />In the house</span>{/if}
+        {#if e.inHouse}<span class="here"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
       </span>
       {#if e.plot}<span class="plot t-body ink-2 cut-2">{e.plot}</span>{/if}
     </span>
@@ -56,10 +56,10 @@
   <span class="tools">
     <IconButton
       icon="check"
-      label={seen ? 'Watched. Press to take it back.' : 'Mark as watched'}
+      label={seen ? 'Watched. Press to mark as unwatched.' : 'Mark as watched'}
       pressed={seen}
       class="tick"
-      onclick={() => setSeen(e.key, !seen)}
+      onclick={() => setSeen(e.key, !seen, name)}
     />
     <IconButton
       icon="more"
@@ -81,9 +81,11 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 8rem;
   }
+  /* Where large text leaves the words no room beside the picture, they go under it. */
   .hit {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     gap: var(--s24);
     min-width: 0;
     padding: var(--s12);
@@ -97,6 +99,7 @@
     flex: none;
     align-self: flex-start;
     width: 11.25rem;
+    max-width: 100%;
     aspect-ratio: 16 / 9;
     border-radius: var(--tube-s);
     corner-shape: squircle;
@@ -136,7 +139,7 @@
   }
   .words {
     display: grid;
-    flex: 1;
+    flex: 1 1 12rem;
     align-content: start;
     gap: 0.25rem;
     min-width: 0;
@@ -159,7 +162,6 @@
   }
   .mark {
     color: var(--ink-1);
-    font-weight: 640;
   }
   .here {
     display: inline-flex;
@@ -207,12 +209,24 @@
     :global(:root:not([data-tv])) .still {
       width: 7.5rem;
     }
+    :global(:root:not([data-tv])) .words {
+      flex-basis: 6rem;
+    }
     :global(:root:not([data-tv])) .plot {
       display: none;
     }
     /* The menu is a long press away here; the mark is what a thumb needs. */
+    :global(:root:not([data-tv])) .tools :global(.tick) {
+      max-width: max(44px, 13vw);
+    }
     :global(:root:not([data-tv])) .tools :global(.ib:not(.tick)) {
       display: none;
+    }
+  }
+  /* Large text on a phone: a long word of an episode's name has the air beside it. */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .row .hit {
+      padding-inline: var(--s4);
     }
   }
 </style>

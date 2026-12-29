@@ -138,7 +138,7 @@ func TestConversion(t *testing.T) {
 					had, since = now, time.Now()
 				}
 			}
-			if path := rd.Path(); path != map[bool]string{true: "sound converted", false: "converted"}[tc.same] {
+			if path := rd.Path(); path != map[bool]string{true: "audio converted", false: "converted"}[tc.same] {
 				t.Errorf("path %q", path)
 			}
 			q := rd.Quality()
@@ -305,7 +305,7 @@ func TestNoConverter(t *testing.T) {
 	}
 	// What one screen cannot play is that screen's trouble.
 	for name, clip := range map[string]tstest.Clip{
-		"MP2 sound":     {Seconds: 3, Audio: []string{"-c:a", "mp2"}},
+		"MP2 audio":     {Seconds: 3, Audio: []string{"-c:a", "mp2"}},
 		"MPEG-2, which": {Seconds: 3, Video: []string{"-c:v", "mpeg2video", "-g", "12"}},
 		"H.264, which":  {Seconds: 3, Size: "720x576", Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}},
 	} {
@@ -445,6 +445,47 @@ func TestSmallCopies(t *testing.T) {
 				if v := tstest.Probe(t, out[0], "v"); fmt.Sprint(v["height"]) != rung {
 					t.Errorf("%s is %v lines high", rung, v["height"])
 				}
+			}
+		})
+	}
+}
+
+// With Data saver on, and in a size that was chosen to spare the connection, no converted segment of a channel is larger
+// than the one that came.
+func TestAConversionThatSparesIsNeverLarger(t *testing.T) {
+	hevc := []string{"-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=50:min-keyint=50:scenecut=0:bframes=2:log-level=error"}
+	thin := []string{"-c:v", "libx264", "-preset", "veryfast", "-b:v", "300k", "-maxrate", "300k", "-bufsize", "300k", "-g", "50", "-x264-params", "scenecut=0"}
+	saver, hd, sd := laptop, laptop, laptop
+	saver.Save, hd.Quality, sd.Quality = true, "720", "480"
+	for name, c := range map[string]struct {
+		video []string
+		ask   copies.Ask
+	}{
+		"data saver, a format the screen lacks": {hevc, saver},
+		"720 of a channel that sends little":    {thin, hd},
+		"480 of it":                             {thin, sd},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := &provider{serve: whole(tstest.Make(t, tstest.Clip{Seconds: 14, Size: "1280x720", Video: c.video}))}
+			r := newReel(t, p, func(c *Config) { c.FFmpeg, _ = exec.LookPath("ffmpeg") })
+			defer r.Close()
+			rd := join(t, r, p)
+			defer rd.Close()
+			eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, rd)) > 10.9 })
+			l := playlist(t, rd)
+			small := openFor(t, r, p, c.ask)
+			defer small.Close()
+			for _, name := range l.names {
+				one := listing{names: []string{name}}
+				came, sent := one.read(t, rd), one.read(t, small)
+				if bytes.Equal(came, sent) {
+					t.Fatalf("%s was not converted", name)
+				}
+				if len(sent) > len(came) {
+					t.Errorf("%s: %d bytes were sent of %d", name, len(sent), len(came))
+				}
+				tstest.Decodes(t, sent, name)
 			}
 		})
 	}

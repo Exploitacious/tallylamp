@@ -1,7 +1,8 @@
 # The line
 
 > Every case where people want different things from the one provider connection: what happens, and the words.
-> The state machine is `internal/line`; the sentences are written in `internal/play/words.go` and tested against this page.
+> The state machine is `internal/line`; the sentences are written in `internal/play/words.go` and tested against this page. "The line" is this page's and the code's
+> word for that connection. People never read it: to them it is the provider connection, and what plays on it a stream ([DESIGN.md](DESIGN.md), "Words").
 
 ## Rules
 
@@ -31,48 +32,52 @@ Names in *italics* are filled in.
 |---|---|---|
 | Free | Plays | none |
 | Same channel already on (browser or another app) | Joins; no question | Notice: "Joined *the living room TV* on *ESPN*" |
-| *Another app* has it, you want something else | Sheet | "*Living room TV* is watching *ESPN*" / "Only one thing can come in at a time." **Watch ESPN too** · **Switch to CNN** ("Stops the living room TV"; the next press says **Stop the living room TV now**) · **Tell me when it's free** |
-| *Another app* plays a movie or a show, you want something else | Sheet, with its poster | "*Otter Lane S1 E1* is on *the living room TV*" / "Only one thing can come in at a time." **Switch to CNN** ("Stops the living room TV") · **Tell me when it's free**. When it is made for children, adults read first: "A little one may be watching." and on the button "Stops the kids' show on *the living room TV*" |
-| Another screen here has it, someone is watching | Sheet, then a prompt there. Names are as the reader knows them: "You and *Mila* are watching", "Stops the TV and *Kitchen iPad*. *Kitchen iPad* keeps its place." A child reads "something else" for what is not for them | You: "*Mila* is watching *Bake Off* on *Kitchen iPad*" **Watch it too** · **Ask to switch** · **Switch now** (adults, "Stops Kitchen iPad; their place is kept"). Her: "*Sam* wants to watch *CNN*" **Let them** · **Keep watching**, 20 s, default keep |
-| Her answer is no, or none | Told plainly | "*Mila* is still watching." **Watch it too** · **Switch now** (adults) · **Tell me when it's free**, over what plays right now. Closing it leads back to where they were |
-| You want it again within five minutes of that | She is not asked again | The sheet as before, without **Ask to switch**: "*Mila* said not now." or "*Mila* didn't answer a moment ago." |
-| Your own other screen has it | Sheet; nobody is asked | "You're watching *ESPN* on *Kitchen iPad*" **Watch it too** · **Switch now** ("Stops Kitchen iPad; your place is kept") |
+| *Another app* has it, you want something else | Sheet | "*Living room TV* is watching *ESPN*" / "Tallylamp plays one stream from your provider at a time." **Watch ESPN too** · **Switch to CNN** ("Stops the living room TV"; the next press says **Stop the living room TV now**) · **Notify me when available** |
+| *Another app* plays a movie or a show, you want something else | Sheet, with its poster | "*Otter Lane S1 E1* is on *the living room TV*" / "Tallylamp plays one stream from your provider at a time." **Switch to CNN** ("Stops the living room TV") · **Notify me when available**. When it is made for children, adults read first: "A child may be watching." and on the button "Stops the children's show on *the living room TV*" |
+| Another screen here has it, someone is watching | Sheet, then a prompt there. Names are as the reader knows them: "You and *Mila* are watching", "Stops the TV and *Kitchen iPad*. *Kitchen iPad* keeps its place." A child reads "something else" for what is not for them | You: "*Mila* is watching *Bake Off* on *Kitchen iPad*" **Join stream** · **Ask to switch** · **Switch now** (adults, "Stops Kitchen iPad; their place is kept"). Her: "*Sam* wants to watch *CNN*" **Allow switch** · **Keep watching**, 20 s, default keep |
+| Her answer is no, or none | Told plainly | "*Mila* is still watching." **Join stream** · **Switch now** (adults) · **Notify me when available**, over what plays right now. Closing it leads back to where they were |
+| You want it again within five minutes of that | She is not asked again | The sheet as before, without **Ask to switch**: "*Mila* declined the switch." or "*Mila* didn't respond. Wait before asking again." |
+| Your own other screen has it | Sheet; nobody is asked | "You're watching *ESPN* on *Kitchen iPad*" **Join stream** · **Switch now** ("Stops Kitchen iPad; your place is kept") |
+| A second tab of the same browser plays something | The first tab stops; place kept. To the server both are one screen, which names what it replaces; what it does not name was another tab's | The first tab: "This device switched to *CNN* in another tab. Your place is saved." **Resume** |
 | Another screen has it, but has paused a movie or a catch-up program for 3 minutes or more (live without catch-up asks, because the rest would be lost) | Switches; place kept; told | Them: "*Sam* switched to *CNN*. Your place is saved." **Resume** |
-| *Living room TV* starts something while a browser has the line | The TV gets it | "*Living room TV* switched to *ESPN*. Your place is saved." **Watch ESPN too** · **Take it back** (adults, "Stops the living room TV") |
+| *Living room TV* starts something while a browser has the line | The TV gets it | "*Living room TV* switched to *ESPN*. Your place is saved." **Watch ESPN too** · **Switch back** (adults, "Stops the living room TV") |
 | A movie is coming in for someone, they have 5 minutes or more ahead | Fetch pauses, you start | You: none. Them: nothing unless they reach the end of what is here |
-| A movie is coming in, little ahead | Sheet | "*Dune* is still coming in for *Mila*, about 3 minutes left" **Start when it's in** · **Start now** ("Mila's movie may pause") |
+| A movie is coming in, little ahead | Sheet | "*Dune* is still saving to the server for *Mila*, about 3 minutes left" **Start after saving** · **Start now** ("Mila's movie may pause") |
 | Someone reaches the end of what is here while the line is busy | Their picture holds | "The rest of *Dune* is waiting for *ESPN* to finish." **Ask to switch** · **Remind me** |
+| A movie or an episode is saved on the server in one version, another one would play first (it has your subtitles, or the better picture), and the line is somebody else's | The saved one plays, also on a screen that comes first. Not past a version the person picked: that one is asked for | none |
 | You start a movie while your own live channel is on | Plays; the reel keeps what you had | none |
-| You start a movie while someone else watches live | Sheet with the honest cost | "*Dune* needs about 4 minutes to come in." **Bring it in later** · **Start now** ("Pauses *ESPN* for *Mila*") |
-| A recording is due in 10 minutes, the line is in use on something else, by a browser | Prompt to that screen | "*Jeopardy* records at 7:00 on *ABC*. You're watching *ESPN*." **Switch to ABC at 7:00** · **Skip the recording**. No answer by the start: the person wins, unless the recording was marked *must have* |
-| Same, but the channel has catch-up | Nobody is asked; it is fetched later | On the recording: "Will be fetched from catch-up when nobody is watching" |
+| You start a movie while someone else watches live | Sheet with the honest cost | "*Dune* needs about 4 minutes to save to the server." **Save to server later** · **Start now** ("Pauses *ESPN* for *Mila*") |
+| A recording is due in 10 minutes, the line is in use on something else, by a browser | Prompt to that screen | "*Jeopardy* records at 7:00 PM on *ABC*. You're watching *ESPN*." **Switch to ABC at 7:00 PM** · **Skip the recording**. No answer by the start: the person wins, unless the recording was marked *must have* |
+| Same, but the channel has catch-up | Nobody is asked; it is fetched later | On the recording: "Will be saved from catch-up when nothing is streaming" |
 | Same, and the line brings in a movie | Nobody is asked: it gives way within minutes | none |
-| Same, by another app | Adults' screens are asked | "*Jeopardy* records at 7:00 but *the living room TV* has the line." **Record it** ("Stops *the living room TV*") · **Skip**. A closed app gets the same as a notification |
-| Either of these, for something on a channel the house locked | The same screens. Where nobody typed the PIN, and in every notification, it has no name | "A recording starts at 7:00 but *the living room TV* has the line." "A recording starts at 7:00. You're watching *ESPN*." |
-| A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* now. Your place is saved." |
-| *Living room TV* takes the line from a recording, and the channel has catch-up | It goes on when the TV is done; what is missing is fetched later | On the recording: "*Living room TV* has the line. What is missing is fetched from the archive afterwards." |
-| Same, without catch-up | It goes on when the TV is done, and the hole stays | On the recording: "Misses 12 minutes after 10 minutes. *Living room TV* had the line." |
-| Two recordings want the line at once, and one channel has catch-up | The other one is recorded, that one is fetched later, whichever was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00, so it is fetched from the archive afterwards." |
-| Same, and neither has | The must-have one, then the one that was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00. Only one of them can be recorded, and *Quiz Night* comes first." |
-| Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*" |
-| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32" **Watch it from the start** · **Watch it live** · **Stop recording** (adults) · **Tell me when it's done** |
-| One thing of ours follows another (the next episode, another channel, a seek that opens again, stop and play) | The provider goes on counting the last one for a moment; see "Our own tail" | Card, at most: "Changing over" |
-| The provider refuses although we thought it was free, and nothing of ours has just ended | One retry after 1 s, then a sheet | "Something else is using the provider, but it can't be seen from here." **Try again** |
-| One variant gives no picture | The next is tried, unless the person picked that one: at once when it says no, after a while when it says nothing (see below) | Card: "Trying the backup feed" ("Trying another copy" for a movie); at the end: "*CNN* isn't coming through right now." **Try again** |
-| One variant cannot be given to this screen (4K HDR where nothing here can convert it in time) | The next is tried, unless the person picked that one. The variant is not held to be broken | At the end, or when it was picked, the reason: "This channel comes in 4K HDR HEVC, which this screen can't show, and this server is not fast enough to convert it." **Another feed of it**, **Try again** |
-| No copy of a movie or an episode gives a picture that is in a language the person understands, in the sound they chose for it, or without a word about its language | The others do not play by themselves; they are offered, the best one of each language, three at most. The same when somebody picked a copy themselves. When there is nothing in a language they understand, the best copy plays, and only that language stands in for it, also at **Try again** and at the next presses of Play that evening: the copy they started with, not the one that comes first since it failed | "*12 Strong* isn't coming through in *English* right now." / "Two more copies, in *French* and *Bulgarian*." **Try again** · **Play it in French** · **Play it in Bulgarian** |
-| A copy is opened, and its header says that it is in a language the person doesn't understand, which its label did not say | It is put down before anybody hears it, and the next copy that may be in their language is tried. When none is left they are asked. The only copy of a movie plays, and so does one they picked themselves or whose language they chose for this title | Card: "Trying another copy". At the end: "*Heat* is labelled *English*, but its sound is *French*." / "One more copy, in *Bulgarian*." **Play it in French** · **Play it in Bulgarian** |
+| Same, by another app | Adults' screens are asked | "*Jeopardy* records at 7:00 PM, but *the living room TV* is streaming." **Start recording** ("Stops *the living room TV*") · **Skip**. A closed app gets the same as a notification |
+| Either of these, for something on a channel the house locked | The same screens. Where nobody typed the PIN, and in every notification, it has no name | "A recording starts at 7:00 PM, but *the living room TV* is streaming." "A recording starts at 7:00 PM. You're watching *ESPN*." |
+| A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* until 7:32 PM. Your place is saved." The channel is said once where the recording is called after it |
+| *Living room TV* takes the line from a recording, and the channel has catch-up | It goes on when the TV is done; what is missing is fetched later | On the recording: "*Living room TV* is streaming. The rest is saved from catch-up later." |
+| Same, without catch-up | It goes on when the TV is done, and the hole stays | On the recording: "Misses 12 minutes after 10 minutes. *Living room TV* was streaming." |
+| Two recordings want the line at once, and one channel has catch-up | The other one is recorded, that one is fetched later, whichever was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM, so it is saved from catch-up later." |
+| Same, and neither has | The must-have one, then the one that was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM. Only one can be recorded, and *Quiz Night* has priority." |
+| Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*", by the booking's name, and the app adds when it ends, its extra minutes included: "Recording *Jeopardy* until 7:32 PM". Of two bookings on the channel it goes by the one that goes on longest |
+| The same, and the booking keeps only a part of what the channel shows | It says that it is a part | "Recording part: *Jeopardy*" |
+| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32 PM" / "*CNN* has to wait until then." **Watch from beginning** · **Watch live** · **Stop recording** (adults) · **Notify me when it ends** |
+| One thing of ours follows another (the next episode, another channel, a seek that opens again, stop and play) | The provider goes on counting the last one for a moment; see "Our own tail" | Card, at most: "Switching streams" |
+| The provider refuses although we thought it was free, and nothing of ours has just ended | One retry after 1 s, then a sheet | "The provider connection is busy. Tallylamp can't identify the other stream." **Try again** |
+| One variant gives no picture | The next is tried, unless the person picked that one: at once when it says no, after a while when it says nothing (see below) | Card: "Trying the backup feed" ("Trying another version" for a movie); at the end: "*CNN* is temporarily unavailable." **Try again** |
+| One variant cannot be given to this screen (4K HDR where nothing here can convert it in time) | The next is tried, unless the person picked that one. The variant is not held to be broken | At the end, or when it was picked, the reason: "This channel is 4K HDR HEVC, which this device can't play, and the server is too slow to convert it." **Try another feed**, **Try again** |
+| No copy of a movie or an episode gives a picture that is in a language the person understands, in the sound they chose for it, or without a word about its language | The others do not play by themselves; they are offered, the best one of each language, three at most. The same when somebody picked a copy themselves. When there is nothing in a language they understand, the best copy plays, and only that language stands in for it, also at **Try again** and at the next presses of Play that evening: the copy they started with, not the one that comes first since it failed | "*12 Strong* is temporarily unavailable in *English*." / "Two other versions, in *French* and *Bulgarian*." **Try again** · **Play in French** · **Play in Bulgarian** |
+| A copy is opened, and its header says that it is in a language the person doesn't understand, which its label did not say | It is put down before anybody hears it, and the next copy that may be in their language is tried. When none is left they are asked. The only copy of a movie plays, and so does one they picked themselves or whose language they chose for this title | Card: "Trying another version". At the end: "*Heat* is labeled *English*, but its audio is *French*." / "One other version, in *Bulgarian*." **Play in French** · **Play in Bulgarian** |
 | The engine has no such movie or episode any more | It is looked for by its name while the card waits, and plays when the engine has it under another number. The lists are read again when nobody watches or records ([DISPATCHARR.md](DISPATCHARR.md), "Copies of a film") | none |
-| The provider takes its time | One slow answer still becomes a picture | Card: "Waiting for the provider", then "The provider is slower than usual", then "Still nothing from the provider. A few seconds more" |
+| The provider takes its time | One slow answer still becomes a picture | Card: "Waiting for the provider", then "The provider is slower than usual", then "Still waiting for the provider…" |
 | It was just taken from *the living room TV* | The first try gets 6 s more | Card: "Taking over from *the living room TV*" |
-| The server behind the TV was just started | The first try gets 8 s more; when nothing can be reached at all, everybody is asked once more after 2 s | Card: "The TV server has only just started, so this takes longer", "Trying once more" |
-| Something from the archive | Begins at the moment that was asked for. The archive begins on a whole minute; what comes before the moment is wound past, unless that takes more than 12 s | Card: "Going to 7:00" |
+| The server behind the TV was just started | The first try gets 8 s more; when nothing can be reached at all, everybody is asked once more after 2 s | Card: "Your server has only just started, so this may take longer", "Trying once more" |
+| Something from the archive | Begins at the moment that was asked for. The archive begins on a whole minute; what comes before the moment is wound past, unless that takes more than 12 s | Card: "Skipping to 7:00 PM" |
 | The disk no longer has the first moments of it | Up to a minute short, it is offered and plays from where the disk begins, and the screen is told where that is. Where the archive has it and more than 10 s are missing, the archive is asked; while the line is somebody else's, what is on the disk plays. A child is not moved on into what is for grown-ups | none |
-| The provider is down | Stops at a deadline: 25 s when nothing has come, 43 s when something has begun to come in but there is no picture yet | "The provider isn't answering." **Try again** · "Plays right now" |
+| The provider is down | Stops at a deadline: 25 s when nothing has come, 43 s when something has begun to come in but there is no picture yet | "Can't reach the provider. Try again in a moment." **Try again** · "Plays right now" |
 | Screen sleeps, tab closes | Session ends within 30 s; place kept. A movie stops coming in after 12 s without a word from the screen, unless somebody asked for it to be brought in, and goes on when the screen is back | none |
 | An adult presses *Stop it* | What had the line ends and stays ended until somebody presses play: a movie does not ask for the line again, and one that came in for later leaves the list | Them: "*Sam* turned it off. Your place is saved." **Resume** |
+| *Stop stream* in Activity during a recording, or while something is saving to the server | It ends that too. The button says so, with or without anybody watching | "Stops recording *Jeopardy*; what is recorded so far is kept" · "Stops Kitchen iPad; their place is kept. Also stops recording *Jeopardy*; what is recorded so far is kept" · "Stops saving *Dune* to the server; what has arrived stays" |
 | The house has the picture and the screen is slow to fetch it | It gets twice the time, and nobody is blamed before the house was asked | Card: "This screen is slow to fetch the picture"; at the end: "The picture is here, but it did not reach this screen in time." |
-| Paused live for 30 minutes with nobody else watching | Asks, then lets go | "Still there? *ESPN* stops in 1 minute." **Keep it** |
+| Paused live for 30 minutes with nobody else watching | Asks, then lets go | "Still watching? *ESPN* stops in 1 minute." **Keep watching** |
 | Playing with no touch for the chosen time (4 hours unless somebody chose another or never) | Asks, then stops | "Still watching?" **Yes** |
 
 ## A screen that comes first
@@ -82,21 +87,21 @@ Settings under Screens, or as the TV is let in. Several screens may have it.
 
 | Case | What happens | Words |
 |---|---|---|
-| It wants something, somebody here has the line | It gets it at once, without a question on either side. The other one's place is kept | There: none. Them, as with a TV app: "*Living room TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Take it back** (adults, "Stops *Living room TV*; their place is kept"; the next press says **Stop the living room TV now**) |
+| It wants something, somebody here has the line | It gets it at once, without a question on either side. The other one's place is kept | There: none. Them, as with a TV app: "*Living room TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Switch back** (adults, "Stops *Living room TV*; their place is kept"; the next press says **Stop the living room TV now**) |
 | The same channel is on already, in whatever feed | Joins | "Joined *Kitchen iPad* on *ESPN*" |
 | Somebody's movie is coming in | It gets the line. The movie is not stopped: it plays on from what is here, and holds when that is over | Them: nothing until then, and then "The rest of *Dune* is waiting for *ESPN* to finish." **Ask to switch** · **Remind me** |
 | Its own movie needs its rest, and somebody has started something in the meantime | It takes the line back, from everybody but another such screen, and keeps it until all of it is here. Not when they had let that person have it, or nobody has pressed anything there since it went on by itself: then it holds, and is asked | "The rest of *Dune* is waiting for *ESPN* to finish." **Switch now** ("Stops *Desk*; their place is kept") · **Remind me** |
-| An ordinary recording is running | It gives way, goes on when the screen is done, and what is missing is fetched from the archive where there is one | On the recording, as with a TV app: "*Living room TV* has the line. What is missing is fetched from the archive afterwards." |
-| A must-have recording is running | The one thing the screen is asked about: the sheet for a recording | "Recording *Jeopardy* until 7:32" and its buttons |
-| An ordinary recording is due while it watches | The screen is not asked. The other grown-ups' screens are, as when a TV app has the line. **Record it** holds like what a grown-up takes for themselves | "*Jeopardy* records at 7:00 but *the living room TV* has the line." |
-| A must-have one is due | The screen is asked, also when the channel has an archive: there, skipping it means fetching it later | "*Jeopardy* records at 7:00 on *ABC*. You're watching *ESPN*." |
-| Same, and a child is watching for whom that channel is not | They are asked without its name, and can only make room | "A recording starts at 7:00. You're watching *ESPN*." **Record it** · **Skip the recording** |
-| Another such screen has the line | The newest press wins, and the other one is told | "*Bedroom TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Take it back**, with one press |
+| An ordinary recording is running | It gives way, goes on when the screen is done, and what is missing is fetched from the archive where there is one | On the recording, as with a TV app: "*Living room TV* is streaming. The rest is saved from catch-up later." |
+| A must-have recording is running | The one thing the screen is asked about: the sheet for a recording | "Recording *Jeopardy* until 7:32 PM" and its buttons |
+| An ordinary recording is due while it watches | The screen is not asked. The other grown-ups' screens are, as when a TV app has the line. **Start recording** holds like what a grown-up takes for themselves | "*Jeopardy* records at 7:00 PM, but *the living room TV* is streaming." |
+| A must-have one is due | The screen is asked, also when the channel has an archive: there, skipping it means fetching it later | "*Jeopardy* records at 7:00 PM on *ABC*. You're watching *ESPN*." |
+| Same, and a child is watching for whom that channel is not | They are asked without its name, and can only make room | "A recording starts at 7:00 PM. You're watching *ESPN*." **Start recording** · **Skip the recording** |
+| Another such screen has the line | The newest press wins, and the other one is told | "*Bedroom TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Switch back**, with one press |
 | An app on another box has it | The sheet, for grown-ups and children as anywhere, but one press on **Switch to CNN** does it (see below) | "*Guest room TV* is watching *ESPN*" |
-| Nobody pressed anything: it woke up, was started, lost its session, or the next episode began after the countdown | It is like any other screen. A line in use is never taken; it is shown who has it, and a press there is a wish like any other | "*Mila* is watching *ESPN* on *Kitchen iPad*" **Watch it too** · **Switch now**. Over an ordinary recording: **Switch to CNN** ("The recording goes on when you're done") |
-| Somebody else wants the line while it watches | Join, ask, or a grown-up's two presses. Asking shows on that screen for 20 s, keeps by default, and is not repeated for five minutes. A child cannot stop it, also where their own profile is on it | "*Mila* is watching *Bake Off* on *Living room TV*", or, when it goes by the reader's own profile, "*Living room TV* is watching *ESPN*". **Watch it too** · **Ask to switch** · **Switch now** (adults; the next press says **Stop the living room TV now**) |
+| Nobody pressed anything: it woke up, was started, lost its session, or the next episode began after the countdown | It is like any other screen. A line in use is never taken; it is shown who has it, and a press there is a wish like any other | "*Mila* is watching *ESPN* on *Kitchen iPad*" **Join stream** · **Switch now**. Over an ordinary recording: **Switch to CNN** ("Recording will resume when you stop watching") |
+| Somebody else wants the line while it watches | Join, ask, or a grown-up's two presses. Asking shows on that screen for 20 s, keeps by default, and is not repeated for five minutes. A child cannot stop it, also where their own profile is on it | "*Mila* is watching *Bake Off* on *Living room TV*", or, when it goes by the reader's own profile, "*Living room TV* is watching *ESPN*". **Join stream** · **Ask to switch** · **Switch now** (adults; the next press says **Stop the living room TV now**) |
 | They let them | The line changes hands. It is no taking: the next press there has it back | "*Sam* switched to *CNN*. Your place is saved." |
-| A grown-up took it with two presses | It is kept from that screen like from a TV app: see "Taken from the TV". A press there brings the sheet, with why | "The line was taken from this screen until *News at Nine* is over." **Watch it too** · **Ask to switch** · **Switch now** (adults) |
+| A grown-up took it with two presses | It is kept from that screen like from a TV app: see "Taken from the TV". A press there brings the sheet, with why | "Another device is using this connection until *News at Nine* ends." **Join stream** · **Ask to switch** · **Switch now** (adults) |
 
 **Why an app on another box is still asked about, once.** Whoever sits there cannot be asked, reads nothing of ours, has no place that is kept, and cannot get the picture back. So somebody has to have read who it is. The second press
 is for a phone, where a thumb may only be passing; on a TV nobody gets to that button by accident.
@@ -110,6 +115,9 @@ comes first. Between them the newest wish wins as well.
   it is stopped without a question, and nothing is said to have been taken from anybody. It may try to come back by itself, so what this screen opens is out of its reach for two minutes.
 - **From ours to the other.** Our app lets go of the line when it is left. When it could not, the line is let go for the other one 12 s after our app was last heard, and at once when only somebody else still watches what
   the TV had on.
+- **An app of ours that is gone.** It closes its event stream as it ends and misses its next beat, so after 7 s it is known (12 s when nobody closed anything, as after a cut of the power). What it had on is no reason to ask whoever
+  presses play in another app of ours at the same address: it ends, with its place kept, and somebody who presses sooner waits for that beat instead of reading "*Sam* is watching *ESPN* on *the old app*". Everywhere else a screen that is
+  silent keeps the line for the usual 30 s.
 - **Around a grown-up.** What was taken from the TV is kept from both of its apps, whichever it was taken from. Where nobody can say on which box the other app runs, it counts as this one.
 - **An address that says nothing.** Behind a container's network or a proxy nobody named, a whole house can have one address. When two of our screens have come from one within a day, or a proxy says that it passed the request on, it
   tells no box from another, and the app gets the sheet like one elsewhere.
@@ -124,10 +132,12 @@ screen that comes first either. What it can show is what is in the house: a reco
 
 | Case | What happens | Words |
 |---|---|---|
-| A second picture would need the line | It is not opened; the pictures that are on stay | "Only one thing can come in at a time, and this isn't in the house yet." |
-| A fifth picture | Not opened | "Four pictures are on this screen already." |
-| A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, also after it has answered, the second one stops instead | "This server can't convert two pictures at once, so pick one that plays as it is." |
-| The first picture changes channel while a second one shows the same channel | The second one stays, with what is on the disk | "*ESPN* isn't coming in any more. This picture plays what is here." |
+| A second picture would need the line | It is not opened; the pictures that are on stay | "The provider connection is busy. Choose a video already saved on the server." |
+| A fifth picture | Not opened | "This device can play up to four videos. Close one to add another." |
+| A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, also after it has answered, the second one stops instead | "The server is already converting a video. Choose one that plays without conversion." |
+| The first picture changes channel while a second one shows the same channel | The second one stays, with what is on the disk | "The live stream for *ESPN* ended. Playback stops when the live TV buffer runs out." |
+| The small picture is made the large one (`front`) | From then on it is the first one, which gets the line like any press, and what was large is a second picture | none |
+| It then changes to a channel while the small one had the line | The channel comes in for it; the small one plays what is on the disk | "The live stream for *ESPN* ended. Playback stops when the live TV buffer runs out." |
 | The first picture ends while a second one shows the same channel | It goes on coming in for the second one, which now counts as the one that brings it in | none |
 | Another screen takes the line | The pictures that needed it end, with the words that screen would read; recordings and films go on | as for any screen |
 | A second picture of a film whose rest has yet to come in | Refused while another picture of the screen brings something in or somebody else has the line: only what is all here stands beside | the sentence for needing the line |
@@ -135,7 +145,7 @@ screen that comes first either. What it can show is what is in the house: a reco
 | A locked channel, a child | The same rules as for a first picture | as there |
 | Nobody has pressed anything for the chosen time | "Still watching?" is asked once for the screen, not for each picture; a press on any counts for all, and without an answer all stop | "Still watching?" **Yes** |
 | The screen goes silent | All of its pictures end | none |
-| The disk of the server is nearly full, so the reel is shorter than it is set to be | A screen that plays a channel or the reel is told once (`Session.live.room`, `BeatReply.live.room`); grown-ups read it with the storage | "The disk of the server is nearly full, so live TV can't be wound back as far as usual." |
+| The disk of the server is nearly full, so the reel is shorter than it is set to be | A screen that plays a channel or the reel is told once (`Session.live.room`, `BeatReply.live.room`); grown-ups read it with the storage | "Server storage is almost full. You can rewind less live TV than usual." |
 
 A second picture counts like a first: its place, its line in the history and what Trakt is told. It is not what the screen is on, so it does not become the screen's last channel.
 
@@ -150,7 +160,7 @@ What is still there, and for whom:
 - **Beside somebody who watches the same openly**, the private screen is not named as one of the watchers. A sentence about stopping it says "another screen".
 - **The house log** has that something private was on, with who and on which screen and when, never what. That holds after they have gone, for as long as the line still has the stream, and so does what the line and the list of what can stand beside say.
 - **The sheet** about it names no kind either: no "movie" or "show", and nothing about children.
-- **The disk.** What came in is in the house like anything else: a film stands under "In the house", a channel's hours are on the reel, and anybody who may watch them can. Nothing says who watched them. A recording a private viewer watches is not protected by
+- **The disk.** What came in is in the house like anything else: a film stands under "Saved on server", a channel's hours are on the reel, and anybody who may watch them can. Nothing says who watched them. A recording a private viewer watches is not protected by
   that from being tidied away with its series, or by the days somebody gave it.
 - **The provider, and the server's own logs** see what they always see: which stream was opened. Logs name no person.
 - **The switch turned on while something plays** counts from that moment; what was written before stays.
@@ -168,13 +178,13 @@ house looks after by itself. A TV with our own app on it, a screen that comes fi
 
 - **It takes two presses.** The first shows what it costs, the second says **Stop the living room TV now**, and **Leave it on** stands where the finger has just been.
 - **The house says who waits.** While something is kept from the TV, the lamp and every page of the house read "*Living room TV* is waiting" when its app has asked in the last 45 s and was
-  turned away, with "It keeps asking for *Tumble* and is turned away." Otherwise it is "Taken from *the living room TV*", with what is known: "It last asked for the line at 7:42.",
-  "It hasn't asked for the line since." or "Whether it wants the line back can't be seen from here." How that is known: [DISPATCHARR.md](DISPATCHARR.md). On a screen of ours it is a press, so it says "Somebody there wants to watch *Tumble*." It is
-  waiting for 45 s after that, and for as long as **Tell me when it's free** was chosen there and the screen is on.
-- **Give it back** is one press away, for every grown-up and for whoever is watching. They are told once in the picture too, when it has been waiting for 45 s, or at once when it was a press. What played stops with its place kept:
-  "*Sam* gave the line back to *the living room TV*." A movie plays on from what is here. A screen of ours that had asked is told, also when the line comes free by itself: "*Sam* gave the line back. *ESPN* can start now."
+  turned away, with "It keeps trying to play *Tumble* while the connection is busy." Otherwise it is "Playback on *the living room TV* was interrupted.", with what is known: "Last request at 7:42 PM.",
+  "No new requests from that device." or "Tallylamp can't tell whether the other device is still waiting." How that is known: [DISPATCHARR.md](DISPATCHARR.md). On a screen of ours it is a press, so it says "Someone on that device wants to watch *Tumble*." It is
+  waiting for 45 s after that, and for as long as **Notify me when available** was chosen there and the screen is on.
+- **Return connection** is one press away, for every grown-up and for whoever is watching. They are told once in the picture too, when it has been waiting for 45 s, or at once when it was a press. What played stops with its place kept:
+  "*Sam* returned the connection to *the living room TV*." A movie plays on from what is here. A screen of ours that had asked is told, also when the line comes free by itself: "*Sam* released the connection. *ESPN* can start now."
 - **It is not kept for ever.** When the program is over that it was taken for (the next one when that is within ten minutes; an hour without listings, four at most), whoever is watching is asked:
-  "*News at Nine* is over. *Living room TV* is waiting for the line." **Give it back** · **Keep watching**, one minute. *Keep watching* is good until the next program is over. Without an answer
+  "*News at Nine* is over. *Living room TV* is waiting to stream." **Return connection** · **Keep watching**, one minute. *Keep watching* is good until the next program is over. Without an answer
   the TV gets the line when it asks: our stream is opened again in its user's name. When it is known that nobody waits, nobody is asked, and the same happens. A screen of ours on which somebody waits has nothing that asks again by itself, so
   without an answer it is given the line.
 
@@ -204,7 +214,7 @@ An engine learns that we have hung up when it next writes to us, and until then 
 That is a moment after a movie (Dispatcharr writes all the time), a second or more after a request we gave up before the provider had answered it (a jump, and then the next episode),
 and up to 6 s after a channel (it writes a megabyte at a time). So for 8 s after a stream of ours has ended:
 
-- A refusal is taken for our own tail. It is asked again after 0.2, 0.4, 0.7, 1.1, 1.7, 2.5 and then every 1.2 s, one request at a time, and nobody is told more than "Changing over".
+- A refusal is taken for our own tail. It is asked again after 0.2, 0.4, 0.7, 1.1, 1.7, 2.5 and then every 1.2 s, one request at a time, and nobody is told more than "Switching streams".
 - The engine is told, where it can be: Tallylamp has Dispatcharr stop the client that has just hung up, which takes 0.2 s instead of 2 to 5 (docs/DISPATCHARR.md).
 - What the engine still lists of ours is ours, in whoever's name it was opened, and also when it lists the channel with nobody on it any more.
 - If another app is seen in the meantime, the asking ends and the sheet names it. If it still says no after the 8 s, it is somebody who cannot be seen.
@@ -249,5 +259,5 @@ of random households, most of them with such screens, through all of them: `go t
 
 ## The house log
 
-Every change of hands is kept for 30 days (who, what, when, how it ended) and shown in Settings, House log, to grown-ups, who can clear it. It settles arguments between them and is no
-record of what a child does: every child goes by "Kids", nothing is counted, and what somebody was refused is not written down.
+Every change of hands is kept for 30 days (who, what, when, how it ended) and shown in Settings, Activity log, to grown-ups, who can clear it. It settles arguments between them and is no
+record of what a child does: every child goes by "Children", nothing is counted, and what somebody was refused is not written down.

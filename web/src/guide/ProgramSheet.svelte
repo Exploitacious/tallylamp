@@ -4,8 +4,9 @@
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
   import { around, dateOf, left, through } from '../lib/format/time';
-  import { actsOf, flagOf, phaseOf, whenOf, type On } from '../lib/guide/programs.svelte';
-  import { Art, Button, Plate, Progress, RowCard, Sheet } from '../lib/ui';
+  import { actsOf, flagOf, phaseOf, programs, whenOf, type On } from '../lib/guide/programs.svelte';
+  import RecordMark from '../lib/RecordMark.svelte';
+  import { Art, Button, Plate, Progress, RowCard, Sheet, Skeleton } from '../lib/ui';
   import { router } from '../router';
 
   interface Props {
@@ -24,7 +25,7 @@
     about
       ? [
           about.rating && `Rated ${about.rating}`,
-          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `from ${about.year}`,
+          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `released ${about.year}`,
         ]
           .filter(Boolean)
           .join(', ')
@@ -32,6 +33,9 @@
       : '',
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
+  const planned = $derived(of && programs().recordState(of.on.key, of.p));
+  const parts = $derived(of ? programs().partsSaid(of.on.key, of.p) : []);
+  const told = $derived(acts.some((a) => a.on && a.id === 'remind'));
   /** These answer on the button itself; the others lead away. */
   const stays = (id: string) => /^(?:record|remind|save)/.test(id);
   const channelCard = $derived<Card | undefined>(
@@ -51,6 +55,18 @@
             {[whenOf(of.p, now, session.prefs.clock24), flagOf(of.p)].filter(Boolean).join(', ')}
           </p>
           {#if facts}<p class="t-small ink-2 num">{facts}</p>{/if}
+          <!-- The buttons say what a press does; what is already set is said here. -->
+          {#if told || (planned && !parts.length)}<p class="t-label" role="status">
+              {told
+                ? `Reminder set${planned && !parts.length ? ', ' : ''}`
+                : ''}{#if planned && !parts.length}<RecordMark state={planned} said />
+                {programs().recordWords(of.on.key, of.p)}{/if}
+            </p>{/if}
+          <!-- Only a stretch of it is booked: which one, and by what. -->
+          {#if planned && parts.length}<p class="t-label" role="status">
+              <RecordMark state={planned} said />
+              {parts.join(' ')}
+            </p>{/if}
         </div>
         {#if about?.art}<div class="art"><Art id={about.art} width={160} fit="cover" /></div>{/if}
       </div>
@@ -62,9 +78,11 @@
       {/if}
       <p class="t-body desc">
         {#if about?.desc}{about.desc}
-        {:else if answer?.error && !about}The description didn't come. {answer.error.message}
-        {:else if about}The guide says nothing more about it.
-        {:else}&nbsp;{/if}
+        {:else if answer?.error && !about}
+          Couldn't load the description. {answer.error.message}
+          <Button size="s" kind="quiet" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
+        {:else if about}No further description.
+        {:else}<Skeleton w="80%" />{/if}
       </p>
       <div class="do" data-nav="grid">
         {#each acts as a, i (a.id)}
@@ -82,7 +100,7 @@
             {a.label}
           </Button>
         {:else}
-          <p class="t-label ink-2">It is over, and this channel can't be played back.</p>
+          <p class="t-label ink-2">This program has ended, and this channel has no catch-up.</p>
         {/each}
       </div>
 
@@ -109,7 +127,7 @@
           icon="calendar"
           onclick={() => router.go(router.href('channel', { key: of.on.key }, { at: of.p.s }))}
         >
-          Everything on {of.on.name}
+          Schedule for {of.on.name}
         </Button>
       {/if}
     </div>

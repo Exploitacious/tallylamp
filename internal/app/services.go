@@ -15,6 +15,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/opensubtitles"
 	"github.com/Exploitacious/tallylamp/internal/play"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/text"
 	"github.com/Exploitacious/tallylamp/internal/trakt"
 )
 
@@ -84,20 +85,20 @@ func (s *services) traktApp(ctx context.Context) (trakt.App, bool, error) {
 	return trakt.App{ClientID: v.ClientID, ClientSecret: v.ClientSecret}, v.ClientID != "", err
 }
 
-var errNoService = &api.Fail{Status: http.StatusConflict, Code: "not_set_up", Message: "OpenSubtitles isn't set up. A grown-up can do it under Settings, Online services."}
+var errNoService = &api.Fail{Status: http.StatusConflict, Code: "not_set_up", Message: "OpenSubtitles isn't set up. An adult can set it up in Settings under Online services."}
 
 func sayOnline(err error) (status int, code, message string) {
 	switch {
 	case errors.Is(err, opensubtitles.ErrKey):
-		return http.StatusBadGateway, "service_key", "OpenSubtitles refuses the house's API key. A grown-up can check it under Settings, Online services."
+		return http.StatusBadGateway, "service_key", "OpenSubtitles rejected the household's API key. An adult can check it in Settings under Online services."
 	case errors.Is(err, opensubtitles.ErrLogin):
-		return http.StatusBadGateway, "service_login", "OpenSubtitles refuses the user name or password. A grown-up can check them under Settings, Online services."
+		return http.StatusBadGateway, "service_login", "OpenSubtitles rejected the username or password. An adult can check them in Settings under Online services."
 	case errors.Is(err, opensubtitles.ErrQuota):
-		return http.StatusTooManyRequests, "quota", "Today's downloads from OpenSubtitles are used up."
+		return http.StatusTooManyRequests, "quota", "Today's OpenSubtitles download limit is used up."
 	case errors.Is(err, opensubtitles.ErrSlow):
-		return http.StatusTooManyRequests, "slow_down", "OpenSubtitles asks to wait a moment. Try again shortly."
+		return http.StatusTooManyRequests, "slow_down", "OpenSubtitles is busy. Try again shortly."
 	case errors.Is(err, opensubtitles.ErrGone):
-		return http.StatusNotFound, "not_found", "OpenSubtitles doesn't have that file any more. Choose another."
+		return http.StatusNotFound, "not_found", "OpenSubtitles doesn't have that file anymore. Choose another."
 	}
 	return http.StatusBadGateway, "service_away", "OpenSubtitles can't be reached right now. Try again later."
 }
@@ -110,9 +111,9 @@ func onlineFail(err error, q opensubtitles.Quota) error {
 	status, code, message := sayOnline(err)
 	if code == "quota" && !q.Reset.IsZero() {
 		if in := time.Until(q.Reset).Round(time.Hour); in >= time.Hour {
-			message += " They start over in about " + strconv.Itoa(int(in.Hours())) + " h."
+			message += " The limit resets in about " + text.Length(60*int(in.Hours())) + "."
 		} else {
-			message += " They start over within the hour."
+			message += " The limit resets within an hour."
 		}
 	}
 	return &api.Fail{Status: status, Code: code, Message: message}
@@ -310,7 +311,7 @@ func (s *services) putOnline(w http.ResponseWriter, r *http.Request, _ api.Who) 
 	key, ok1 := entered(in.Key, 200)
 	user, ok2 := entered(in.Username, 200)
 	if !ok1 || !ok2 || len(in.Password) > 200 {
-		return bad("That is too long to be a key or a login.")
+		return bad("That key or login is too long.")
 	}
 	s.a.saving.Lock()
 	defer s.a.saving.Unlock()
@@ -335,7 +336,7 @@ func (s *services) putOnline(w http.ResponseWriter, r *http.Request, _ api.Who) 
 		v.Auto = *in.Auto
 	}
 	if v.Username != "" && v.Password == "" {
-		return bad("Enter the password of that user name.")
+		return bad("Enter the password for that username.")
 	}
 	a := opensubtitles.Account{Key: v.Key, Username: v.Username, Password: v.Password}
 	changed := v.Key != old.Key || v.Username != old.Username || v.Password != old.Password
@@ -381,13 +382,16 @@ func (s *services) putTraktApp(w http.ResponseWriter, r *http.Request, _ api.Who
 		return err
 	}
 	ctx := r.Context()
-	id, ok := entered(in.ClientID, 200)
-	if !ok || id == "" || strings.ContainsAny(id, " \t") {
-		return bad("Paste the client ID of your Trakt app.")
-	}
 	var v store.TraktApp
 	if _, err := s.st.Setting(ctx, store.TraktSetting, &v); err != nil {
 		return err
+	}
+	id, ok := entered(in.ClientID, 200)
+	if id == "" && in.ClientSecret != nil {
+		id = v.ClientID // a new secret for the app there is
+	}
+	if !ok || id == "" || strings.ContainsAny(id, " \t") {
+		return bad("Paste your Trakt app's client ID.")
 	}
 	replace := v.ClientID != "" && v.ClientID != id
 	if replace {
@@ -397,7 +401,7 @@ func (s *services) putTraktApp(w http.ResponseWriter, r *http.Request, _ api.Who
 	if in.ClientSecret != nil {
 		secret, ok := entered(*in.ClientSecret, 200)
 		if !ok {
-			return bad("That is too long to be a client secret.")
+			return bad("That client secret is too long.")
 		}
 		v.ClientSecret = secret
 	}
@@ -450,13 +454,13 @@ func (s *services) getTrakt(w http.ResponseWriter, r *http.Request, who api.Who)
 func traktFail(err error) error {
 	switch {
 	case errors.Is(err, trakt.ErrNoApp):
-		return &api.Fail{Status: http.StatusConflict, Code: "not_set_up", Message: "Trakt isn't set up. A grown-up can do it under Settings, Online services."}
+		return &api.Fail{Status: http.StatusConflict, Code: "not_set_up", Message: "Trakt isn't set up. An adult can set it up in Settings under Online services."}
 	case errors.Is(err, trakt.ErrNotConnected):
 		return &api.Fail{Status: http.StatusConflict, Code: "not_connected", Message: "No Trakt account is connected."}
 	case errors.Is(err, trakt.ErrKey):
-		return &api.Fail{Status: http.StatusBadGateway, Code: "service_key", Message: "Trakt refuses the house's app. A grown-up can check its client ID under Settings, Online services."}
+		return &api.Fail{Status: http.StatusBadGateway, Code: "service_key", Message: "Trakt rejected the household's app. An adult can check its client ID in Settings under Online services."}
 	case errors.Is(err, trakt.ErrSlow):
-		return &api.Fail{Status: http.StatusTooManyRequests, Code: "slow_down", Message: "Trakt asks to wait a moment. Try again shortly."}
+		return &api.Fail{Status: http.StatusTooManyRequests, Code: "slow_down", Message: "Trakt is busy. Try again shortly."}
 	case errors.Is(err, trakt.ErrAway), errors.Is(err, trakt.ErrFull), errors.Is(err, trakt.ErrLocked), errors.Is(err, trakt.ErrRevoked):
 		return &api.Fail{Status: http.StatusBadGateway, Code: "service_away", Message: "Trakt can't be reached right now. Try again later."}
 	}

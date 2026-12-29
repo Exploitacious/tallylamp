@@ -35,7 +35,7 @@ func (p *Playback) seriesRoutes(s *api.Server) {
 		}
 		return p.dressed(me)(p.keep.EditSeries(ctx, me, id, q, h24))
 	}))
-	s.Handle("DELETE /api/series/{id}", p.byID(p.keep.RemoveRule))
+	s.Handle("DELETE /api/series/{id}", p.deletes(p.keep.RemoveRule))
 	s.Handle("POST /api/series/{id}/record", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		id, err := number(r)
 		if err != nil {
@@ -100,7 +100,7 @@ func (p *Playback) channelCard(me model.Viewer, channel string) api.Card {
 		}
 		return c
 	}
-	return api.Card{Key: channel, Kind: "channel", Title: "A channel that is gone"}
+	return api.Card{Key: channel, Kind: "channel", Title: "Unavailable channel"}
 }
 
 // clock24 is how this person reads a clock. Without an answer it is the way most people here do.

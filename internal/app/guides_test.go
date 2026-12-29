@@ -70,7 +70,7 @@ func TestExtraGuides(t *testing.T) {
 	if r := rows("sam"); strings.Join(r[news], ",") != "Forbidden Tomorrow,NHL Hockey" || strings.Join(r[toons], ",") != "Harbor Pups at Sea,Forbidden Night" {
 		t.Errorf("tomorrow: %v", r)
 	}
-	if r := rows("mila"); strings.Join(r[toons], ",") != "Harbor Pups at Sea,For grown-ups" || r[news] != nil {
+	if r := rows("mila"); strings.Join(r[toons], ",") != "Harbor Pups at Sea,Adults only" || r[news] != nil {
 		t.Errorf("tomorrow for a kid: %v", r)
 	}
 	var p api.ProgramDetail
@@ -112,4 +112,23 @@ func TestExtraGuides(t *testing.T) {
 	if set := h.app.Catalog.Extra(); set == nil || len(set.Matches) != 2 {
 		t.Errorf("what a restart begins with: %+v", set)
 	}
+	// A choice made with other changes to a channel is taken back with them, and the guide is matched again.
+	var done api.ChannelsChanged
+	h.want(200, "DELETE", "/api/channels/"+news+"?undo=1", "sam", "", &done)
+	h.until("the reset dropped the choice", func() bool { return strings.Join(rows("sam")[news], ",") != "Elsewhere" })
+	h.want(200, "POST", "/api/channels/undo/"+done.Undo, "sam", "", nil)
+	h.until("the choice is back in use", func() bool { return strings.Join(rows("sam")[news], ",") == "Elsewhere" })
+	// A choice is part of what an export has, and an import has the guides matched with the file's choices at once.
+	saved := h.do("GET", "/api/export", "sam", "").Body.String()
+	if rec := h.do("DELETE", "/api/channels/"+news+"/guide", "sam", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("forgetting the choice: %d %s", rec.Code, rec.Body)
+	}
+	h.until("the choice is gone", func() bool { return strings.Join(rows("sam")[news], ",") != "Elsewhere" })
+	if rec := h.do("POST", "/api/import", "sam", saved); rec.Code != http.StatusNoContent {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body)
+	}
+	if rec := h.do("POST", "/api/profile", "sam", `{"id":"`+h.ids["sam"]+`","pin":"1234"}`); rec.Code != http.StatusOK { // everybody is new
+		t.Fatalf("who is watching: %d %s", rec.Code, rec.Body)
+	}
+	h.until("the file's choice is in use", func() bool { return strings.Join(rows("sam")[news], ",") == "Elsewhere" })
 }

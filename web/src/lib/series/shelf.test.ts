@@ -54,6 +54,20 @@ describe('shelve', () => {
   });
 });
 
+it('tells apart what was recorded by hand and goes by its channel by the hour, as their old names did', () => {
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).getTime() / 1000;
+  const byHand = (id: number, day: number, hour: number) =>
+    rec(id, at(day, hour), {}, { title: 'A', sub: 'A', starts: at(day, hour) });
+  // Six and nine are two, however many days they are apart; six o'clock on two days is one show.
+  const { groups, single } = shelve([byHand(1, 1, 18), byHand(2, 8, 18), byHand(3, 2, 21)], []);
+  expect(groups.map((g) => [g.title, ids(g.episodes)])).toEqual([['A at 6:00 PM', [2, 1]]]);
+  expect(ids(single)).toEqual([3]);
+  // Two weekly schedules of one channel both go by it.
+  const weekly = (id: number, set: string) => ({ ...series(id, 'A'), rule: { minutes: 30, at: set } }) as Series;
+  const both = shelve([], [weekly(8, '23:00'), weekly(9, '07:30'), series(10, 'A')], undefined, true);
+  expect(both.groups.map((g) => g.title).sort()).toEqual(['A', 'A at 07:30', 'A at 23:00']);
+});
+
 it('plays what was begun, then the newest that is new', () => {
   const at = (pos: number, updated: number) => ({ progress: { pos, dur: 100, updated } });
   const list = [rec(1, 10, { series: 7 }, at(50, 5)), rec(2, 20, { series: 7 }, at(50, 9)), rec(3, 30, { series: 7 })];
@@ -71,5 +85,5 @@ it('reads and writes the form', () => {
   expect(keepOf('last:10')).toEqual({ keep: 'last', keepN: 10 });
   expect(keepOf('')).toEqual({});
   expect(keepValue('watched')).toBe('watched:0');
-  expect(keepChoices('last:12').at(-1)).toEqual({ value: 'last:12', label: 'The last 12' });
+  expect(keepChoices('last:12').at(-1)).toEqual({ value: 'last:12', label: 'Latest 12' });
 });

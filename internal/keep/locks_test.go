@@ -26,7 +26,7 @@ func TestRecordingsOfALockedChannel(t *testing.T) {
 		if len(l) != 1 || l[0].Card.Title != "Locked" || l[0].Card.Lock != api.LockShut || l[0].Card.Sub != l[0].Name || l[0].About != "" || l[0].Plan != "" {
 			t.Fatalf("shut: %+v", l)
 		}
-		if open.Card.Title == "Locked" || open.Card.Lock != "" {
+		if open.Card.Title == "Locked" || open.Card.Lock != api.LockOpen {
 			t.Errorf("on a grown-up's own screen: %+v", open.Card)
 		}
 		with := shut
@@ -123,8 +123,8 @@ func TestThePINForWhatWasPressed(t *testing.T) {
 			name string
 			do   func(who model.Viewer) error
 		}{
-			{"a recording", func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id) }},
-			{"a series", func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID) }},
+			{"a recording", func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id, "") }},
+			{"a series", func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID, "") }},
 		} {
 			if !errors.Is(c.do(room), play.ErrShut) {
 				t.Errorf("deleting %s without the PIN", c.name)
@@ -153,8 +153,13 @@ func TestAGameIsRecordedWhereItIsOpen(t *testing.T) {
 		room := sam
 		room.Shut = true
 		q := api.RecordRequest{Channel: "e:x", Event: "e:x", Start: time.Now().Add(time.Hour).Unix(), Stop: time.Now().Add(2 * time.Hour).Unix()}
-		if r, err := d.k.Add(d.t.Context(), room, q); err != nil || r.Channel != "c:espn" {
+		if r, err := d.k.Add(d.t.Context(), room, q); err != nil || r.Channel != "c:espn" || r.Event != "e:x" {
 			t.Errorf("%+v %v", r, err)
+		}
+		// Where its channel is shut the list does not say which game it is.
+		d.guide.locked = "c:espn"
+		if l := d.k.List(room); len(l) != 1 || l[0].Card.Title != "Locked" || l[0].Event != "" {
+			t.Errorf("shut: %+v", l)
 		}
 	})
 }
@@ -194,7 +199,7 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 				if len(s.Coming) == 0 {
 					t.Fatal("the series has nothing on the way")
 				}
-				if err := d.k.RemoveRule(d.t.Context(), who, s.ID); err != nil {
+				if err := d.k.RemoveRule(d.t.Context(), who, s.ID, ""); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -205,7 +210,7 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 			put(nil, err)
 			return string(b)
 		}
-		if s := said(open); !strings.Contains(s, "Overlaps Forbidden Evening") || !strings.Contains(s, "Forbidden Evening comes first") {
+		if s := said(open); !strings.Contains(s, "Overlaps Forbidden Evening") || !strings.Contains(s, "Forbidden Evening has priority") {
 			t.Fatalf("the test needs two that want the same hour: %s", s)
 		}
 		d.guide.locked, d.guide.hidden = "c:abc", "c:abc"
@@ -221,5 +226,26 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 		if s := said(with); !strings.Contains(s, "Overlaps Forbidden Evening") {
 			t.Errorf("with the PIN for it: %s", s)
 		}
+	})
+}
+
+// Behind a lock a recording still says that it lost its time to another one, and names nothing.
+func TestALockedRecordingStillSaysItHasNoRoom(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.in("c:espn", 3*time.Hour, time.Hour)
+		lost := d.in("c:abc", 3*time.Hour, time.Hour, func(q *api.RecordRequest) { q.Title = "Quiz Night" })
+		d.guide.locked = "c:abc"
+		shut := sam
+		shut.Shut = true
+		for _, r := range d.k.List(shut) {
+			if r.ID != lost {
+				continue
+			}
+			if r.Card.Title != "Locked" || r.Clash != "Overlaps another recording" || r.Plan != "Only one can be recorded, and the other one has priority." {
+				t.Errorf("%q: %q %q", r.Card.Title, r.Clash, r.Plan)
+			}
+			return
+		}
+		t.Error("it is not in the list")
 	})
 }

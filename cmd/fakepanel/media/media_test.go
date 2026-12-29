@@ -79,11 +79,11 @@ func TestPacedTS(t *testing.T) {
 	for i := range 4 {
 		in.Write(tsFrame((first + int64(i)*18000) & (1<<33 - 1)))
 	}
-	if got, ok := videoPTS(tsFrame(first)); !ok || got != first {
+	if got, ok := PicturePTS(tsFrame(first)); !ok || got != first {
 		t.Fatalf("pts %d %v, want %d", got, ok, first)
 	}
 	out := &stamped{t0: time.Now()}
-	if err := PacedTS(context.Background(), out, &in, 200*time.Millisecond); err != nil {
+	if err := PacedTS(context.Background(), out, &in, Pace{Burst: 200 * time.Millisecond}); err != nil {
 		t.Fatal(err)
 	}
 	if len(out.at) != 4 {
@@ -96,7 +96,7 @@ func TestPacedTS(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	endless := io.MultiReader(bytes.NewReader(tsFrame(0)), bytes.NewReader(tsFrame(900000)))
-	if err := PacedTS(ctx, io.Discard, endless, 0); err == nil {
+	if err := PacedTS(ctx, io.Discard, endless, Pace{}); err == nil {
 		t.Error("a cancelled stream must end")
 	}
 }
@@ -154,5 +154,20 @@ func TestLiveFrameCarriesItsBeacon(t *testing.T) {
 				t.Fatalf("beacon %+v %v, want %d at %d", b, ok, spec.StreamID, Stamp(float64(from.Unix())))
 			}
 		})
+	}
+}
+
+// Slower than it plays for eight seconds, then all that is late, then as it plays.
+func TestTrickles(t *testing.T) {
+	for _, c := range []struct{ after, due time.Duration }{
+		{-time.Second, -time.Second}, {1100 * time.Millisecond, 2 * time.Second}, {4400 * time.Millisecond, 8 * time.Second},
+		{8400 * time.Millisecond, 10 * time.Second}, {20 * time.Second, 20 * time.Second},
+	} {
+		if got := due(c.after, 8*time.Second); got != c.due {
+			t.Errorf("%v goes out after %v, want %v", c.after, got, c.due)
+		}
+		if got := due(c.after, 0); got != c.after {
+			t.Errorf("without it %v goes out after %v", c.after, got)
+		}
 	}
 }

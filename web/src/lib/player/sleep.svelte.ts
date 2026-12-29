@@ -2,6 +2,8 @@
  * The sleep timer. It says so a minute before, turns the sound down over the last twenty seconds, and stops the way a person
  * would: the place is saved and the line is free.
  */
+import { notices } from '../api';
+
 export type SleepChoice = 'off' | 'end' | number;
 
 const WARN = 60;
@@ -29,11 +31,24 @@ export class Sleep {
   }
 
   set(choice: SleepChoice, now = Date.now()): void {
+    notices.withdraw(['sleep']); // what was said of the timer before is no longer so
     this.choice = choice;
     this.#warned = false;
     this.#until = typeof choice === 'number' ? now + choice * 60_000 : 0;
     this.left = typeof choice === 'number' ? choice * 60 : undefined;
     this.#does.fade(1);
+  }
+
+  /** A way back to the timer as it is now, for an Undo: the one that was running goes on to its own time, not a new one. */
+  keep(): () => void {
+    const choice = this.choice;
+    const until = this.#until;
+    return () => {
+      this.set(choice);
+      if (typeof choice !== 'number') return;
+      this.#until = until;
+      this.left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    };
   }
 
   /** Once a second. `end` is how many seconds what is on still has, when that is known. */

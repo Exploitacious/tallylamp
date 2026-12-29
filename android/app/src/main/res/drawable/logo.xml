@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made from web/public/icons/favicon.svg and web/src/lib/ui/wordmark.ts, so that the app has the face the house has everywhere else. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24.56" android:translateY="24.56" android:scaleX="0.115" android:scaleY="0.115">
+        <group>
+            <clip-path android:pathData="M504.0 256.0L503.7 318.3L502.6 341.2L500.9 358.2L498.4 372.1L495.2 384.0L491.3 394.3L486.7 403.4L481.2 411.5L475.0 418.7L467.9 425.1L459.8 430.8L450.8 435.8L440.6 440.2L429.2 443.9L416.3 447.0L401.4 449.5L384.0 451.5L362.7 452.9L334.0 453.7L256.0 454.0L178.0 453.7L149.3 452.9L128.0 451.5L110.6 449.5L95.7 447.0L82.8 443.9L71.4 440.2L61.2 435.8L52.2 430.8L44.1 425.1L37.0 418.7L30.8 411.5L25.3 403.4L20.7 394.3L16.8 384.0L13.6 372.1L11.1 358.2L9.4 341.2L8.3 318.3L8.0 256.0L8.3 193.7L9.4 170.8L11.1 153.8L13.6 139.9L16.8 128.0L20.7 117.7L25.3 108.6L30.8 100.5L37.0 93.3L44.1 86.9L52.2 81.2L61.2 76.2L71.4 71.8L82.8 68.1L95.7 65.0L110.6 62.5L128.0 60.5L149.3 59.1L178.0 58.3L256.0 58.0L334.0 58.3L362.7 59.1L384.0 60.5L401.4 62.5L416.3 65.0L429.2 68.1L440.6 71.8L450.8 76.2L459.8 81.2L467.9 86.9L475.0 93.3L481.2 100.5L486.7 108.6L491.3 117.7L495.2 128.0L498.4 139.9L500.9 153.8L502.6 170.8L503.7 193.7Z" />
+            <path android:fillColor="#B7C1C1" android:pathData="M8.0,58h71.9v396h-71.9z" />
+            <path android:fillColor="#D5BE63" android:pathData="M78.9,58h71.9v396h-71.9z" />
+            <path android:fillColor="#40D2DC" android:pathData="M149.7,58h71.9v396h-71.9z" />
+            <path android:fillColor="#83D296" android:pathData="M220.6,58h71.9v396h-71.9z" />
+            <path android:fillColor="#EA9CD6" android:pathData="M291.4,58h71.9v396h-71.9z" />
+            <path android:fillColor="#86BFFF" android:pathData="M362.3,58h71.9v396h-71.9z" />
+            <path android:fillColor="#C2AEFC" android:pathData="M433.1,58h71.9v396h-71.9z" />
+        </group>
+        <path android:fillColor="#121B1B" android:pathData="M256,115.4a140.6,140.6 0 1,0 0.01,0z" />
+        <path android:fillColor="#FD5146" android:pathData="M256,170.9a85.1,85.1 0 1,0 0.01,0z" />
+    </group>
+</vector>

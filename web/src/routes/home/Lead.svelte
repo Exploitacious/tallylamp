@@ -6,7 +6,7 @@
   import { focus, navHost } from '../../lib/focus';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
-  import { episodeCode, teamCode } from '../../lib/format/words';
+  import { calledOf, episodeCode, subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { afterFrame } from '../../lib/quiet';
   import {
@@ -34,7 +34,9 @@
   const h24 = $derived(session.prefs.clock24);
   const channel = $derived(card.kind === 'channel');
   const event = $derived(card.kind === 'event' ? viewEvent(card) : undefined);
-  const on = $derived(onNow(card.on, now));
+  /** A booking that is being recorded leads under its own name and with its own end: the broadcast's are not its. */
+  const rec = $derived(house.line.card?.key === card.key ? house.line.recording : undefined);
+  const on = $derived(rec ? undefined : onNow(card.on, now));
   const live = $derived(
     channel || (event ? event.begins > 0 && event.begins <= now && (!event.ends || event.ends > now) : !!on),
   );
@@ -43,8 +45,13 @@
   const part = $derived(card.progress?.dur ? card.progress.pos / card.progress.dur : 0);
   const rest = $derived(card.progress && part > 0 ? left(card.progress.dur - card.progress.pos) : lead.left);
 
-  const title = $derived(channel ? (on?.title ?? card.title) : card.title);
+  const title = $derived(rec?.card.title ?? (channel ? (on?.title ?? card.title) : card.title));
   const facts = $derived.by((): string[] => {
+    if (rec)
+      return [
+        rec.part ? `Part of ${rec.part}` : rec.card.title === card.title ? '' : card.title,
+        `Until ${clockTime(rec.until!, h24)}`,
+      ];
     if (channel) return [on ? card.title : '', on?.stop ? left(on.stop - now) : ''];
     if (event)
       return [
@@ -52,7 +59,7 @@
         event.begins ? (live ? `Started ${clockTime(event.begins, h24)}` : around(event.begins, now, h24)) : '',
       ];
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub ?? ''];
-    if (card.kind === 'recording') return [card.sub ?? ''];
+    if (card.kind === 'recording') return [subOf(card, now, h24) ?? ''];
     return [card.year ? String(card.year) : ''];
   });
   /** What stands where the picture would be, for the things that come without one. */
@@ -61,20 +68,18 @@
   );
 
   const first = $derived.by((): Do => {
+    const on = card;
     if (here)
-      return {
-        label: 'Back to the picture',
-        icon: 'expand',
-        run: () => router.go(watchHref(card.play?.key ?? card.key)),
-      };
-    if (event && !live) return firstDo(card, now);
+      return { label: 'Return to player', icon: 'expand', run: () => router.go(watchHref(on.play?.key ?? on.key)) };
+    if (event && !live) return firstDo(on, now);
     const label = /^resume$/i.test(lead.action) && rest ? `Resume, ${rest}` : lead.action;
-    return { label, icon: 'play', run: () => playCard(card) };
+    return { label, icon: 'play', run: () => playCard(on) };
   });
   const second = $derived(secondDo(card, now));
 
   const wide = $derived(look.frame === 'phone' && innerWidth < 700 ? innerWidth : innerWidth * 0.62);
   const items = () => laterMenu.card(card);
+  const name = () => calledOf(card, h24);
   /** Coming in with the arrows from anywhere: to the button that matters. */
   const toFirst = () => {
     const el = document.querySelector<HTMLElement>('[data-fk="lead"]');
@@ -89,7 +94,7 @@
     const take = () => {
       const at = document.activeElement;
       if (look.touch || (at && at !== document.body && at.tagName !== 'MAIN')) return;
-      el.toggleAttribute('data-unasked', !look.tv);
+      el.toggleAttribute('data-unasked', !look.remote);
       el.focus({ preventScroll: true });
     };
     const asked = () => el.removeAttribute('data-unasked');
@@ -111,7 +116,7 @@
   data-reveal
   aria-labelledby="lead-title"
   {@attach navHost({ enter: toFirst })}
-  {@attach contextMenu(items, () => card.title)}
+  {@attach contextMenu(items, name)}
 >
   <!-- The picture is a way in for a pointer; the title and the buttons say the same to everybody else. -->
   <a
@@ -149,10 +154,10 @@
 
   <div class="words">
     <p class="reason t-label">
-      {#if live}<span class="lamp"></span>{/if}<span class="cut">{lead.reason}</span>
+      {#if live}<span class="lamp"></span>{/if}<span>{lead.reason}</span>
     </p>
-    <h2 class={['t-display', { two: lead.plot }]} id="lead-title">
-      <a href={pageHref(card)} tabindex={look.tv ? -1 : undefined}>
+    <h2 class={['t-display', { two: lead.plot && !event?.sides }]} id="lead-title">
+      <a href={pageHref(card)} tabindex={look.remote ? -1 : undefined}>
         {#if event?.sides}<span class="side">{event.sides[0]}</span>
           <span class="side">{event.sides[1]}</span>{:else}{title}{/if}
       </a>
@@ -163,7 +168,7 @@
         </span>{/each}
       {#if card.rating}<span class="rate"><Icon name="starOn" size={0.8125} />{card.rating.toFixed(1)}</span>{/if}
       {#if card.badges?.includes('4K')}<span>4K</span>{/if}
-      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />In the house</span>{/if}
+      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
     </p>
     {#if on?.stop && on.stop > on.start}
       <div class="rail t-small num" data-hue={card.hue}>
@@ -174,7 +179,8 @@
     {:else if part > 0}
       <div class="rail"><Progress value={part} label={rest} /></div>
     {/if}
-    {#if lead.plot}<p class="plot t-body cut-2">{lead.plot}</p>
+    <!-- What the program is about goes only under its own name. -->
+    {#if lead.plot && (!rec || rec.card.title === card.on?.title)}<p class="plot t-body cut-2">{lead.plot}</p>
     {:else if on?.next}<p class="plot t-body cut">{midway(`Then ${on.next}`)}</p>{/if}
     <div class="do" data-nav="row">
       <Button
@@ -192,7 +198,7 @@
       <IconButton
         icon="more"
         label="More for {card.title}"
-        onclick={(e) => menu.open(items(), { at: e.currentTarget, title: card.title })}
+        onclick={(e) => menu.open(items(), { at: e.currentTarget, title: name() })}
       />
     </div>
   </div>
@@ -293,13 +299,13 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
+  /* A team's name is whole: where a line has no room for it, it takes two. */
   .side {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   h2 a {
+    /* A title of two lines is two boxes with a sliver between them, and a press there went to the picture behind. */
+    padding-block: 0.08em;
     border-radius: var(--cell);
     text-decoration: underline;
     text-decoration-color: transparent;
@@ -309,13 +315,21 @@
   h2 a:hover {
     text-decoration-color: var(--ink-3);
   }
+  /* What does not fit beside its neighbor, the time left for one, takes the next line. */
   .facts {
     display: flex;
-    gap: 0.875rem;
+    flex-wrap: wrap;
+    gap: 0 0.875rem;
     min-width: 0;
   }
   .facts > span {
     min-width: 0;
+  }
+  /* Large text on a narrow phone: "1 hour 26 minutes left" is longer than the card is wide. */
+  @media (max-width: 19rem) {
+    .facts > .cut {
+      white-space: normal;
+    }
   }
   .facts .rate {
     display: inline-flex;
@@ -351,12 +365,43 @@
   .lead:not(.art) .do > :global(.plain) {
     background: var(--glass-0);
   }
+  /* Two plates stand further to the right than a picture begins: the names get that room. */
+  .sides .words {
+    width: 50%;
+  }
   :global([data-tv]) .words {
     padding-left: 2.25rem;
   }
+  /* A desktop with text set large: the card is as tall as what it says, and a button keeps its words and takes a line. */
+  @media (min-width: 1000px) and (max-width: 60rem) {
+    :global(:root:not([data-tv])) .lead {
+      height: auto;
+    }
+    .do {
+      flex-wrap: wrap;
+    }
+    .do > :global(.button) {
+      min-width: min-content;
+    }
+    /* The words have half the card: a long title takes the smaller role, and a third line. */
+    :global(:root:not([data-tv])) h2 {
+      font-size: var(--t-title);
+      line-height: var(--t-title-l);
+      font-stretch: var(--t-title-w);
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+    /* Two plates, which grow with the text, stay in the card. */
+    .pair > :global(.plate) {
+      max-width: 17vw;
+    }
+  }
 
-  /* A phone: the picture first, from edge to edge, the words where it has faded. */
-  @media (max-width: 699px) {
+  /*
+   * A phone: the picture first, from edge to edge, the words where it has faded. And a window that holds as little as one,
+   * because its text is set large.
+   */
+  @media (max-width: 699px), (max-width: 999px) and (max-width: 43rem) {
     :global(:root:not([data-tv])) .lead {
       display: block;
       height: auto;
@@ -405,9 +450,13 @@
     :global(:root:not([data-tv])) :is(.rail, .plot) {
       max-width: none;
     }
-    /* One wide button for a thumb. What the second one does is in the menu beside it. */
+    /* One wide button for a thumb. What the second one does is in the menu beside it, which goes under at large text. */
+    :global(:root:not([data-tv])) .do {
+      flex-wrap: wrap;
+    }
     :global(:root:not([data-tv])) .do > :global(.primary) {
       flex: 1 1 auto;
+      min-width: min-content;
     }
     :global(:root:not([data-tv])) .do > :global(.plain.button) {
       display: none;
@@ -417,6 +466,36 @@
       height: calc(var(--control) + 0.5rem);
       background: var(--glass-2);
       color: var(--ink-1);
+    }
+  }
+  /* Large text on a narrow phone: the title takes the smaller role, and two plates share the width. */
+  @media (max-width: 19rem) {
+    :global(:root:not([data-tv])) h2 {
+      font-size: var(--t-title);
+      line-height: var(--t-title-l);
+      font-stretch: var(--t-title-w);
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+    .pair > :global(.plate) {
+      max-width: 42vw;
+    }
+    /* Such text is often on a short phone too: the picture takes no more than leaves the name in sight. */
+    :global(:root:not([data-tv])) .lead {
+      min-height: 0;
+    }
+    :global(:root:not([data-tv])) .scene {
+      height: min(14.5rem, 30vh);
+    }
+    :global(:root:not([data-tv])) .tall {
+      width: min(7.5rem, 17vh);
+    }
+    /* A plate has a name at its foot, so it stands above the first of the words, which begin in the picture. */
+    :global(:root:not([data-tv])) .stand:not(.tall) {
+      top: calc((min(14.5rem, 30vh) - 2.25rem) / 2);
+    }
+    .stand > :global(.plate) {
+      max-width: calc((min(14.5rem, 30vh) - 2.75rem) * 1.6);
     }
   }
 </style>

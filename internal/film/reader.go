@@ -161,6 +161,9 @@ func (r *Reader) start(ctx context.Context, at time.Duration) error {
 func (r *Reader) learn(m *media) {
 	r.f.mu.Lock()
 	r.m = m // the puller looks at it, under this lock, to see how far ahead we are
+	if r.quit == nil && r.place > 0 {
+		r.f.focus = m.byteAt(r.place) // and goes there, not on from where the index ended
+	}
 	r.f.mu.Unlock()
 }
 

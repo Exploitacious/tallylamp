@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import { notices } from '../api';
   import { count } from '../format/words';
   import { look } from '../look.svelte';
+  import { noticesClear } from './clear';
   import Icon from './Icon.svelte';
   import KeyHint from './KeyHint.svelte';
   import { menu, type MenuItem } from './menu.svelte';
@@ -30,13 +32,32 @@
       };
     }
     void tick().then(() => {
-      if (look.touch && !look.tv) return el.querySelector<HTMLElement>('[role=menu]')?.focus();
-      (
-        el.querySelector<HTMLElement>('[aria-checked=true]') ?? el.querySelector<HTMLElement>('[role^=menuitem]')
-      )?.focus();
+      const to =
+        el.querySelector<HTMLElement>('[aria-checked=true]') ??
+        el.querySelector<HTMLElement>('button[role^=menuitem], [data-item]');
+      // With a finger, or with nothing to press, the menu itself has the focus, so that its keys still arrive.
+      if ((look.touch && !look.remote) || !to) el.querySelector<HTMLElement>('[role=menu]')?.focus();
+      else to.focus();
     });
   });
 
+  $effect(() => {
+    for (const item of menu.now?.items ?? []) {
+      const why = item?.moved?.();
+      if (why) return untrack(() => void (menu.close(), notices.say(why)));
+    }
+  });
+
+  /**
+   * The focus is back where the menu was opened from before what was chosen runs: a sheet notes where it stood, to put it
+   * there again when it closes, and an item of a menu that is going is no such place.
+   */
+  function choose(item: MenuItem) {
+    const back = menu.now?.back;
+    box?.close(); // what is under an open one cannot take the focus
+    back?.focus({ preventScroll: true });
+    menu.choose(item);
+  }
   /** A letter jumps to the item that starts with it. */
   function typed(e: KeyboardEvent) {
     if (e.key === 'Tab') {
@@ -58,11 +79,28 @@
   const role = (i: MenuItem) => (i.checked === undefined ? 'menuitem' : 'menuitemradio');
 </script>
 
+{#snippet inside(item: MenuItem)}
+  {#if ticks}
+    <span class="tick">
+      {#if item.checked}<Icon name="check" size={1.125} />{/if}
+    </span>
+  {:else if item.icon}
+    <Icon name={item.icon} size={1.25} />
+  {/if}
+  <span class="words">
+    <span>{item.label}</span>{#if item.note}<span class="t-small ink-2">{item.note}</span>{/if}
+  </span>
+  {#if item.hint && !sheet && !look.tv}<KeyHint keys={item.hint} />{/if}
+  {#if item.count !== undefined}<span class="t-small num ink-2">{count(item.count)}</span>{/if}
+{/snippet}
+
 {#if open}
   <dialog
     bind:this={box}
+    {@attach noticesClear}
     class={['menu', { sheet }]}
     data-layer
+    data-over-picture
     aria-label={open.title || 'More'}
     style:transform-origin={sheet ? null : place.from}
     style:left={sheet ? null : `${place.x}px`}
@@ -77,31 +115,31 @@
     oncontextmenu={(e) => e.preventDefault()}
   >
     <div class="in" role="menu" tabindex="-1" data-nav="list">
-      {#if open.title && (sheet || look.tv)}<p class="title t-head cut">{open.title}</p>{/if}
+      {#if open.title && (sheet || look.tv)}<p class="title t-head cut-2">{open.title}</p>{/if}
       {#each open.items as item, i (i)}
-        {#if item}
+        {#if item?.run}
           <button
             type="button"
             class="item t-label"
             role={role(item)}
             aria-checked={item.checked}
             disabled={item.disabled}
-            onclick={() => menu.choose(item)}
+            onclick={() => choose(item)}
             onpointermove={(e) => e.pointerType === 'mouse' && e.currentTarget.focus({ preventScroll: true })}
           >
-            {#if ticks}
-              <span class="tick">
-                {#if item.checked}<Icon name="check" size={1.125} />{/if}
-              </span>
-            {:else if item.icon}
-              <Icon name={item.icon} size={1.25} />
-            {/if}
-            <span class="words">
-              <span>{item.label}</span>{#if item.note}<span class="t-small ink-2">{item.note}</span>{/if}
-            </span>
-            {#if item.hint && !sheet && !look.tv}<KeyHint keys={item.hint} />{/if}
-            {#if item.count !== undefined}<span class="t-small num ink-2">{count(item.count)}</span>{/if}
+            {@render inside(item)}
           </button>
+        {:else if item}
+          <!-- Nothing to press. A remote still has to stand on it, or a long list could not be read to its end. -->
+          <div
+            class="item t-label"
+            role="menuitem"
+            aria-disabled="true"
+            tabindex={look.remote ? -1 : undefined}
+            data-item={look.remote ? '' : undefined}
+          >
+            {@render inside(item)}
+          </div>
         {:else}
           <hr />
         {/if}
@@ -134,13 +172,16 @@
   }
   .in {
     display: grid;
+    /* No wider than the menu, whatever stands in it: large text made the list wider, and it went sideways. */
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     outline: none;
   }
   .item {
     display: flex;
     align-items: center;
     gap: var(--s12);
-    min-height: 2.25rem;
+    min-height: max(2.25rem, var(--hit));
     padding: 0.3125rem 0.625rem;
     border-radius: 6px;
     color: var(--ink-1);
@@ -159,6 +200,7 @@
   .words {
     display: grid;
     flex: 1;
+    min-width: 0;
     gap: 0.125rem;
   }
   .tick {
@@ -170,8 +212,17 @@
     border: 0;
     background: var(--line-1);
   }
+  /* Room above and below as a margin: a clamp shows the next line in its own padding. */
   .title {
-    padding: 0.5rem 0.625rem 0.625rem;
+    margin-block: 0.5rem 0.625rem;
+    padding-inline: 0.625rem;
+  }
+  /* Large text on a phone: the name is read whole, and the menu under it scrolls. */
+  @media (max-width: 18rem) {
+    .title {
+      -webkit-line-clamp: none;
+      line-clamp: none;
+    }
   }
 
   :global([data-density='comfortable']) .item {
@@ -181,6 +232,7 @@
   .sheet {
     inset: auto 0 0;
     width: 100%;
+    min-width: 0; /* large text made the menu's own least width more than the window */
     max-width: none;
     max-height: 80vh;
     padding: var(--s8) var(--s8) calc(var(--s12) + env(safe-area-inset-bottom, 0px));

@@ -82,7 +82,8 @@ now, a household with history, and video that really plays. The names and pictur
 - `data.x()` shows the last answer at once and refreshes behind. `.data`, `.error`, `.waiting`, `.refresh()`. `invalidate('home')` makes it old.
 - Long lists: `new Pages(load)` or `wall('films', query)` from `lib/api/pages.svelte`, with `VirtualGrid` or `VirtualRows`.
 - Marks (`marks.fav(card)`, `marks.setFavorite(...)`, `setListed`, `setSeen`, `setHidden`, `setFollow`, `setReminder`, `removeProgress`) change at
-  once, offer Undo and take themselves back when the server refuses. Read them through `marks`, not from the card. For anything the server cannot
+  once; what is said about them, and their Undo, comes when the server has taken them, and a refused one goes back with only the
+  reason. Read them through `marks`, not from the card. For anything the server cannot
   bring back: `marks.remove({ id, say, send, stale })`, and leave out what `marks.gone(id)` says is gone.
 - `finder.show()` opens search. `lists.add(keys, name)` asks which list channels go on.
 - `router.go(href, { behind: { href, focus } })` leaves a page behind the new one for Back.
@@ -95,7 +96,10 @@ now, a household with history, and video that really plays. The names and pictur
 
 ### Arrows
 
-In TV mode arrows reach everything by geometry. Elsewhere they work inside `data-nav="row|list|grid"`, or `column` for one of several side by side. Other marks: `data-enter="last|first|current"` (where focus
+TV mode is two attributes on `<html>`: `data-tv` draws for across the room (`look.tv`, from 960 px of width), `data-remote` says it is moved around
+with a remote (`look.remote`, at any width). Sizes and layouts ask the first, what is about the buttons asks the second.
+
+With a remote arrows reach everything by geometry. Elsewhere they work inside `data-nav="row|list|grid"`, or `column` for one of several side by side. Other marks: `data-enter="last|first|current"` (where focus
 lands coming in), `data-item` (reachable by arrows with tabindex -1), `data-fk="stable name"` (Back finds it again), `data-autofocus` (first on a page or sheet),
 `data-reveal` (scroll the whole block into view), `data-offer` (a button that is soon gone: on a TV the next Down goes to it).
 When the focused thing is taken away, `recover()` moves to the nearest one; menus do that by themselves. A component that draws a part of its items answers for the rest with `navHost({ move, enter })`.
@@ -134,11 +138,11 @@ go where the picture goes. `routes/Watch.svelte` is everything around it. `npm r
 | `Tabs`                                                           | `label`, `tabs` {value, label, count, href}, `value`, `onchange`                                                                                                                                                                 |
 | `Chips`                                                          | `label`, `chips` {value, label, count, hue, icon}, `value` (one, or a list for many), `onchange`, `wrap`                                                                                                                         |
 | `Field`                                                          | `bind:value`, `label`, `quiet`, `icon`, `hint`, `error`, `clear`, `bind:el`, and any input attribute                                                                                                                             |
-| `Select`                                                         | `bind:value`, `label`, `options` {value, label, note}, `inline`, `onchange`                                                                                                                                                      |
-| `Switch`                                                         | `bind:checked`, `label`, `note`, `onchange`                                                                                                                                                                                      |
+| `Select`                                                         | `bind:value`, `label`, `options` {value, label, note}, `inline`, `onchange`, `save` (as of a switch)                                                                                                                             |
+| `Switch`                                                         | `bind:checked`, `label`, `note`, `onchange`; `save` for a write that can be refused (false: it goes back)                                                                                                                        |
 | `menu.open(items, { at, title, match })`                         | items {label, icon, note, checked, hint, disabled, run} or `null` for a line, or a promise of them                                                                                                                               |
 | `{@attach contextMenu(() => items, () => title)}`                | right click, long press, Menu key, held OK                                                                                                                                                                                       |
-| `Sheet`                                                          | `bind:open`, `title`, `size` s, m, l; `plain`, `over` (a picture goes on under it), `onclose`; children, `actions` snippet                                                                                                       |
+| `Sheet`                                                          | `bind:open`, `title`, `size` s, m, l; `plain`, `over` (a picture goes on under it), `onclose`, `settle` (false keeps it open: `Pending` waits for the sheet's writes); children, `actions` snippet                               |
 | `notices.say(text, { kind, action, stay })`, `notices.fail(err)` | one sentence, with an optional button                                                                                                                                                                                            |
 | `{@attach tip(() => text, key)}`                                 | tooltip                                                                                                                                                                                                                          |
 | `EmptyState`                                                     | `title`, `say`, `icon`, `small`; children are its buttons                                                                                                                                                                        |

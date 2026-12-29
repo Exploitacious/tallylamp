@@ -21,7 +21,7 @@ export function keepFor(now: number, own = false): { value: number; label: strin
   return [
     ...(own
       ? [
-          { value: 0, label: 'As the house does' },
+          { value: 0, label: 'Use default' },
           { value: -1, label: 'Never' },
         ]
       : [{ value: 0, label: 'Never' }]),
@@ -29,3 +29,25 @@ export function keepFor(now: number, own = false): { value: number; label: strin
   ];
 }
 export const keepSaid = (now: number) => keepFor(now, true).find((o) => o.value === now)?.label;
+
+/**
+ * What "Record even if someone is watching" does. A viewer here is asked first and can skip, except where catch-up has the
+ * channel: then nobody is asked and the stream stops all the same (keep/record.go askAbout). Another TV app cannot be asked, so
+ * a grown-up is, and without a yes it is left alone.
+ */
+export const mustSays =
+  'Stops what viewers in Tallylamp are watching; they may be asked first and can then skip the recording. Another TV app is stopped only if an adult chooses Start recording.';
+
+/**
+ * The size of subtitles, in percent of the normal one: one stepper in Settings and in the player, with the steps of the TV app
+ * (android settings/All.kt). A size set elsewhere, in between, is shown as it is and moves to a step only when it is pressed.
+ * Both pass these by name and do not spread them: one spread into a component, however late it loads, puts Svelte's helper
+ * for it into the first script, which has a size budget.
+ */
+export const subtitleSizeStepper = {
+  label: 'Subtitle size',
+  min: 50,
+  max: 250,
+  step: 25,
+  words: (percent: number) => `${percent}%`,
+};

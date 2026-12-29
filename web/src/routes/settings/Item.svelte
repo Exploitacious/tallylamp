@@ -1,70 +1,57 @@
 <script lang="ts">
-  import { tick, type Snippet } from 'svelte';
-  import { focusables } from '../../lib/focus';
+  import type { Snippet } from 'svelte';
   import { look } from '../../lib/look.svelte';
-  import { router } from '../../router';
+  import Row from '../../lib/ui/Row.svelte';
+  import { landing } from './landing';
 
   /** One setting with its name, so search can lead to it: it is brought into sight, marked for a moment and given the focus. */
   interface Props {
     id: string;
-    /** A heading, for a setting that is more than one line. */
+    /** A heading, for a setting that is more than one control: a row whose control stands below at full width. */
     title?: string | undefined;
+    /** What it changes. Under the heading, or above the control when there is none. */
     note?: string | undefined;
     /** Nothing in it to press. A remote still needs somewhere to stand, or it could not be read to its end. */
     read?: boolean;
     children: Snippet;
   }
   let { id, title, note, read = false, children }: Props = $props();
-  let el = $state<HTMLElement>();
-  let found = $state(false);
-  $effect(() => {
-    if (router.match?.name !== 'settings' || router.match.query.get('at') !== id || !el) return;
-    const node = el;
-    found = true;
-    void tick().then(() => {
-      node.scrollIntoView({ block: 'center', behavior: 'instant' });
-      focusables(node)[0]?.focus({ preventScroll: true });
-    });
-    const t = setTimeout(() => (found = false), 2400);
-    return () => clearTimeout(t);
-  });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-  bind:this={el}
-  class={['item', { found, titled: title }]}
+  class="item"
   data-setting={id}
-  tabindex={read && look.tv ? -1 : undefined}
-  data-item={read && look.tv ? '' : undefined}
+  {@attach landing(id)}
+  tabindex={read && look.remote ? -1 : undefined}
+  data-item={read && look.remote ? '' : undefined}
 >
   {#if title}
-    <div class="words">
-      <h3 class="t-label">{title}</h3>
-      {#if note}<p class="t-small ink-2">{note}</p>{/if}
-    </div>
+    <Row label={title} {note} heading block>{@render children()}</Row>
+  {:else}
+    {#if note}<p class="t-small ink-2">{note}</p>{/if}
+    {@render children()}
   {/if}
-  {@render children()}
 </div>
 
 <style>
   .item {
-    padding: var(--s8) var(--s12);
+    min-width: 0;
+    padding-inline: var(--s12);
     margin-inline: calc(-1 * var(--s12));
     border-radius: var(--round);
     transition: background-color var(--calm) linear;
   }
-  .titled {
-    display: grid;
-    gap: var(--s12);
-    padding-block: var(--s12);
-  }
-  .words {
-    display: grid;
-    gap: 0.125rem;
-  }
-  .found {
+  /* Also what is no Item and is led to: a tab of channels, one person (landing.ts). */
+  :global([data-lit]) {
     background: var(--glass-1);
     box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  /* What has no room of its own at its sides lights up around itself, so its words do not touch the line. */
+  :global([data-lit]:not(.item)) {
+    border-radius: var(--round);
+    box-shadow:
+      0 0 0 var(--s8) var(--glass-1),
+      0 0 0 calc(var(--s8) + 1px) var(--line-2);
   }
 </style>

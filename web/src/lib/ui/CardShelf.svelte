@@ -23,13 +23,21 @@
   let { row, eager = false, first = false, menu, note, scale = 1 }: Props = $props();
   const shape = $derived(SHAPES[row.shape as Shape] ?? SHAPES.poster);
   const width = $derived(scale * (look.frame === 'phone' ? shape.narrow : shape.wide));
-  // Under a picture: a gap, a line of label, a hair, a line of small.
+  // Under a picture: a gap, a line of label, a hair, a line of small. In rem, by the lines of styles/tokens.css.
+  const under = $derived({ tv: 4.09, desktop: 3.32, phone: 3.38 }[look.frame]);
+  // A tile with its words inside (ChannelTile, EventTile).
+  const tile = $derived(look.tv ? 9.5 : 8.25);
   const height = $derived(
-    row.shape === 'poster' ? width * 1.5 + 2.875 : row.shape === 'wide' ? width * 0.5625 + 2.875 : 8.25,
+    row.shape === 'poster' ? width * 1.5 + under : row.shape === 'wide' ? width * 0.5625 + under : tile,
   );
-  /** What was just put away is gone from the row at once, before the server has answered. */
+  /**
+   * What was just put away is gone from the row at once, before the server has answered. And nothing stands in it twice, as
+   * the next game of two teams somebody follows does when they play each other.
+   */
   const cards = $derived(
-    row.cards.filter((c) => marks.taste(c) !== 'less' && !(row.id === 'continue' && marks.removed(c.key))),
+    [...new Map(row.cards.map((c) => [cardId(c), c])).values()].filter(
+      (c) => marks.taste(c) !== 'less' && !(row.id === 'continue' && marks.removed(c.key)),
+    ),
   );
 </script>
 

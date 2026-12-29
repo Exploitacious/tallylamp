@@ -153,7 +153,7 @@ func TestOnForYou(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("what can be started over is not there: %s", told(w.home()))
 	}
-	if c := shelf(w.home(), onForYou).Cards[i]; !strings.HasPrefix(c.Why, "From the start. ") || c.Play == nil || c.Play.Start != evening.Add(-40*time.Minute).Unix() {
+	if c := shelf(w.home(), onForYou).Cards[i]; !strings.HasPrefix(c.Why, "From the beginning. ") || c.Play == nil || c.Play.Start != evening.Add(-40*time.Minute).Unix() {
 		t.Errorf("it says %q and plays %+v", c.Why, c.Play)
 	}
 

@@ -67,6 +67,15 @@ func (p *Player) stays(s *session, beside, replace string) []*session {
 	return out
 }
 
+// fronts needs p.mu. It makes a session the one its screen is on, and the others there second pictures: that is what
+// decides who gets the line, who is converted for, and which channel the screen comes up with.
+func (p *Player) fronts(s *session) {
+	s.guest, s.corner = false, false
+	for _, o := range p.pictures(s.who.Screen, s) {
+		o.guest, o.corner = true, true
+	}
+}
+
 // follows needs p.mu. It is the picture of this screen whose next or previous stretch a new one is: it was
 // named as what the new one stands beside, and offered that very target (stretch.go).
 func (p *Player) follows(s *session, beside string, t api.Target) *session {
@@ -262,7 +271,7 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 		return it
 	}
 	card := func(it *item, t api.Target) api.Card {
-		c := p.card(who.Profile, it)
+		c := p.marked(who.Profile, it)
 		c.Play = &t
 		return c
 	}
@@ -297,7 +306,9 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 			cards = append(cards, card(it, t))
 		}
 	}
-	add("on", "On now in the house", "wide", cards)
+	// Not "on other devices": what comes in may be for a recording, or what this device left a moment ago.
+	add("on", "Streaming now", "wide", cards)
+	out.Free = !brings && p.quiet()
 
 	// The hours of channels that are on the disk.
 	cards = nil
@@ -320,7 +331,9 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 			}
 			c := card(it, t)
 			h24 := p.clock24(who)
-			c.Sub = Clock(span.From.In(p.o.Zone()), h24) + " to " + Clock(span.To.In(p.o.Zone()), h24)
+			hours := func(write func(time.Time) string) string { return write(span.From) + " to " + write(span.To) }
+			c.Sub = hours(func(t time.Time) string { return Clock(t.In(p.o.Zone()), h24) })
+			c.SubTimed = hours(Stamp) // for an app on a clock of its own
 			c.On, c.InHouse = nil, true
 			cards = append(cards, c)
 		}

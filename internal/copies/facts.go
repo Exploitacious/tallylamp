@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 // Class is how sharp a picture is, by its larger measure: a wide film has few lines
@@ -214,7 +215,7 @@ func Line(f *model.Facts, tags []string, w Wish, name Namer) string {
 	if p := PictureName(f); p != "" {
 		out = append(out, p)
 	} else if slices.Contains(tags, TagUHD) {
-		out = append(out, "Labelled 4K")
+		out = append(out, "Labeled 4K")
 	}
 	if s := SoundName(f.Channels()); s != "" {
 		out = append(out, s)
@@ -234,13 +235,13 @@ func subtitles(f *model.Facts, tags []string, w Wish, name Namer) string {
 	switch has(f, tags, want) {
 	case 0:
 		if !slices.ContainsFunc(f.Text, func(t model.Words) bool { return t.Lang == want && !t.Forced && !t.Pictures }) {
-			return name(want) + " subtitles in the picture"
+			return name(want) + " subtitles built into the video"
 		}
 		return name(want) + " subtitles"
 	case 1:
-		return "several subtitles, as labelled"
+		return "multiple subtitles listed"
 	case 3:
-		return name(want) + " subtitles stored as pictures"
+		return name(want) + " image subtitles"
 	case 4:
 		if len(f.Text) == 0 {
 			return "no subtitles"
@@ -256,18 +257,18 @@ func PictureWords(f *model.Facts, tags []string) string {
 	uhd := slices.Contains(tags, TagUHD)
 	c := Picture(f)
 	if c == Unknown {
-		say := "ot looked at yet"
+		say := "ot checked yet"
 		if f != nil && f.From != "" {
 			say = "ot known: the provider doesn't say"
 		}
 		if uhd {
-			return "Labelled 4K, n" + say
+			return "Labeled 4K, n" + say
 		}
 		return "N" + say
 	}
 	out := c.String()
 	if uhd && c < UHD {
-		out = "Labelled 4K, really " + out
+		out = "Labeled 4K, actually " + out
 	}
 	switch {
 	case f.DV > 0:
@@ -304,12 +305,12 @@ func VideoName(codec string) string {
 func SoundWords(f *model.Facts, tags []string, name Namer) string {
 	if f == nil || len(f.Audio) == 0 {
 		if slices.Contains(tags, TagDubs) {
-			return "Several languages, as labelled"
+			return "Multiple audio languages listed"
 		}
 		if f.Whole() {
-			return "No sound"
+			return "No audio track"
 		}
-		return "Not looked at yet"
+		return "Audio details unavailable until playback"
 	}
 	var out []string
 	for _, a := range f.Audio {
@@ -325,7 +326,7 @@ func SoundWords(f *model.Facts, tags []string, name Namer) string {
 		out = append(out[:3], fmt.Sprintf("%d more", n-3))
 	}
 	if !f.Whole() && slices.Contains(tags, TagDubs) {
-		out = append(out, "more languages, as labelled")
+		out = append(out, "more languages listed")
 	}
 	return capital(strings.Join(out, "; "))
 }
@@ -334,13 +335,13 @@ func SoundWords(f *model.Facts, tags []string, name Namer) string {
 func TextWords(f *model.Facts, tags []string, w Wish, name Namer) string {
 	if !f.Whole() {
 		if slices.Contains(tags, TagSubs) {
-			return "Several subtitles, as labelled"
+			return "Multiple subtitle languages listed"
 		}
-		return "Known once the file was opened"
+		return "Subtitle details unavailable until playback"
 	}
 	var words, pictures []string
 	for _, t := range f.Text {
-		n := "one without a language"
+		n := "unknown language"
 		if t.Lang != "" {
 			n = name(t.Lang)
 		}
@@ -363,15 +364,15 @@ func TextWords(f *model.Facts, tags []string, w Wish, name Namer) string {
 		return list
 	}
 	if e := f.Ear; e != nil && e.Shown != "" {
-		words = add(words, name(e.Shown)+" in the picture")
+		words = add(words, name(e.Shown)+" built into the video")
 	}
 	switch {
 	case len(words) == 0 && len(pictures) == 0:
 		return "None"
 	case len(words) == 0:
-		return strings.Join(first(pictures), ", ") + ", stored as pictures, which cannot be shown here"
+		return strings.Join(first(pictures), ", ") + ", image subtitles this device can't show"
 	case len(pictures) > 0:
-		return strings.Join(first(words), ", ") + "; others stored as pictures"
+		return strings.Join(first(words), ", ") + "; others are image subtitles"
 	}
 	return strings.Join(first(words), ", ")
 }
@@ -383,7 +384,7 @@ func add(list []string, s string) []string {
 	return append(list, s)
 }
 
-// SizeWords is "5.8 GB, 1 h 46 min, 6.4 Mbps".
+// SizeWords is "5.8 GB, 1 hour 46 minutes, 6.4 Mbps".
 func SizeWords(f *model.Facts) string {
 	if f == nil {
 		return ""
@@ -399,10 +400,8 @@ func SizeWords(f *model.Facts) string {
 	case bytes > 0:
 		out = append(out, about+strconv.Itoa(int(math.Ceil(bytes/1e6)))+" MB")
 	}
-	if m := (f.Seconds + 30) / 60; m >= 60 {
-		out = append(out, strings.TrimSuffix(fmt.Sprintf("%d h %d min", m/60, m%60), " 0 min"))
-	} else if m > 0 {
-		out = append(out, strconv.Itoa(m)+" min")
+	if m := (f.Seconds + 30) / 60; m > 0 {
+		out = append(out, text.Length(m))
 	}
 	switch {
 	case f.Kbps >= 10_000:

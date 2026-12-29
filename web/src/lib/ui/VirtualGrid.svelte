@@ -52,9 +52,13 @@
   let at = $state<number>(kept?.at ?? 0);
   let el = $state<HTMLElement>();
   let wide = $state(0);
-  let px = $state(rem());
+  const px = $derived(rem());
 
-  const cols = $derived(Math.max(2, Math.floor((wide + gap * px) / ((min + gap) * px))));
+  // Two at least. A phone has one only where large text leaves no two narrowest columns: half its width cuts the names.
+  // With text near twice its size a column is also wider, or a name's first dozen letters do not fit in its line.
+  const fewest = $derived(look.frame === 'phone' ? 1 : 2);
+  const least = $derived(look.frame === 'phone' && px > 24 ? min * 1.2 : min);
+  const cols = $derived(Math.max(fewest, Math.floor((wide + gap * px) / ((least + gap) * px))));
   const colW = $derived((wide - (cols - 1) * gap * px) / cols);
   const rowH = $derived(Math.round(colW / ratio + (foot + rowGap) * px));
   const rows = $derived(Math.ceil(total / cols));
@@ -88,7 +92,6 @@
   function measure(next: number) {
     const before = { cols, rowH };
     const { start } = span.view();
-    px = rem();
     if (next === wide) return;
     const had = wide > 0;
     flushSync(() => (wide = next));
@@ -110,7 +113,6 @@
   // Known before the first paint, so Back finds a page of the right height.
   const size = (node: HTMLElement) => {
     wide = node.clientWidth;
-    px = rem();
   };
 
   function go(i: number): boolean {
@@ -156,7 +158,7 @@
     move(dir: Dir, from: HTMLElement) {
       const i = Number(from.closest<HTMLElement>('[data-index]')?.dataset.index ?? NaN);
       if (Number.isNaN(i)) return false;
-      if (dir === 'left') return i % cols > 0 ? go(i - 1) : !look.tv;
+      if (dir === 'left') return i % cols > 0 ? go(i - 1) : !look.remote;
       if (dir === 'right') return i % cols < cols - 1 && i + 1 < total ? go(i + 1) : !beside;
       if (dir === 'up') return i - cols >= 0 ? go(i - cols) : false;
       if (i + cols < total) return go(i + cols);

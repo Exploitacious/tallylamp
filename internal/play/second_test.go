@@ -164,7 +164,7 @@ func TestTheFeedAPictureLivesOff(t *testing.T) {
 		if got := h.on("desk"); !slices.Equal(got, []string{"c:us:cnn", "c:us:espn"}) {
 			t.Fatalf("on: %v, %+v", got, h.p.whyStopped("desk", second.ID))
 		}
-		if n := got[api.Notice](h.hub, "desk"); len(n) == 0 || !strings.HasPrefix(n[len(n)-1].Say, "ESPN isn't coming in any more.") {
+		if n := got[api.Notice](h.hub, "desk"); len(n) == 0 || !strings.HasPrefix(n[len(n)-1].Say, "The live stream for ESPN ended.") {
 			t.Errorf("notices %+v", n)
 		}
 		if use := h.line.Status().Use; use.Channel != "c:us:cnn" {
@@ -543,7 +543,7 @@ func TestOneConversionBesideAnother(t *testing.T) {
 		if h.p.of(sam, second.ID) != nil {
 			t.Error("the second picture goes on converting")
 		}
-		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "This server can't convert two pictures") {
+		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "The server is already converting a video.") {
 			t.Errorf("stopped %+v", n)
 		}
 	})
@@ -577,6 +577,9 @@ func TestWhatCanStandBeside(t *testing.T) {
 		}
 		if want := []string{"on c:us:espn", "reel c:us:cnn", "films m:heat-1995"}; !slices.Equal(have, want) {
 			t.Errorf("offered %v, want %v", have, want)
+		}
+		if len(b.Rows) > 0 && b.Rows[0].Title != "Streaming now" { // it need not be another device's
+			t.Errorf("what comes in is headed %q", b.Rows[0].Title)
 		}
 		_ = theirs
 		a := h.play(sam, rec, with(first))
@@ -628,6 +631,32 @@ func TestThePickerKeepsAPrivateChannelToItself(t *testing.T) {
 	})
 }
 
+// The hours of what is on the disk are a sentence with two times of day, so they have the twin that keeps the moments.
+func TestTheHoursThatCanPlayBesideKeepTheirMoments(t *testing.T) {
+	inHome(t, func(h *home) {
+		rec := h.recorded(1, "c:us:abc")
+		from, to := time.Now().Add(-time.Hour), time.Now().Add(-30*time.Minute)
+		h.under(func() { h.live.spans["c:us:cnn"] = []model.Stretch{{From: from, To: to}} })
+		first := h.play(sam, rec)
+		b, err := h.p.Beside(t.Context(), sam, first.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(b.Rows, func(r api.Row) bool { return r.ID == "reel" })
+		if i < 0 {
+			t.Fatalf("no earlier hours: %+v", b.Rows)
+		}
+		c := b.Rows[i].Cards[0]
+		if want := Stamp(from) + " to " + Stamp(to); c.SubTimed != want {
+			t.Errorf("moments %q, want %q", c.SubTimed, want)
+		}
+		zone := h.p.o.Zone()
+		if want := Clock(from.In(zone), false) + " to " + Clock(to.In(zone), false); c.Sub != want {
+			t.Errorf("hours %q, want %q", c.Sub, want)
+		}
+	})
+}
+
 // Stretches that are never dropped do not add up past the limit.
 func TestStretchesDoNotPileUp(t *testing.T) {
 	inHome(t, func(h *home) {
@@ -671,7 +700,7 @@ func TestAConversionFoundAfterTheAnswer(t *testing.T) {
 		if h.p.of(sam, first.ID) == nil {
 			t.Error("the first picture went")
 		}
-		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "This server can't convert two pictures") {
+		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "The server is already converting a video.") {
 			t.Errorf("stopped %+v", n)
 		}
 	})

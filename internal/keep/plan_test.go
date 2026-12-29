@@ -81,15 +81,15 @@ func TestJudge(t *testing.T) {
 		"all of it, and the padding":    {k(-5, 65), "", Done, ""},
 		"two halves":                    {k(30, 60, -5, 30), "", Done, ""},
 		"overlapping stretches":         {k(-5, 40, 20, 65), "", Done, ""},
-		"nothing":                       {k(), "", Missed, "Nothing came in."},
+		"nothing":                       {k(), "", Missed, "No video was received."},
 		"nothing, and why":              {k(), "Skipped.", Missed, "Skipped."},
-		"only padding":                  {k(-5, 0), "", Missed, "Nothing came in."},
-		"late":                          {k(12, 65), "Mila had the line.", Partial, "Starts 12 minutes late. Mila had the line."},
-		"early":                         {k(-5, 20), "Stopped at 7:20.", Partial, "Ends 40 minutes early. Stopped at 7:20."},
+		"only padding":                  {k(-5, 0), "", Missed, "No video was received."},
+		"late":                          {k(12, 65), "Mila was streaming.", Partial, "Starts 12 minutes late. Mila was streaming."},
+		"early":                         {k(-5, 20), "Stopped at 7:20 AM.", Partial, "Ends 40 minutes early. Stopped at 7:20 AM."},
 		"a hole":                        {k(-5, 10, 13, 65), "", Partial, "Misses 3 minutes after 10 minutes."},
 		"late, with a hole, and early":  {k(5, 10, 12, 50), "", Partial, "Starts 5 minutes late. Misses 2 minutes after 10 minutes. Ends 10 minutes early."},
 		"a reconnect is nobody's loss":  {Kept{Stretches: []model.Stretch{{From: clock(18, 55), To: clock(19, 10)}, {From: clock(19, 10).Add(20 * time.Second), To: clock(20, 5)}}}, "", Done, ""},
-		"a stretch of something before": {k(-60, -30), "", Missed, "Nothing came in."},
+		"a stretch of something before": {k(-60, -30), "", Missed, "No video was received."},
 	} {
 		if s, n := judge(r, c.kept, c.why); s != c.state || n != c.note {
 			t.Errorf("%s: %s %q, want %s %q", name, s, n, c.state, c.note)
@@ -109,6 +109,26 @@ func TestJudge(t *testing.T) {
 		from, to, some := missing(r, c.kept)
 		if some != c.some || (some && (!from.Equal(clock(19, c.from)) || !to.Equal(r.Start.Add(time.Duration(c.to)*time.Minute)))) {
 			t.Errorf("%s: %v to %v %v", name, from, to, some)
+		}
+	}
+}
+
+// A stretch of a channel that was booked by hand takes nothing from the whole program around it, nor the other way: one
+// connection brings both, whichever was asked for first, and whatever the padding.
+func TestPlanAPartBesideTheWhole(t *testing.T) {
+	part := Rec{ID: 1, Channel: "a", Start: clock(20, 45), Stop: clock(21, 0), PadStart: time.Minute, PadStop: time.Minute, State: Scheduled, Created: clock(1, 1)}
+	whole := Rec{ID: 2, Channel: "a", Start: clock(19, 30), Stop: clock(21, 0), PadStart: 2 * time.Minute, PadStop: 5 * time.Minute, State: Scheduled, Created: clock(1, 2)}
+	other := Rec{ID: 3, Channel: "b", Start: clock(21, 0), Stop: clock(22, 0), PadStart: 5 * time.Minute, State: Scheduled, Created: clock(1, 3)}
+	for name, recs := range map[string][]Rec{
+		"the part first":   {part, whole, other},
+		"the part running": {func() Rec { r := part; r.State = Recording; return r }(), whole, other},
+		"the whole must":   {part, func() Rec { r := whole; r.Must = true; return r }(), other},
+	} {
+		got := plan(recs, nil)
+		for id, want := range map[int64][2]time.Time{1: {clock(20, 44), clock(21, 0)}, 2: {clock(19, 28), clock(21, 0)}, 3: {clock(21, 0), clock(22, 0)}} {
+			if s := got[id]; s.clash != nil || s.later || !s.from.Equal(want[0]) || !s.to.Equal(want[1]) {
+				t.Errorf("%s: %d runs %v to %v (%+v), want %v", name, id, s.from, s.to, s.clash, want)
+			}
 		}
 	}
 }

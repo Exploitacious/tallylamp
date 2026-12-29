@@ -3,7 +3,6 @@ package api
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -90,7 +89,7 @@ func (h *Hub) drop(s *subscriber) {
 
 // send delivers to the matching screens and reports whether there was one.
 func (h *Hub) send(to audience, name string, data any, keep bool) bool {
-	b, err := json.Marshal(data)
+	b, err := encode(data)
 	if err != nil {
 		h.log.Error("encode event", "event", name, "err", err)
 		return false
@@ -322,6 +321,9 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, who Who) error {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // nginx: don't hold events back
 	rc := http.NewResponseController(w)
+	// The end of the answer is written after this function, and what was written last can be longer ago than writeLimit:
+	// without a new deadline the stream would break off instead of ending. A connection that is gone needs none.
+	defer func() { _ = rc.SetWriteDeadline(time.Now().Add(writeLimit)) }()
 	write := func(b []byte) bool {
 		if err := rc.SetWriteDeadline(time.Now().Add(writeLimit)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 			return false
@@ -358,7 +360,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, who Who) error {
 		first = append(first, Message{"changed", Changed{What: "all"}})
 	}
 	for _, m := range first {
-		b, err := json.Marshal(m.Data)
+		b, err := encode(m.Data)
 		if err != nil {
 			s.log.Error("encode event", "event", m.Event, "err", err)
 			continue

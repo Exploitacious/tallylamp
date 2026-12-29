@@ -45,6 +45,11 @@ type House interface {
 	Limits() (awayKbps int, speed int64)
 }
 
+// opener is a House that knows what plays on a screen that was let in there with a PIN: its key, or "".
+type opener interface {
+	OpenHere(who model.Viewer) string
+}
+
 // Config is what New needs.
 type Config struct {
 	Catalog *catalog.Catalog
@@ -359,6 +364,11 @@ func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A PIN for one channel is good for two minutes, and what it was for plays on. Whoever watches it reads what it is, in every
+	// list. That is for reading alone: what is asked to be done with it goes by the PIN (Shut).
+	if o, ok := b.house.(opener); ok && who.Shut && who.Opened == "" {
+		who.Opened = o.OpenHere(who)
+	}
 	at := b.now()
 	return &view{b: b, s: b.cat.Current(), p: p, who: who, im: b.images(), at: at, now: at.Unix()}, nil
 }
@@ -474,7 +484,7 @@ func (v *view) keyOf(src model.SourceID) (string, bool) {
 // ---- answers that are refusals ----
 
 func gone(what string) error {
-	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " no longer exists."}
 }
 
 func tooMuch(message string) error {
@@ -483,7 +493,7 @@ func tooMuch(message string) error {
 
 // shutAt refuses something on a channel that is locked, with the key a PIN is to be typed for.
 func shutAt(key string) error {
-	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "This is locked. A grown-up's PIN opens it.", Key: key}
+	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "Enter an adult PIN to unlock this.", Key: key}
 }
 
 func bad(message string) error {

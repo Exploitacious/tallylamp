@@ -5,7 +5,7 @@
   import { clock } from '../clock.svelte';
   import { onNow } from '../format/onair';
   import { around, left, midway, through } from '../format/time';
-  import { episodeCode, facts } from '../format/words';
+  import { calledOf, episodeCode, facts, subOf } from '../format/words';
   import { cardMenu } from '../menus';
   import Icon from './Icon.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -19,6 +19,8 @@
     card: Card;
     /** Replaces the second line. */
     sub?: string | undefined;
+    /** Heads its menu, where the name alone would not say which one it is. */
+    heading?: string;
     href?: string;
     menu?: () => MenuItems;
     tabindex?: number;
@@ -30,7 +32,7 @@
     star?: boolean;
     trailing?: Snippet;
   }
-  let { card, sub, href, menu, tabindex, active = false, shape, star = true, trailing }: Props = $props();
+  let { card, sub, heading, href, menu, tabindex, active = false, shape, star = true, trailing }: Props = $props();
   const now = $derived(clock.minute);
   const on = $derived(onNow(card.on, now));
   const art = $derived(
@@ -54,7 +56,7 @@
     const p = card.progress;
     const rest = p && p.dur > p.pos && card.kind !== 'show' ? left(p.dur - p.pos) : '';
     if (card.kind === 'episode') return [episodeCode(card.key), rest || card.sub].filter(Boolean).join(', ');
-    return [rest || facts(card), card.speech, card.sub].filter(Boolean).join(', ');
+    return [rest || facts(card), card.speech, subOf(card, now, session.prefs.clock24)].filter(Boolean).join(', ');
   });
 </script>
 
@@ -69,7 +71,7 @@
     draggable="false"
     {@attach contextMenu(
       () => menu?.() ?? cardMenu(card),
-      () => card.title,
+      () => heading ?? calledOf(card, session.prefs.clock24),
     )}
   >
     <span class="art-box {art}">
@@ -90,8 +92,8 @@
           <Progress value={through(on.start, on.stop, now)} hue />
         </span>{/if}
     </span>
-    {#if card.inHouse && art === 'poster'}<span class="ink-2" title="In the house">
-        <Icon name="inHouse" size={1.125} /><span class="vh">In the house</span>
+    {#if card.inHouse && art === 'poster'}<span class="ink-2" title="Saved on server">
+        <Icon name="inHouse" size={1.125} /><span class="vh">Saved on server</span>
       </span>{/if}
     {#if star && card.kind === 'channel' && marks.fav(card)}<span class="ink-2">
         <Icon name="starOn" size={1} />
@@ -131,6 +133,10 @@
     flex: none;
     width: 4rem;
   }
+  /* A plate is given its width in the markup: where the column is narrower it follows, or it lies over the name. */
+  .art-box > :global(*) {
+    max-width: 100%;
+  }
   .poster {
     width: 2.5rem;
   }
@@ -147,6 +153,45 @@
   }
   .active {
     background: var(--glass-2);
+  }
+  /* On a phone one line has room for a few letters of a long name: the name and what is under it take two. */
+  @media (max-width: 699px) {
+    .words > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+  }
+  /* And on the narrowest the picture gives up part of its width. */
+  @media (max-width: 359px) {
+    .art-box {
+      width: 3rem;
+    }
+    .wide {
+      width: 4rem;
+    }
+  }
+  /* Large text on a phone: the picture would leave the name a few letters, and the name is what it stands for. */
+  @media (max-width: 18rem) {
+    .art-box {
+      display: none;
+    }
+    /* Nor does the air around the words, or a button that grows as the text does. */
+    .hit {
+      gap: var(--s8);
+      padding-inline: var(--s4);
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+    /* A word longer than the column breaks, and the letters after it are read too. */
+    .words > .cut {
+      overflow-wrap: anywhere;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
   }
   @media (hover: hover) {
     .row:hover {

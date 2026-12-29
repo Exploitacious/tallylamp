@@ -283,6 +283,9 @@ type Viewer struct {
 	// Addr is the address of the screen, or of an app's device. It never leaves the server, and is
 	// empty when it would not tell one device from another.
 	Addr string `json:"-"`
+	// Near is the same without that condition: several screens may have it. It never leaves the server either,
+	// and says no more than that a session whose app is gone may have run where this one is.
+	Near string `json:"-"`
 	// Shut: what the house locked is closed to them, because nobody typed a grown-up's PIN on this
 	// screen. Opened is one channel that is open there all the same.
 	Shut   bool   `json:"-"`

@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -23,11 +24,12 @@ import (
 // touched it, whatever sessions have ended or servers restarted in between.
 
 const (
-	longWay  = 60.0            // seconds between two places that are worth a way back
-	stoodFor = 10.0            // seconds watched somewhere before it counts as where they were
-	lateMost = 24 * time.Hour  // a screen that says something happened longer ago has lost count
-	lonely   = 60.0            // seconds watched on a screen that could not save, worth noting
-	sameAct  = time.Second / 2 // two reports of one act differ by the time they took to arrive
+	longWay  = 60.0             // seconds between two places that are worth a way back
+	stoodFor = 10.0             // seconds watched somewhere before it counts as where they were
+	lateMost = 8760 * time.Hour // a screen that says something happened longer ago has lost count. A box may well be off for weeks
+	lonely   = 60.0             // seconds watched on a screen that could not save, worth noting
+	sameAct  = time.Second / 2  // two reports of one act differ by the time they took to arrive
+	sameLate = 10 * time.Second // and so much when one was held up on its way, or its answer never came: a screen gives up after 8 s
 )
 
 // spotNow is where a session is, as something to come back to. It needs Player.mu.
@@ -51,8 +53,10 @@ func (s *session) did(act string, at time.Time) {
 		s.later = false // the place is this screen's again
 	}
 	s.acts, s.meant = s.acts+1, true
-	if act == "next" {
-		s.run.done, s.run.again = true, 0 // they have seen enough of it to go on
+	// They have seen enough of it to go on. Not whoever goes through a season with that key to find
+	// their episode: what they passed after a few seconds is as unseen as before.
+	if act == "next" && s.run.started() {
+		s.run.done, s.run.again = true, 0
 	}
 }
 
@@ -153,22 +157,61 @@ func (s *session) leaves(now time.Time) (Spot, bool) {
 }
 
 // lateBeat takes in a beat whose session is over: it was held up on the way, or the
-// server was started again in between. All it can still say is where the screen was.
-func (p *Player) lateBeat(ctx context.Context, who model.Viewer, b api.Beat) error {
-	if kind, _, _ := strings.Cut(b.Key, ":"); b.Act == "" || (kind != "m" && kind != "s" && kind != "r") || !p.d.Catalog.Allowed(who.Profile, b.Key) {
+// server was started again in between, or the screen played on from its memory while it
+// could not reach the house. All it can still say is where the screen was, and when.
+//
+// Without Late it speaks for an act only, because it may be one that later ones overtook.
+// With Late it has a time of its own, and the store sorts it in: nothing that was heard
+// from this screen after it, or done on another one since, gives way to it.
+func (p *Player) lateBeat(ctx context.Context, epoch int, who model.Viewer, b api.Beat) error {
+	kind, _, _ := strings.Cut(b.Key, ":")
+	if b.Act == "" && clean(b.Late) == 0 || (kind != "m" && kind != "s" && kind != "r") || !p.d.Catalog.Allowed(who.Profile, b.Key) {
 		return nil // nobody did anything there that is not known
 	}
 	was, had, err := p.d.Store.Place(ctx, who.Profile, b.Key)
 	if err != nil {
 		return fmt.Errorf("play: reading the place: %w", err)
 	}
-	if !had { // nothing of it was ever worth a place, or it is no title at all
-		return nil
-	}
 	now := time.Now()
-	pl := Place{Key: b.Key, Pos: clean(b.Pos), Dur: was.Dur, Where: who.Where, Updated: now, Screen: who.Screen, Acted: actedAt(now, b.Ago),
-		Fresh: true, Meant: true}
+	pl := Place{Key: b.Key, Pos: clean(b.Pos), Dur: was.Dur, Where: who.Where, Updated: actedAt(now, b.Late), Screen: who.Screen, Fresh: true, Meant: b.Act != ""}
+	if b.Act != "" || clean(b.Ago) > 0 { // else nobody knows when, and it moves only what is this screen's already
+		pl.Acted = actedAt(now, b.Ago)
+	}
+	mine := had && was.Screen == who.Screen
+	switch apart := pl.Acted.Sub(was.Acted); {
+	case mine && apart.Abs() < sameLate && (apart > 0 || clean(b.Late) > 0), mine && apart < 0 && b.Act == "":
+		// The same act, dated anew because it arrives a second time, or nobody did anything since. With a
+		// date of its own a session that this screen has begun meanwhile would find its place taken.
+		pl.Acted = was.Acted
+	case had && apart > 0 && b.Act != "" && was.Updated.After(pl.Updated):
+		pl.Updated = was.Updated // a newer act counts, whatever was only watched since
+	}
+	if !had {
+		// Nothing of it was worth a place, by what was heard. What was watched since may be, and so may
+		// a scene they went to: how much was watched before that, the session knew that is gone.
+		w := watching{pos: pl.Pos, watched: clean(b.Played), done: b.State == "ended"}
+		if clean(b.Late) == 0 || !w.started() && (b.Act == "" || w.pos < startedAt) {
+			return nil
+		}
+		it, err := p.resolve(ctx, who, api.Target{Key: b.Key}, View{})
+		if _, no := errors.AsType[*Problem](err); no || err == nil && it.key != b.Key {
+			return nil // it is no title of ours, or not one for this person
+		}
+		if err != nil {
+			return fmt.Errorf("play: looking for what a late place is in: %w", err)
+		}
+		pl.Dur = it.dur
+		if it.way == wayKept { // known once it is over, without opening it
+			pl.Dur, _ = p.d.Recordings.Length(ctx, it.rec.ID)
+		}
+	}
 	pl.Done = b.State == "ended" || b.Act == "next" || (pl.Dur > 0 && pl.Pos >= seenFrom(pl.Dur, 0))
+	// Only now, not while the title is looked up: a file waits for whoever holds this.
+	release, ok := p.mayWrite(epoch)
+	if !ok {
+		return nil // what was read and what it says are of the household before
+	}
+	defer release()
 	later, err := p.d.Store.SavePlace(ctx, who.Profile, pl)
 	if err != nil {
 		return fmt.Errorf("play: saving a late place: %w", err)

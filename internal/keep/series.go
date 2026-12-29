@@ -30,13 +30,13 @@ const (
 )
 
 var (
-	errNoSeries = problem(http.StatusNotFound, "gone", "That series isn't being recorded.")
-	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Give the show its name.")
-	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Give the time as hours and minutes, such as 23:00, or none at all.")
-	errClock    = problem(http.StatusBadRequest, "bad_time", "By the clock it needs an hour to begin at, such as 18:00.")
-	errNights   = problem(http.StatusBadRequest, "bad_nights", "The nights are numbered from 0, Sunday, to 6.")
-	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Keep them all, the last few, or each until some days after it is watched.")
-	errNotThere = problem(http.StatusNotFound, "not_listed", "The guide doesn't have that any more.")
+	errNoSeries = problem(http.StatusNotFound, "gone", "This series isn't set to record.")
+	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Enter the show's name.")
+	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Enter a time such as 23:00, or leave it empty.")
+	errClock    = problem(http.StatusBadRequest, "bad_time", "Recording by time needs a start time, such as 18:00.")
+	errNights   = problem(http.StatusBadRequest, "bad_nights", "Days are numbered from 0 (Sunday) to 6.")
+	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Choose to keep all episodes, the latest ones, or each for some days after watching.")
+	errNotThere = problem(http.StatusNotFound, "not_listed", "This is no longer in the guide.")
 )
 
 // ---- making, changing and ending one ----
@@ -101,31 +101,38 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 	if r.At != anytime {
 		r.PadStop = lateStop(time.Date(2000, 1, 1, 0, late5(r.At), 0, 0, time.UTC), time.UTC, after)
 	}
-	if q.PadStart != nil {
-		r.PadStart = pad(*q.PadStart)
-	}
-	if q.PadStop != nil {
-		r.PadStop = pad(*q.PadStop)
-	}
+	// api.HouseholdPad is what was just filled in.
+	r.PadStart, r.PadStop = padded(q.PadStart, r.PadStart, r.PadStart), padded(q.PadStop, r.PadStop, r.PadStop)
 	return r, ch, nil
+}
+
+// isSet refuses a second rule for what one records. One by the clock that nobody named goes by its channel.
+func isSet(o Rule, ch model.Channel) error {
+	what := o.Title + " on " + ch.Name + " is already set to record."
+	if o.Span > 0 && o.Title == ch.Name {
+		what = ch.Name + " is already set to record at that time."
+	}
+	return problem(http.StatusConflict, "exists", what)
 }
 
 // AddSeries answers POST /api/series: a show to record from now on, whether or not the guide has it
 // today.
 func (k *Keeper) AddSeries(ctx context.Context, who model.Viewer, q api.SeriesRule, h24 bool) (api.Series, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, ch, err := k.ruleOf(who, q)
 	if err != nil {
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(r); ok {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+		return api.Series{}, isSet(o, ch)
 	}
 	if r, err = k.addRule(ctx, r); err != nil {
 		return api.Series{}, err
 	}
 	k.follow(ctx, r.ID, true)
 	k.nudge()
-	return k.OneSeries(who, r.ID, h24)
+	return k.madeSeries(who, r.ID, h24)
 }
 
 // ruleFrom is "every episode of this", said about one program: any night, about the hour it begins, new
@@ -149,6 +156,10 @@ func (k *Keeper) ruleFrom(r Rec, here bool, now time.Time) Rule {
 // EditSeries answers PUT /api/series/{id}. What was recorded stays as it is, what is on the schedule
 // follows.
 func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q api.SeriesRule, h24 bool) (api.Series, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	// An app from before rules by the clock leaves their length out. Such a rule stays one: its name is no show to look for.
 	if o, ok := k.rule(id); ok && o.Span > 0 && q.Minutes == 0 {
 		q.Minutes = int(o.Span / time.Minute)
@@ -158,7 +169,7 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(n); ok && o.ID != id {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+		return api.Series{}, isSet(o, ch)
 	}
 	// It was on another channel until now. Where that is locked as well, the PIN for the new one is good for both: a screen that
 	// asks every time opens one of them.
@@ -191,7 +202,16 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 	k.tidy(ctx, time.Now())
 	k.o.Changed()
 	k.nudge()
-	return k.OneSeries(who, id, h24)
+	return k.madeSeries(who, id, h24)
+}
+
+// madeSeries is OneSeries in the answer to whoever has just made or changed the rule: with what of it has no room.
+func (k *Keeper) madeSeries(who model.Viewer, id int64, h24 bool) (api.Series, error) {
+	s, err := k.OneSeries(who, id, h24)
+	if err == nil {
+		s.Warn, s.WarnTimed = k.overlaps(s.Coming)
+	}
+	return s, err
 }
 
 // sameRule finds the rule there is for a show on a channel.
@@ -237,12 +257,14 @@ func (k *Keeper) changeRule(ctx context.Context, id int64, fn func(*Rule)) (Rule
 	if !ok {
 		return r, errNoSeries
 	}
+	was := r.stamp()
 	fn(&r)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
 	defer cancel()
 	if _, err := k.d.Store.SaveRule(ctx, r); err != nil {
 		return r, fmt.Errorf("keep: saving a series: %w", err)
 	}
+	model.Wrote(ctx, thing("series", id), was, r.stamp())
 	k.mu.Lock()
 	k.rules[id] = r
 	k.mu.Unlock()
@@ -279,8 +301,13 @@ func (k *Keeper) all() []Rec {
 	return out
 }
 
-// RemoveRule ends a series. What was recorded stays; what was only scheduled goes.
-func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) error {
+// RemoveRule ends a series. What was recorded stays; what was only scheduled goes. With a stamp, only a rule that
+// nobody has changed since.
+func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64, stamp string) error {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	k.following.Lock()
 	defer k.following.Unlock()
 	rule, ok := k.rule(id)
@@ -289,6 +316,15 @@ func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) err
 	}
 	if err := k.mayTouchRule(who, rule); err != nil {
 		return err
+	}
+	if model.Changed(ctx, thing("series", id), stamp, rule.stamp()) {
+		name := rule.Title
+		if k.unnamed(who, rule.Channel) {
+			name = "a show on a locked channel"
+		} else if ch, ok := k.d.Guide.Channel(rule.Channel); ok && rule.Span > 0 && name == ch.Name {
+			name += " at " + play.Clock(time.Date(2000, 1, 1, 0, rule.At, 0, 0, time.UTC), k.clock24(who))
+		}
+		return problem(http.StatusConflict, "changed", "The rule of "+name+" was changed meanwhile, so it was not ended.")
 	}
 	if err := k.d.Store.DeleteRule(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("keep: ending a series: %w", err)
@@ -339,6 +375,13 @@ func (k *Keeper) forget(ctx context.Context, id int64) error {
 // GuideChanged matches every series against the guide as it is now. Call it after each refresh; the
 // recorder also does so by itself every few minutes, because an hour can come without a guide.
 func (k *Keeper) GuideChanged(ctx context.Context) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.guideChanged(ctx)
+}
+
+// guideChanged is GuideChanged for who holds k.world already.
+func (k *Keeper) guideChanged(ctx context.Context) {
 	k.mu.Lock()
 	k.followed = time.Now()
 	k.mu.Unlock()
@@ -435,11 +478,11 @@ func (f *fit) run(picks []pick) {
 		at := time.Unix(x.p.Start, 0)
 		if x.why != "" {
 			if x.why == noteTakenOff { // it stays off when it moves
-				if r, ok := f.find(func(r Rec) bool { return r.State == Skipped && f.sameNight(r, at) }); ok {
+				if r, ok := f.find(x.p, func(r Rec) bool { return r.State == Skipped && f.sameNight(r, at) }); ok {
 					f.move(r, x.p)
 				}
 			}
-		} else if r, ok := f.find(func(r Rec) bool { return r.State != Skipped && r.Start.Sub(at).Abs() <= sameStart }); ok {
+		} else if r, ok := f.find(x.p, func(r Rec) bool { return r.State != Skipped && r.Start.Sub(at).Abs() <= sameStart }); ok {
 			f.move(r, x.p)
 		} else {
 			rest = append(rest, x)
@@ -448,7 +491,7 @@ func (f *fit) run(picks []pick) {
 	for _, x := range rest {
 		// The one of that evening which the guide has moved, else a new one.
 		at := time.Unix(x.p.Start, 0)
-		if r, ok := f.find(func(r Rec) bool {
+		if r, ok := f.find(x.p, func(r Rec) bool {
 			return !r.Asked && f.sameNight(r, at) && !f.stands(r) && (r.State == Scheduled || f.k.busy(r.ID) && f.spoken(r))
 		}); ok {
 			f.move(r, x.p)
@@ -477,11 +520,14 @@ func (f *fit) run(picks []pick) {
 	}
 }
 
-// find returns a recording of this series, or one somebody asked for by itself, that has no program yet.
-func (f *fit) find(ok func(Rec) bool) (Rec, bool) {
+// find returns a recording of this series, or one somebody asked for by itself, that p has not found yet.
+func (f *fit) find(p model.Program, ok func(Rec) bool) (Rec, bool) {
 	for _, r := range f.recs {
-		mine := r.Series == f.rule.ID || r.Series == 0 && r.Event == "" && r.Channel == f.rule.Channel && sameTitle(r.Title, f.rule.Title)
-		if mine && !f.used[r.ID] && r.State != Missed && ok(r) {
+		// One asked for by itself is the series' by its name. A rule by the clock records hours and not a show, and one that
+		// only goes by its channel has no name: there it is the series' only at the very same hours, as somebody chose them.
+		byItself := r.Series == 0 && r.Event == "" && r.Channel == f.rule.Channel && sameTitle(r.Title, f.rule.Title) &&
+			(f.rule.Span == 0 && !f.k.byChannel(r, r.Title) || r.Start.Unix() == p.Start && r.Stop.Unix() == p.Stop)
+		if (r.Series == f.rule.ID || byItself) && !f.used[r.ID] && r.State != Missed && ok(r) {
 			return r, true
 		}
 	}
@@ -516,11 +562,11 @@ func (f *fit) move(r Rec, p model.Program) {
 		if running {
 			stop = latest(stop, r.Stop) // what runs may run longer, never shorter
 		}
-		r.Start, r.Stop, r.Title = start, stop, p.Title
+		r.Start, r.Stop, r.Title, r.OfProgram = start, stop, p.Title, f.rule.Span == 0 && !f.clocked(p)
 		if r.Series == 0 {
 			r.Series, r.Asked = f.rule.ID, true
 		}
-		if r.Note == noteByClock && !f.clocked(p) {
+		if (r.Note == noteByClock || r.Note == oldByClock) && !f.clocked(p) {
 			r.Note = ""
 		}
 		r.tell(p)
@@ -618,7 +664,7 @@ func (f *fit) add(x pick) {
 	r := Rec{
 		Channel: f.rule.Channel, Title: x.p.Title, Start: time.Unix(x.p.Start, 0), Stop: time.Unix(x.p.Stop, 0),
 		PadStart: f.rule.PadStart, PadStop: f.rule.PadStop, Must: f.rule.Must, Series: f.rule.ID, Profile: f.rule.Profile,
-		State: Scheduled, Created: f.now,
+		State: Scheduled, Created: f.now, OfProgram: f.rule.Span == 0 && !x.clock,
 	}
 	if x.clock {
 		r.Note = noteByClock
@@ -690,6 +736,8 @@ const noteInstead = "A repeat is recorded instead."
 
 // Anyway answers POST /api/series/{id}/record: a showing the series left out is recorded all the same.
 func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.following.Lock()
 	defer k.following.Unlock()
 	rule, ok := k.rule(id)
@@ -705,13 +753,13 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			continue
 		}
 		r := Rec{Channel: rule.Channel, Title: p.Title, Start: time.Unix(p.Start, 0), Stop: time.Unix(p.Stop, 0), PadStart: rule.PadStart, PadStop: rule.PadStop,
-			Must: rule.Must, Series: id, Asked: true, Profile: who.Profile, State: Scheduled, Created: now}
+			Must: rule.Must, Series: id, Asked: true, Profile: who.Profile, State: Scheduled, Created: now, OfProgram: true}
 		for _, o := range k.all() {
 			if o.Series != id || o.Start.Sub(r.Start).Abs() > sameStart {
 				continue
 			}
 			if o.State != Skipped && o.State != Missed {
-				return k.one(who, o.ID)
+				return k.told(who, o.ID, true, false)
 			}
 			if err := k.forget(ctx, o.ID); err != nil {
 				return api.Recording{}, err
@@ -728,12 +776,19 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			}
 		}
 		k.nudge()
-		return k.one(who, r.ID)
+		return k.told(who, r.ID, false, false)
 	}
 	return api.Recording{}, errNotThere
 }
 
 // ---- for the API ----
+
+// stamp is the rule as a person can change it. When it was made goes in, so that the stamp of a locked one does not
+// give away what show it is to somebody who tries names.
+func (r *Rule) stamp() string {
+	return model.Stamp(r.Created.Unix(), r.Channel, r.Title, r.Nights, r.At, r.New, r.Span, strings.Join(r.Names, "\n"), r.Either,
+		r.PadStart, r.PadStop, r.Must, string(r.Keep), r.KeepN)
+}
 
 func (r *Rule) wire() api.SeriesRule {
 	before, after := int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
@@ -771,12 +826,12 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 	if !ok || !k.d.Guide.Allowed(who.Profile, r.Channel) {
 		return api.Series{}, errNoSeries
 	}
-	name, archive := "a channel that is gone", false
+	name, archive := "an unavailable channel", false
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, archive = ch.Name, ch.Catchup > 0
 	}
 	s := api.Series{ID: r.ID, Title: r.Title, Channel: r.Channel, Name: name, Must: r.Must, Rule: r.wire(), Say: r.Say(name, h24) + ".", Archive: archive,
-		Coming: []api.Recording{}, LeftOut: []api.SeriesShowing{}}
+		Coming: []api.Recording{}, LeftOut: []api.SeriesShowing{}, Stamp: r.stamp()}
 	for _, x := range k.List(who) {
 		switch {
 		case x.Series != r.ID:
@@ -800,9 +855,9 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 	}
 	now, z := time.Now(), k.o.Zone()
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
-	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now)
+	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(s.Coming) == 0 {
-		s.Wait = r.waits(ps, name, now, z, h24)
+		s.Wait, s.WaitTimed = r.waits(ps, name, now, z, h24)
 	}
 	return s, nil
 }
@@ -819,17 +874,20 @@ func (k *Keeper) TrySeries(who model.Viewer, q api.SeriesRule, h24 bool) (api.Se
 		out.Exists, r.ID, r.Seen = o.ID, o.ID, o.Seen
 	}
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
-	out.Coming, out.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now)
+	out.Coming, out.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(out.Coming) == 0 {
-		out.Wait = r.waits(ps, ch.Name, now, z, h24)
+		out.Wait, out.WaitTimed = r.waits(ps, ch.Name, now, z, h24)
 	}
 	return out, nil
 }
 
-func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
+func wirePicks(picks []pick, now time.Time, h24 bool, z *time.Location) (wanted, out []api.SeriesShowing) {
 	wanted, out = []api.SeriesShowing{}, []api.SeriesShowing{}
 	for _, x := range picks {
-		s := api.SeriesShowing{Start: x.p.Start, Stop: x.p.Stop, Title: x.p.Title, Sub: x.p.Sub, Code: x.p.Code, Why: x.why}
+		s := api.SeriesShowing{Start: x.p.Start, Stop: x.p.Stop, Title: x.p.Title, Sub: x.p.Sub, Code: x.p.Code, Why: written(x.why, h24, z)}
+		if strings.Contains(x.why, mark) {
+			s.WhyTimed = x.why
+		}
 		switch {
 		case x.why == "":
 			if x.clock {
@@ -843,11 +901,12 @@ func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
 	return wanted, out
 }
 
-// waits says why nothing is on the schedule: "Nothing on the schedule yet. The guide reaches Saturday."
-func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) string {
-	const nothing = "Nothing on the schedule yet. "
+// waits says why nothing is on the schedule: "No upcoming recordings. The guide goes up to Saturday." timed is that with
+// the moment, where it names a time of day.
+func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) (say, timed string) {
+	const nothing = "No upcoming recordings. "
 	if r.Span > 0 {
-		return nothing + "The coming week was taken off." // the guide has no say in it
+		return nothing + "This week's recordings were removed.", "" // the guide has no say in it
 	}
 	reach := now
 	for _, p := range ps {
@@ -856,24 +915,28 @@ func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.
 	if !reach.After(now) {
 		say := nothing + "The guide has no listings for " + channel + "."
 		if r.At != anytime {
-			say += " It goes by the clock."
+			say += " It records by time."
 		}
-		return say
+		return say, ""
 	}
-	return nothing + "The guide reaches " + until(reach, now, z, h24) + "."
+	word, clocked := until(reach, now, z, h24)
+	if clocked {
+		timed = nothing + "The guide goes up to " + play.Stamp(reach) + "."
+	}
+	return nothing + "The guide goes up to " + word + ".", timed
 }
 
-// until is a moment ahead as people name it: "11 PM tonight", "tomorrow", "Saturday", "January 4".
-func until(t, now time.Time, z *time.Location, h24 bool) string {
+// until is a moment ahead as people name it: "11 PM tonight", "tomorrow", "Saturday", "January 4". clocked: it names the time.
+func until(t, now time.Time, z *time.Location, h24 bool) (word string, clocked bool) {
 	switch days := int(evening(t, z).Sub(evening(now, z)) / (24 * time.Hour)); {
 	case days == 0 && minute(t, z) < 17*60:
-		return oclock(t.In(z), h24) + " today"
+		return oclock(t.In(z), h24) + " today", true
 	case days == 0:
-		return oclock(t.In(z), h24) + " tonight"
+		return oclock(t.In(z), h24) + " tonight", true
 	case days == 1:
-		return "tomorrow"
+		return "tomorrow", false
 	case days < 7:
-		return evening(t, z).Format("Monday")
+		return evening(t, z).Format("Monday"), false
 	}
-	return evening(t, z).Format("January 2")
+	return evening(t, z).Format("January 2"), false
 }

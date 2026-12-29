@@ -3,16 +3,18 @@
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { api, data, invalidate, marks, notices, resource, type Card, type Library, type Scope } from '../../lib/api';
+  import { STALE } from '../../lib/api/stores.svelte';
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
-  import { removeList, saveList } from '../../lib/api/acts';
+  import { editList, removeList } from '../../lib/api/acts';
+  import { takeBack, tell, unmark } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import Head from './Head.svelte';
-  import { around, moveTo, toTop } from './order';
+  import { around, moveTo, putBack, toTop } from './order';
   import Order from './Order.svelte';
   import { later } from '../../lib/api/later';
 
@@ -53,11 +55,14 @@
       ...(p ? { on: { title: p.t, start: p.s, stop: p.e, ...(row[at + 1] ? { next: row[at + 1]!.t } : {}) } } : {}),
     };
   }
+  const favorites = $derived(
+    library.favorites.filter((c) => marks.fav({ key: c.key, fav: true }) && !marks.hidden(c.key)),
+  );
   const answer = $derived(
     list && resource(`guide/cards/${list.id}`, (o) => channels(list.id, o.signal), { keep: 'later', fresh: 60_000 }),
   );
   const cards = $derived.by((): Card[] | undefined => {
-    if (!list) return library.favorites.filter((c) => marks.fav({ key: c.key, fav: true }) && !marks.hidden(c.key));
+    if (!list) return favorites;
     const by = new Map(answer?.data?.map((c) => [c.key, c]));
     if (!answer?.data) return undefined;
     // The list says who is on it and in what order, at once; the guide only knows them a moment later.
@@ -66,9 +71,16 @@
 
   // ---- changes ----
 
-  async function order(seen: string[]) {
+  async function order(list: Scope | undefined, seen: string[]) {
     if (list) {
-      await saveList(list, around(list.keys ?? seen, seen));
+      // Only the order was changed: it is laid over the list as it is by then, so that what another screen added stays,
+      // and what one took off is not put back.
+      await editList(list, ({ keys = [] }) => ({
+        keys: around(
+          keys,
+          seen.filter((k) => keys.includes(k)),
+        ),
+      }));
       return;
     }
     const all = around(
@@ -88,68 +100,76 @@
       invalidate('library');
     }
   }
-  async function takeOff(gone: string[], what: string) {
+  async function takeOff(list: Scope | undefined, gone: string[], what: string) {
     if (list) {
-      const before = list.keys ?? [];
+      const had = list.keys ?? [];
       const from: Scope = list;
-      const ok = await saveList(
-        from,
-        before.filter((k) => !gone.includes(k)),
-      );
-      if (ok)
-        notices.say(`${what} ${gone.length > 1 ? 'are' : 'is'} off ${from.name}.`, {
-          action: { label: 'Undo', run: () => void saveList(from, before) },
+      // Of these channels and no others: what was said of another press on the list, with its Undo, stays.
+      const about = gone.map((k) => `list/${from.id}/${k}`);
+      const off = () => editList(from, (l) => ({ keys: (l.keys ?? []).filter((k) => !gone.includes(k)) }), about);
+      const back = () => editList(from, (l) => ({ keys: putBack(l.keys ?? [], gone, had) }), about);
+      if (await off())
+        notices.say(`Removed ${what} from ${from.name}.`, {
+          about,
+          action: { label: 'Undo', run: () => void back() },
         });
       return;
     }
-    const before = library.favorites.map((c) => c.key);
-    for (const k of gone) marks.setFavorite(k, false);
-    notices.say(
-      `${what} ${gone.length > 1 ? 'are' : 'is'} no longer ${gone.length > 1 ? 'favorites' : 'a favorite'}.`,
-      {
-        action: {
-          label: 'Undo',
-          run: () => {
-            // Back where they were, not at the end.
-            void Promise.all(gone.map((k) => api.setFavorite(k, true)))
-              .then(() => later.orderFavorites(before))
-              .catch((err: unknown) => notices.fail(err))
-              .finally(() => {
-                for (const k of gone) marks.forget('favorites', k);
-                invalidate('library', 'home', 'guide', 'scopes');
-              });
-          },
-        },
-      },
-    );
+    // Gone at once, said when the server has all of them. When it refuses one, the others come back: a press that failed
+    // has changed nothing.
+    const presses = await Promise.all(gone.map((k) => unmark('fav', k)));
+    /** Newest first: each goes back to the place it had when it was taken. */
+    const back = async () => {
+      for (let i = gone.length - 1; i >= 0; i--) {
+        const press = presses[i];
+        if (press) await takeBack(press, [{ mark: 'fav', key: gone[i]!, back: true }], STALE['favorites']!);
+      }
+    };
+    if (presses.some((p) => !p)) return void back();
+    const about = gone.map((k) => `fav/${k}`);
+    tell(`Removed ${what} from Favorites.`, () => void back(), about);
   }
 
   // ---- several at once ----
 
   let choosing = $state(false);
   const chosen = new SvelteSet<string>();
-  const count = $derived(chosen.size);
-  const what = $derived(count === 1 ? (cards?.find((c) => chosen.has(c.key))?.title ?? '') : many(count, 'channel'));
+  const seen = $derived((cards ?? []).map((c) => c.key));
+  /** Those chosen that are still here: one taken off elsewhere is neither counted nor touched. */
+  const picked = $derived(seen.filter((k) => chosen.has(k)));
+  const count = $derived(picked.length);
+  const what = $derived(count === 1 ? cards!.find((c) => c.key === picked[0])!.title : many(count, 'channel'));
   function stop() {
     choosing = false;
     chosen.clear();
   }
+  // Another list on screen, by a press or because this one is gone: what was chosen was chosen on that one.
+  const shownId = $derived(list?.id);
   $effect(() => {
-    void asked;
+    void [asked, shownId];
     return stop;
   });
   onMount(() => keys.bind('global', { back: () => (choosing && router.layers === 0 ? stop() : false) }));
 
-  const seen = $derived((cards ?? []).map((c) => c.key));
+  /** This one channel, moved in the order as it is when pressed: what was moved elsewhere meanwhile stays moved. */
+  function move(on: Scope | undefined, key: string, to: (at: number) => number) {
+    const at = seen.indexOf(key);
+    void order(on, moveTo(seen, at, to(at)));
+  }
   function menuFor(c: Card): MenuItems {
     const i = seen.indexOf(c.key);
+    const on = list;
+    const moved = () =>
+      list?.id === on?.id && seen.includes(c.key)
+        ? undefined
+        : `${c.title} is not on ${on?.name ?? 'Favorites'} anymore.`;
     return [
-      i > 0 && { label: 'Move to the top', icon: 'toTop', run: () => void order(moveTo(seen, i, 0)) },
-      i > 0 && { label: 'Move up', icon: 'up', run: () => void order(moveTo(seen, i, i - 1)) },
-      i < seen.length - 1 && { label: 'Move down', icon: 'down', run: () => void order(moveTo(seen, i, i + 1)) },
-      list && { label: `Take off ${list.name}`, icon: 'close', run: () => void takeOff([c.key], c.title) },
+      i > 0 && { label: 'Move to top', icon: 'toTop', moved, run: () => move(on, c.key, () => 0) },
+      i > 0 && { label: 'Move up', icon: 'up', moved, run: () => move(on, c.key, (at) => at - 1) },
+      i < seen.length - 1 && { label: 'Move down', icon: 'down', moved, run: () => move(on, c.key, (at) => at + 1) },
+      on && { label: `Remove from ${on.name}`, icon: 'close', moved, run: () => void takeOff(on, [c.key], c.title) },
       {
-        label: 'Choose several',
+        label: 'Select multiple',
         icon: 'check',
         run: () => {
           choosing = true;
@@ -159,6 +179,14 @@
     ];
   }
   const href = (id?: string) => router.href('library', { tab: 'favorites' }, { list: id });
+  const listMenu = (l: Scope): MenuItems => {
+    // Deleted elsewhere, the page shows Favorites again, and neither line has anything left to do.
+    const moved = () => (list?.id === l.id ? undefined : `${l.name} was deleted meanwhile.`);
+    return [
+      { label: 'Rename', icon: 'edit', moved, run: () => (lists.naming = l) },
+      { label: 'Delete list', icon: 'trash', moved, run: () => (removeList(l), router.go(href(), { replace: true })) },
+    ];
+  };
 </script>
 
 <Head title="Favorites">
@@ -166,41 +194,30 @@
     <IconButton
       icon="more"
       label="More for the list {list.name}"
-      onclick={(e) =>
-        menu.open(
-          [
-            { label: 'Rename', icon: 'edit', run: () => (lists.naming = list) },
-            {
-              label: 'Delete this list',
-              icon: 'trash',
-              run: () => (removeList(list), router.go(href(), { replace: true })),
-            },
-          ],
-          { at: e.currentTarget, title: list.name },
-        )}
+      onclick={(e) => menu.open(listMenu(list), { at: e.currentTarget, title: list.name })}
     />
   {/if}
   {#if cards && cards.length > 1 && !choosing}
-    <Button size="s" icon="check" onclick={() => (choosing = true)}>Choose several</Button>
+    <Button size="s" icon="check" onclick={() => (choosing = true)}>Select multiple</Button>
   {/if}
 </Head>
 
 {#if choosing}
   <!-- In reach wherever the list is scrolled to. -->
-  <div class="bar" role="toolbar" aria-label="With the chosen channels" data-nav="row">
-    <span class="t-label num cut">{count ? `${many(count, 'channel')} chosen` : 'Press the channels you mean'}</span>
+  <div class="bar" role="toolbar" aria-label="Selected channels" data-nav="row">
+    <span class="t-label num cut">{count ? `${many(count, 'channel')} selected` : 'Select channels'}</span>
     <span class="acts">
-      <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(toTop(seen, chosen)), stop())}>
-        To the top
+      <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(list, toTop(seen, chosen)), stop())}>
+        Move to top
       </Button>
-      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add([...chosen], what)}>To a list</Button>
-      <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff([...chosen], what), stop())}>
+      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add(picked, what)}>Add to list</Button>
+      <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff(list, picked, what), stop())}>
         Remove
       </Button>
     </span>
     <span class="end">
       {#if count < seen.length}
-        <Button size="s" kind="quiet" onclick={() => seen.forEach((k) => chosen.add(k))}>All</Button>
+        <Button size="s" kind="quiet" onclick={() => seen.forEach((k) => chosen.add(k))}>Select all</Button>
       {/if}
       <Button size="s" kind="primary" onclick={stop}>Done</Button>
     </span>
@@ -209,21 +226,22 @@
 
 <nav class="which" aria-label="Lists" data-nav="row" data-enter="current">
   <a class="t-label" href={href()} aria-current={list ? undefined : 'page'}>
-    <Icon name="starOn" size={1} />Favorites<span class="n t-small num">{library.favorites.length}</span>
+    <Icon name="starOn" size={1} />Favorites<span class="n t-small num">{favorites.length}</span>
   </a>
   {#each own as l (l.id)}
     <a class="t-label" href={href(l.id)} aria-current={list?.id === l.id ? 'page' : undefined}>
-      <span class="cut">{l.name}</span><span class="n t-small num">{l.count}</span>
+      <span class="cut">{l.name}</span>
+      <span class="n t-small num">{l.id === list?.id && cards ? cards.length : l.count}</span>
     </a>
   {/each}
   <button type="button" class="t-label" onclick={() => (lists.adding = { keys: [], what: '' })}>
-    <Icon name="plus" size={1} />New list
+    <Icon name="plus" size={1} />New channel list
   </button>
 </nav>
 
 {#if !cards}
   {#if answer?.error}
-    <EmptyState title="This list didn't load" say={answer.error.message} icon="refresh">
+    <EmptyState title="Couldn't load this list" say={answer.error.message} icon="refresh">
       <Button kind="primary" onclick={() => void answer.refresh()}>Try again</Button>
     </EmptyState>
   {:else}
@@ -232,14 +250,25 @@
     </div>
   {/if}
 {:else if cards.length}
-  <Order {cards} label={list?.name ?? 'Favorites'} onorder={(k) => void order(k)} {menuFor} bind:choosing {chosen} />
+  <Order
+    {cards}
+    label={list?.name ?? 'Favorites'}
+    onorder={(k) => void order(list, k)}
+    {menuFor}
+    bind:choosing
+    {chosen}
+  />
 {:else if list}
-  <EmptyState title="{list.name} is empty" say="Press Put on a list in the menu of any channel." icon="channels">
+  <EmptyState title="{list.name} is empty" say="Open a channel's menu and choose Add to list." icon="channels">
     <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
     <Button href={router.href('guide')}>Open the guide</Button>
   </EmptyState>
 {:else}
-  <EmptyState title="No favorites yet" say="{starHint()}. They come first in the guide and on Home." icon="star">
+  <EmptyState
+    title="No favorite channels"
+    say="{starHint()}. Favorites are at the top of the guide and on Home."
+    icon="star"
+  >
     <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
     <Button href={router.href('guide')}>Open the guide</Button>
   </EmptyState>
@@ -336,6 +365,26 @@
     :global(:root:not([data-tv])) .which {
       margin-left: calc(-1 * var(--gutter));
       padding-inline: var(--gutter);
+    }
+  }
+  /*
+   * Large text on a phone: fixed to the foot, this would cover the channels it is about. It stands above them and goes with
+   * the page, and what does not fit beside each other takes another line.
+   */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .bar {
+      position: static;
+      display: flex;
+      margin-bottom: var(--s12);
+      padding: var(--s12) var(--s8);
+      border-radius: var(--round);
+    }
+    .bar > .cut {
+      white-space: normal;
+    }
+    .acts,
+    .end {
+      flex-wrap: wrap;
     }
   }
 </style>

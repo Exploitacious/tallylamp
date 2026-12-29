@@ -3,7 +3,9 @@
   import { stillChoices } from '../../lib/format/choices';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
-  import { Button, Field, Select, Switch } from '../../lib/ui';
+  import { Button, Field, Row, Select, Skeleton, Switch } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import ScreenLocks from './ScreenLocks.svelte';
   import { first, trustOptions } from './trust';
@@ -16,42 +18,50 @@
   const shown = $derived(name ?? me?.name ?? '');
   let busy = $state(false);
 
-  async function save(edit: { name?: string; trust?: string; first?: boolean }) {
-    if (!me) return;
+  async function save(edit: { name?: string; trust?: string; first?: boolean }): Promise<boolean> {
+    if (!me) return false;
     busy = true;
     try {
       house.screens = await later.saveScreen(me.id, edit);
-      name = undefined;
-      if (edit.name) notices.say(`This screen is called ${edit.name} now.`, { kind: 'good' });
-      if (edit.trust) await session.refresh(); // a kid's screen puts an adult off it
+      // Another setting saved leaves a name that is being typed.
+      if (edit.name) {
+        name = undefined;
+        notices.say(`Device renamed to ${edit.name}.`, { kind: 'good' });
+      }
+      if (edit.trust) await session.refresh(); // a child's device puts an adult off it
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
   }
   $effect(() => void push.look().catch(() => undefined)); // without an answer the switch is not there
-  async function watchPrivately(on: boolean) {
+  async function watchPrivately(on: boolean): Promise<boolean> {
     busy = true;
     try {
       await later.private(on);
       await session.refresh();
       house.screens = house.screens.map((s) => (s.this ? { ...s, private: on } : s));
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
   }
+  const WHAT =
+    "Get reminders and stream availability alerts while Tallylamp is closed. Your browser's push service delivers them, encrypted so that only this browser can read them.";
   const TOLD: Record<Told, string> = {
-    on: 'Reminders and "Tell me when it is free" also arrive when Tallylamp is closed. They go through the push service of whoever makes this browser, locked so that only this browser can read them.',
-    off: 'Reminders and "Tell me when it is free" also arrive when Tallylamp is closed. They go through the push service of whoever makes this browser, locked so that only this browser can read them.',
-    blocked:
-      'This browser was told to refuse notifications from Tallylamp. That is changed in the settings of the browser.',
-    home: 'On an iPhone or iPad this works once Tallylamp is on the Home Screen: Share, then Add to Home Screen, and open it from there.',
-    no: 'This needs a browser that can show notifications, and an address that begins with https.',
+    on: WHAT,
+    off: WHAT,
+    blocked: 'Notifications are blocked. Allow them for Tallylamp in your browser settings.',
+    home: 'To get notifications on an iPhone or iPad, add Tallylamp to your Home Screen (tap Share, then Add to Home Screen) and open it from there.',
+    no: 'This needs a browser that supports notifications, and an address that starts with https.',
     kid: '',
   };
   const way = (v: boolean | undefined) => (v === undefined ? 'auto' : v ? 'on' : 'off');
@@ -59,7 +69,7 @@
 </script>
 
 <section>
-  <h2 class="t-head">Its place in the house</h2>
+  <h2 class="t-head">Name and access</h2>
   {#if adult}
     <Item id="name">
       <form
@@ -70,10 +80,14 @@
       >
         <Field
           value={shown}
-          oninput={(e) => (name = e.currentTarget.value)}
-          label="Name"
+          oninput={(e) => {
+            // Typed back to what it is: it follows the server again, also a name given on another device.
+            const typed = e.currentTarget.value;
+            name = typed === me?.name ? undefined : typed;
+          }}
+          label="Device name"
           maxlength={40}
-          hint="The others see it when something plays here."
+          hint="Others see this name when you play something."
         />
         {#if name !== undefined && name.trim() && name.trim() !== me?.name}<Button kind="primary" type="submit" {busy}>
             Save
@@ -82,61 +96,75 @@
     </Item>
     <Item id="trust">
       <Select
-        label="Whose it is"
+        label="Who uses this device?"
         value={me?.trust ?? 'shared'}
         options={trustOptions}
-        onchange={(trust) => void save({ trust })}
+        save={(trust) => save({ trust })}
       />
     </Item>
-    {#if me?.trust !== 'kid'}
+    {#if shows('first')}
       <Item id="first">
         <Switch
           label={first.label}
           note={first.note}
           checked={!!me?.first}
           disabled={busy}
-          onchange={(on) => void save({ first: on })}
+          save={(on) => save({ first: on })}
         />
       </Item>
     {/if}
   {:else}
-    <Item id="name"><p class="t-body">This is {me?.name ?? 'a screen'}. A grown-up can rename it.</p></Item>
+    <Item id="name">
+      <Row label="Device name" note="{me?.name ?? 'This device'}. An adult can rename it." />
+    </Item>
   {/if}
 </section>
 
-{#if adult && push.state && push.state !== 'kid'}
+{#if !push.state && push.lost}
   <section>
-    <h2 class="t-head">When it is closed</h2>
+    <h2 class="t-head">Notifications</h2>
+    <Unread
+      title="Couldn't check notifications"
+      why={push.lost.message}
+      again={() => push.look().catch(() => undefined)}
+    />
+  </section>
+{:else if !push.state}
+  <Skeleton w="40%" />
+{:else if shows('closed')}
+  <section>
+    <h2 class="t-head">Notifications</h2>
     <Item id="closed">
       <Switch
-        label="Tell this screen things when Tallylamp is closed"
+        label="Allow background notifications"
         note={TOLD[push.state]}
         checked={push.state === 'on'}
         disabled={push.state !== 'on' && push.state !== 'off'}
-        onchange={(on) => void (on ? push.turnOn() : push.turnOff())}
+        save={(on) => (on ? push.turnOn() : push.turnOff())}
       />
     </Item>
   </section>
 {/if}
 {#if adult}
   <section>
-    <h2 class="t-head">Playing here</h2>
-    {#if me?.trust !== 'kid'}
+    <h2 class="t-head">Playback on this device</h2>
+    {#if shows('private')}
       <Item id="private">
         <Switch
-          label="Watch privately"
-          note="Until this is turned off, nothing watched on this screen is written down: no place to go on from, no history, no last channel, nothing for the picks. Others read that something is on, not what. A kid who is picked here is not private."
+          label="Private viewing"
+          note="Saves no history, place, last channel or recommendations from what you watch here, until you turn it off. Others see that this device is playing, not what. Child profiles are never private."
           checked={!!(me?.private ?? session.screen?.private)}
           disabled={busy}
-          onchange={(on) => void watchPrivately(on)}
+          save={watchPrivately}
         />
       </Item>
     {/if}
     <Item id="still-screen">
       <Select
-        label="Still watching? on this screen"
+        label="Inactivity timer on this device"
+        note="Overrides each profile's timer here. Playback stops if nobody answers."
         value={look.still === undefined ? 'person' : String(look.still)}
-        options={[{ value: 'person', label: 'As each person chose' }, ...stillChoices]}
+        options={[{ value: 'person', label: 'Use profile setting' }, ...stillChoices]}
         onchange={(v) => look.setStill(v === 'person' ? undefined : Number(v))}
       />
     </Item>
@@ -144,35 +172,38 @@
 {/if}
 {#if adult}<ScreenLocks />{/if}
 <section>
-  <h2 class="t-head">How it draws</h2>
+  <h2 class="t-head">Display and performance</h2>
   <Item id="tv">
     <Select
       label="TV mode"
+      note="Use larger text and navigate with the arrow and OK buttons on your remote. A narrow window keeps its usual layout."
       value={way(look.choice.tv)}
       options={[
         {
           value: 'auto',
-          label: 'Decide by itself',
-          note: look.choice.tv === undefined ? `Now ${look.tv ? 'on' : 'off'}` : '',
+          label: 'Automatic',
+          note: look.choice.tv === undefined ? `Now ${look.remote ? 'on' : 'off'}.` : 'On for TV browsers.',
         },
-        { value: 'on', label: 'On', note: 'Large type, everything by arrows and OK' },
+        { value: 'on', label: 'On' },
         { value: 'off', label: 'Off' },
       ]}
       onchange={(v) => look.setTv(pick(v))}
     />
   </Item>
   <Item id="lean">
+    <!-- What it is doing now is its own doing only while nobody has chosen. -->
     <Select
-      label="Shadows and movement"
+      label="Visual effects"
+      note="Reduce shadows and animation if the app feels slow."
       value={way(look.choice.lean)}
       options={[
         {
           value: 'auto',
-          label: 'Decide by itself',
-          note: look.lean ? 'Now drawing less, because this screen is slow' : 'Now drawing everything',
+          label: 'Automatic',
+          note: `Adjusts visual effects to suit this device.${look.choice.lean === undefined ? ` Now ${look.lean ? 'reduced' : 'full'}.` : ''}`,
         },
-        { value: 'off', label: 'Draw everything' },
-        { value: 'on', label: 'Draw less', note: 'Quicker on old TVs and tablets' },
+        { value: 'off', label: 'Full' },
+        { value: 'on', label: 'Reduced', note: 'Faster on older TVs and tablets.' },
       ]}
       onchange={(v) => look.setLean(pick(v))}
     />

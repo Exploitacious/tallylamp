@@ -114,6 +114,20 @@ function change(c: Call, keys: string[], set: ChannelChange): ChannelsChanged {
   return out;
 }
 
+/** As the server does: a change asked with ?undo=1 names itself, and that name gives everything back. */
+function named(c: Call, run: () => ChannelsChanged): ChannelsChanged {
+  const e = editsOf(c.room);
+  const had = structuredClone({ channels: e.channels, groups: e.groups });
+  const out = run();
+  if (c.q.get('undo') !== '1') return out;
+  const undo = `c${c.room.undos.size + 1}${Math.random().toString(36).slice(2, 6)}`;
+  c.room.undos.set(undo, () => {
+    Object.assign(e, had);
+    c.room.send('changed', { what: 'channels' });
+  });
+  return { ...out, undo };
+}
+
 export const editRoutes: Route[] = [
   [
     'POST',
@@ -142,21 +156,37 @@ export const editRoutes: Route[] = [
   [
     'POST',
     /^channels\/edit$/,
-    (c) => {
-      const q = c.body as unknown as ChannelsChange;
-      const e = editsOf(c.room);
-      const keys = q.keys ?? allChannels.slice(0, 40).map((x) => x.model.key);
-      if (q.reset) keys.forEach((k) => e.channels.delete(k));
-      for (const g of e.groups) {
-        if (q.into?.includes(g.id)) g.keys = [...new Set([...(g.keys ?? []), ...keys])];
-        if (q.outOf?.includes(g.id)) g.keys = (g.keys ?? []).filter((k) => !keys.includes(k));
-        g.count = g.keys?.length ?? 0;
-      }
-      return change(c, keys, q.set);
+    (c) =>
+      named(c, () => {
+        const q = c.body as unknown as ChannelsChange;
+        const e = editsOf(c.room);
+        const keys = q.keys ?? allChannels.slice(0, 40).map((x) => x.model.key);
+        if (q.reset) keys.forEach((k) => e.channels.delete(k));
+        for (const g of e.groups) {
+          if (q.into?.includes(g.id)) g.keys = [...new Set([...(g.keys ?? []), ...keys])];
+          if (q.outOf?.includes(g.id)) g.keys = (g.keys ?? []).filter((k) => !keys.includes(k));
+          g.count = g.keys?.length ?? 0;
+        }
+        return change(c, keys, q.set);
+      }),
+  ],
+  [
+    'POST',
+    /^channels\/undo\/(.+)$/,
+    (c, press) => {
+      const back = c.room.undos.get(press);
+      if (!back) throw new Refuse(410, 'gone', "It's too late to undo this.");
+      c.room.undos.delete(press);
+      back();
+      return { count: 1 };
     },
   ],
-  ['PUT', /^channels\/([^/]+)$/, (c, key) => change(c, [key], c.body as ChannelChange)],
-  ['DELETE', /^channels\/([^/]+)$/, (c, key) => (editsOf(c.room).channels.delete(key), change(c, [key], {}))],
+  ['PUT', /^channels\/([^/]+)$/, (c, key) => named(c, () => change(c, [key], c.body as ChannelChange))],
+  [
+    'DELETE',
+    /^channels\/([^/]+)$/,
+    (c, key) => named(c, () => (editsOf(c.room).channels.delete(key), change(c, [key], {}))),
+  ],
   [
     'GET',
     /^groups$/,

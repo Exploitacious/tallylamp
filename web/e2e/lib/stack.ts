@@ -1,6 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { mediaCache, panelBin, serverBin } from './paths.ts';
@@ -75,21 +74,10 @@ export async function startPanel(extra: string[] = []): Promise<Proc> {
   }
 }
 
-export async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const { port } = s.address() as net.AddressInfo;
-      s.close(() => resolve(port));
-    });
-  });
-}
-
 /** E2E_IMAGE=name runs the suite against a container image, held as tightly as deploy/compose.yml holds it. */
 const image = process.env.E2E_IMAGE;
 
-function spawnImage(name: string, port: number, env: Record<string, string>) {
+function spawnImage(name: string, env: Record<string, string>) {
   const { TALLYLAMP_DATA: _d, TALLYLAMP_MEDIA: _m, PATH: _p, HOME: _h, ...told } = env;
   const args = [
     'run',
@@ -101,21 +89,21 @@ function spawnImage(name: string, port: number, env: Record<string, string>) {
     '/tmp:size=256m',
   ];
   args.push('--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--pids-limit', '512');
-  for (const [k, v] of Object.entries({ ...told, TALLYLAMP_LISTEN: `127.0.0.1:${port}` })) args.push('-e', `${k}=${v}`);
+  for (const [k, v] of Object.entries(told)) args.push('-e', `${k}=${v}`);
   return spawn('docker', [...args, name], { stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-/** The Tallylamp server, set up from the environment against a panel. told: what a spec tells it besides. */
-export async function startServer(panelUrl: string, told: Record<string, string> = {}): Promise<Proc> {
+/**
+ * The Tallylamp server, set up from the environment against a panel. `bare` leaves everything about the
+ * household out of the environment, as for somebody who installs it and opens it in a browser: it shows
+ * the first run and prints its setup token. `env` is what a spec tells it besides.
+ */
+export async function startServer(
+  panelUrl: string,
+  { bare = false, env: extra = {} }: { bare?: boolean; env?: Record<string, string> } = {},
+): Promise<Proc> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'tallylamp-e2e-server-'));
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const env = {
-    PATH: process.env.PATH ?? '',
-    HOME: dir,
-    TALLYLAMP_LISTEN: `127.0.0.1:${port}`,
-    TALLYLAMP_DATA: path.join(dir, 'data'),
-    TALLYLAMP_MEDIA: path.join(dir, 'media'),
+  const household = {
     TALLYLAMP_PASSWORD: accounts.password,
     TALLYLAMP_PROFILE: accounts.profile,
     TALLYLAMP_SOURCE_URL: panelUrl,
@@ -128,23 +116,36 @@ export async function startServer(panelUrl: string, told: Record<string, string>
     TALLYLAMP_PROVIDER_PASSWORD: 'provider',
     TALLYLAMP_TV_USERNAME: 'tv',
     TALLYLAMP_TV_PASSWORD: 'tv',
+  };
+  const env: Record<string, string> = {
+    PATH: process.env.PATH ?? '',
+    HOME: dir,
+    // The server picks the port and says which: one picked here and bound a moment later can be taken in between.
+    TALLYLAMP_LISTEN: '127.0.0.1:0',
+    TALLYLAMP_DATA: path.join(dir, 'data'),
+    TALLYLAMP_MEDIA: path.join(dir, 'media'),
+    ...(bare ? {} : household),
     // Stand-ins for the two online services; both stay off until a spec enters a key.
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
     // The films are invented: how long they run is stated, in the place of the table of real ones.
     TALLYLAMP_LENGTHS: 'The Tin Meridian=2;Small Hours in Vell=2',
-    ...told,
+    ...extra,
   };
-  const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = image ? spawnImage(image, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const w = watch(child);
   const stop = async () => {
     await w.stop();
     await rm(dir, { recursive: true, force: true });
   };
+  let url = '';
   try {
     await until('the server to answer', 30_000, async () => {
       if (child.exitCode !== null) throw new Error(`server exited:\n${w.log()}`);
+      const at = /msg="Tallylamp is listening" address=(\S+)/.exec(w.log())?.[1];
+      if (!at) return undefined;
+      url = `http://${at}`;
       try {
         const res = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(2_000) });
         return res.ok ? true : undefined;

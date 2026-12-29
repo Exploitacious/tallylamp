@@ -257,7 +257,7 @@ func kind(err error) string {
 	var no syscall.Errno
 	switch {
 	case err == nil:
-		return "not needed any more"
+		return "not needed anymore"
 	case errors.As(err, &no):
 		return no.Error()
 	}

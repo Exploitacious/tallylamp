@@ -18,16 +18,17 @@ import (
 // Beat answers POST /api/play/{id}/beat. OK is false when the session is over and
 // the screen should play again to go on.
 func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Beat) (api.BeatReply, error) {
+	epoch := p.household()
 	s := p.of(who, id)
 	if s == nil {
 		p.mu.Lock()
-		quiet := p.hush(id)
+		quiet := p.hush(id) || p.replacing
 		p.mu.Unlock()
 		reply := api.BeatReply{Stopped: p.whyStopped(who.Screen, id)}
 		if quiet || who.Private {
 			return reply, nil // it was watched privately, or the screen is private now
 		}
-		return reply, p.lateBeat(ctx, who, b)
+		return reply, p.lateBeat(ctx, epoch, who, b)
 	}
 	p.heardOf(s, false)
 	now := time.Now()
@@ -62,6 +63,9 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		s.touchAt = now
 	}
 	s.there = s.there || b.Touch || b.Act != ""
+	if b.Front && s.guest {
+		p.fronts(s)
+	}
 	s.gave = s.gave && b.Act == ""
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
@@ -72,23 +76,26 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	// The evening's cartoons end, and a small child is still sitting there.
 	if it.kind == "channel" || it.kind == "catchup" {
 		if p.guard(who, x.channel, it.title, time.Unix(int64(b.Pos), 0)) != nil {
-			p.finish(s, "What comes now is for grown-ups")
+			p.finish(s, sayNextForAdults)
 			return api.BeatReply{}, nil
 		}
 	} else if it.way == wayKept && !who.Adult && !p.d.Recordings.May(who, it.rec.ID) {
 		// The guide may have rated the hour since the recording started.
-		p.finish(s, "This is for grown-ups")
+		p.finish(s, sayForAdults)
 		return api.BeatReply{}, nil
 	}
 	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
 	if !let && p.shut(who, x.channel) {
-		p.finish(s, "A grown-up locked this")
+		p.finish(s, sayLockedNow)
 		return api.BeatReply{}, nil
 	}
 	err := p.keep(ctx, s, settled)
 	if b.Chose != nil && !private {
-		if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {
-			err = errors.Join(err, fmt.Errorf("play: remembering the tracks: %w", e))
+		if release, ok := p.mayWrite(s.epoch); ok {
+			if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {
+				err = errors.Join(err, fmt.Errorf("play: remembering the tracks: %w", e))
+			}
+			release()
 		}
 	}
 	p.describe()
@@ -137,13 +144,23 @@ func (p *Player) heardOf(s *session, sent bool) {
 // keep saves the place and the history entry of a session, as far as they are its to
 // save (place.go). now says a change just happened that must not be lost.
 func (p *Player) keep(ctx context.Context, s *session, now bool) error {
+	release, ok := p.mayWrite(s.epoch)
+	if !ok {
+		return nil
+	}
+	defer release()
 	p.mu.Lock()
 	if s.private {
 		p.mu.Unlock()
 		return nil
 	}
 	w, it, over := s.run, s.item, s.ended
-	pl, place := s.placeNow(now, time.Now())
+	// Its last place is from when it was last heard, which may be a while ago: what the screen
+	// saw after that it can still tell (lateBeat), and that is later.
+	if !over || s.placeAt.IsZero() {
+		s.placeAt = time.Now()
+	}
+	pl, place := s.placeNow(now, s.placeAt)
 	sitting := w.inHistory() && (now || time.Since(s.keptAt) >= idleAfter)
 	if sitting {
 		s.keptAt = time.Now()
@@ -224,7 +241,7 @@ func (p *Player) finish(s *session, why string) {
 	s.ended = true
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
-	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private
+	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private || p.void(s)
 	if private {
 		p.hushed[s.id] = time.Now()
 	}
@@ -257,15 +274,19 @@ func (p *Player) finish(s *session, why string) {
 		// Being behind live, or being stopped, is a place too: a moment on the reel.
 		behind := time.Since(time.Unix(int64(w.pos), 0))
 		if !private && w.live && it.way == wayLive && w.beaten && (why != "" || behind > time.Minute) {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), saveLimit)
-			_, err := p.d.Store.SavePlace(ctx, s.who.Profile, Place{Key: it.key, Pos: w.pos, Where: s.who.Where, Updated: time.Now(), Screen: s.who.Screen, Acted: s.stamp})
-			cancel()
-			if err != nil {
-				p.log.Error("play: saving the moment", "error", err)
+			if release, ok := p.mayWrite(s.epoch); ok { // keep has let go of it, and a file may have come since
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), saveLimit)
+				_, err := p.d.Store.SavePlace(ctx, s.who.Profile, Place{Key: it.key, Pos: w.pos, Where: s.who.Where, Updated: time.Now(), Screen: s.who.Screen, Acted: s.stamp})
+				cancel()
+				release()
+				if err != nil {
+					p.log.Error("play: saving the moment", "error", err)
+				}
 			}
 		}
 	}
 	p.describe()
+	p.tellScreens()
 	if why == "" {
 		return
 	}
@@ -274,7 +295,7 @@ func (p *Player) finish(s *session, why string) {
 	if w.live && w.beaten {
 		card.Play.Start = int64(w.pos)
 	}
-	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card}
+	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: !private, Resume: &card, Lost: s.dropped}
 	if s.lostTo != nil {
 		out.Options = p.afterTheTV(p.asNow(s.who), *s.lostTo, card.Play)
 	}
@@ -578,7 +599,8 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	if s.goneAt.IsZero() {
 		s.goneAt = now
 	}
-	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, nil, now.Sub(s.goneAt) >= goneFor
+	s.dropped = now.Sub(s.goneAt) >= goneFor
+	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, nil, s.dropped
 }
 
 // askStill asks a screen where nothing has moved for a long time, and stops it

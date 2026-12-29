@@ -22,8 +22,10 @@
     VirtualRows,
     type MenuItems,
   } from '../lib/ui';
+  import RecordMark from '../lib/RecordMark.svelte';
   import { router } from '../router';
   import DaySheet from './DaySheet.svelte';
+  import NoChannels from './NoChannels.svelte';
   import ScopeChips from './ScopeChips.svelte';
 
   /** The guide in a hand: a list of what is on and what comes next, and one control that moves the whole list in time. */
@@ -107,6 +109,12 @@
     onabout(r.channel, p);
   }
 
+  const rowMenu = (c: GuideChannel, i: number, p: Program | undefined): MenuItems => [
+    ...menuOf(c, p, clock.now()),
+    p && { label: 'Program details', icon: 'info', run: () => onabout(c, p) },
+    ...channelItems(c, i),
+  ];
+
   // ---- a swipe moves the time ----
 
   let list = $state<HTMLElement>();
@@ -157,7 +165,7 @@
     else queueMicrotask(() => field?.focus());
   }
   onMount(() => source.warm());
-  const empty = $derived(source.ready && source.total === 0);
+  const empty = $derived(source.ready && source.total === 0 && source.confirmed);
 </script>
 
 <div class="top" data-fixed>
@@ -190,29 +198,9 @@
 </div>
 
 {#if empty}
-  {#if source.q}
-    <EmptyState
-      title="No channel here is called that"
-      say="Search looks through everything the provider has."
-      icon="search"
-    >
-      <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
-        Search for “{source.q}”
-      </Button>
-    </EmptyState>
-  {:else}
-    <EmptyState
-      title={scope === 'fav' ? 'No favorites yet' : 'No channels here'}
-      say={scope === 'fav'
-        ? 'Hold a channel and choose Add to favorites to keep it here.'
-        : 'There is nothing in this list right now.'}
-      icon={scope === 'fav' ? 'star' : 'tv'}
-    >
-      <Button kind="primary" onclick={() => onpick('mine')}>Go to My channels</Button>
-    </EmptyState>
-  {/if}
-{:else if source.problem && !source.ready}
-  <EmptyState title="The guide didn't load" say={source.problem.message} icon="refresh">
+  <NoChannels {scope} q={source.q} star="Long press a channel and choose Add to favorites." {onpick} />
+{:else if source.problem && (!source.ready || (!source.confirmed && !source.total))}
+  <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
     <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
   </EmptyState>
 {:else}
@@ -262,6 +250,7 @@
   {const s = $derived(shows(r, at))}
   {const p = $derived(s.p)}
   {const on = $derived(!!p && phaseOf(p, now) === 'on')}
+  {const planned = $derived(p && programs().recordState(c.key, p))}
   <div class="row" data-hue={p?.h ?? c.hue}>
     <button
       type="button"
@@ -271,11 +260,7 @@
       data-fk={c.key}
       onclick={() => press(r, i, p)}
       {@attach contextMenu(
-        () => [
-          ...menuOf(c, p, clock.now()),
-          p && { label: 'All about it', icon: 'info', run: () => onabout(c, p) },
-          ...channelItems(c, i),
-        ],
+        () => rowMenu(c, i, p),
         () => (p ? p.t : c.name),
       )}
     >
@@ -284,12 +269,14 @@
         <span class="t-small ink-2 num who">
           <span class="cut">{c.name}</span>
           {#if marks.fav(c) && scope !== 'fav'}<Icon name="starOn" size={0.75} />{/if}
-          {#if p}<span class="left">{on ? left(p.e - now) : whenOf(p, now, h24)}</span>{/if}
+          {#if p}<span class={['left', { on }]}>{on ? left(p.e - now) : whenOf(p, now, h24)}</span>{/if}
         </span>
         <span class="t-label what">
-          {#if p && programs().records(c.key, p.s, p.e)}<span class="lamp"></span>{/if}
+          {#if planned}<RecordMark state={planned} />{/if}
           {#if p && programs().reminded(c.key, p.s)}<Icon name="bellOn" size={0.875} />{/if}
-          <span class="cut">{p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No listings') : '\u00a0')}</span>
+          <span class="cut">
+            {p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No program information') : '\u00a0')}
+          </span>
         </span>
         {#if on && p}<span class="bar"><Progress value={through(p.s, p.e, now)} hue /></span>{/if}
         {#if s.next}<span class="t-small ink-3 num cut">{short(s.next.s)} {s.next.t}</span>{/if}
@@ -297,7 +284,7 @@
     </button>
     <IconButton
       icon="calendar"
-      label="Everything on {c.name}"
+      label="Schedule for {c.name}"
       kind="quiet"
       tabindex={-1}
       onclick={() => ((dayOf = { on: c, index: i }), (day = true))}
@@ -324,6 +311,12 @@
     padding-bottom: var(--s8);
     background: var(--glass-0);
     box-shadow: 0 1px var(--line-1);
+  }
+  /* A window shorter than its tools and a row, in the text's size: they scroll away with the page. */
+  @media (max-height: 20em) {
+    .top {
+      position: static;
+    }
   }
   .top > :global(.field) {
     margin: var(--s4) var(--gutter) 0;
@@ -406,15 +399,23 @@
     color: var(--ink-3);
     white-space: nowrap;
   }
+  /* On the narrowest the channel's name has the line: the bar says how far what is on has got. In rem, so that large text counts. */
+  @media (max-width: 22.45rem) {
+    .left.on {
+      display: none;
+    }
+  }
+  /* At large text the logo and a full button would leave a program a few letters: the channel is named in words anyway. */
+  @media (max-width: 17rem) {
+    .hit > :global(.plate) {
+      display: none;
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
   .bar {
     margin: 0.0625rem 0 0.125rem;
-  }
-  .lamp {
-    flex: none;
-    width: 0.5625rem;
-    height: 0.5625rem;
-    border-radius: 50%;
-    background: var(--lamp);
   }
   .hit:active {
     background: var(--glass-2);

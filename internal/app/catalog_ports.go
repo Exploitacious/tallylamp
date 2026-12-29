@@ -159,6 +159,11 @@ func (p Playable) Card(profile, key string) (api.Card, bool) {
 	return p.c.Browse.Card(ctx, p.viewer(ctx, profile), key)
 }
 
+// Mark puts this viewer's marks and places on cards that came without them.
+func (p Playable) Mark(ctx context.Context, who model.Viewer, cards []*api.Card) error {
+	return p.c.Browse.Mark(ctx, who, cards)
+}
+
 // InHouse lists what a profile can play without the line.
 func (p Playable) InHouse(profile string, limit int) []api.Card {
 	ctx, cancel := context.WithTimeout(context.Background(), readsLimit)
@@ -267,6 +272,8 @@ type PlayingSide interface {
 	Recordings(who model.Viewer) []api.Recording
 	Measured(src model.SourceID) (model.Quality, bool)
 	Limits() (awayKbps int, speed int64)
+	// OpenHere is the key of what plays on their screen, when it is locked and a PIN let it in there.
+	OpenHere(who model.Viewer) string
 }
 
 // Meet joins the two halves: what plays, what is in the house and what was

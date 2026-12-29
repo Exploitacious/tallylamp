@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Window } from 'happy-dom';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, marks, resource, session } from '../api';
 import { events } from '../api/events.svelte';
 import { later } from '../api/later';
@@ -6,7 +7,20 @@ import { STALE, wire } from '../api/stores.svelte';
 import type { Boot, Recording } from '../api/types';
 import { again, channelsChanged } from '../channels/edit';
 import { remove } from '../../routes/library/recordings';
-import { keyOf } from '.';
+import { askPin, keyOf } from '.';
+
+// happy-dom really asks localhost:3000 for what the app asks its server, and whatever answers there would be part of the test.
+// Nobody answers here, also after a test: what is asked again later must find the same. Anything that gets past is counted.
+const nobody = async () => new Response('{}', { status: 503 });
+const out: string[] = [];
+(window as unknown as Window).happyDOM.settings.fetch.interceptor = {
+  beforeAsyncRequest: async ({ request }) => {
+    out.push(request.url);
+    throw new Error('a test asks no real server');
+  },
+};
+vi.stubGlobal('fetch', nobody);
+afterAll(() => expect(out).toEqual([]));
 
 const shut = "This is locked. A grown-up's PIN opens it.";
 interface Asked {
@@ -41,7 +55,8 @@ async function type(pin: string) {
   for (const k of [...pin, 'Enter'])
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 }
-const sent = (all: Asked[]) => all.filter((a) => !a.path.startsWith('boot')).map((a) => `${a.method} ${a.path}`);
+const sent = (all: Asked[]) =>
+  all.filter((a) => !/^(boot|recordings$)/.test(a.path)).map((a) => `${a.method} ${a.path}`);
 
 beforeEach(() => {
   session.boot = {
@@ -52,7 +67,7 @@ beforeEach(() => {
 afterEach(async () => {
   await new Promise((done) => setTimeout(done, 700)); // the pad slides away, and takes its step in the history with it
   expect(document.querySelector('dialog, [role=dialog]')).toBeNull();
-  vi.unstubAllGlobals();
+  vi.stubGlobal('fetch', nobody); // not the real one: a refused boot is asked again, after the test is over
 });
 
 describe('the pad', () => {
@@ -84,6 +99,42 @@ describe('the pad', () => {
     expect(sent(asked)).toEqual(['POST unlock']);
     await marks.flush();
     expect(sent(asked)).toEqual(['POST unlock', 'DELETE recordings/5']);
+  });
+});
+
+describe('the pad while the same is unlocked in another tab', () => {
+  const locks = (l: object) => (session.boot = { ...session.boot, locks: { any: true, asks: true, ...l } } as Boot);
+  const said = () => document.querySelector('dialog')?.textContent ?? '';
+  it('goes by itself where it stands before a page', async () => {
+    locks({ settings: true });
+    const answer = askPin('Enter an adult PIN to see household settings.', 'settings', undefined, true);
+    await vi.waitFor(() => expect(said()).toContain('household settings'));
+    locks({ settings: true, door: true });
+    expect(await answer).toBe(true);
+  });
+  it('does what was pressed only after another press', async () => {
+    locks({ settings: true });
+    const done = vi.fn();
+    const answer = askPin('Enter an adult PIN to continue.', 'channels').then(done);
+    await vi.waitFor(() => expect(said()).toContain('to continue'));
+    locks({ settings: true, door: true }); // something else, not the channels
+    await new Promise((later) => setTimeout(later, 30));
+    expect(said()).toContain('to continue');
+    locks({ open: true });
+    await vi.waitFor(() => expect(said()).toContain('This is unlocked now.'));
+    expect(done).not.toHaveBeenCalled();
+    const go = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Continue')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(go));
+    go.click();
+    await answer;
+    expect(done).toHaveBeenCalledWith(true);
+  });
+  it('goes without an answer when somebody else is here', async () => {
+    locks({ settings: true });
+    const answer = askPin('Enter an adult PIN to continue.', 'settings');
+    await vi.waitFor(() => expect(said()).toContain('to continue'));
+    session.boot = { ...session.boot, profile: { id: 'ada', name: 'Ada', kind: 'adult', color: 'news' } } as Boot;
+    expect(await answer).toBe(false);
   });
 });
 

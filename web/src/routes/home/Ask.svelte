@@ -35,10 +35,10 @@
     <button type="button" class="in" aria-haspopup="dialog" onclick={choose}>
       <span class="mark"><Icon name="thumb" size={1.5} /></span>
       <span class="words">
-        <span class="t-label">What do you like?</span>
-        <span class="t-small ink-2">Tap a few titles, and Home picks for you.</span>
+        <span class="t-label">Choose titles you like</span>
+        <span class="t-small ink-2">Pick a few movies and shows, and Home suggests more.</span>
       </span>
-      <span class="go t-label">Choose some</span>
+      <span class="go t-label">Choose titles</span>
     </button>
     <IconButton icon="close" label="Not now" onclick={no} />
   </div>
@@ -90,9 +90,26 @@
       background: var(--glass-3);
     }
   }
-  /* A phone has no room for the word: the whole card is what is pressed. */
-  @media (max-width: 639px) {
+  /* A phone has no room for the word: the whole card is what is pressed. In rem, as large text leaves as little. */
+  @media (max-width: 39.9375rem) {
     :global(:root:not([data-tv])) .go {
+      display: none;
+    }
+  }
+  /* Large text on a narrow phone: the close button goes above, and the words have the card. */
+  @media (max-width: 19rem) {
+    .ask {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: end;
+    }
+    .ask > :global(.ib) {
+      order: -1;
+    }
+    .in {
+      justify-self: stretch;
+    }
+    .mark {
       display: none;
     }
   }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { session } from '../api';
   import { count } from '../format/words';
-  import { Field, Icon, VirtualRows } from '../ui';
+  import { Field, Icon, rem, Skeleton, VirtualRows } from '../ui';
+  import Unread from '../ui/Unread.svelte';
   import { houseSettings as house } from './settings.svelte';
 
   /** The cities found in the names of the local channels. Choosing one puts its stations into the lineup. */
@@ -15,6 +16,16 @@
   const words = $derived(q.trim().toLowerCase());
   const list = $derived(words ? all.filter((m) => m.name.toLowerCase().includes(words)) : all);
   const loading = $derived(session.boot?.catalog.state !== 'ready' && !all.length);
+  // Where the count stands under the city (below), a row holds two lines and air, so that it reads with its own city.
+  const narrow = matchMedia('(max-width: 18rem)');
+  let two = $state(narrow.matches);
+  $effect(() => {
+    void rem();
+    const read = () => (two = narrow.matches);
+    read();
+    narrow.addEventListener('change', read);
+    return () => narrow.removeEventListener('change', read);
+  });
   // The names come with the channels: look again until they do.
   $effect(() => {
     if (!loading) return;
@@ -31,7 +42,7 @@
         <VirtualRows
           total={list.length}
           get={(i) => list[i]}
-          height={2.75}
+          height={two ? 3.5 : 2.75}
           at={Math.max(
             0,
             list.findIndex((m) => m.name === value),
@@ -60,14 +71,23 @@
           {/snippet}
         </VirtualRows>
       {:else}
-        <p class="t-body ink-2 none">No local stations from there. Try the nearest big city.</p>
+        <p class="t-body ink-2 none">No local stations there. Try the nearest large city.</p>
       {/if}
     </div>
   </div>
+{:else if !house.now && house.answer.error}
+  <Unread
+    title="Couldn't load the cities"
+    why={house.answer.error.message}
+    busy={house.answer.busy}
+    again={() => house.answer.refresh()}
+  />
+{:else if !house.now}
+  <Skeleton w="60%" />
 {:else if loading}
-  <p class="t-body ink-2" role="status">The channels are still coming in. Their cities show up here in a moment.</p>
+  <p class="t-body ink-2" role="status">Channels are still loading. Their cities will appear here.</p>
 {:else}
-  <p class="t-body ink-2">The provider lists no local stations in the countries you chose.</p>
+  <p class="t-body ink-2">Your provider has no local stations in the selected countries.</p>
 {/if}
 
 <style>
@@ -104,6 +124,23 @@
   }
   .none {
     padding: var(--s16);
+  }
+  /* Large text on a phone: the count goes under the city, which has the width to itself. */
+  @media (max-width: 18rem) {
+    button {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      gap: 0 var(--s8);
+      padding-inline: var(--s8);
+    }
+    .tick:empty {
+      width: 0;
+    }
+    button > .t-small {
+      grid-column: 2;
+      text-align: left;
+    }
   }
   @media (hover: hover) {
     button:not(.on):hover {

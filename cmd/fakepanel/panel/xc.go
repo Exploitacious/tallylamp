@@ -155,11 +155,18 @@ func (p *Panel) accountInfo(r *http.Request, user, password string) obj {
 	}
 	active, _, _ := p.line.snapshot()
 	now := time.Now().UTC()
+	ends, most := now.AddDate(0, 3, 0), p.line.max
+	if p.cfg.ExpiresIn != 0 {
+		ends = now.AddDate(0, 0, p.cfg.ExpiresIn)
+	}
+	if p.cfg.Connections > 0 {
+		most = p.cfg.Connections
+	}
 	return obj{
 		"user_info": obj{
 			"username": user, "password": password, "message": "Tallylamp fakepanel", "auth": 1,
-			"status": "Active", "exp_date": strconv.FormatInt(now.AddDate(0, 3, 0).Unix(), 10),
-			"is_trial": "0", "active_cons": strconv.Itoa(len(active)), "max_connections": strconv.Itoa(p.line.max),
+			"status": "Active", "exp_date": strconv.FormatInt(ends.Unix(), 10),
+			"is_trial": "0", "active_cons": strconv.Itoa(len(active)), "max_connections": strconv.Itoa(most),
 			"allowed_output_formats": []string{"ts"},
 		},
 		"server_info": obj{
@@ -264,11 +271,12 @@ func releaseDate(sh *catalog.Show) string {
 	return strconv.Itoa(sh.Year)
 }
 
+// trailer is a video id of the length YouTube has, for about half of the titles; nothing is behind it.
 func trailer(art string) string {
 	if art[0] > '7' {
 		return ""
 	}
-	return "tl" + art
+	return "tl-" + art
 }
 
 func (p *Panel) seriesEntry(root string, num int, s *catalog.Series) obj {
@@ -294,7 +302,7 @@ func clockDuration(secs int) string {
 
 func (p *Panel) movieInfo(root string, m *catalog.Movie) obj {
 	f, reel := m.Film, p.MovieReel(m)
-	secs := int(reel.Duration.Seconds())
+	secs := p.oddLength(m.ID, int(reel.Duration.Seconds()))
 	row := m.ID
 	if m.Reel != "" {
 		row = 1 // the ones to compare by are looked at properly
@@ -332,6 +340,7 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		secs := int(reel.Duration.Seconds())
 		video, audio := probed(reel, e.ID)
 		still := ""
+		secs = p.oddLength(e.ID, secs)
 		if !e.NoStill {
 			still = fmt.Sprintf("%s/api/vod/episodes/%d/image/?kind=movie_image&v=%s", root, e.ID, e.StillArt)
 		}
@@ -352,6 +361,16 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		numbers = append(numbers, n)
 	}
 	slices.Sort(numbers)
+	if s.Unnumbered {
+		all := []obj{}
+		for _, n := range numbers {
+			for _, e := range bySeason[n] {
+				e["season"], e["episode_num"] = nil, ""
+				all = append(all, e)
+			}
+		}
+		numbers, episodes[""] = nil, all
+	}
 	for _, n := range numbers {
 		seasonList = append(seasonList, obj{"season_number": n, "name": fmt.Sprintf("Season %d", n)})
 		episodes[strconv.Itoa(n)] = bySeason[n]
@@ -369,6 +388,19 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		},
 		"episodes": episodes,
 	}
+}
+
+// oddLength is how long an awkward provider says a film is: often nothing, or less than that.
+func (p *Panel) oddLength(id, secs int) int {
+	if p.cat.Awkward {
+		switch id % 4 {
+		case 0:
+			return 0
+		case 1:
+			return -secs
+		}
+	}
+	return secs
 }
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }

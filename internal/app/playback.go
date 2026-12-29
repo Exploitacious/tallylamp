@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/config"
 	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/engine/dispatcharr"
@@ -63,8 +64,10 @@ type PlaybackConfig struct {
 	Provider config.Provider
 	Typed    *typed        // the addresses adults typed; nil: a list of its own
 	Push     *push.Service // for screens where the app is closed; nil: they are not told
+	Auth     *auth.Service // shuts again what a PIN had opened; nil: that waits for its time
 
 	ArchiveLag time.Duration // for tests; see keep.Options
+	StillAfter time.Duration // for tests; see play.Options.TestStillAfter
 
 	Subtitles play.Subtitles // nil: the house keeps none
 	Watcher   play.Watcher   // nil: nobody counts what was watched
@@ -151,7 +154,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 	if err != nil {
 		return err
 	}
-	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }}
+	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }, log: p.log}
 	p.reel.hold()
 	if p.film, err = film.New(film.Options{
 		Dir: filepath.Join(p.c.Media, "film"), Budget: int64(h.FilmGB) * GB, Upstream: gate, Background: p.fetchGrant,
@@ -161,13 +164,17 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 		return err
 	}
 	if p.keep, err = keep.New(ctx, keep.Deps{Line: p.line, Reel: p.reel, Guide: p.c.Catalog, Store: recordings{p.c.Store}},
-		keep.Options{Zone: p.zone, Pads: p.pads, Age: p.age, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }}); err != nil {
+		keep.Options{Zone: p.zone, Pads: p.pads, Age: p.age, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }, Clock24: func(profile string) bool {
+			asked, done := context.WithTimeout(p.ctx, storeWait)
+			defer done()
+			return p.clock24(asked, model.Viewer{Profile: profile})
+		}}); err != nil {
 		return err
 	}
 	p.play = play.New(play.Deps{
 		Line: p.line, Catalog: p.c.Catalog, Store: facts, Live: p.reel, Films: films{p.film, func() int { return p.house.Load().AwayKbps }},
 		Recordings: p.keep, Hub: hub{p.c.Hub, p.c.Store, p.log, p.c.Push}, Subtitles: p.c.Subtitles, Watcher: p.c.Watcher,
-	}, play.Options{Unnamed: p.unnamed, Base: p.c.BasePath, Zone: p.zone, Log: p.log, AwayKbps: func() int { return p.house.Load().AwayKbps }})
+	}, play.Options{Unnamed: p.unnamed, TestStillAfter: p.c.StillAfter, Base: p.c.BasePath, Zone: p.zone, Log: p.log, AwayKbps: func() int { return p.house.Load().AwayKbps }})
 	p.keep.Meet(p.play)
 	return nil
 }
@@ -278,6 +285,9 @@ func (p *Playback) Measured(src model.SourceID) (model.Quality, bool) {
 	return p.facts.Measured(src)
 }
 
+// OpenHere is what plays on somebody's screen behind a lock that a PIN has opened there.
+func (p *Playback) OpenHere(who model.Viewer) string { return p.play.OpenHere(who) }
+
 // Limits are what a screen outside the house may use, and what the provider has sent lately.
 func (p *Playback) Limits() (awayKbps int, speed int64) {
 	return p.house.Load().AwayKbps, p.play.Speed()
@@ -318,7 +328,7 @@ func (p *Playback) pads() (before, after time.Duration) {
 func (p *Playback) disk() (api.Disk, error) {
 	d := api.Disk{ReelBytes: p.reel.Usage(), FilmBytes: p.film.Bytes(), KeepBytes: p.reel.kept.Bytes()}
 	if p.reel.Tight() {
-		d.Short = "The disk of the server is nearly full, so live TV can be wound back less far than it is set to."
+		d.Short = "Server storage is almost full. You can rewind less live TV than usual."
 	}
 	var err error
 	d.FreeBytes, err = p.reel.Room()
@@ -340,6 +350,32 @@ func (p *Playback) filesFrom() string {
 		return c.files()
 	}
 	return ""
+}
+
+// importing is called before a file replaces everything people decided, and holds still what has a part of it in
+// memory. The function it returns is called with whether the file was taken in, and reads it anew.
+func (p *Playback) importing(ctx context.Context) (func(context.Context, bool) error, error) {
+	recorder, err := p.keep.Replacing(ctx)
+	if err != nil {
+		return nil, said(err)
+	}
+	player := p.play.Replacing()
+	return func(ctx context.Context, replaced bool) error {
+		if !replaced {
+			player(false)
+			return recorder(ctx, false)
+		}
+		h, err := ReadHouse(ctx, p.c.Store)
+		if err == nil {
+			p.house.Store(&h) // before the recorder looks: the padding and the time zone are the file's
+		}
+		player(true) // before the recorder, so that nobody is reading what it may move
+		err = errors.Join(err, recorder(ctx, true))
+		if now := p.house.Load(); now != nil {
+			p.settings(ctx, *now)
+		}
+		return err
+	}, nil
 }
 
 // ---- background work ----

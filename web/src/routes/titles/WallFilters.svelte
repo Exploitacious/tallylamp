@@ -52,10 +52,10 @@
   const toggles = $derived([
     { value: 'uhd' as const, label: '4K' },
     { value: 'hdr' as const, label: 'HDR' },
-    { value: 'surround' as const, label: '5.1 sound' },
+    { value: 'surround' as const, label: '5.1 audio' },
     { value: 'subs' as const, label: `${langName(subtitles)} subtitles` },
-    { value: 'unseen' as const, label: 'Not watched' },
-    { value: 'house' as const, label: 'In the house' },
+    { value: 'unseen' as const, label: 'Unwatched' },
+    { value: 'house' as const, label: 'Saved on server' },
   ]);
   let open = $state(false);
   /** In the sheet a second press on what is chosen takes it off again. */
@@ -67,7 +67,7 @@
 {/snippet}
 
 {#if look.frame === 'phone'}
-  <div class="bar">
+  <div class="bar" data-nav={look.remote ? 'row' : undefined}>
     <Button icon="filter" pressed={on.length > 0} onclick={() => (open = true)}>
       Filters{on.length ? `, ${on.length} on` : ''}
     </Button>
@@ -76,7 +76,7 @@
   {#if on.length}
     <div class="taken">
       <Chips
-        label="Filters that are on. Press one to take it off."
+        label="Active filters. Press one to remove it."
         chips={on.map((k) => ({ value: k, label: word(k), icon: 'close' as const }))}
         value={[]}
         onchange={(k) => set({ [k]: undefined })}
@@ -117,13 +117,13 @@
         {page
           ? page.total
             ? `Show ${many(page.total, shelf === 'films' ? 'movie' : 'show')}`
-            : 'Nothing fits'
+            : 'No matches'
           : 'Counting'}
       </Button>
     {/snippet}
   </Sheet>
 {:else}
-  <div class="bar" data-nav={look.tv ? 'row' : undefined} data-enter="last">
+  <div class="bar" data-nav={look.remote ? 'row' : undefined} data-enter="last">
     <FilterMenu
       name="Genre"
       any="Any genre"
@@ -195,10 +195,12 @@
   }
   .groups {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
   }
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s8);
   }
 </style>

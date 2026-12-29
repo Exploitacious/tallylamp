@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { data } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
+  import '../lib/focus/hand-on';
   import { outrun } from '../lib/format/onair';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Icon, Skeleton, Tabs } from '../lib/ui';
@@ -33,6 +34,12 @@
   onMount(() => {
     if (tab && !place) router.go(href(), { replace: true }); // an address from another time
   });
+  /** Where the list of places scrolls by itself, the one that is open is in sight. */
+  const reveal = (rail: HTMLElement) => {
+    void place?.id;
+    const on = rail.querySelector<HTMLElement>('[aria-current]');
+    if (on) rail.scrollTop = on.offsetTop - (rail.clientHeight - on.offsetHeight) / 2;
+  };
   /** On a phone the parts are above each other's heads: the one that is open is in sight. */
   const center = (el: Element) => {
     const row = el.querySelector<HTMLElement>('.tabs');
@@ -43,7 +50,7 @@
 
 <div class={['library', look.frame]}>
   {#if look.frame !== 'phone'}
-    <nav class="rail" aria-label="Library" data-nav="list" data-enter="current" data-fixed>
+    <nav class="rail" aria-label="Library" data-nav="list" data-enter="current" data-fixed {@attach reveal}>
       <a class="t-label" href={href()} aria-current={place ? undefined : 'page'} data-autofocus={!place || undefined}>
         <Icon name="library" size={1.25} /><span class="cut">Everything</span>
       </a>
@@ -69,7 +76,8 @@
     </div>
   {/if}
 
-  <div class="part">
+  <!-- A column of its own for the arrows, as in Settings: Up from a row finds the buttons above it, not the places beside it. -->
+  <div class="part" data-nav={look.tv ? 'column' : undefined}>
     {#if place?.id === 'history'}
       <History />
     {:else if l}
@@ -82,19 +90,19 @@
       {:else if place.id === 'watchlist'}<Watchlist cards={l.watchlist} programs={l.programs} />
       {:else}
         <Posters
-          title="In the house"
+          title="Saved on server"
           name="in-house"
           cards={l.inHouse}
-          about="These have arrived. They play at once, on as many screens as you like, whatever the line is doing."
+          about="These play right away, on any number of devices, without using your provider connection."
           empty={{
-            title: 'Nothing has come in yet',
-            say: 'A movie you start is kept here for a while, and then plays without the provider.',
+            title: 'No videos saved on the server',
+            say: 'Movies you watch are kept here for a while and play without using your provider connection.',
             icon: 'inHouse',
           }}
         />
       {/if}
     {:else if answer.error}
-      <EmptyState title="Your library didn't load" say={answer.error.message} icon="refresh">
+      <EmptyState title="Couldn't load your library" say={answer.error.message} icon="refresh">
         <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
       </EmptyState>
     {:else}
@@ -114,12 +122,23 @@
     gap: var(--s32);
     align-items: start;
   }
+  /* Read from across the room the names are larger beside the rem (tokens.css), and "Continue watching" keeps its line. */
+  .tv {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+  /* Taller than the window at large text, it scrolls by itself: stuck to the top, its last places never came into sight. */
   .rail {
     position: sticky;
-    top: calc(var(--bar) + var(--s16));
+    top: calc(var(--bar) + var(--s16) - 0.5rem);
     display: grid;
     gap: 0.125rem;
-    margin-left: calc(-1 * var(--s12));
+    max-height: calc(100vh - var(--bar) - var(--s32));
+    /* Room for the focus ring, so that the edge does not cut it. */
+    margin: -0.5rem;
+    margin-left: calc(-0.5rem - var(--s12));
+    padding: 0.5rem;
+    overflow: auto;
+    scrollbar-width: thin;
   }
   .rail a {
     display: flex;
@@ -156,7 +175,7 @@
   }
   .wait {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: var(--s16);
     margin-top: var(--s16);
   }

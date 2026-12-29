@@ -107,7 +107,7 @@ func (c *Catalog) read(ctx context.Context, l model.Lister, what feed) {
 	c.mu.Unlock()
 	switch {
 	case what == liveList:
-		c.setStage("Reading the channels")
+		c.setStage("Loading channels")
 		c.done(ctx, liveList, c.readLive(ctx, l))
 	case first:
 		c.begin(ctx, l)
@@ -115,7 +115,7 @@ func (c *Catalog) read(ctx context.Context, l model.Lister, what feed) {
 		g, err := readGuide(ctx, l)
 		c.done(ctx, guideList, c.takeGuide(ctx, g, err))
 	default:
-		c.setStage("Reading every movie and show")
+		c.setStage("Loading movies and shows")
 		c.done(ctx, titleList, c.readTitles(ctx, l))
 	}
 	c.setStage("")
@@ -257,7 +257,7 @@ func (c *Catalog) readTitles(ctx context.Context, l model.Lister) error {
 // begin is the first run once the channels are there: the guide and the
 // household's own languages come in together, then everything else.
 func (c *Catalog) begin(ctx context.Context, l model.Lister) {
-	c.setStage("Reading the guide and your movies")
+	c.setStage("Loading the guide and your movies")
 	c.mu.Lock()
 	wantGuide := !c.reads[guideList].due.After(c.now())
 	c.mu.Unlock()
@@ -299,7 +299,7 @@ func (c *Catalog) begin(ctx context.Context, l model.Lister) {
 	if ctx.Err() != nil {
 		return
 	}
-	c.setStage("Reading every movie and show")
+	c.setStage("Loading movies and shows")
 	c.done(ctx, titleList, c.readTitles(ctx, l))
 }
 

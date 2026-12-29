@@ -40,7 +40,8 @@
 <style>
   nav {
     display: flex;
-    gap: var(--s24);
+    flex-wrap: wrap;
+    column-gap: var(--s24);
   }
   a {
     padding: var(--s4) 0;

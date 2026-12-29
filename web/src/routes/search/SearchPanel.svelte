@@ -7,7 +7,9 @@
   import { firstDo } from '../../lib/does';
   import { focus, focusFirst, navHost, type Dir } from '../../lib/focus';
   import { count, many } from '../../lib/format/words';
+  import { commands } from '../../lib/search/commands';
   import { finder } from '../../lib/search/finder.svelte';
+  import { recent } from '../../lib/search/recent.svelte';
   import { Button, Chips, EmptyState, menu, RowCard, Skeleton } from '../../lib/ui';
   import { rem } from '../../lib/ui';
   import { router } from '../../router';
@@ -15,6 +17,7 @@
   import { overLine } from './over';
   import Commands from './Commands.svelte';
   import RowTools from './RowTools.svelte';
+  import { answerMenu } from './saved.svelte';
   import Start from './Start.svelte';
   import TopAnswer from './TopAnswer.svelte';
 
@@ -90,17 +93,28 @@
   const shown = (s: Section, i: number) =>
     only || whole.includes(s.id) ? s.cards.length : firstOf(s, columns, i === 0);
   const hidden = $derived(finder.found?.hidden ?? 0);
+  /**
+   * Whether nothing found is nothing anywhere: not while some is held back, and not for a child, who is not told how much
+   * is. Lists that are still loading have not been searched at all.
+   */
+  const none = $derived(
+    `No results for “${finder.answers?.q}”${!finder.all && (hidden > 0 || session.kid) ? ' in your languages' : ''}`,
+  );
   const searchHref = () => router.href('search', {}, { q: finder.words, all: finder.all });
 
+  /** These words led somewhere: worth offering again. Here, since nothing before the first search needs it. */
+  function used() {
+    if (finder.words && !finder.command) recent.add(finder.words);
+  }
   /** Opens a page about an answer, with the answers left behind it for Back. */
   function open(c: Card) {
-    finder.used();
+    used();
     const href = pageHref(c);
     if (finder.open) router.go(href, { behind: { href: searchHref(), focus: `=${c.key}` } });
     else router.go(href);
   }
   function done() {
-    finder.used();
+    used();
     finder.hide();
   }
   /** Presses on answers end here: what played is done with, what leads somewhere leaves the answers behind it. */
@@ -109,7 +123,7 @@
     if (!a || menu.now) return;
     if (e.defaultPrevented) return done();
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    finder.used();
+    used();
     if (!finder.open) return;
     e.preventDefault();
     const focus = a.dataset.fk;
@@ -166,7 +180,14 @@
   const fromRest = {
     move(dir: Dir, from: HTMLElement) {
       const col = from.closest('.col');
-      if (dir === 'right') return !col?.nextElementSibling; // nothing further out: stay
+      if (dir === 'right') {
+        // Nothing further out: stay. A column that has the page to itself is several answers across.
+        const edge = from.getBoundingClientRect().right;
+        const beside = [...(col?.querySelectorAll('[data-item]') ?? [])].some(
+          (el) => el.getBoundingClientRect().left >= edge,
+        );
+        return !beside && !col?.nextElementSibling;
+      }
       if (dir !== 'up' || col?.querySelector('[data-item]') !== from) return false;
       const top = panel?.querySelector<HTMLElement>('.best [data-autofocus]');
       if (top) focus(top);
@@ -174,10 +195,24 @@
     },
   };
 
+  /** What is on screen, for somebody who hears the page. Nothing while the answer to these words is on its way. */
   const say = $derived.by(() => {
-    if (!finder.words || finder.command || !finder.current || !laid) return '';
+    if (!finder.words) return '';
+    if (finder.command) return commands(finder.words).length ? '' : 'No matching command.';
+    if (finder.error)
+      return laid
+        ? `${finder.error.message} Showing results for “${finder.answers?.q}”.`
+        : `Search failed. ${finder.error.message}`;
+    if (!finder.current || !laid) return '';
     const n = (laid.top ? 1 : 0) + laid.columns.flat().reduce((sum, s) => sum + s.total, 0);
-    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : 'Nothing found.';
+    if (!n) return `${none}.`;
+    return [
+      finder.found?.fixed && `No results for “${finder.answers?.q}”. Showing results for ${finder.found.fixed}.`,
+      `${many(n, 'result')}${only ? ` in ${only.title}` : ''}.`,
+      laid.top && `${laid.top.title} is first.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
   });
 </script>
 
@@ -200,19 +235,19 @@
   {:else if laid}
     {#if finder.error}
       <div class="said t-label">
-        <p>{finder.error.message} These are the answers for “{finder.answers?.q}”.</p>
+        <p>{finder.error.message} Showing results for “{finder.answers?.q}”.</p>
         <Button size="s" onclick={() => finder.retry()}>Try again</Button>
       </div>
     {:else if finder.found?.fixed}
       <p class="said t-label">
         <span>
-          Nothing is called “{finder.answers?.q}”. This is what there is for <b>{finder.found.fixed}</b>.
+          No results for “{finder.answers?.q}”. Showing results for <b>{finder.found.fixed}</b>.
         </span>
       </p>
     {/if}
     {#if kinds.length > 1}
       <Chips
-        label="What to show"
+        label="Result type"
         chips={[
           { value: '', label: 'Everything' },
           ...kinds.map((s) => ({ value: s.id, label: s.title, count: s.total })),
@@ -230,12 +265,16 @@
           <div class="col">
             {#each col as s, i (s.id)}
               <section aria-labelledby="g-{s.id}">
-                <h2 id="g-{s.id}" class="t-label">
+                <h2 id="g-{s.id}" class="t-head">
                   {s.title}<span class="t-small ink-2 num">{count(s.total)}</span>
                 </h2>
                 <div class="rows" data-nav="grid">
                   {#each paged ? paged.cards : s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
-                    <RowCard {card} sub={overLine(card, clock.minute, session.prefs.clock24)}>
+                    <RowCard
+                      {card}
+                      sub={overLine(card, clock.minute, session.prefs.clock24)}
+                      menu={() => answerMenu(card)}
+                    >
                       {#snippet trailing()}<RowTools {card} />{/snippet}
                     </RowCard>
                   {/each}
@@ -263,40 +302,42 @@
     {:else if !laid.top}
       <div class="none">
         <EmptyState
-          title="Nothing called “{finder.answers?.q}”"
-          say="Fewer letters find more. Half a word is enough, and so is an actor's name."
+          title={none}
+          say={session.boot?.catalog.state === 'loading'
+            ? 'Channels and movies are still loading. They can be found as they arrive.'
+            : "Try fewer letters, or an actor's name."}
           icon="search"
         >
           {#if hidden}<Button kind="primary" onclick={() => finder.everything(true)}>
               Show {many(hidden, 'match', 'matches')} from other languages and countries
             </Button>
-          {:else if !finder.all}<Button onclick={() => finder.everything(true)}>Look in every language</Button>{/if}
-          {#if wishable}<Button icon="record" onclick={wish}>Record it when it is on</Button>{/if}
+          {:else if !finder.all}<Button onclick={() => finder.everything(true)}>Show all languages</Button>{/if}
+          {#if wishable}<Button icon="record" onclick={wish}>Record it when it airs</Button>{/if}
         </EmptyState>
       </div>
     {/if}
     {#if (laid.top || laid.columns.length) && wishable}
       <div class="more">
-        <span class="t-small ink-2">Nothing by that name is on in the coming days.</span>
-        <Button kind="quiet" size="s" icon="record" onclick={wish}>Record it when it is</Button>
+        <span class="t-small ink-2">No upcoming programs match your search.</span>
+        <Button kind="quiet" size="s" icon="record" onclick={wish}>Record it when it airs</Button>
       </div>
     {/if}
     {#if (laid.top || laid.columns.length) && (hidden > 0 || finder.all)}
       <div class="more">
         {#if finder.all}
-          <span class="t-small ink-2">Every language, every country, and empty event channels.</span>
-          <Button kind="quiet" size="s" onclick={() => finder.everything(false)}>Only the usual</Button>
+          <span class="t-small ink-2">Showing every language and country, including empty event channels.</span>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(false)}>Show my usual results</Button>
         {:else}
           <span class="t-small ink-2">
             {many(hidden, 'more match', 'more matches')} in other languages and countries.
           </span>
-          <Button kind="quiet" size="s" onclick={() => finder.everything(true)}>Show everything</Button>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(true)}>Show all</Button>
         {/if}
       </div>
     {/if}
   {:else if finder.error}
     <div class="none">
-      <EmptyState title="Search didn't answer" say={finder.error.message} icon="refresh">
+      <EmptyState title="Search failed" say={finder.error.message} icon="refresh">
         <Button kind="primary" onclick={() => finder.retry()}>Try again</Button>
       </EmptyState>
     </div>
@@ -318,15 +359,18 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s16);
   }
+  /* Its chips reach as far as the answers do, not to the edge of the window: the panel is not as wide as a page. */
+  .panel :global(.chips) {
+    margin-inline: 0;
+    padding-inline: var(--s8);
+    scroll-padding-inline: var(--s8);
+  }
   .said {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s16);
     padding: 0 var(--s8);
-  }
-  .said b {
-    font-weight: 680;
   }
   .cols {
     display: grid;
@@ -344,7 +388,6 @@
     align-items: baseline;
     gap: var(--s8);
     padding: 0 var(--s8) var(--s4);
-    font-weight: 640;
   }
   .rows {
     display: grid;

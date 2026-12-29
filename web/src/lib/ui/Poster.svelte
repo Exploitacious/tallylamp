@@ -24,8 +24,8 @@
       />{/snippet}
   </Art>
   <!-- On a thumbnail the mark would hide the picture; the line beside it says so. -->
-  {#if card.inHouse && width >= 80}<span class="here" title="In the house">
-      <Icon name="inHouse" size={1} /><span class="vh">In the house</span>
+  {#if card.inHouse && width >= 80}<span class="here" title="Saved on server">
+      <Icon name="inHouse" size={1} /><span class="vh">Saved on server</span>
     </span>{/if}
   {#if part > 0}<span class="place"><Progress value={part} over /></span>{/if}
 </span>

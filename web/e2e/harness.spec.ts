@@ -1,7 +1,7 @@
 /** The harness proves itself before it judges the app. */
 import { expect, test } from './lib/test.ts';
 import { behindLive, beacon, waitForPicture } from './lib/picture.ts';
-import { hasServer } from './lib/paths.ts';
+import { binOf, hasServer, root, serverBin } from './lib/paths.ts';
 import { accounts } from './lib/stack.ts';
 
 test('Chrome plays a film from fakepanel and the picture says where it is', async ({ page, panel }) => {
@@ -24,6 +24,11 @@ test('Chrome plays a film from fakepanel and the picture says where it is', asyn
   });
   await expect.poll(async () => (await beacon(page)).value).toBeCloseTo(61.5, 0);
   await page.evaluate(() => document.querySelector('video')!.pause());
+});
+
+test('what is tested is what this tree built, not what another checkout built', () => {
+  expect(serverBin.startsWith(binOf(root))).toBe(true);
+  expect(binOf(`${root}-another`)).not.toBe(binOf(root));
 });
 
 test('an outside app and provider faults show in the panel', async ({ panel }) => {

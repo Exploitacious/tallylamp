@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/apk"
@@ -80,6 +81,8 @@ type Parts struct {
 	Playing  PlayingView
 	Source   SourceTester
 	Features func() Features
+	// Zone is the household's time zone by name (Boot.Zone).
+	Zone func() string
 	// OnStream adds events a screen should get as it connects, such as a
 	// prompt still waiting for it.
 	OnStream func(who Who) []Message
@@ -93,6 +96,10 @@ type Parts struct {
 	Shut   func(v model.Viewer, key string) bool
 	// Imported is called after everything people decided was replaced by a file.
 	Imported func(ctx context.Context) error
+	// Importing is called when such a file has arrived, before any of it is taken in. It refuses with a sentence while
+	// something would be lost, and else holds still whatever keeps a part of the household in memory, until done is
+	// called with whether the file was taken in. done is always to be called.
+	Importing func(ctx context.Context) (done func(ctx context.Context, replaced bool) error, err error)
 	// Push tells screens things while Tallylamp is closed on them; nil: nobody is told.
 	Push PushService
 	// Expires is when the provider subscription ends; zero when nobody has said.
@@ -142,6 +149,7 @@ type Who struct {
 	Away    bool         // from outside the house network
 	Token   *store.Token // another program with a key; Profile is then whoever made it
 	Box     string       // the address of the screen, when it names that one device
+	Near    string       // the same also when several screens have it
 
 	// Locks (locks.go): what the house locked is closed to them, but for one channel; a PIN has
 	// opened the settings; the app waits for one, and Profile is nil.
@@ -171,7 +179,7 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Shut: w.Shut, Opened: w.Opened,
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Near: w.Near, Shut: w.Shut, Opened: w.Opened,
 		Private: w.Screen.Private && w.Adult()}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
@@ -212,6 +220,9 @@ type Server struct {
 	mux      *http.ServeMux
 	handler  http.Handler
 	handlers map[string]Handler
+
+	prefsMu sync.Mutex           // one change of preferences at a time (layPrefs)
+	presses map[pressKey]pressed // and which press set what, for a while; guarded by it
 }
 
 // New builds the server with every route that needs only the store. Add the
@@ -424,6 +435,9 @@ func (s *Server) route(rule Rule) http.HandlerFunc {
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
+		if q := r.URL.Query(); changes && (q.Has("press") || q.Has("after")) {
+			r = r.WithContext(model.Pressed(r.Context(), q.Get("press"), q.Get("after")))
+		}
 		err := func() error {
 			client := s.auth.Client(r)
 			if changes {
@@ -449,7 +463,7 @@ func (s *Server) route(rule Rule) http.HandlerFunc {
 			}
 			h := s.handlers[rule.Pattern]
 			if h == nil {
-				return fail(http.StatusNotImplemented, "not_built", "This build of Tallylamp can't do that yet.")
+				return fail(http.StatusNotImplemented, "not_built", "This version of Tallylamp can't do that yet.")
 			}
 			return h(w, r, who)
 		}()
@@ -479,7 +493,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request, client auth.Cl
 	if err != nil {
 		return who, err
 	}
-	who.Screen, who.Box = d, s.boxes.of(client, d.ID, s.now())
+	who.Screen, who.Box, who.Near = d, s.boxes.of(client, d.ID, s.now()), near(client)
 	if renew {
 		s.setCookie(w, client, cookie.Value)
 	}
@@ -508,8 +522,8 @@ func (s *Server) setCookie(w http.ResponseWriter, client auth.Client, token stri
 }
 
 var (
-	errNeedProfile = fail(http.StatusForbidden, "profile_needed", "Pick who's watching first.")
-	errNeedAdult   = fail(http.StatusForbidden, "adult_needed", "Ask a grown-up: switch to an adult profile to do this.")
+	errNeedProfile = fail(http.StatusForbidden, "profile_needed", "Choose who's watching first.")
+	errNeedAdult   = fail(http.StatusForbidden, "adult_needed", "Switch to an adult profile to do this.")
 )
 
 // permit applies a route's level.

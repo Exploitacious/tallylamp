@@ -74,6 +74,7 @@ var Routes = []Rule{
 	{"DELETE /api/channels/{key}", NeedSettings},
 	{"GET /api/channels/edits", NeedSettings},
 	{"POST /api/channels/edit", NeedSettings},
+	{"POST /api/channels/undo/{id}", NeedSettings},
 	{"GET /api/channels/{key}/program", NeedProfile},
 	{"POST /api/channels/regroup", NeedSettings},
 	{"PUT /api/channels/{key}/first", NeedSettings},
@@ -126,6 +127,7 @@ var Routes = []Rule{
 	{"DELETE /api/watchlist/{key...}", NeedProfile},
 	{"DELETE /api/watchlist", NeedProfile},       // a whole kind of the list at once
 	{"POST /api/watchlist/restore", NeedProfile}, // and back
+	{"POST /api/watchlist/remove", NeedProfile},  // what is named, as one step
 	{"GET /api/taste", NeedProfile},
 	{"DELETE /api/taste", NeedProfile},
 	{"PUT /api/taste/{key...}", NeedProfile},
@@ -134,6 +136,7 @@ var Routes = []Rule{
 	{"PUT /api/seen/{key...}", NeedProfile},
 	{"DELETE /api/seen/{key...}", NeedProfile},
 	{"DELETE /api/progress/{key...}", NeedProfile},
+	{"POST /api/undo/{id}", NeedProfile},
 	{"PUT /api/follows/{key...}", NeedProfile},
 	{"DELETE /api/follows/{key...}", NeedProfile},
 	{"GET /api/push", NeedProfile},
@@ -177,7 +180,7 @@ var Routes = []Rule{
 	{"DELETE /api/play/{id}", NeedProfile},
 	{"POST /api/play/{id}", NeedProfile}, // ?end=1, for sendBeacon
 	{"GET /api/play/{id}/beside", NeedProfile},
-	{"PUT /api/private", NeedAdult}, // this screen's switch
+	{"PUT /api/private", NeedProfile}, // this screen's switch; on is for grown-ups, off for whoever is there (second.go)
 	{"GET /api/line", NeedProfile},
 	{"POST /api/line/stop", NeedAdult},
 	{"POST /api/line/back", NeedProfile}, // whoever watches, and adults

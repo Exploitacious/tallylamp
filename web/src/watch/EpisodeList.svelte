@@ -1,8 +1,10 @@
 <script lang="ts">
   import { data, type EpisodeLine } from '../lib/api';
+  import { scrollParent } from '../lib/focus';
   import { left, span } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Chips, EmptyState, Icon, Skeleton, Wide } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** The seasons and episodes of the show that is on, opened at the one that is playing. */
   interface Props {
@@ -16,6 +18,12 @@
   let picked = $state<string>();
   const season = $derived(seasons.find((s) => String(s.number) === (picked ?? key.split('/')[1])) ?? seasons[0]);
   const title = $derived(player.card?.title ?? '');
+  // Still on their way from the provider: asked again, as the show's own page does.
+  $effect(() => {
+    if (!page.data?.pending) return;
+    const again = setInterval(() => void page.refresh(), 4000);
+    return () => clearInterval(again);
+  });
 
   function play(e: EpisodeLine) {
     onpick?.();
@@ -31,9 +39,20 @@
       : e.progress && e.progress.dur
         ? left(e.progress.dur - e.progress.pos)
         : [e.runtimeMin ? span(e.runtimeMin * 60) : '', e.seen ? 'watched' : ''].filter(Boolean).join(', ');
-  /** The one that is on is in sight from the start. */
+  /**
+   * The one that is on is in sight from the start. Its own list is scrolled and no box around it: on a small phone the
+   * player's lower half scrolls too, and the title went out of sight with it.
+   */
   const near = (on: boolean) => (el: HTMLElement) => {
-    if (on) requestAnimationFrame(() => el.scrollIntoView({ block: 'center' }));
+    if (on)
+      requestAnimationFrame(() => {
+        const box = scrollParent(el);
+        if (!box) return;
+        const [it, room] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+        // In the middle of what is on the screen of it: its foot may be further down than the window.
+        const shown = Math.min(room.bottom, innerHeight) - room.top;
+        box.scrollTop += it.top - room.top - Math.max(0, (shown - it.height) / 2);
+      });
   };
 </script>
 
@@ -45,19 +64,16 @@
     onchange={(v) => (picked = v)}
   />
 {/if}
-{#if page.waiting}
+{#if page.waiting || (page.data?.pending && !season && !page.error)}
   {#each { length: 5 } as _, i (i)}
     <div class="ep">
       <span class="still"><Skeleton kind="tube" ratio="16/9" /></span><Skeleton w="{8 + (i % 3) * 2}rem" />
     </div>
   {/each}
+{:else if !season && page.error}
+  <Unread title="Couldn't load episodes" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
 {:else if !season}
-  <EmptyState
-    small
-    title="The episodes didn't come"
-    say={page.error?.message ?? 'The provider lists none for this show.'}
-    icon="shows"
-  />
+  <EmptyState small title="No episodes" say="Your provider lists no episodes for this show." icon="shows" />
 {:else}
   <ul data-nav="list">
     {#each season.episodes as e (e.key)}
@@ -124,6 +140,12 @@
   @media (hover: hover) {
     button.ep:hover {
       background: var(--glass-2);
+    }
+  }
+  /* Large text on a narrow phone: the picture would leave the episode's name a few letters. */
+  @media (max-width: 19rem) {
+    .still {
+      display: none;
     }
   }
 </style>

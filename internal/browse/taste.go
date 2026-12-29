@@ -251,6 +251,8 @@ func (b *Browse) Taste(ctx context.Context, who model.Viewer) (*api.Taste, error
 			c = v.titleCard(t)
 		} else if v.p.reach != catalog.Everyone {
 			continue
+		} else {
+			v.marked(&c)
 		}
 		if it.Less {
 			c.Taste = "less"

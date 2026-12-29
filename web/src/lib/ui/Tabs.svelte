@@ -1,5 +1,6 @@
 <script lang="ts" generics="V extends string">
   import { count } from '../format/words';
+  import { edges } from './edges';
 
   interface Tab {
     value: V;
@@ -35,6 +36,7 @@
   data-nav="row"
   data-enter="current"
   {@attach center}
+  {@attach edges}
 >
   {#each tabs as t (t.value)}
     {#if t.href}
@@ -60,6 +62,8 @@
     gap: var(--s24);
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
+    /* What the arrows bring into sight stands off the window's edge, ring and all. */
+    scroll-padding-inline: var(--gutter);
     box-shadow: inset 0 -1px var(--line-1);
     overflow-x: auto;
     scrollbar-width: none;

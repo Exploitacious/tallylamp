@@ -13,4 +13,4 @@ export {
 } from './engine';
 export { keyboard } from './keyboard.svelte';
 export { keys, type Handlers, type Press } from './keys';
-export { KEYMAP, type ActionId, type Binding, type Scope } from './keymap';
+export type { ActionId, Binding, Scope } from './keymap';

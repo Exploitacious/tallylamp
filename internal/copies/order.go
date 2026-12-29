@@ -69,15 +69,18 @@ func (c *Choice) Labelled() string {
 //  3. what does not fit its length goes after what does;
 //  4. what gave no picture a short while ago goes last among those;
 //  5. a film over a recording of a cinema screen;
-//  6. what this screen can show as it is over what has to be converted for it, but for an SD
+//  6. a file that is known to have the subtitles they want over the rest, also where that means
+//     converting it. A label that promises some is not worth that, and one that this screen cannot
+//     play is no use;
+//  7. what this screen can show as it is over what has to be converted for it, but for an SD
 //     picture where another one stays sharp when it is converted, unless they save data;
-//  7. the picture, as far as this screen shows it and the person wants it;
-//  8. HDR where it can be seen, and none where it cannot;
-//  9. surround sound;
-//  10. the subtitles they want;
-//  11. what is in the house already;
-//  12. what the provider has been fast enough for;
-//  13. sound that needs no converting, then the curator's order.
+//  8. the picture, as far as this screen shows it and the person wants it;
+//  9. HDR where it can be seen, and none where it cannot;
+//  10. surround sound;
+//  11. of subtitles that are promised or may be there, the surer;
+//  12. what is in the house already;
+//  13. what the provider has been fast enough for;
+//  14. sound that needs no converting, then the curator's order.
 //
 // chosen is the copy the person picked for this title, which beats all of that. speed is
 // what the provider sends, in bytes per second; 0 when nobody has measured it.
@@ -85,7 +88,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 	ask = w.On(ask)
 	type ranked struct {
 		Choice
-		key [16]int
+		key [17]int
 	}
 	all := make([]ranked, len(cs))
 	for i, c := range cs {
@@ -119,9 +122,13 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		case w.Text == "":
 			words = 1
 		}
+		text := flag(words > 0) // nobody has seen them in the file, as far as this screen shows it
+		if r.Way.Mode == "" {
+			text = 2
+		}
 		r.key = [...]int{
-			flag(!r.Picked), flag(r.Foreign), flag(c.Run.Fit == Far), flag(c.Run.Fit == Off), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
-			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "sound converted"), c.Rank,
+			flag(!r.Picked), flag(r.Foreign), flag(c.Run.Fit == Far), flag(c.Run.Fit == Off), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), text, way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
+			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "audio converted"), c.Rank,
 		}
 		all[i] = r
 	}
@@ -131,7 +138,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		out[i] = all[i].Choice
 	}
 	if len(all) == 1 {
-		out[0].Why = "It is the only copy."
+		out[0].Why = "Only version available."
 	} else if len(all) > 1 {
 		at := 0
 		for at < len(all[0].key)-1 && all[0].key[at] == all[1].key[at] {
@@ -316,35 +323,35 @@ func Better(list []Choice) (name string, src model.SourceID) {
 	return "", ""
 }
 
-// Here says how a copy comes to a screen, for the comparison: "Plays as it is here".
+// Here says how a copy comes to a screen, for the comparison: "Plays without conversion".
 func Here(f *model.Facts, d Decision) string {
 	switch {
 	case d.Mode == "":
 		return d.Say
 	case d.Silent:
-		return "Sound only"
+		return "Audio only"
 	case d.Convert:
 		return remade(f, d.Height, f.HDR())
 	}
 	out := ""
 	if f.HDR() && !d.Caps.HDR {
-		out = "This screen shows it without HDR"
+		out = "Plays without HDR"
 	}
-	if d.Path == "sound converted" {
-		sound := "the sound is converted"
+	if d.Path == "audio converted" {
+		sound := "audio converted"
 		switch {
 		case f.Channels() >= 6 && d.Stereo:
-			sound = "the sound becomes stereo"
+			sound = "audio converted to stereo"
 		case f.Channels() >= 6:
-			sound = "the sound is converted and stays 5.1"
+			sound = "audio converted to 5.1 surround"
 		}
 		if out == "" {
-			return "The picture as it is, " + sound
+			return "Original video, " + sound
 		}
 		return out + ", " + sound
 	}
 	if out != "" {
 		return out
 	}
-	return "Plays as it is here"
+	return "Plays without conversion"
 }

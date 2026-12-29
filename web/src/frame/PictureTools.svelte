@@ -13,8 +13,8 @@
 </script>
 
 <div class={['over', { stay: player.tapForSound || player.status === 'paused' }]} data-theme="dark">
-  <button type="button" class="open" aria-label="Back to the full picture" onclick={open}></button>
-  <IconButton icon="expand" label="Full picture" hint="v" kind="over" size="s" onclick={open} />
+  <button type="button" class="open" aria-label="Return to player" onclick={open}></button>
+  <IconButton icon="expand" label="Expand player" hint="v" kind="over" size="s" onclick={open} data-over-picture />
   <span class="gap"></span>
   <IconButton
     icon={going ? 'pause' : 'play'}
@@ -22,15 +22,17 @@
     kind="over"
     size="s"
     onclick={() => player.toggle()}
+    data-over-picture
   />
   <IconButton
     icon={quiet ? 'mute' : 'volume'}
-    label={quiet ? 'Turn the sound on' : 'Mute'}
+    label={quiet ? 'Unmute' : 'Mute'}
     kind="over"
     size="s"
     onclick={() => player.toggleMute()}
+    data-over-picture
   />
-  <IconButton icon="close" label="Stop" kind="over" size="s" onclick={() => void player.stop()} />
+  <IconButton icon="close" label="Stop" kind="over" size="s" onclick={() => void player.stop()} data-over-picture />
   {#if player.duration && !player.isLive}
     <span class="line"><Progress value={player.position / player.duration} over /></span>
   {/if}
@@ -60,6 +62,11 @@
   }
   .over > :global(.ib) {
     position: relative;
+  }
+  /* Large text does not grow the picture under them: they stop growing too, and stay a finger wide. */
+  .over > :global(.ib.s) {
+    width: min(calc(var(--control) - 0.5rem), 44px);
+    height: min(calc(var(--control) - 0.5rem), 44px);
   }
   .gap {
     flex: 1;

@@ -22,6 +22,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/catalog"
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/media"
+	"github.com/Exploitacious/tallylamp/cmd/fakepanel/odd"
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/panel"
 )
 
@@ -38,7 +39,10 @@ func run(args []string) error {
 		cfg     panel.Config
 		timing  panel.Timing
 		listen  = fs.String("listen", "127.0.0.1:9900", "address to listen on (port 0 picks one)")
-		scale   = fs.String("scale", "demo", "catalog size: demo or full")
+		scale   = fs.String("scale", "demo", "catalog size: demo, full or empty")
+		awkward = fs.Bool("awkward", false, "lists and a guide with everything in them that no page expects: rows twice, names that are empty, endless or in any script, impossible times")
+		house   = fs.String("house", "", "also stand between an app and the house at this address, and answer with words nobody knows, rows twice and impossible numbers")
+		door    = fs.String("house-listen", "127.0.0.1:9902", "where -house listens")
 		seed    = fs.Uint64("seed", 1, "catalog seed")
 		anchor  = fs.String("anchor", "", "RFC 3339 time the event dates are relative to (default now)")
 		prewarm = fs.Bool("prewarm", false, "make every film file in the background instead of on first play")
@@ -55,9 +59,12 @@ func run(args []string) error {
 	fs.StringVar(&cfg.AdminKey, "admin-key", "", "serve Dispatcharr-shaped admin endpoints with this API key")
 	fs.BoolVar(&cfg.ShareLive, "share-live", false, "let two accounts share one live channel, as Dispatcharr does")
 	fs.BoolVar(&cfg.LimitOutside, "limit-outside", false, "one stream for the outside account: what it opens ends what it had, as Dispatcharr's user limit does")
+	fs.IntVar(&cfg.ExpiresIn, "expires", 0, "days until the subscription ends, as the account says it (default three months)")
+	fs.IntVar(&cfg.Connections, "connections", 0, "connections the account says it allows (default 1); the line has one all the same")
 	firstByte := fs.Duration("first-byte", 0, "live first-byte delay (default 2.3s, fast 50ms)")
 	movieFirstByte := fs.Duration("movie-first-byte", 0, "film first-byte delay (default 700ms, fast 20ms)")
 	burst := fs.Duration("burst", 0, "media sent at once when a live stream opens (default 15s, fast 6s)")
+	fs.BoolVar(&cfg.Catalog.Late, "adult-groups", false, "list groups for adults too")
 	movieRate := fs.Int64("movie-rate", -1, "film bytes per second, 0 unlimited (default 4 MB/s)")
 	capRate := fs.Int64("cap", 0, "throughput cap for every stream in bytes per second")
 	busyWait := fs.Duration("busy-wait", 0, "how long a request waits for the line before 503 (default 3s)")
@@ -93,7 +100,7 @@ func run(args []string) error {
 	timing.Cap = *capRate
 	cfg.Timing = timing
 
-	cfg.Catalog = catalog.Options{Scale: catalog.Scale(*scale), Seed: *seed}
+	cfg.Catalog.Scale, cfg.Catalog.Seed, cfg.Catalog.Awkward = catalog.Scale(*scale), *seed, *awkward
 	if *anchor != "" {
 		t, err := time.Parse(time.RFC3339, *anchor)
 		if err != nil {
@@ -119,6 +126,11 @@ func run(args []string) error {
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+	if *house != "" {
+		if err := odd.Serve(ctx, *door, *house); err != nil {
+			return err
+		}
 	}
 	c := p.Catalog()
 	// Test harnesses read this line for the address.

@@ -14,6 +14,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/neterr"
 	"github.com/Exploitacious/tallylamp/internal/netguard"
+	"github.com/Exploitacious/tallylamp/internal/search"
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
@@ -118,25 +119,25 @@ func TestABrokenListChangesNothing(t *testing.T) {
 		harm func()
 		says string
 	}{
-		"channels refused":   {liveList, func() { w.e.Fail["live"] = model.ErrDenied }, "refused the login"},
-		"channels break off": {liveList, func() { w.e.Cut["live"] = 40 }, "isn't answering"},
+		"channels refused":   {liveList, func() { w.e.Fail["live"] = model.ErrDenied }, "rejected the username or password"},
+		"channels break off": {liveList, func() { w.e.Cut["live"] = 40 }, "Can't reach the provider"},
 		"channels lead home": {liveList, func() {
 			w.e.Fail["live"] = &neterr.Error{Op: "test", Kind: model.ErrUnavailable, Cause: netguard.ErrPrivate}
-		}, "in your own network"},
+		}, "on your network"},
 		"channels mostly gone": {liveList, func() { w.e.Live = w.e.Live[:20] }, "only a small part"},
-		"channels without end": {liveList, func() { w.e.Live = make([]model.RawLive, mostChannels+1) }, "larger channel list than this server can hold"},
+		"channels without end": {liveList, func() { w.e.Live = make([]model.RawLive, mostChannels+1) }, "channel list is too large"},
 		"films without end": {titleList, func() {
 			page := strings.Repeat("a page of a book ", 1<<20) // the same one each time: only counted
 			for range mostHeld()/int64(len(page)) + 1 {
 				w.e.Films_ = append(w.e.Films_, model.RawFilm{ID: 1, Plot: page})
 			}
-		}, "larger movie list than this server can hold"},
-		"films break off":          {titleList, func() { w.e.Cut["films"] = 59 }, "isn't answering"},
+		}, "movie list is too large"},
+		"films break off":          {titleList, func() { w.e.Cut["films"] = 59 }, "Can't reach the provider"},
 		"films gone":               {titleList, func() { w.e.Films_ = nil }, "only a small part"},
 		"the guide is a web page":  {guideList, func() { w.e.XMLTV = "<html><body>Sign in</body></html>" }, "couldn't be read"},
-		"the guide has no end":     {guideList, func() { w.e.XMLTV = `<tv><channel id="` + strings.Repeat("a", 2<<20) + `"></tv>` }, "larger guide than this server can hold"},
+		"the guide has no end":     {guideList, func() { w.e.XMLTV = `<tv><channel id="` + strings.Repeat("a", 2<<20) + `"></tv>` }, "guide is too large"},
 		"the guide breaks off":     {guideList, func() { w.e.XMLTV = w.e.XMLTV[:len(w.e.XMLTV)-20] }, "couldn't be read"},
-		"the guide doesn't answer": {guideList, func() { w.e.Fail["guide"] = model.ErrUnavailable }, "isn't answering"},
+		"the guide doesn't answer": {guideList, func() { w.e.Fail["guide"] = model.ErrUnavailable }, "Can't reach the provider"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			live, films, guide := w.e.Live, w.e.Films_, w.e.XMLTV
@@ -527,5 +528,31 @@ func TestReachIsAListOfWhatIsAllowed(t *testing.T) {
 	}
 	if channelReach(&model.Channel{Name: "Toons", Hue: model.HueKids}) != Kids || channelReach(&model.Channel{Name: "Adult Swim", Hue: model.HueKids}) != Family {
 		t.Error("channels")
+	}
+}
+
+// A search finds what is over for as long as its channel can play it, and no longer: the news of a week on
+// channels that keep nothing would fill the index for nobody.
+func TestTheIndexReachesAsFarBackAsAChannelKeeps(t *testing.T) {
+	w := newWorld(t)
+	w.at = time.Now() // the index goes by the clock of the house
+	w.e.Edit(func() {
+		w.e.Channel("USA | NEWS", "US - LANTERN MOVIES HD", 2)
+		n := len(w.e.Live)
+		w.e.Program(n, "Copper Kettle", w.at.Add(-31*time.Hour), w.at.Add(-30*time.Hour))
+		w.e.Program(n, "Silver Spoon", w.at.Add(-61*time.Hour), w.at.Add(-60*time.Hour))
+		w.e.Program(1, "Copper Ladle", w.at.Add(-31*time.Hour), w.at.Add(-30*time.Hour))
+	})
+	w.all()
+	for q, want := range map[string]string{"copper kettle": "past", "silver spoon": "", "copper ladle": ""} {
+		got := ""
+		for _, g := range w.c.Current().Index().Query(q, search.Options{Now: w.at, Replay: func(string, int64, int64) bool { return true }}).Groups {
+			if len(g.Hits) > 0 && strings.EqualFold(g.Hits[0].Title, q) {
+				got = g.ID
+			}
+		}
+		if got != want {
+			t.Errorf("%s is in %q, want %q", q, got, want)
+		}
 	}
 }

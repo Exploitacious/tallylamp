@@ -4,6 +4,7 @@
   import { Button, CardShelf, EmptyState, Icon } from '../../lib/ui';
   import { router } from '../../router';
   import { many } from '../../lib/format/words';
+  import { toldApart } from './places';
   import Coming from './Coming.svelte';
   import { PLACES } from './places';
   import { isGone } from './recordings';
@@ -51,7 +52,13 @@
           cards: l.teams.flatMap((t) => (t.next && marks.followed(t.key, true) ? [t.next] : [])),
           more: more('teams'),
         },
-        { id: 'in-house', title: 'In the house', shape: 'poster', cards: l.inHouse, more: more('in-house') },
+        {
+          id: 'in-house',
+          title: 'Saved on server',
+          shape: 'poster',
+          cards: l.inHouse.map(toldApart),
+          more: more('in-house'),
+        },
       ] satisfies Row[]
     ).filter((r) => r.cards.length),
   );
@@ -84,7 +91,7 @@
   {/each}
   {#if coming.length}
     <section aria-labelledby="l-coming">
-      <h2 id="l-coming" class="t-head"><a href={href('recordings')}>Next recordings</a></h2>
+      <h2 id="l-coming" class="t-head"><a href={href('recordings')}>Upcoming recordings</a></h2>
       <Coming list={coming.slice(0, FEW)} />
       {#if coming.length > FEW}<Button size="s" href={href('recordings')}>
           {many(coming.length - FEW, 'more', 'more')}
@@ -94,12 +101,13 @@
   {#each rows.slice(turn) as row (row.id)}
     <CardShelf {row} first={!turn && !coming.length && row === rows[0]} />
   {/each}
-  {#if !rows.length && !coming.length}
+  <!-- A program still to come and a team with no game listed have no card here, and are in the library all the same. -->
+  {#if !rows.length && !coming.length && !l.programs.length && !l.teams.length}
     <EmptyState
-      title="Nothing kept yet"
-      say={look.tv
-        ? 'Hold OK on a channel or a movie to keep it here.'
-        : 'Press the star on a channel, or the plus on a movie, and it waits here.'}
+      title="Your library is empty"
+      say={look.remote
+        ? 'Long press OK on a channel or a movie to save it here.'
+        : 'Add a favorite channel, or add a movie or show to your watchlist.'}
       icon="library"
     />
   {/if}
@@ -126,7 +134,7 @@
   }
   .doors {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--s8);
     margin-bottom: var(--s24);
   }
@@ -140,10 +148,23 @@
     border-radius: var(--round);
     background: var(--glass-1);
   }
+  /* A word longer than its door breaks, rather than running into the count. */
+  .doors span {
+    overflow-wrap: anywhere;
+  }
   .doors a > :global(svg) {
     color: var(--ink-2);
   }
   .doors a:active {
     background: var(--glass-2);
+  }
+  /* Large text on a phone: beside the drawing and the count a name is broken in the middle of its words. */
+  @media (max-width: 18rem) {
+    .doors a {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .doors a > :global(svg) {
+      display: none;
+    }
   }
 </style>

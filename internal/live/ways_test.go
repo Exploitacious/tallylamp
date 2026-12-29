@@ -181,7 +181,7 @@ func TestDolbyForEveryScreen(t *testing.T) {
 		}
 		sameFrames(t, tc.name+" picture", hashes(t, out, "v"), pictures)
 		steadyFrames(t, tc.name, out, aacTicks)
-		if rd.Path() != "sound converted" || rd.Gets().Channels != tc.channels {
+		if rd.Path() != "audio converted" || rd.Gets().Channels != tc.channels {
 			t.Errorf("%s: path %q, gets %+v", tc.name, rd.Path(), rd.Gets())
 		}
 		all := channelsOf(t, out, "mpegts")
@@ -330,7 +330,7 @@ func TestHDRChannel(t *testing.T) {
 		eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, rd)) > 5 })
 		l := playlist(t, rd)
 		first := strings.Index(l.text, `#EXT-X-MAP:URI="i0.mp4"`)
-		if first < 0 || strings.Count(l.text, "#EXT-X-MAP") != 1 || !strings.HasSuffix(l.names[0], ".m4s") || rd.Path() != "sound converted" && rd.Path() != "repackaged" {
+		if first < 0 || strings.Count(l.text, "#EXT-X-MAP") != 1 || !strings.HasSuffix(l.names[0], ".m4s") || rd.Path() != "audio converted" && rd.Path() != "repackaged" {
 			t.Fatalf("%s: path %q\n%s", name, rd.Path(), l.text)
 		}
 		out := listing{names: append([]string{"i0.mp4"}, l.names...)}.read(t, rd)
@@ -569,7 +569,7 @@ func TestWays(t *testing.T) {
 		}
 	}
 	mine.Away, mine.AwayKbps = true, 6000
-	for want, ask := range map[string]copies.Ask{"too much for a screen away from home": mine, "which this screen can't show": laptop} {
+	for want, ask := range map[string]copies.Ask{"too much for your connection away from home": mine, "which this device can't play": laptop} {
 		var no *CannotShow
 		if _, err := r.decide(ask, &uhd, 9000, true, false); !errors.As(err, &no) || !strings.Contains(no.Say, want) {
 			t.Errorf("wanted %q, got %v", want, err)

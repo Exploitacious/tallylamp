@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "wrong_pin",
+    "message": "Incorrect PIN. Try again. Attempts left: 4."
+  }
+}

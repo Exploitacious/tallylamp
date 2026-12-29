@@ -1,0 +1,165 @@
+{
+  "ask": true,
+  "lead": {
+    "action": "Watch Harbor News",
+    "card": {
+      "fav": true,
+      "hue": "news",
+      "key": "c:us:harbor-news",
+      "kind": "channel",
+      "number": 1,
+      "on": {
+        "next": "Late Watch",
+        "start": 1931122800,
+        "stop": 1931126400,
+        "title": "Evening Watch"
+      },
+      "play": {
+        "key": "c:us:harbor-news"
+      },
+      "title": "Harbor News"
+    },
+    "plot": "About Evening Watch.",
+    "reason": "On now"
+  },
+  "rows": [
+    {
+      "cards": [
+        {
+          "hue": "film",
+          "key": "s:harbor-lights-2020/1/2",
+          "kind": "episode",
+          "play": {
+            "key": "s:harbor-lights-2020/1/2"
+          },
+          "poster": "3d5ef4c1642c49f2f1706914",
+          "progress": {
+            "dur": 2700,
+            "pos": 640,
+            "updated": 1931130000,
+            "where": "Living room TV"
+          },
+          "sub": "Part 2 of 1",
+          "title": "Harbor Lights",
+          "wide": "d69f6d38b01436dabd2c957d"
+        },
+        {
+          "hue": "film",
+          "key": "m:the-lantern-1978",
+          "kind": "film",
+          "play": {
+            "key": "m:the-lantern-1978"
+          },
+          "poster": "7438e175dd5d2627e52479a0",
+          "progress": {
+            "dur": 6900,
+            "pos": 1260,
+            "updated": 1931130000,
+            "where": "Living room TV"
+          },
+          "rating": 8,
+          "title": "The Lantern",
+          "year": 1978
+        }
+      ],
+      "id": "continue",
+      "more": "/library/continue",
+      "shape": "wide",
+      "title": "Continue watching"
+    },
+    {
+      "cards": [
+        {
+          "fav": true,
+          "hue": "news",
+          "key": "c:us:harbor-news",
+          "kind": "channel",
+          "number": 1,
+          "on": {
+            "next": "Late Watch",
+            "start": 1931122800,
+            "stop": 1931126400,
+            "title": "Evening Watch"
+          },
+          "play": {
+            "key": "c:us:harbor-news"
+          },
+          "title": "Harbor News"
+        },
+        {
+          "fav": true,
+          "hue": "kids",
+          "key": "c:us:otter-kids",
+          "kind": "channel",
+          "number": 4,
+          "on": {
+            "next": "Otter Lane",
+            "start": 1931124000,
+            "stop": 1931125800,
+            "title": "Harbor Pups"
+          },
+          "play": {
+            "key": "c:us:otter-kids"
+          },
+          "title": "Otter Kids"
+        },
+        {
+          "hue": "sport",
+          "key": "c:us:tumble-sports",
+          "kind": "channel",
+          "number": 2,
+          "on": {
+            "start": 1931122800,
+            "stop": 1931133600,
+            "title": "Gulls at Otters"
+          },
+          "play": {
+            "key": "c:us:tumble-sports"
+          },
+          "title": "Tumble Sports"
+        },
+        {
+          "hue": "film",
+          "key": "c:us:lantern-movies",
+          "kind": "channel",
+          "number": 3,
+          "on": {
+            "next": "The Glass Harbor",
+            "start": 1931121000,
+            "stop": 1931128200,
+            "title": "The Lantern"
+          },
+          "play": {
+            "key": "c:us:lantern-movies"
+          },
+          "title": "Lantern Movies"
+        }
+      ],
+      "id": "favorites",
+      "more": "/guide/fav",
+      "shape": "channel",
+      "title": "Channels you watch"
+    },
+    {
+      "cards": [
+        {
+          "hue": "film",
+          "key": "m:the-glass-harbor-2030",
+          "kind": "film",
+          "listed": true,
+          "play": {
+            "key": "m:the-glass-harbor-2030"
+          },
+          "poster": "8b8d2d02b612168d069381e9",
+          "rating": 7.9,
+          "title": "The Glass Harbor",
+          "year": 2030
+        }
+      ],
+      "id": "watchlist",
+      "more": "/library/watchlist",
+      "shape": "poster",
+      "title": "From your watchlist"
+    }
+  ]
+}

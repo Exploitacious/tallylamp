@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "id": "kitchen",
+      "kind": "desktop",
+      "lastSeen": 1931130000,
+      "name": "Kitchen",
+      "online": true,
+      "trust": "personal"
+    },
+    {
+      "id": "living-room-tv",
+      "kind": "desktop",
+      "lastSeen": 1931130000,
+      "name": "Living room TV",
+      "online": true,
+      "this": true,
+      "trust": "personal"
+    },
+    {
+      "id": "tablet",
+      "kind": "desktop",
+      "lastSeen": 1931130000,
+      "name": "Tablet",
+      "online": true,
+      "trust": "personal"
+    }
+  ],
+  "event": "screens"
+}

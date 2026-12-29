@@ -32,9 +32,9 @@ func (b *Browse) SearchPage(ctx context.Context, who model.Viewer, q string, all
 	want, ok := pageKinds[kind]
 	switch {
 	case !ok:
-		return nil, bad("Only channels, movies and shows can be listed in full.")
+		return nil, bad("Show all works only for channels, movies and shows.")
 	case offset < 0 || limit < 0:
-		return nil, bad("offset and limit count from 0.")
+		return nil, bad("Paging numbers start at 0.")
 	}
 	if limit == 0 {
 		limit = pageSize
@@ -49,7 +49,7 @@ func (b *Browse) SearchPage(ctx context.Context, who model.Viewer, q string, all
 		return out, nil
 	}
 	if len(q) > 200 {
-		return nil, bad("That is a lot to search for. Try a few words.")
+		return nil, bad("That search is too long. Try fewer words.")
 	}
 	o := v.searchOptions(all, v.holds())
 	o.Every = &want
@@ -111,7 +111,8 @@ func (v *view) recorded(out *api.Results, q string) {
 	g := &out.Groups[at]
 	for _, c := range g.Cards {
 		if !slices.ContainsFunc(held, func(r api.Recording) bool {
-			return v.s.Resolve(r.Channel) == c.Key && min(c.Ends, r.Stop)-max(c.Starts, r.Start) > (c.Ends-c.Starts)/2
+			return v.s.Resolve(r.Channel) == c.Key &&
+				model.Keeps(r.Start, r.Stop, c.Starts, c.Ends, madeOf(r, c.Title), strings.EqualFold(r.Card.Title, c.Title))
 		}) {
 			cards = append(cards, c)
 		}

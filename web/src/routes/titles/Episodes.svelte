@@ -64,37 +64,35 @@
     const resumes = !seen && e.progress;
     const before = upTo(seasons, e.key, (x) => marks.seen(x));
     const card = cardOf(e);
+    const [show, title] = [page.title.key, page.card.title];
     return [
       { label: resumes ? 'Resume' : 'Play', icon: 'play', run: () => play(card.play!, card) },
       resumes && { label: 'Start over', icon: 'restart', run: () => play({ ...card.play!, at: 0 }, card) },
       null,
       {
-        label: seen ? 'Mark as not watched' : 'Mark as watched',
+        label: seen ? 'Mark as unwatched' : 'Mark as watched',
         icon: 'check',
-        run: () => setSeen(e.key, !seen),
+        run: () => setSeen(e.key, !seen, e.name || `Episode ${e.number}`),
       },
       before.length > (seen ? 0 : 1) && {
-        label: 'Mark everything up to here',
+        label: 'Mark this and earlier as watched',
         icon: 'check',
-        note: `${many(before.length, 'episode')} as watched`,
+        note: many(before.length, 'episode'),
         run: () => void setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
       },
       {
         label: 'Subtitles',
         icon: 'captions',
-        run: () => (
-          (subbed = { key: e.key, name: `${page.card.title}, ${e.name || `episode ${e.number}`}` }),
-          (subs = true)
-        ),
+        run: () => ((subbed = { key: e.key, name: `${title}, ${e.name || `episode ${e.number}`}` }), (subs = true)),
       },
       !e.inHouse && {
-        label: 'Bring it into the house',
+        label: 'Save to server',
         icon: 'fetch',
         run: () =>
           void later.fetchTitle(e.key).then(
             () => {
-              invalidate(`title/${page.title.key}`);
-              notices.say(`${e.name || `Episode ${e.number}`} is coming in.`, { kind: 'good' });
+              invalidate(`title/${show}`);
+              notices.say(`Saving ${e.name || `Episode ${e.number}`} to server.`, { kind: 'good' });
             },
             (err: unknown) => notices.fail(err),
           ),
@@ -104,7 +102,7 @@
   function markSeason() {
     if (!now) return;
     const change = now.episodes.filter((e) => marks.seen(e) === all).map((e) => e.key);
-    void setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
+    void setSeenAll(change, !all, `Marked ${seasonName(now)} as ${all ? 'unwatched' : 'watched'}.`);
   }
 </script>
 
@@ -126,7 +124,7 @@
       </p>
       {#if now.episodes.length}
         <Button kind="quiet" size="s" icon="check" onclick={markSeason}>
-          {all ? 'Mark none as watched' : 'Mark all as watched'}
+          {all ? 'Mark all as unwatched' : 'Mark all as watched'}
         </Button>
       {/if}
     </div>
@@ -137,7 +135,7 @@
             <button type="button" class="fold t-label" onclick={() => (folds[now.number] = 0)}>
               <Icon name="check" size={1.125} />
               <span class="num">Episodes 1 to {now.episodes[fold - 1]!.number}, watched</span>
-              <span class="show ink-2">Show them</span>
+              <span class="show ink-2">Show watched episodes</span>
             </button>
           </li>
         {/if}
@@ -156,9 +154,9 @@
         </div>
       {/each}
     </div>
-    <span class="vh" role="status">Getting the episodes</span>
+    <span class="vh" role="status">Loading episodes</span>
   {:else}
-    <p class="t-body ink-2 none">The provider lists this show without any episodes.</p>
+    <p class="t-body ink-2 none">Your provider lists no episodes for this show.</p>
   {/if}
 </section>
 {#if subbed}
@@ -166,16 +164,22 @@
 {/if}
 
 <style>
+  /* The action stands beside the count where both have room, and on a line of its own where not. */
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--s16);
+    gap: var(--s4) var(--s16);
     min-height: var(--control);
     margin: var(--s12) 0 var(--s8);
   }
+  .head > p {
+    flex: 1 1 14rem;
+  }
   .head > :global(.button) {
-    margin-right: calc(-1 * var(--s12));
+    flex: none;
+    margin-inline: calc(-1 * var(--s12));
   }
   ul {
     display: grid;
@@ -183,6 +187,7 @@
   }
   .fold {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s12);
     width: calc(100% + 2 * var(--s12));

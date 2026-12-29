@@ -1,7 +1,8 @@
 <script lang="ts">
   import { data } from '../lib/api';
   import { slice } from '../lib/guide/scopes.svelte';
-  import { Chips, IconButton, menu } from '../lib/ui';
+  import { Chips, IconButton, menu, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   interface Props {
     value: string;
@@ -25,7 +26,18 @@
 </script>
 
 <div class="line">
-  <div class="chips-box"><Chips label="Channels" {chips} {value} onchange={onpick} /></div>
+  <div class="chips-box">
+    {#if scopes.data}
+      <Chips label="Channels" {chips} {value} onchange={onpick} />
+    {:else if scopes.error}
+      <Unread
+        title="Couldn't load your lists"
+        why={scopes.error.message}
+        busy={scopes.busy}
+        again={() => scopes.refresh()}
+      />
+    {:else}<Skeleton w="12rem" />{/if}
+  </div>
   {#if parts.groups.length}<IconButton icon="more" label="All provider groups" onclick={groups} />{/if}
 </div>
 

@@ -1,22 +1,36 @@
 <script lang="ts">
+  import type { ChannelWas } from '../../../lib/api';
   import { laterData } from '../../../lib/api/later';
   import { restore } from '../../../lib/channels/edit';
   import { changes } from '../../../lib/channels/words';
-  import { Button, EmptyState, Plate } from '../../../lib/ui';
+  import { Button, EmptyState, Plate, Skeleton } from '../../../lib/ui';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
+  import Unread from '../../../lib/ui/Unread.svelte';
 
-  /** Every channel this house changed, those that are away for now too. */
+  /** Every channel the household edited, those that are unavailable for now too. */
   const page = laterData.channelEdits();
   const list = $derived(page.data?.channels ?? []);
   let open = $state(false);
   let one = $state<string>();
+
+  /** Back to what the provider has, with Undo: the edit comes back whole, a picture of its own too. */
+  const back = (key: string, was: ChannelWas) => restore(key, was.name, `Restored the defaults of ${was.name}.`);
 </script>
 
-{#if page.data && !list.length}
+{#if !page.data && page.error}
+  <Unread
+    title="Couldn't load the edited channels"
+    why={page.error.message}
+    busy={page.busy}
+    again={() => page.refresh()}
+  />
+{:else if !page.data}
+  <Skeleton w="60%" />
+{:else if !list.length}
   <EmptyState
     small
-    title="Nothing is changed"
-    say="Choose a channel to give it another name, number or logo."
+    title="No edited channels"
+    say="A channel whose name, number or logo you edit is listed here."
     icon="edit"
   />
 {/if}
@@ -27,11 +41,11 @@
       <span class="words">
         <span class="t-label cut">{c.card.title}</span>
         <span class="t-small ink-2 cut">
-          {[...changes(c.edit, c.was), ...(c.gone ? ['not in the lists right now'] : [])].join(', ')}
+          {[...changes(c.edit, c.was), ...(c.gone ? ['not available right now'] : [])].join(', ')}
         </span>
       </span>
-      {#if !c.gone}<Button size="s" onclick={() => ((one = c.card.key), (open = true))}>Change</Button>{/if}
-      <Button size="s" kind="quiet" onclick={() => void restore(c.card.key, c.was.name)}>Original</Button>
+      {#if !c.gone}<Button size="s" onclick={() => ((one = c.card.key), (open = true))}>Edit</Button>{/if}
+      <Button size="s" kind="quiet" onclick={() => void back(c.card.key, c.was)}>Restore defaults</Button>
     </li>
   {/each}
 </ul>
@@ -45,13 +59,15 @@
   }
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s12);
+    gap: var(--s8) var(--s12);
     min-height: 3.75rem;
+    padding-block: var(--s8);
   }
   .words {
     display: grid;
-    flex: 1;
+    flex: 1 1 10rem;
     min-width: 0;
   }
 </style>

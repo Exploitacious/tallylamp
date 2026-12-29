@@ -1,5 +1,6 @@
 import { able } from './able';
 import type * as T from './types';
+import { saving } from './saving.svelte';
 
 /**
  * The routes in docs/API.md, typed. Nothing else in the app calls fetch. Those that nothing on the first screen asks are in
@@ -44,6 +45,11 @@ export interface CallOptions {
 type Values = Record<string, string | number | boolean | undefined | null>;
 
 export const BASE = new URL('.', document.baseURI).pathname;
+/**
+ * `leaving` is set while the page is being left (turns.ts): what is sent then, the browser finishes without it. `wrote` hears
+ * of every write the server took (tabs.ts).
+ */
+export const page: { leaving: boolean; wrote?: (path: string) => void } = { leaving: false };
 const DEADLINE = 15_000;
 
 function url(path: string, query?: Values): string {
@@ -69,6 +75,28 @@ export async function call<R>(
   opts: CallOptions,
   headers: Record<string, string> = {},
 ): Promise<R> {
+  // What changes something is said to be on its way (saving.svelte.ts). A picture that is on is no setting.
+  if ((method !== 'PUT' && method !== 'DELETE') || path.startsWith('play'))
+    return send<R>(method, path, query, body, opts, headers);
+  const settled = saving.start();
+  try {
+    const answer = await send<R>(method, path, query, body, opts, headers);
+    settled(true);
+    return answer;
+  } catch (err) {
+    settled(false);
+    throw err;
+  }
+}
+
+async function send<R>(
+  method: string,
+  path: string,
+  query: Values | undefined,
+  body: unknown,
+  opts: CallOptions,
+  headers: Record<string, string>,
+): Promise<R> {
   const stop = new AbortController();
   const forward = () => stop.abort(opts.signal?.reason);
   if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
@@ -83,7 +111,7 @@ export async function call<R>(
       method,
       signal: stop.signal,
       credentials: 'same-origin',
-      keepalive: opts.keepalive ?? false,
+      keepalive: opts.keepalive ?? page.leaving,
       headers: { Accept: 'application/json', ...headers },
     };
     if (body !== undefined) {
@@ -103,6 +131,7 @@ export async function call<R>(
       await new Promise((done) => setTimeout(done, 300));
       res = await fetch(url(path, query), init);
     }
+    if (res.ok && method !== 'GET') page.wrote?.(path);
     if (res.status === 204 || res.status === 202) return undefined as R;
     const text = await res.text();
     let data: unknown;
@@ -112,7 +141,7 @@ export async function call<R>(
       throw new ApiError(
         res.status,
         'not_json',
-        "Something between here and Tallylamp answered instead of it. Check the address you're using.",
+        "Another server answered instead of Tallylamp. Check the address you're using.",
       );
     }
     if (res.ok) return data as R;
@@ -124,16 +153,16 @@ export async function call<R>(
     throw new ApiError(
       res.status,
       err?.code ?? `http_${res.status}`,
-      err?.message ?? 'Tallylamp could not do that. Try again in a moment.',
+      err?.message ?? 'The request failed. Try again in a moment.',
     );
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    if (late) throw new ApiError(0, 'deadline', 'Tallylamp is taking too long to answer. Trying again may help.');
+    if (late) throw new ApiError(0, 'deadline', 'The server took too long to respond. Try again.');
     if (isAbort(err)) throw err;
     throw new ApiError(
       0,
       'unreachable',
-      "Can't reach Tallylamp. Check that it's running and that you're on the house network.",
+      "Can't reach Tallylamp. Check your network connection and that the server is running.",
     );
   } finally {
     clearTimeout(timer);
@@ -145,6 +174,21 @@ export const get = <R>(path: string, query?: Values, o: CallOptions = {}) => cal
 export const post = <R>(path: string, body?: unknown, o: CallOptions = {}) => call<R>('POST', path, undefined, body, o);
 export const put = <R>(path: string, body?: unknown, o: CallOptions = {}) => call<R>('PUT', path, undefined, body, o);
 export const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
+
+/**
+ * Asks for a picture under a name of its own. When the answer is no longer waited for, or never came, that name ends
+ * what the server opened: it would hold the connection, and nobody here knows its id.
+ */
+async function opens(path: string, body: object, o?: CallOptions): Promise<T.Session> {
+  const ask = Math.random().toString(36).slice(2);
+  try {
+    return await post<T.Session>(path, { ...body, ask }, { deadline: 20_000, twice: true, ...o });
+  } catch (err) {
+    if (!(err instanceof ConflictError || (err instanceof ApiError && err.status)))
+      void del(`play/${ask}`).catch(() => undefined);
+    throw err;
+  }
+}
 
 export interface GuideQuery {
   /** Only channels without listings. */
@@ -209,11 +253,14 @@ export const api = {
   search: (q: string, all = false, o?: CallOptions) => get<T.Results>('search', { q, all }, o),
   library: (o?: CallOptions) => get<T.Library>('library', undefined, o),
 
-  setFavorite: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
-  setWatchlist: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`watchlist/${key(k)}`, undefined, o) : del<void>(`watchlist/${key(k)}`, o),
-  remind: (k: string, r: Reminder, o?: CallOptions) => put<void>(`reminders/${key(k)}`, r, o),
+  // With a way back: the answer names what `undo` takes back, so that it returns to how it was. Empty when the press
+  // changed nothing. What puts something there is never sent twice: the second would take its own doing for what was there.
+  setFavorite: (k: string) => put<T.Undoable>(`favorites/${key(k)}?undo=1`, undefined, { twice: false }),
+  setWatchlist: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
+  unfavorite: (k: string) => del<T.Undoable>(`favorites/${key(k)}?undo=1`),
+  unlist: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
+  undo: (press: string) => post<void>(`undo/${id(press)}`),
+  remind: (k: string, r: Reminder) => put<T.Undoable>(`reminders/${key(k)}?undo=1`, r, { twice: false }),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
   lists: (o?: CallOptions) => get<T.Scope[]>('lists', undefined, o),
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),
@@ -222,11 +269,11 @@ export const api = {
    * Throws `ConflictError` when someone else has the line. The grant itself may take a few seconds. A screen has one session, so
    * asking twice opens one thing.
    */
-  play: (r: T.PlayRequest, o?: CallOptions) => post<T.Session>('play', r, { deadline: 20_000, twice: true, ...o }),
+  play: (r: T.PlayRequest, o?: CallOptions) => opens('play', r, o),
   beat: (session: string, b: T.Beat, o?: CallOptions) =>
     post<T.BeatReply>(`play/${id(session)}/beat`, b, { deadline: 8_000, ...o }),
   seekLive: (session: string, start: number, last: T.Beat, o?: CallOptions) =>
-    post<T.Session>(`play/${id(session)}/seek`, { start, last }, { deadline: 20_000, twice: true, ...o }),
+    opens(`play/${id(session)}/seek`, { start, last }, o),
   stop: (session: string, o?: CallOptions) => del<void>(`play/${id(session)}`, o),
 
   line: (o?: CallOptions) => get<T.Line>('line', undefined, o),

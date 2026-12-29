@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 import { aborted, ApiError, type CallOptions } from './client';
 import { readLater, readNow, writeLater, writeNow } from './persist';
@@ -28,12 +29,15 @@ export class Resource<T> {
   #busy = $state(false);
   #load: (o: CallOptions) => Promise<T>;
   #opts: ResourceOptions;
-  #at = 0;
+  /** When the server last said it; 0 when it has not, or something has changed since. */
+  #at = $state.raw(0);
   #failedAt = 0;
   #run: { stop: AbortController; done: Promise<T | undefined> } | undefined;
   #hydrated = false;
   #watched = false;
   #subscribe: () => void;
+  /** Who waits for the next answer that lands. */
+  #next: (() => void)[] = [];
 
   constructor(key: string, load: (o: CallOptions) => Promise<T>, opts: ResourceOptions) {
     this.key = key;
@@ -66,6 +70,14 @@ export class Resource<T> {
   get busy(): boolean {
     return this.#busy;
   }
+  /**
+   * `data` is what the server says now, not what this device kept from before or what a change has made old. Only such an
+   * answer may say that there is nothing: see `nothing`.
+   */
+  get confirmed(): boolean {
+    this.#subscribe();
+    return this.#at > 0;
+  }
   /** Nothing to show yet: draw a skeleton. */
   get waiting(): boolean {
     this.#subscribe();
@@ -82,7 +94,9 @@ export class Resource<T> {
 
   /** Makes sure there is a current answer. Cheap to call again and again. */
   async warm(): Promise<T | undefined> {
-    if (Date.now() - this.#at < (this.#opts.fresh ?? FRESH) || Date.now() - this.#failedAt < REST) return this.#data;
+    // Asked from an effect, the age is not something to run it again for.
+    const at = untrack(() => this.#at);
+    if (Date.now() - at < (this.#opts.fresh ?? FRESH) || Date.now() - this.#failedAt < REST) return this.#data;
     return this.refresh();
   }
 
@@ -105,13 +119,14 @@ export class Resource<T> {
     this.#error = undefined;
     if (this.#opts.keep === 'now') writeNow(this.key, value);
     else if (this.#opts.keep === 'later') void writeLater(this.key, value);
+    for (const landed of this.#next.splice(0)) landed();
   }
 
   /** `other` is about to bring this answer and will `put` it here: nobody asks twice. When it did not, somebody who looks still gets one. */
   expect(other: Promise<unknown>): void {
     if (this.#run) return;
     const stop = new AbortController();
-    const from = this.#at;
+    const from = untrack(() => this.#at);
     const then = () => (stop.signal.aborted || this.#at !== from || !this.#watched ? this.#data : this.#ask(stop));
     const run = { stop, done: other.then(then, then) };
     this.#run = run;
@@ -138,8 +153,7 @@ export class Resource<T> {
     } catch (err) {
       if (aborted(err)) return this.#data;
       this.#failedAt = Date.now();
-      this.#error =
-        err instanceof ApiError ? err : new ApiError(0, 'unexpected', 'Something went wrong while loading this.');
+      this.#error = err instanceof ApiError ? err : new ApiError(0, 'unexpected', "This couldn't be loaded.");
       if (!(err instanceof ApiError)) console.error(err);
       return this.#data;
     } finally {
@@ -152,15 +166,21 @@ export class Resource<T> {
     if (this.#data !== undefined) this.#data = fn(this.#data);
   }
 
-  /** Marks the answer as old; asks again at once when it is on screen. */
-  expire(): void {
+  /**
+   * Marks the answer as old; asks again at once when it is on screen. That one is answered once it has been read
+   * again, however many tries that takes.
+   */
+  expire(): Promise<void> | void {
     this.#at = 0;
     if (this.#run) {
       // What is on its way was asked before the change, also when nobody looks at it yet: it would pass for new when they do.
       this.#run.stop.abort();
       this.#run = undefined;
     }
-    if (this.#watched) void this.refresh();
+    if (!this.#watched) return;
+    const read = new Promise<void>((landed) => this.#next.push(landed));
+    void this.refresh();
+    return read;
   }
 
   drop(): void {
@@ -170,6 +190,15 @@ export class Resource<T> {
     this.#data = undefined;
     this.#error = undefined;
   }
+}
+
+/**
+ * What a page with nothing on it may say. `none`: the server has answered and there is nothing. `failed`: it cannot be
+ * asked. Until either, `waiting`, drawn as a page on its way: an answer kept from before is no proof that there is still
+ * nothing.
+ */
+export function nothing(r: { confirmed: boolean; error: ApiError | undefined }): 'none' | 'failed' | 'waiting' {
+  return r.confirmed ? 'none' : r.error ? 'failed' : 'waiting';
 }
 
 /**
@@ -264,10 +293,12 @@ export function keepBuilt<V>(key: string, make: () => V, minutes = 10): V {
 interface Keeper {
   name: string;
   old: () => void;
-  gone: () => void;
+  gone: (only?: Which) => void;
 }
+/** Which answers go: those it says yes to. `watched`: somebody has it on screen. */
+export type Which = (answer: { key: string; watched: boolean; peek(): unknown }) => boolean;
 const keepers = new Set<Keeper>();
-export function keepsItself(name: string, old: () => void, gone: () => void): () => void {
+export function keepsItself(name: string, old: () => void, gone: Keeper['gone']): () => void {
   const k = { name, old, gone };
   keepers.add(k);
   return () => keepers.delete(k);
@@ -276,11 +307,16 @@ export function keepsItself(name: string, old: () => void, gone: () => void): ()
 const named = (key: string, prefixes: string[]) =>
   prefixes.some((p) => key === p || key.startsWith(`${p}/`) || key.startsWith(`${p}?`));
 
-/** Everything whose key starts with one of these is old now. */
-export function invalidate(...prefixes: string[]): void {
+/**
+ * Everything whose key starts with one of these is old now. Answers once what is on screen of them has been read again:
+ * what was laid over it here gives way then.
+ */
+export function invalidate(...prefixes: string[]): Promise<unknown> {
   for (const k of [...built.keys()]) if (named(k, prefixes)) built.delete(k);
-  for (const [k, r] of all) if (named(k, prefixes)) r.expire();
+  const read: (Promise<void> | void)[] = [];
+  for (const [k, r] of all) if (named(k, prefixes)) read.push(r.expire());
   for (const k of keepers) if (named(k.name, prefixes)) k.old();
+  return Promise.all(read);
 }
 
 /** Every answer is old: after a lost connection, or a change that is in nearly all of them. */
@@ -290,11 +326,15 @@ export function resync(): void {
   for (const k of keepers) k.old();
 }
 
-/** Another person, or nobody: nothing carries over. What is on screen asks again, as whoever is here now. */
-export function clearCache(): void {
+/**
+ * Another person, or nobody: nothing carries over. What is on screen asks again, as whoever is here now. `only`: less than
+ * everything goes, when a lock shuts.
+ */
+export function clearCache(only?: Which): void {
   built.clear();
-  for (const k of keepers) k.gone();
+  for (const k of keepers) k.gone(only);
   for (const [k, r] of all) {
+    if (only && !only(r)) continue;
     r.drop();
     if (r.watched) void r.warm();
     else all.delete(k);

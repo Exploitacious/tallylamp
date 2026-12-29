@@ -1,6 +1,7 @@
 package browse
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -49,12 +50,12 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 		t.Fatalf("%d min, %+v", p.Title.RuntimeMin, p.Copies)
 	}
 	// All else being well, the sentence stands alone.
-	if x := p.Copies[1]; x.Source != other || !x.Odd || x.Best || x.Here != "Runs 1 h 56 min instead of 1 h 23 min: probably another movie" {
+	if x := p.Copies[1]; x.Source != other || !x.Odd || x.Best || x.Here != "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie" {
 		t.Errorf("the other one: %+v", x)
 	}
 	if x := page(lone); x.Title.RuntimeMin != 48 || x.Copies[0].Source != only || x.Copies[0].Best || x.Copies[0].Why != "" || !x.Copies[0].Odd {
 		t.Errorf("the only one: %d min, %+v", x.Title.RuntimeMin, x.Copies[0])
-	} else if x.Line != "Runs 2 h 8 min instead of 48 min: probably another movie" || x.Copies[0].Line == "" {
+	} else if x.Line != "Runs 2 hours 8 minutes instead of 48 minutes: probably another movie" || x.Copies[0].Line == "" {
 		t.Errorf("the page's line %q, the copy's %q", x.Line, x.Copies[0].Line) // the TV app shows the page's
 	}
 	if p.Line != p.Copies[0].Line {
@@ -116,11 +117,30 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 		t.Errorf("the film does not count: %v %v %+v", inHouse(), x.Card.InHouse, x.Fetch)
 	}
 
+	// A child gets no other movie, so theirs is not the picked one: not now, and not when it was picked before.
+	child := w.sam
+	child.Adult = false
+	theirs := func() *api.TitlePage {
+		p, err := w.b.Title(ctx, child, film, copies.Ask{Caps: copies.Screen{NativeHLS: true}})
+		w.ok(err)
+		return p
+	}
+	if no, ok := errors.AsType[*api.Fail](w.b.Pick(ctx, child, film, other)); !ok || no.Message != "This may be another movie. An adult can play it." {
+		t.Errorf("a child picks the other movie: %v", no)
+	}
+	if x := theirs(); x.Copies[0].Source != right || slices.ContainsFunc(x.Copies, func(c api.CopyLine) bool { return c.Picked }) {
+		t.Errorf("after the refusal: %+v", x.Copies)
+	}
+	w.ok(w.b.Pick(ctx, child, film, right))
+	if x := theirs(); !x.Copies[0].Picked || x.Copies[0].Source != right {
+		t.Errorf("the movie itself, picked by a child: %+v", x.Copies[0])
+	}
+
 	// Picked, it is what plays.
 	w.ok(w.b.Pick(ctx, w.sam, film, other))
 	if x := page(film); x.Copies[0].Source != other || !x.Copies[0].Best || !x.Copies[0].Odd {
 		t.Errorf("the picked one: %+v", x.Copies[0])
-	} else if x.Line != "Runs 1 h 56 min instead of 1 h 23 min: probably another movie" {
+	} else if x.Line != "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie" {
 		t.Errorf("the page's line: %q", x.Line)
 	}
 	// It is the movie then: its file counts, and so does a place kept in it.
@@ -132,5 +152,8 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	keep(116)
 	if x := page(film); x.Resume.Progress == nil || x.Resume.Progress.Dur != 116*60 || !going() {
 		t.Errorf("a place in the picked one: %+v, continued %v", x.Resume.Progress, going())
+	}
+	if x := theirs(); x.Copies[0].Source != right || !x.Copies[0].Best || x.Copies[1].Picked || x.Line != x.Copies[0].Line || x.Fetch != nil || x.Resume.Progress != nil && x.Resume.Progress.Dur == 116*60 {
+		t.Errorf("a child's page of a movie whose other version was picked: %q, %+v", x.Line, x.Copies)
 	}
 }

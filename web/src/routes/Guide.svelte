@@ -1,23 +1,25 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { events, marks, session, type Scope } from '../lib/api';
-  import { setHidden } from '../lib/api/acts';
+  import { removeList, setHidden } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { keys } from '../lib/focus';
+  import { GUIDE_KEYS } from '../lib/focus/keymap-guide';
   import { many } from '../lib/format/words';
   import { daysOn, midnight, primeTime, timeOn } from '../lib/guide/axis';
   import { useLineup } from '../lib/guide/lineup';
   import { canReplay, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
-  import { removeList } from '../lib/guide/scopes.svelte';
   import { guideOf } from '../lib/guide/source.svelte';
   import { look, starHint } from '../lib/look.svelte';
   import { afterFrame } from '../lib/quiet';
   import { player } from '../lib/player';
-  import { Button, EmptyState, type MenuItems } from '../lib/ui';
+  import { Button, EmptyState, rem, type MenuItems } from '../lib/ui';
   import type { Program } from '../lib/api/model';
   import { router } from '../router';
+  import { part } from '../lib/part';
   import Grid, { type Place, type Pointed } from '../guide/Grid.svelte';
   import ListSheet from '../guide/ListSheet.svelte';
+  import NoChannels from '../guide/NoChannels.svelte';
   import NowList from '../guide/NowList.svelte';
   import ProgramSheet from '../guide/ProgramSheet.svelte';
   import Rail from '../guide/Rail.svelte';
@@ -49,18 +51,47 @@
 
   const roomy = matchMedia('(min-width: 700px)');
   let isRoomy = $state(roomy.matches);
+  // Too short in the text's size for a row of the grid between its tools and its reader: the list scrolls as a page, and
+  // a row's menu and sheet do what the reader did.
+  const squeezed = matchMedia('(max-height: 22em), (max-width: 39em) and (max-height: 34em)');
+  let isSqueezed = $state(squeezed.matches);
+  // Counted in the text's size: beside the rail and under the reader's buttons, large text needs a wider window. The
+  // second is what the picture beside the reader needs on top of that.
+  const spread = matchMedia('(min-width: 60rem)');
+  let isSpread = $state(spread.matches);
+  const vast = matchMedia('(min-width: 68rem)');
+  let isVast = $state(vast.matches);
   let height = $state(innerHeight);
+  const sized = () => (
+    (isRoomy = roomy.matches),
+    (isSqueezed = squeezed.matches),
+    (isSpread = spread.matches),
+    (isVast = vast.matches)
+  );
+  // A text size that changes while the page is open is no change of the window to all of these.
+  $effect(() => {
+    void rem();
+    sized();
+  });
   onMount(() => {
-    const sized = () => (isRoomy = roomy.matches);
     const tall = () => (height = innerHeight);
-    roomy.addEventListener('change', sized);
+    const widths = [roomy, squeezed, spread, vast];
+    widths.forEach((m) => m.addEventListener('change', sized));
     addEventListener('resize', tall);
     return () => {
-      roomy.removeEventListener('change', sized);
+      widths.forEach((m) => m.removeEventListener('change', sized));
       removeEventListener('resize', tall);
     };
   });
-  const shape = $derived(look.frame === 'tv' ? 'tv' : look.frame === 'desktop' ? 'wide' : isRoomy ? 'mid' : 'list');
+  const shape = $derived(
+    look.frame === 'tv'
+      ? 'tv'
+      : !isRoomy || isSqueezed
+        ? 'list'
+        : look.frame === 'desktop' && isSpread
+          ? 'wide'
+          : 'mid',
+  );
   const size = $derived(
     shape === 'tv'
       ? { head: 14, row: 3.25, minute: 0.4 }
@@ -130,9 +161,10 @@
   }
   const channelItems = (c: On, index: number): MenuItems => {
     const fav = marks.fav(c);
+    const [from, view] = [scope, grid];
     return [
       {
-        label: "What's on later",
+        label: 'Channel schedule',
         icon: 'calendar',
         run: () => router.go(router.href('channel', { key: c.key })),
       },
@@ -141,29 +173,29 @@
         label: fav ? 'Remove from favorites' : 'Add to favorites',
         icon: fav ? 'starOn' : 'star',
         hint: 'b',
-        run: () => star(c),
+        run: () => marks.setFavorite(c.key, !fav, c.name),
       },
-      { label: 'Add to a list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
+      { label: 'Add to list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
       ...(session.kid
         ? []
         : [
             {
-              label: 'Change this channel',
+              label: 'Edit channel',
               icon: 'edit' as const,
               run: () => ((changeOf = c.key), (changing = true)),
             },
             {
-              label: 'Choose several channels',
+              label: 'Select channels',
               icon: 'check' as const,
-              run: () => router.go(router.href('settings', { section: 'channels' }, { list: scope })),
+              run: () => router.go(router.href('settings', { section: 'channels' }, { list: from })),
             },
           ]),
       {
         label: 'Hide this channel',
         icon: 'close',
         run: () => {
-          setHidden(c.key, true, c.name);
-          grid?.show(index);
+          setHidden(c.key, c.name);
+          view?.show(index);
         },
       },
     ];
@@ -172,7 +204,7 @@
     const program = p.head ? undefined : p.cell?.p;
     return [
       ...menuOf(p.channel, program, clock.now()),
-      program && { label: 'All about it', icon: 'info' as const, hint: 'i', run: () => about(p.channel, program) },
+      program && { label: 'Program details', icon: 'info' as const, hint: 'i', run: () => about(p.channel, program) },
       ...channelItems(p.channel, p.index),
     ];
   }
@@ -190,8 +222,10 @@
     listOf = list;
     lists = true;
   }
-  async function dropList(list: Scope) {
-    if ((await removeList(list.id)) && scope === list.id) pick('mine');
+  /** Gone from the screen at once and deleted when Undo has passed, like a list in the Library. */
+  function dropList(list: Scope) {
+    removeList(list);
+    if (scope === list.id) pick('mine');
   }
   function pick(id: string) {
     drawer = false;
@@ -213,34 +247,39 @@
   const toGrid = () => grid?.focus();
 
   onMount(() => {
-    const off = keys.bind('guide', {
-      now: () => grid?.goNow(),
-      tonight: () => grid?.goTo(primeTime(clock.now()).at),
-      dayNext: () => day(1),
-      dayPrev: () => day(-1),
-      pageDown: () => grid?.page(1),
-      pageUp: () => grid?.page(-1),
-      filter: () => strip?.focusFilter(),
-      scopes: () => {
-        if (shape !== 'tv') return false;
-        drawer = true;
+    const off = keys.bind(
+      'guide',
+      {
+        now: () => grid?.goNow(),
+        tonight: () => grid?.goTo(primeTime(clock.now()).at),
+        dayNext: () => day(1),
+        dayPrev: () => day(-1),
+        pageDown: () => grid?.page(1),
+        pageUp: () => grid?.page(-1),
+        filter: () => strip?.focusFilter(),
+        scopes: () => {
+          if (shape !== 'tv') return false;
+          drawer = true;
+        },
+        star: () => {
+          if (!pointed) return false;
+          star(pointed.channel);
+        },
+        recordProgram: () => {
+          const p = pointed?.cell?.p;
+          if (!pointed || !p || p.e <= clock.now()) return false;
+          const mine = programs();
+          if (mine.records(pointed.channel.key, p))
+            void mine.unrecord(pointed.channel, p, mine.recordingOf(pointed.channel.key, p));
+          else void mine.record(pointed.channel, p);
+        },
+        details: () => {
+          if (!pointed?.cell?.p) return false;
+          about(pointed.channel, pointed.cell.p);
+        },
       },
-      star: () => {
-        if (!pointed) return false;
-        star(pointed.channel);
-      },
-      recordProgram: () => {
-        const p = pointed?.cell?.p;
-        if (!pointed || !p || p.e <= clock.now()) return false;
-        const mine = programs();
-        if (mine.records(pointed.channel.key, p.s, p.e)) void mine.unrecord(pointed.channel, p);
-        else void mine.record(pointed.channel, p);
-      },
-      details: () => {
-        if (!pointed?.cell?.p) return false;
-        about(pointed.channel, pointed.cell.p);
-      },
-    });
+      GUIDE_KEYS,
+    );
     const drop = afterFrame(() => {
       if (
         !document.activeElement ||
@@ -260,13 +299,23 @@
     const i = player.target ? source.indexOf(player.target.key) : -1;
     if (i > 0) grid.show(i, true);
   });
-  const picture = $derived(player.view !== 'none' && shape === 'wide' && height >= 700);
+  const picture = $derived(player.view !== 'none' && shape === 'wide' && isVast && height >= 700);
+  /** The narrower reader is as tall as what it holds. */
+  let reader = $state(0);
+  // How far the tools reach: the small picture in a corner stays under them (frame/MiniPlayer.svelte).
+  let tools = $state(0);
   $effect(() => {
-    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? '6.75rem' : '0rem';
+    if (!tools || (shape !== 'mid' && shape !== 'wide')) return;
+    document.documentElement.style.setProperty('--head', `calc(var(--bar) + ${tools}px)`);
+    return () => document.documentElement.style.removeProperty('--head');
+  });
+  $effect(() => {
+    const own = reader ? `${reader}px` : 'var(--reader)';
+    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? own : '0rem';
     document.documentElement.style.setProperty('--foot', foot);
     return () => document.documentElement.style.removeProperty('--foot');
   });
-  const empty = $derived(source.ready && source.total === 0);
+  const empty = $derived(source.ready && source.total === 0 && source.confirmed);
   const corner = $derived(source.total ? many(source.total, 'channel') : '');
 </script>
 
@@ -283,7 +332,7 @@
     {#if shape === 'tv'}
       <TvTop p={pointed} />
     {:else}
-      <div class="tools">
+      <div class="tools" bind:clientHeight={tools}>
         {#if shape === 'mid'}<ScopeChips value={scope} onpick={pick} />{/if}
         <Strip
           bind:this={strip}
@@ -322,38 +371,11 @@
       />
       {#if empty}
         <div class="over">
-          {#if source.q}
-            <EmptyState
-              title="No channel here is called that"
-              say="Search looks through everything the provider has."
-              icon="search"
-            >
-              <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
-                Search for “{source.q}”
-              </Button>
-              <Button onclick={() => (filter = '')}>Clear the filter</Button>
-            </EmptyState>
-          {:else if scope === 'fav'}
-            <EmptyState title="No favorites yet" say="{starHint()}." icon="star">
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {:else if scope.startsWith('list:')}
-            <EmptyState
-              title="Nothing in this list yet"
-              say="Open the menu of a channel and choose Add to a list."
-              icon="plus"
-            >
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {:else}
-            <EmptyState title="No channels here" say="The provider has none of this kind right now." icon="tv">
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {/if}
+          <NoChannels {scope} q={source.q} star="{starHint()}." onpick={pick} onclear={() => (filter = '')} />
         </div>
-      {:else if source.problem && !source.ready}
+      {:else if source.problem && (!source.ready || (!source.confirmed && !source.total))}
         <div class="over">
-          <EmptyState title="The guide didn't load" say={source.problem.message} icon="refresh">
+          <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
             <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
           </EmptyState>
         </div>
@@ -364,6 +386,7 @@
         {items}
         {picture}
         tight={shape === 'mid'}
+        bind:tall={reader}
         onopen={(p) => p.cell?.p && about(p.channel, p.cell.p)}
       />{/if}
   </div>
@@ -379,7 +402,10 @@
 
 <ProgramSheet bind:open={sheet} of={sheetOf} />
 {#if changeOf}
-  {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={changeOf} />{/await}
+  {#await part( () => import('../channel/ChangeSheet.svelte'), () => void (changeOf = undefined) ) then m}<m.default
+      bind:open={changing}
+      of={changeOf}
+    />{/await}
 {/if}
 <ListSheet bind:open={lists} channel={listFor} list={listOf} onmade={(l) => pick(l.id)} />
 
@@ -419,7 +445,11 @@
     position: absolute;
     inset: 2rem 0 0;
     display: grid;
-    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    /* What is taller than the room, at large text, begins at the top and scrolls. */
+    align-content: safe center;
+    overflow-y: auto;
     background: var(--glass-0);
   }
   .mid {
@@ -428,7 +458,9 @@
   .tv {
     --above: calc(var(--bar) + 0.75rem);
     --inset: 0rem;
-    grid-template-rows: minmax(0, 1fr) 24.75rem;
+    /* Six rows and the ruler: with text read from the sofa, what a program is about needs the rest. In a window taller than a TV that is
+       as much as its picture takes (TvTop.svelte), and there are more rows. */
+    grid-template-rows: minmax(0, calc(42vw * 9 / 16 + 1.25rem)) minmax(21.5rem, 1fr);
     height: calc(100vh - var(--above) - 1.5rem);
     margin: calc(-1 * var(--s16)) calc(-1 * var(--gutter)) -30vh;
     padding: 0 var(--gutter);

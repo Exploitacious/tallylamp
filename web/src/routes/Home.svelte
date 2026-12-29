@@ -125,6 +125,7 @@
   /** Lists older than a day are worth a sentence; a refresh that failed once is not. */
   const old = $derived(lists?.state === 'stale' && clock.minute - lists.updated > 86_400 ? lists : undefined);
   const teach = (r: Row) => (r.id === 'favorites' && !r.cards.some((c) => marks.fav(c)) ? starHint() : undefined);
+  const loading = $derived(lists?.state === 'loading');
 </script>
 
 <h1 class="vh">Home</h1>
@@ -134,23 +135,31 @@
     {#if lead}<Lead {lead} />{/if}
     {#if old}
       <p class="t-small ink-2">
-        The provider last sent its lists {midway(ago(old.updated, clock.minute))}. New channels and movies may be
-        missing.
+        Channels and movies were last refreshed {midway(ago(old.updated, clock.minute))}. Newer ones may be missing.
       </p>
     {/if}
     {#each rows.slice(0, most) as row, i (row.id)}
       <CardShelf {row} first={i === 0} eager={i < 2} note={teach(row)} />
       {#if Ask && row.id === spot}<Ask />{/if}
     {/each}
+  {:else if shown && answer.confirmed}
+    <!-- Lists that are on their way explain an empty page; lists that are here leave it to what this person may see. -->
+    <EmptyState
+      title={loading ? 'Loading channels' : 'Nothing to show yet'}
+      say={lists?.problem ??
+        (loading
+          ? 'Channels and movies appear here as they load from your provider.'
+          : 'Nothing here matches your profile. Look through all channels, or check your languages.')}
+    >
+      {#if !loading}
+        <Button kind="primary" href={router.href('guide', { scope: 'all' })}>Browse all channels</Button>
+        <Button href={router.href('settings', { section: 'you' }, { at: 'languages' })}>Check languages</Button>
+      {/if}
+    </EmptyState>
   {:else if answer.error}
-    <EmptyState title="Home didn't load" say={answer.error.message} icon="refresh">
+    <EmptyState title="Couldn't load Home" say={answer.error.message} icon="refresh">
       <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
     </EmptyState>
-  {:else if shown}
-    <EmptyState
-      title={lists?.state === 'loading' ? 'The channels are coming in' : 'Nothing to show yet'}
-      say={lists?.problem ?? 'This page fills itself as channels and movies arrive from the provider.'}
-    />
   {:else}
     <div class="stage"><Skeleton kind="tube" h="100%" /></div>
     {#each [0, 1] as i (i)}

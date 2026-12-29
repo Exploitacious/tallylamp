@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { HTMLButtonAttributes } from 'svelte/elements';
+  import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
@@ -46,18 +46,20 @@
 {#snippet inside()}
   {#if icon}<Icon name={icon} {n} size={size === 's' ? 1.125 : 1.25} />{/if}
   <span class="words">
-    <span class="cut">{@render children()}</span>
+    <span class="says">{@render children()}</span>
     {#if note}<span class="note t-small">{note}</span>{/if}
   </span>
 {/snippet}
 
 {#if href}
+  <!-- What is passed besides reaches a link as it does a button: without it a press on one was heard by nobody. -->
   <a
+    {...rest as HTMLAnchorAttributes}
     {href}
     class={['button t-label', kind, size, { wide, note, icon }, more]}
     target={outside ? '_blank' : undefined}
     rel={outside ? 'noopener noreferrer' : undefined}
-    download={download || undefined}
+    download={download ? '' : undefined}
   >
     {@render inside()}
   </a>
@@ -83,9 +85,10 @@
     gap: var(--s8);
     max-width: 100%;
     min-height: var(--control);
-    padding: 0 var(--s16);
+    padding: var(--s4) var(--s16);
     border-radius: var(--round);
-    white-space: nowrap;
+    font-weight: var(--t-button-wt);
+    text-align: center;
     user-select: none;
     transition: transform var(--quick) var(--ease);
   }
@@ -96,7 +99,7 @@
     padding-left: var(--s12);
   }
   .s {
-    min-height: calc(var(--control) - 0.5rem);
+    min-height: max(calc(var(--control) - 0.5rem), var(--hit));
     padding-inline: var(--s12);
     gap: 0.375rem;
   }
@@ -114,11 +117,17 @@
     display: grid;
     min-width: 0;
   }
+  /* What a button does is never cut off: where there is no room for one line it takes a second. */
+  .says {
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
   /* One choice of several under each other: they line up on the left. */
   .wide {
     display: flex;
     justify-content: flex-start;
     width: 100%;
+    text-align: left;
   }
   .note {
     opacity: 0.74;
@@ -127,13 +136,12 @@
   .button.note {
     opacity: 1;
     padding-block: 0.5rem;
-    white-space: normal;
+    text-align: left;
   }
 
   .primary {
     background: var(--ink-1);
     color: var(--on-ink);
-    font-weight: 600;
   }
   .plain {
     background: var(--glass-2);
@@ -159,14 +167,23 @@
     opacity: 0.45;
     cursor: default;
   }
+  /*
+   * A main button that cannot be pressed yet steps back. Faded white is still the brightest thing on a dark page, so it
+   * takes the ground of a plain button and quiet ink instead.
+   */
+  .primary:disabled {
+    background: var(--glass-2);
+    color: var(--ink-3);
+    opacity: 1;
+  }
   @media (hover: hover) {
-    .primary:hover {
+    .primary:not(:disabled):hover {
       background: var(--ink-hover);
     }
-    .plain:not([aria-pressed='true']):hover {
+    .plain:not([aria-pressed='true'], :disabled):hover {
       background: var(--glass-3);
     }
-    .quiet:hover {
+    .quiet:not(:disabled):hover {
       background: var(--glass-2);
       color: var(--ink-1);
     }

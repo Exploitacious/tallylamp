@@ -1,4 +1,6 @@
 import type { Recording, Series } from '../api/types';
+import { clockTime } from '../format/time';
+import { calledOf } from '../format/words';
 
 /** The recordings of one show, newest first, with the ones still to be watched before the rest. */
 export interface Group {
@@ -25,13 +27,19 @@ const plain = (title: string) =>
 export type Seen = (r: Recording) => boolean;
 const asSaid: Seen = (r) => !!r.card.seen;
 
+/** A weekly one that nobody named goes by its channel: the hour it is set for tells it from another on that channel. */
+export function seriesName(s: Series, h24: boolean): string {
+  const [h, m] = (s.rule?.minutes && s.title === s.channelName && s.rule.at?.split(':')) || [];
+  return m ? `${s.title} at ${clockTime(new Date(2026, 0, 1, Number(h), Number(m)).getTime() / 1000, h24)}` : s.title;
+}
+
 /** Puts what was recorded on shelves: every series, then any show recorded on two days or more. The others stand alone. */
-export function shelve(all: readonly Recording[], series: readonly Series[], seen: Seen = asSaid) {
+export function shelve(all: readonly Recording[], series: readonly Series[], seen: Seen = asSaid, h24 = false) {
   const groups = new Map<string, Group>();
   for (const s of series)
     groups.set(`${s.id}`, {
       id: `${s.id}`,
-      title: s.title,
+      title: seriesName(s, h24),
       channel: s.channelName,
       series: s,
       episodes: [],
@@ -44,7 +52,8 @@ export function shelve(all: readonly Recording[], series: readonly Series[], see
     const mine = r.series ? groups.get(`${r.series}`) : undefined;
     if (mine) mine.episodes.push(r);
     else {
-      const key = `${plain(r.card.title)}@${r.channel}`;
+      // One by hand that nobody named is one show only with those of its hour, as its name says with the hour.
+      const key = `${plain(calledOf(r.card, h24))}@${r.channel}`;
       rest.set(key, [...(rest.get(key) ?? []), r]);
     }
   }
@@ -57,7 +66,7 @@ export function shelve(all: readonly Recording[], series: readonly Series[], see
     else
       groups.set(id, {
         id,
-        title: first.card.title,
+        title: calledOf(first.card, h24),
         channel: first.channelName ?? '',
         series: undefined,
         episodes: list,
@@ -109,14 +118,14 @@ export const namesOf = (text: string): string[] =>
 
 /** How long episodes stay, as the few choices a person needs. */
 export const KEEPS = [
-  { value: '', label: 'All of them' },
-  { value: 'last:3', label: 'The last 3' },
-  { value: 'last:5', label: 'The last 5' },
-  { value: 'last:10', label: 'The last 10' },
-  { value: 'last:20', label: 'The last 20' },
-  { value: 'watched:0', label: 'Until it is watched' },
-  { value: 'watched:3', label: 'Until 3 days after' },
-  { value: 'watched:14', label: 'Until 2 weeks after' },
+  { value: '', label: 'Keep all' },
+  { value: 'last:3', label: 'Latest 3' },
+  { value: 'last:5', label: 'Latest 5' },
+  { value: 'last:10', label: 'Latest 10' },
+  { value: 'last:20', label: 'Latest 20' },
+  { value: 'watched:0', label: 'Delete after watching' },
+  { value: 'watched:3', label: '3 days after watching' },
+  { value: 'watched:14', label: '2 weeks after watching' },
 ];
 export function keepOf(value: string): { keep?: string; keepN?: number } {
   const [keep, n] = value.split(':');
@@ -129,5 +138,5 @@ export function keepValue(keep: string | undefined, n = 0): string {
 export function keepChoices(value: string) {
   if (KEEPS.some((k) => k.value === value)) return KEEPS;
   const [keep, n] = value.split(':');
-  return [...KEEPS, { value, label: keep === 'last' ? `The last ${n}` : `Until ${n} days after` }];
+  return [...KEEPS, { value, label: keep === 'last' ? `Latest ${n}` : `${n} days after watching` }];
 }

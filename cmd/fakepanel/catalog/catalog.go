@@ -22,6 +22,8 @@ const (
 	Demo Scale = "demo"
 	// Full reproduces the size of a real provider.
 	Full Scale = "full"
+	// Empty is a provider that has nothing at all.
+	Empty Scale = "empty"
 )
 
 // Options configure Build. The zero Seed is replaced by 1 and the zero Now by
@@ -31,6 +33,9 @@ type Options struct {
 	Seed  uint64
 	Now   time.Time
 	Zone  *time.Location // of the house, for programs that are on at an hour of the night; local when nil
+	Late  bool           // groups for adults too, after everything else, so that no other row is another one
+	// Awkward puts everything into the lists and the guide that no page expects (awkward.go).
+	Awkward bool
 }
 
 // Category is a provider group.
@@ -81,6 +86,7 @@ type Video struct {
 	HLG        bool          // HDR as broadcasters send it
 	Breaks     time.Duration // the sound is 5.1 and stereo in turns of this length
 	Langs      []string      // of its sound tracks; the ones after the first are stereo AAC
+	Said       string        // words to read along: "captions", "unnamed" or "beside" (media.SaidCaptions and so on)
 }
 
 // Brand is one real channel behind one or more rows: shared logo and guide.
@@ -167,6 +173,8 @@ type Series struct {
 	Modified int64
 	Rating   string
 	NoCover  bool
+	// Unnumbered: its seasons and episodes come without numbers.
+	Unnumbered bool
 }
 
 // Catalog is the whole generated world. It is immutable after Build.
@@ -175,6 +183,9 @@ type Catalog struct {
 	Seed  uint64
 	Now   time.Time
 	Zone  *time.Location
+	late  bool
+
+	Awkward bool
 
 	LiveCategories   []*Category
 	FilmCategories   []*Category
@@ -208,8 +219,8 @@ func Build(o Options) (*Catalog, error) {
 	if o.Scale == "" {
 		o.Scale = Demo
 	}
-	if o.Scale != Demo && o.Scale != Full {
-		return nil, fmt.Errorf("unknown scale %q (demo or full)", o.Scale)
+	if o.Scale != Demo && o.Scale != Full && o.Scale != Empty {
+		return nil, fmt.Errorf("unknown scale %q (demo, full or empty)", o.Scale)
 	}
 	if o.Seed == 0 {
 		o.Seed = 1
@@ -221,9 +232,12 @@ func Build(o Options) (*Catalog, error) {
 		o.Zone = time.Local
 	}
 	c := &Catalog{
-		Scale: o.Scale, Seed: o.Seed, Now: o.Now.UTC().Truncate(time.Minute), Zone: o.Zone,
+		Scale: o.Scale, Seed: o.Seed, Now: o.Now.UTC().Truncate(time.Minute), Zone: o.Zone, late: o.Late,
 		channelByID: map[int]*Channel{}, movieByID: map[int]*Movie{}, seriesByID: map[int]*Series{},
-		artFilm: map[string]*Film{}, artShow: map[string]*Show{},
+		artFilm: map[string]*Film{}, artShow: map[string]*Show{}, Awkward: o.Awkward,
+	}
+	if o.Scale == Empty {
+		return c, nil
 	}
 	used := map[string]bool{}
 	c.buildFilms(used)
@@ -239,6 +253,9 @@ func Build(o Options) (*Catalog, error) {
 				ch.ArchiveDays = 2
 			}
 		}
+	}
+	if o.Awkward {
+		c.makeAwkward()
 	}
 	for _, m := range c.Movies {
 		c.movieByID[m.ID] = m
@@ -303,6 +320,17 @@ func cast(r *rand.Rand, n int) []string {
 		}
 	}
 	return out
+}
+
+// stars are in many titles, as the famous are: the pages of those titles have more with the same person.
+var stars = []string{"Ottoline Brannock", "Percival Calloway"}
+
+// starring gives one title in three a star. It goes by the picture and draws nothing, so everything else stays as it was.
+func starring(art string, names []string) []string {
+	if n, err := strconv.ParseUint(art[:4], 16, 32); err == nil && n%3 == 0 {
+		names[0] = stars[n/3%uint64(len(stars))]
+	}
+	return names
 }
 
 func plot(r *rand.Rand) string {

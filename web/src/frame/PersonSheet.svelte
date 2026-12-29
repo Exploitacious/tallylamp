@@ -26,7 +26,7 @@
 <Sheet bind:open title={session.profile?.name ?? 'You'} size="s">
   <div class="stack">
     {#if others.length}
-      <div class="people" role="group" aria-label="Someone else">
+      <div class="people" role="group" aria-label="Choose another profile">
         {#each others as p (p.id)}
           <button type="button" class="t-label" aria-pressed={who.asking?.id === p.id} onclick={() => void who.pick(p)}>
             <Avatar profile={p} size={3} /><span class="cut">{p.name}</span>
@@ -39,34 +39,39 @@
     {/if}
 
     <div class="group">
-      <h3 class="t-label ink-2">Look</h3>
+      <h3 class="t-label ink-2">Appearance</h3>
       <Chips
-        label="Look"
+        label="Appearance"
         wrap
         value={session.prefs.theme}
         chips={[
-          { value: 'auto', label: 'Like the device' },
-          { value: 'dark', label: 'Evening' },
-          { value: 'light', label: 'Daylight' },
+          { value: 'auto', label: 'Use device theme' },
+          { value: 'dark', label: 'Dark' },
+          { value: 'light', label: 'Light' },
           { value: 'black', label: 'Black' },
         ]}
         onchange={(theme) => setPrefs({ theme })}
       />
     </div>
     <Switch
-      checked={look.tv}
+      checked={look.remote}
       label="TV mode"
-      note="Large type, everything by arrows and OK. Only on this screen."
+      note="Larger text and controls for a TV remote. A narrow window keeps its usual layout. This device only."
       onchange={(on) => look.setTv(on)}
     />
 
     <div class="links" data-nav="list">
       <Button wide kind="quiet" icon="settings" onclick={() => router.go(router.href('settings'))}>Settings</Button>
-      {#if !look.touch || look.tv}<Button wide kind="quiet" icon="keyboard" onclick={() => ((open = false), onhelp())}>
-          Keys
+      {#if !look.touch || look.remote}<Button
+          wide
+          kind="quiet"
+          icon="keyboard"
+          onclick={() => ((open = false), onhelp())}
+        >
+          {look.remote ? 'Remote buttons' : 'Keyboard shortcuts'}
         </Button>{/if}
       {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void signOut()}>
-          Sign this screen out
+          Sign out of this device
         </Button>{/if}
     </div>
   </div>
@@ -75,6 +80,7 @@
 <style>
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s24);
   }
   .people {

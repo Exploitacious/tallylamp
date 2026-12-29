@@ -9,8 +9,8 @@
     /** The end, for `range` and `left`. */
     to?: number | undefined;
     /**
-     * clock: 8:30 PM. range: 8:00 to 9:30 PM. when: Tomorrow 8:30 PM. around: in 42 min, Started 5 min ago.
-     * ago: 5 min ago. left: 18 min left. span: 1 h 30 min.
+     * clock: 8:30 PM. range: 8:00 to 9:30 PM. when: Tomorrow 8:30 PM. around: in 42 minutes, Started 5 minutes ago.
+     * ago: 5 minutes ago. left: 18 minutes left. span: 1 hour 30 minutes.
      */
     as?: 'clock' | 'range' | 'when' | 'around' | 'ago' | 'left' | 'span';
   }

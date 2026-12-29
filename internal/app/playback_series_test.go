@@ -58,7 +58,8 @@ func TestASeriesAndTheTV(t *testing.T) {
 		t.Fatal(err)
 	}
 	sam.do(http.MethodPost, "/api/house/refresh", struct{}{}, nil, http.StatusAccepted)
-	h.until(15*time.Second, "the guide to have it", func() bool { return len(series().Coming) == 1 })
+	// The rule takes the name the listing has in a step of its own, after the showing is planned.
+	h.until(15*time.Second, "the guide to have it", func() bool { s := series(); return len(s.Coming) == 1 && s.Title == "The Porch Light" })
 	if s := series(); s.Title != "The Porch Light" || s.Coming[0].Start != begins.Unix() || s.Coming[0].About != "Ada Park hosts." {
 		t.Errorf("%+v", s)
 	}
@@ -72,9 +73,9 @@ func TestASeriesAndTheTV(t *testing.T) {
 		if len(c) == 1 {
 			said = c[0].Note
 		}
-		return len(c) == 1 && c[0].State == "waiting" && strings.Contains(said, "fetched from")
+		return len(c) == 1 && c[0].State == "waiting" && strings.Contains(said, "saved from catch-up")
 	})
-	if !strings.HasPrefix(said, "The TV has the line. ") {
+	if !strings.HasPrefix(said, "The TV is streaming. ") {
 		t.Errorf("it says %q", said) // unless the box is so slow that nothing of the program had come in
 	}
 	time.Sleep(8 * time.Second)

@@ -20,9 +20,9 @@ func TestTheHouseLog(t *testing.T) {
 	}{
 		{[]model.Viewer{sam}, "Sam", "Desk"},
 		{[]model.Viewer{tv}, "Living room TV", ""},
-		{[]model.Viewer{theo, mila}, "Kids", ""},
-		{[]model.Viewer{theo, tv}, "Kids and the living room TV", ""},
-		{[]model.Viewer{sam, theo, tv}, "Sam, Kids and the living room TV", "Desk"},
+		{[]model.Viewer{theo, mila}, "Children", ""},
+		{[]model.Viewer{theo, tv}, "Children and the living room TV", ""},
+		{[]model.Viewer{sam, theo, tv}, "Sam, Children and the living room TV", "Desk"},
 	} {
 		var on watchers
 		on.add(model.LineUse{Viewers: c.on})
@@ -47,18 +47,18 @@ func TestTheHouseLog(t *testing.T) {
 			t.Errorf("step %d: somebody new: %v", i, more)
 		}
 	}
-	if got := on.names(); got != "Kids and the living room TV" {
+	if got := on.names(); got != "Children and the living room TV" {
 		t.Errorf("who was there: %q", got)
 	}
 
 	person := model.Claim{Priority: model.PriPerson, Title: "CNN"}
 	for want, e := range map[string]model.LineEnd{
-		"Sam switched to CNN":               {By: sam, For: person, Reason: "Sam switched to CNN. Your place is saved."},
-		"Kids switched to CNN":              {By: theo, For: person},
-		"Living room TV asked for the line": {To: &model.ExternalUse{Client: "Living room TV"}},
-		"A recording started":               {For: model.Claim{Priority: model.PriRecording, Title: "Jeopardy"}},
-		"Sam gave the line back to the TV":  {By: sam, Reason: "Sam gave the line back to the TV. Your place is saved."},
-		"Sam turned it off":                 {By: sam, Reason: "Sam turned it off. Your place is saved."},
+		"Sam switched to CNN":                   {By: sam, For: person, Reason: "Sam switched to CNN. Your place is saved."},
+		"Children switched to CNN":              {By: theo, For: person},
+		"Living room TV started streaming":      {To: &model.ExternalUse{Client: "Living room TV"}},
+		"A recording started":                   {For: model.Claim{Priority: model.PriRecording, Title: "Jeopardy"}},
+		"Sam returned the connection to the TV": {By: sam, Reason: "Sam returned the connection to the TV. Your place is saved."},
+		"Sam turned it off":                     {By: sam, Reason: "Sam turned it off. Your place is saved."},
 	} {
 		e.At = time.Now()
 		if got := whyEnded(model.LineStatus{Ended: []model.LineEnd{e}}); got != want {

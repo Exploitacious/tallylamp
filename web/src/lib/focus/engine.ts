@@ -1,8 +1,8 @@
 /**
  * Moving focus with arrows.
  *
- * In TV mode arrows reach everything. Elsewhere they work inside anything marked `data-nav` (shelves, grids, lists,
- * tabs), and Tab still walks the page as usual. Geometry decides where to go; a component that draws only a part of its
+ * With a remote (TV mode) arrows reach everything. Elsewhere they work inside anything marked `data-nav` (shelves, grids,
+ * lists, tabs), and Tab still walks the page as usual. Geometry decides where to go; a component that draws only a part of its
  * items registers a host (`navHost`) and answers for the rest. Nothing traps focus: when a host has nowhere to go it
  * says so and the search widens to its surroundings.
  *
@@ -40,7 +40,11 @@ export function navHost(host: NavHost) {
 const FOCUSABLE =
   'a[href],button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]';
 
-const isTv = () => document.documentElement.hasAttribute('data-tv');
+/** Moved around with a remote: TV mode at any width (lib/look.svelte.ts). */
+export const isRemote = () => document.documentElement.hasAttribute('data-remote');
+
+/** The one of a group that is open or chosen. */
+const CURRENT = '[aria-current]:not([aria-current=false]),[aria-selected=true]';
 
 function reachable(el: HTMLElement): boolean {
   if (el.tabIndex < 0 && !el.hasAttribute('data-item')) return false;
@@ -142,9 +146,10 @@ export function reveal(el: HTMLElement): void {
     return v.endsWith('rem') ? parseFloat(v) * rem : parseFloat(v) || 0;
   };
   const top = edge('--bar') + rem;
-  const bottom = innerHeight - rem * (isTv() ? 2.75 : 1.5) - (innerWidth < 1000 && !isTv() ? rem * 4 : 0);
+  const tv = document.documentElement.hasAttribute('data-tv');
+  const bottom = innerHeight - rem * (tv ? 2.75 : 1.5) - (innerWidth < 1000 && !tv ? rem * 4 : 0);
   let by = 0;
-  if (isTv() && r.height < bottom - top) {
+  if (isRemote() && r.height < bottom - top) {
     by = r.top + r.height / 2 - (top + bottom) / 2; // the row being used sits in the middle of the picture
   } else if (r.top < top) by = r.top - top;
   else if (r.bottom > bottom) by = Math.min(r.bottom - bottom, r.top - top);
@@ -169,7 +174,7 @@ function enter(group: Element, picked: HTMLElement, dir: Dir, from: DOMRect): bo
   if (hosts.get(group)?.enter?.(dir, from)) return true;
   const how = group.getAttribute('data-enter');
   if (how === 'current') {
-    const el = group.querySelector<HTMLElement>('[aria-current]:not([aria-current=false]),[aria-selected=true]');
+    const el = group.querySelector<HTMLElement>(CURRENT);
     if (el && reachable(el)) {
       focus(el);
       return true;
@@ -192,23 +197,22 @@ let lastInMain: string | undefined;
 let lastEl: HTMLElement | null = null;
 /** Where it was on the page, for when it is gone. */
 let lastAt = { x: 0, y: 0 };
+/** The page it stood on. On another one nothing was taken away: that page begins where it says. */
+let lastOn = '';
 
-/**
- * What had focus was taken off the page: hidden, deleted, watched to the end. The nearest thing to where it stood takes its place,
- * so a person with a remote is not thrown back to the top. False when nothing was lost.
- */
-export function recover(): boolean {
-  const main = document.querySelector('main');
-  if (!main || !lastEl || lastEl.isConnected) return false;
-  const active = document.activeElement;
-  if (active && active !== document.body && active.tagName !== 'MAIN' && !active.hasAttribute('data-offer'))
-    return false;
+/** Where something stands on the page: its middle. */
+export function where(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + scrollY + r.height / 2 };
+}
+/** Takes the focus to what stands nearest to where something stood. False when there is nothing. */
+export function nearest(root: ParentNode, at: { x: number; y: number }): boolean {
   let near: HTMLElement | undefined;
   let low = Infinity;
-  for (const el of focusables(main)) {
-    const r = el.getBoundingClientRect();
+  for (const el of focusables(root)) {
+    const to = where(el);
     // The same row before the same column: that is where the next one has moved up to.
-    const d = Math.abs(r.left + r.width / 2 - lastAt.x) + 3 * Math.abs(r.top + scrollY + r.height / 2 - lastAt.y);
+    const d = Math.abs(to.x - at.x) + 3 * Math.abs(to.y - at.y);
     if (d < low) {
       low = d;
       near = el;
@@ -218,6 +222,19 @@ export function recover(): boolean {
   return !!near;
 }
 
+/**
+ * What had focus was taken off the page: hidden, deleted, watched to the end. The nearest thing to where it stood takes its place,
+ * so a person with a remote is not thrown back to the top. False when nothing was lost.
+ */
+export function recover(): boolean {
+  const main = document.querySelector('main');
+  if (!main || !lastEl || lastEl.isConnected || lastOn !== location.pathname) return false;
+  const active = document.activeElement;
+  if (active && active !== document.body && active.tagName !== 'MAIN' && !active.hasAttribute('data-offer'))
+    return false;
+  return nearest(main, lastAt);
+}
+
 export function watchFocus(): () => void {
   const seen = (e: FocusEvent) => {
     const el = e.target as HTMLElement;
@@ -225,8 +242,8 @@ export function watchFocus(): () => void {
     if (el.closest('main') && el.tagName !== 'MAIN') {
       lastEl = el;
       lastInMain = focusKey(el);
-      const r = el.getBoundingClientRect();
-      lastAt = { x: r.left + r.width / 2, y: r.top + scrollY + r.height / 2 };
+      lastAt = where(el);
+      lastOn = location.pathname;
     }
   };
   document.addEventListener('focusin', seen);
@@ -240,7 +257,7 @@ export function watchFocus(): () => void {
 export function move(dir: Dir): boolean {
   const layer = topLayer();
   const active = document.activeElement as HTMLElement | null;
-  const tv = isTv();
+  const tv = isRemote();
   if (!active || active === document.body || active.tagName === 'MAIN' || !layer.contains(active)) {
     if (layer === document.body && recover()) return true;
     if (!tv && layer === document.body) return false;
@@ -292,13 +309,18 @@ export function move(dir: Dir): boolean {
   if (active.closest('main') && dir !== 'up')
     items = items.filter((el) => el.closest('main') || el.closest('[data-dock]'));
   const to = best(from, dir, items, active);
-  if (!to && tv && dir === 'up' && active.closest('main')) {
-    // The bar is up from anywhere, even while the page is still scrolling under it.
-    const bar = document.querySelector<HTMLElement>('header [data-enter="current"]');
+  const up = dir === 'up';
+  const inPage = !!active.closest('main');
+  if (!to && tv && (inPage ? up || dir === 'down' : up && active.closest('header'))) {
+    // The bar is up from anywhere, even while the page is still scrolling under it. A narrow window has its places at the
+    // foot instead: past the last thing of the page, and up from the bar, for a page that keeps Down to itself (the guide).
+    const bar = document.querySelector<HTMLElement>(
+      up && inPage ? 'header [data-enter="current"]' : 'nav.tabs[data-fixed]',
+    );
     const place = bar && (bar.querySelector<HTMLElement>('[aria-current]') ?? focusables(bar)[0]);
     if (place) {
       place.focus({ preventScroll: true });
-      scrollTo({ top: 0, behavior: scrollMode() });
+      if (up && inPage) scrollTo({ top: 0, behavior: scrollMode() });
       return true;
     }
   }
@@ -313,7 +335,7 @@ function enterFrom(to: HTMLElement, within: Element | null, dir: Dir, from: DOMR
   const main = to.closest('main');
   if (
     main &&
-    isTv() &&
+    isRemote() &&
     dir === 'down' &&
     !document.activeElement?.closest('main') &&
     !document.activeElement?.closest('[data-layer]')
@@ -335,11 +357,12 @@ function enterFrom(to: HTMLElement, within: Element | null, dir: Dir, from: DOMR
 }
 
 export function focusFirst(root: ParentNode): boolean {
-  const el =
-    [...root.querySelectorAll<HTMLElement>('[data-autofocus]')].find(reachable) ??
-    focusables(root.querySelector('main') ?? root)[0] ??
-    focusables(root)[0];
+  const named = [...root.querySelectorAll<HTMLElement>('[data-autofocus]')].find(reachable);
+  let el = named ?? focusables(root.querySelector('main') ?? root)[0] ?? focusables(root)[0];
   if (!el) return false;
+  // Among tabs it is the open one: the first would scroll it out of sight.
+  const open = !named && el.closest('[data-enter=current]')?.querySelector<HTMLElement>(CURRENT);
+  if (open && reachable(open)) el = open;
   focus(el);
   return true;
 }
@@ -407,7 +430,7 @@ export function settleFocus(key: string | undefined, returning: boolean): void {
   }
   const main = document.querySelector('main');
   if (!main) return;
-  if (isTv()) {
+  if (isRemote()) {
     lastEl = null;
     if (focusFirst(main)) return;
     seek(() => focusFirst(main), 15_000); // the page is still asking the server

@@ -144,7 +144,7 @@ func (v *view) ordered(ctx context.Context, scope string, list []int32, by strin
 	}
 	all, known := v.s.Order(by)
 	if !known && by != sortWatched && by != store.ByHand {
-		return nil, bad("The guide has no such order.")
+		return nil, bad("Unknown sort order.")
 	}
 	switch {
 	case ownOrder(scope):
@@ -311,7 +311,13 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 			continue
 		}
 		if kind, slug, _ := strings.Cut(it.Key, ":"); kind == "films" || kind == "shows" {
-			out.Groups = append(out.Groups, api.HiddenGroup{Key: it.Key, Name: cmp.Or(it.Snap.Title, first(genreNames[slug], slug))})
+			of := model.Film
+			if kind == "shows" {
+				of = model.Show
+			}
+			w, _ := v.wall(of)
+			// As the list of genres has it: a switch keeps its name when it is turned off.
+			out.Groups = append(out.Groups, api.HiddenGroup{Key: it.Key, Name: cmp.Or(it.Snap.Title, w.GenreName(slug), first(genreNames[slug], slug))})
 			continue
 		}
 		if !strings.HasPrefix(it.Key, "c:") {
@@ -324,7 +330,7 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 				out.Channels = append(out.Channels, card)
 			}
 		} else if v.p.reach == catalog.Everyone {
-			out.Channels = append(out.Channels, api.Card{Key: it.Key, Kind: "channel", Title: cmp.Or(it.Snap.Title, it.Key)})
+			out.Channels = append(out.Channels, api.Card{Key: it.Key, Kind: "channel", Title: cmp.Or(it.Snap.Title, it.Key), Fav: v.p.fav[it.Key]})
 		}
 	}
 	// The ones the lists have lost have no number and come last.
@@ -392,7 +398,7 @@ func (v *view) listed(ctx context.Context, q GuideAsk) (list []int32, held int, 
 	case !ownOrder(q.Scope) && (q.Favs == "first" || q.Favs == "" && v.p.prefs.FavsFirst):
 		list = v.favsFirst(list, false)
 	case q.Favs != "" && q.Favs != "first" && q.Favs != "mixed":
-		return nil, 0, bad("Favorites come first, mixed with the others, or alone.")
+		return nil, 0, bad("Choose favorites first, mixed or only.")
 	}
 	if q.Bare {
 		list = slices.DeleteFunc(slices.Clone(list), func(i int32) bool { return v.s.EPG(int(i)) != "" || v.s.Live.Channels[i].Type == model.SlotChan })
@@ -474,7 +480,7 @@ func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.
 // the first with a number. Offset and limit mean nothing to it.
 func (b *Browse) Place(ctx context.Context, who model.Viewer, q GuideAsk, key string, number int) (*api.GuidePlace, error) {
 	if (key == "") == (number <= 0) {
-		return nil, bad("Say which channel: its key or its number.")
+		return nil, bad("Choose a channel by its key or number.")
 	}
 	v, err := b.view(ctx, who)
 	if err != nil {
@@ -518,14 +524,14 @@ func (b *Browse) Sync(ctx context.Context, who model.Viewer, q GuideAsk) (*api.G
 		q.Hours = syncHours
 	}
 	if q.Hours > guideLong {
-		return nil, tooMuch(fmt.Sprintf("A copy of the guide is for %d hours at most.", guideLong))
+		return nil, tooMuch(fmt.Sprintf("You can save up to %d hours of the guide at once.", guideLong))
 	}
 	list, _, err := v.listed(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 	if most := min(syncChannels, int(syncCells/q.Hours)); len(list) > most {
-		return nil, tooMuch(fmt.Sprintf("That list has %d channels, and a copy of the guide for so many hours holds %d at most. Take a smaller list or fewer hours.", len(list), most))
+		return nil, tooMuch(fmt.Sprintf("This list has %d channels, but only %d fit with that many hours of the guide. Choose a smaller list or fewer hours.", len(list), most))
 	}
 	if q.From == 0 {
 		q.From = v.now - v.now%1800
@@ -624,8 +630,12 @@ func (v *view) bestSpec(c *model.Channel) string {
 
 // ---- one channel ----
 
-// Channel is a channel's page.
-func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*api.ChannelDetail, error) {
+// maxBack is as far as the house moves the listings of a channel, in hours, and two for the program that began before.
+const maxBack = 26
+
+// Channel is a channel's page. Its schedule begins where its archive does. back asks for so many hours
+// before now all the same: whoever moves the listings has to see what was on, also where nothing keeps it.
+func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string, back int) (*api.ChannelDetail, error) {
 	v, err := b.view(ctx, who)
 	if err != nil {
 		return nil, err
@@ -663,7 +673,7 @@ func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*ap
 		}
 		return out, nil
 	}
-	from := v.at.Add(-time.Duration(max(c.Catchup, 0)) * 24 * time.Hour)
+	from := v.at.Add(-time.Duration(max(c.Catchup*24, min(back, maxBack), 0)) * time.Hour)
 	if c.Type == model.SlotChan {
 		out.Schedule = v.slotRow(c.Key, from.Unix(), 1<<60)
 	} else if p := v.s.Programs(c.Key, from, time.Unix(1<<40, 0)); p != nil {
@@ -709,7 +719,7 @@ func (b *Browse) Edits(ctx context.Context, who model.Viewer) (*api.ChannelEdits
 	for _, x := range all {
 		i, ok := v.s.ChannelAt(v.s.Resolve(x.Key))
 		if !ok {
-			out.Channels = append(out.Channels, api.EditedChannel{Card: api.Card{Key: x.Key, Kind: "channel", Title: cmp.Or(x.Name, x.Snap.Title, x.Key), Number: x.Number},
+			out.Channels = append(out.Channels, api.EditedChannel{Card: api.Card{Key: x.Key, Kind: "channel", Title: cmp.Or(x.Name, x.Snap.Title, x.Key), Number: x.Number, Fav: v.p.fav[x.Key]},
 				Edit: *editOf(x), Was: api.ChannelWas{Name: cmp.Or(x.Snap.Title, x.Key)}, Gone: true})
 			continue
 		}
@@ -812,42 +822,88 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 			out = append(out, api.Action{ID: "start-over", Label: "Start over", Target: whole})
 		}
 	case past && back:
-		out = append(out, api.Action{ID: "catchup", Label: "Watch from the start", Target: whole})
+		out = append(out, api.Action{ID: "catchup", Label: "Watch from beginning", Target: whole})
 	}
 	if past {
 		return out
 	}
 	if v.who.Adult {
-		scheduled, series := (*api.Recording)(nil), false
-		for _, r := range v.b.house.Recordings(v.who) {
-			if r.Channel == c.Key && open(r) && r.Start < p.Stop && r.Stop > p.Start {
-				scheduled, series = &r, series || r.Series != 0
-				break
-			}
-		}
-		if scheduled != nil {
-			label := "Don't record"
-			if scheduled.State == "recording" {
-				label = "Stop recording"
-			}
-			out = append(out, api.Action{ID: "cancel-record", Label: label, Target: &api.Target{Key: scheduled.Card.Key}})
+		kept, parts := v.booked(c.Key, p)
+		if kept != nil {
+			out = append(out, v.cancels(*kept, p))
 		} else {
 			out = append(out, api.Action{ID: "record", Label: "Record", Target: whole})
+			for _, r := range parts {
+				out = append(out, v.cancels(r, p))
+			}
 		}
-		if !series {
-			out = append(out, api.Action{ID: "record-series", Label: "Record every episode", Target: whole})
+		if kept == nil || kept.Series == 0 {
+			out = append(out, api.Action{ID: "record-series", Label: "Record series", Target: whole})
 		}
 	}
 	if p.Start > v.now {
 		key := c.Key + "@" + strconv.FormatInt(p.Start, 10)
 		reminded := slices.ContainsFunc(v.p.reminders, func(r store.Reminder) bool { return r.Key == key || r.Channel == c.Key && r.Start == p.Start })
 		if reminded {
-			out = append(out, api.Action{ID: "cancel-remind", Label: "Don't remind me", Target: &api.Target{Key: key}})
+			out = append(out, api.Action{ID: "cancel-remind", Label: "Cancel reminder", Target: &api.Target{Key: key}})
 		} else {
 			out = append(out, api.Action{ID: "remind", Label: "Remind me", Target: whole})
 		}
 	}
 	return out
+}
+
+// booked is what is still to be recorded of a program: the booking that keeps all of it, its own before another, and else
+// those that keep a part of it.
+func (v *view) booked(channel string, p model.Program) (kept *api.Recording, parts []api.Recording) {
+	best := model.CoversPart
+	for _, r := range v.b.house.Recordings(v.who) {
+		if r.Channel != channel || !open(r) {
+			continue
+		}
+		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title), strings.EqualFold(r.Card.Title, p.Title)); {
+		case cover == model.CoversPart:
+			parts = append(parts, r)
+		case cover > best:
+			kept, best = &r, cover
+		}
+	}
+	return kept, parts
+}
+
+// madeOf: the recording was asked for as a program of this name, not for hours somebody chose and called so.
+func madeOf(r api.Recording, title string) bool {
+	return r.OfProgram && strings.EqualFold(r.Card.Title, title)
+}
+
+// cancels is the button that takes a booking away. It names what goes, where that is not this program's own recording.
+func (v *view) cancels(r api.Recording, p model.Program) api.Action {
+	a := api.Action{ID: "cancel-record", Label: "Cancel recording", Target: &api.Target{Key: r.Card.Key}}
+	running := r.State == "recording"
+	if running {
+		a.Label = "Stop recording"
+	}
+	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title), strings.EqualFold(r.Card.Title, p.Title)) == model.CoversOwn {
+		return a
+	}
+	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, cmp.Or(r.Until, r.Stop))
+	if running {
+		a.Label = "Stop and delete “" + r.Card.Title + "”"
+	}
+	return a
+}
+
+// hours is "8:00 to 9:30 PM" by this person's clock, the half of the day said once where it is the same.
+func (v *view) hours(from, to int64) string {
+	layout := "3:04 PM"
+	if v.p.prefs.Clock24 {
+		layout = "15:04"
+	}
+	a, b := time.Unix(from, 0).In(v.zone()).Format(layout), time.Unix(to, 0).In(v.zone()).Format(layout)
+	if !v.p.prefs.Clock24 && a[len(a)-2:] == b[len(b)-2:] {
+		a = a[:len(a)-3]
+	}
+	return a + " to " + b
 }
 
 // airingsRead is how many airings of a title are looked at: a network's film is on two
@@ -905,7 +961,7 @@ func (b *Browse) Tune(ctx context.Context, who model.Viewer, digits string) ([]a
 	}
 	n, err := strconv.Atoi(digits)
 	if err != nil || n <= 0 || len(digits) > 5 {
-		return nil, bad("Type a channel number.")
+		return nil, bad("Enter a channel number.")
 	}
 	var found []int32
 	add := func(i int32) {

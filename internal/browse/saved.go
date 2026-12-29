@@ -53,7 +53,7 @@ func (b *Browse) ToSave(ctx context.Context, who model.Viewer, channel string, s
 		return no, gone("That program")
 	}
 	if !v.savable(i, p) {
-		return no, &api.Fail{Status: http.StatusConflict, Code: "over", Message: "That was on already, and it can't be played back."}
+		return no, &api.Fail{Status: http.StatusConflict, Code: "over", Message: "This program already aired and can't be played."}
 	}
 	snap := store.Snap{Kind: "program", Title: p.Title, Sub: c.Name, Logo: c.LogoID, Hue: hueOf(p, c)}
 	for _, x := range c.Variants {
@@ -68,7 +68,7 @@ func (v *view) savable(i int, p model.Program) bool {
 	if p.Stop > v.now || v.archived(i, p.Start) != 0 || v.onDisk(key, p.Start) {
 		return true
 	}
-	_, ok := v.recordingOf(key, p.Start, p.Stop)
+	_, ok := v.recordingOf(key, p.Title, p.Start, p.Stop)
 	return ok
 }
 
@@ -87,11 +87,11 @@ func (v *view) savedProgram(x *store.SavedProgram) (api.SavedProgram, bool) {
 	card := api.Card{Key: key, Kind: "program", Title: x.Title, Sub: x.Snap.Sub, Logo: x.Snap.Logo, Hue: x.Snap.Hue, Starts: x.Start, Ends: x.Stop, Listed: true}
 	if listed {
 		c := &v.s.Live.Channels[i]
-		card.Sub, card.Number, card.Fav = c.Name, c.Number, v.p.fav[c.Key]
+		card.Sub, card.Number, card.Fav, card.Lock = c.Name, c.Number, v.p.fav[c.Key], v.lock(i)
 		v.logo(&card, c)
 	}
 	out := api.SavedProgram{Key: savedKey(x.Channel, x.Start), Channel: key, Start: x.Start, Stop: x.Stop, State: lost}
-	switch r, ok := v.recordingOf(key, x.Start, x.Stop); {
+	switch r, ok := v.recordingOf(key, x.Title, x.Start, x.Stop); {
 	case x.Start > v.now && listed:
 		out.State = coming
 	case x.Stop > v.now && x.Start <= v.now && listed:
@@ -108,7 +108,7 @@ func (v *view) savedProgram(x *store.SavedProgram) (api.SavedProgram, bool) {
 		}
 	}
 	if out.State == lost && x.Lost != 0 {
-		out.Goes = "Leaves the list " + time.Unix(x.Lost, 0).Add(goneStays).In(v.zone()).Format("January 2")
+		out.Goes = "Will be removed on " + time.Unix(x.Lost, 0).Add(goneStays).In(v.zone()).Format("January 2")
 	}
 	if v.shutKey(key) { // the channel is no secret, what is on is
 		card.Title, card.Lock, card.On = api.SayLocked, api.LockShut, nil

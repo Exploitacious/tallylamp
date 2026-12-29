@@ -47,6 +47,8 @@ type Options struct {
 	// Age is what the house chose for single recordings: after how many days they go, and since when
 	// that holds. No days, or nil: never.
 	Age func() (days int, since time.Time)
+	// Clock24 says whether a profile reads a 24-hour clock. Nil: nobody does.
+	Clock24 func(profile string) bool
 }
 
 // Keeper is the recorder. There is one per server.
@@ -58,8 +60,10 @@ type Keeper struct {
 	wg      sync.WaitGroup
 	started time.Time // wall and monotonic time together, for age.go
 
-	saving    sync.Mutex // held while a recording or a rule is changed and stored
-	following sync.Mutex // held while a series is laid over the guide; taken before saving
+	world     sync.RWMutex // held for reading by whatever changes the schedule, and alone while a file replaces it; taken first
+	chosen    sync.Mutex   // held while a person changes or deletes what is there, so that a deletion is compared and done in one step; taken next
+	saving    sync.Mutex   // held while a recording or a rule is changed and stored
+	following sync.Mutex   // held while a series is laid over the guide; taken before saving
 
 	mu    sync.Mutex
 	recs  map[int64]Rec
@@ -70,6 +74,7 @@ type Keeper struct {
 	goes  map[int64]stay      // what will become of the episodes that do not stay for good
 	hunts map[int64]hunt      // how fetching from the archive is going
 	begun map[int64]time.Time // since when a running recording has a picture
+	epoch int                 // how often a file has replaced the schedule (replace.go)
 
 	followed time.Time // when the series were last laid over the guide
 	tidied   time.Time
@@ -129,19 +134,8 @@ func New(ctx context.Context, d Deps, o Options) (*Keeper, error) {
 		recs: map[int64]Rec{}, rules: map[int64]Rule{}, jobs: map[int64]*job{}, asked: map[int64]*question{}, tried: map[int64]bool{}, begun: map[int64]time.Time{},
 		goes: map[int64]stay{}, hunts: map[int64]hunt{},
 	}
-	recs, err := d.Store.Recordings(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("keep: reading recordings: %w", err)
-	}
-	rules, err := d.Store.Rules(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("keep: reading series: %w", err)
-	}
-	for _, r := range recs {
-		k.recs[r.ID] = r
-	}
-	for _, r := range rules {
-		k.rules[r.ID] = r
+	if err := k.read(ctx); err != nil {
+		return nil, err
 	}
 	return k, nil
 }
@@ -153,6 +147,7 @@ func (k *Keeper) Meet(p People) { k.d.People = p }
 // it can when Run is called again after a restart.
 func (k *Keeper) Run(ctx context.Context) {
 	defer k.wg.Wait()
+	k.wg.Go(func() { k.measureAll(ctx) })
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -178,11 +173,13 @@ func (k *Keeper) nudge() {
 
 // tend starts what is due and returns how long until the next thing is.
 func (k *Keeper) tend(ctx context.Context, now time.Time) time.Duration {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.mu.Lock()
 	follow, tidy := now.Sub(k.followed) >= followEvery, now.Sub(k.tidied) >= tidyEvery
 	k.mu.Unlock()
 	if follow {
-		k.GuideChanged(ctx)
+		k.guideChanged(ctx)
 	}
 	if tidy {
 		k.tidy(ctx, now)
@@ -303,8 +300,15 @@ func (k *Keeper) change(ctx context.Context, id int64, fn func(*Rec)) (Rec, erro
 	if fn(&r); r == was {
 		return r, nil
 	}
-	return k.store(ctx, r)
+	r, err := k.store(ctx, r)
+	if err == nil {
+		model.Wrote(ctx, thing("recording", id), was.stamp(), r.stamp())
+	}
+	return r, err
 }
+
+// thing is what a recording or a series rule goes by where a write is remembered for a deletion (model.Wrote).
+func thing(kind string, id int64) string { return kind + "/" + strconv.FormatInt(id, 10) }
 
 // mark is change for the recorder itself, which goes on whatever the store says.
 func (k *Keeper) mark(ctx context.Context, id int64, fn func(*Rec)) {
@@ -337,12 +341,62 @@ func (k *Keeper) close(ctx context.Context, r Rec, why string) {
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		k.log.Error("keep: putting a recording away", "id", r.ID, "state", state, "error", err)
 	}
+	if secs := length(r, kept); secs > 0 {
+		k.d.People.Measured(ctx, r.ID, secs)
+	}
 	k.mu.Lock()
 	delete(k.asked, r.ID)
 	delete(k.hunts, r.ID)
 	k.tidied = time.Time{} // one more may be one too many
 	delete(k.begun, r.ID)
 	k.mu.Unlock()
+}
+
+// length is how long a recording that is over is to a player, in seconds: what there is of it from its first picture, the
+// part in front of the program included, up to where the program ends. What is missing in between is no time in it.
+func length(r Rec, k Kept) float64 {
+	spans := slices.Clone(k.Stretches)
+	slices.SortFunc(spans, func(a, b model.Stretch) int { return a.From.Compare(b.From) })
+	var sum time.Duration
+	var last time.Time
+	for _, s := range spans {
+		if from, to := latest(s.From, last), earliest(s.To, r.Stop); from.Before(to) {
+			sum, last = sum+to.Sub(from), to
+		}
+	}
+	return sum.Seconds()
+}
+
+// Length is length for one that is over, by its number. It is play.Recordings.
+func (k *Keeper) Length(ctx context.Context, id int64) (float64, bool) {
+	r, err := k.find(id)
+	if err != nil || r.State != Done && r.State != Partial {
+		return 0, false
+	}
+	kept, err := k.d.Reel.Kept(ctx, id)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			k.log.Error("keep: looking at a recording", "id", id, "error", err)
+		}
+		return 0, false
+	}
+	secs := length(r, kept)
+	return secs, secs > 0
+}
+
+// measureAll tells the player how long each recording that is over is. Places that were kept in one before this was
+// done, or while the server went down, are put right by it.
+func (k *Keeper) measureAll(ctx context.Context) {
+	for _, r := range k.all() {
+		if ctx.Err() != nil {
+			return
+		}
+		k.world.RLock()
+		if secs, ok := k.Length(ctx, r.ID); ok {
+			k.d.People.Measured(ctx, r.ID, secs)
+		}
+		k.world.RUnlock()
+	}
 }
 
 // ---- what people do with recordings ----
@@ -352,15 +406,15 @@ func problem(status int, code, message string) error {
 }
 
 var (
-	errUnknown = problem(http.StatusNotFound, "gone", "That recording isn't there any more.")
-	errTimes   = problem(http.StatusBadRequest, "bad_times", "The end has to be after the start, twelve hours at most.")
-	errChannel = problem(http.StatusNotFound, "no_channel", "That channel isn't in the list any more.")
-	errOver    = problem(http.StatusConflict, "over", "That has already been recorded.")
-	errEnough  = problem(http.StatusConflict, "enough", "Three recordings are on the way for you already. Ask a grown-up for more.")
-	errKids    = problem(http.StatusForbidden, "not_allowed", "Ask a grown-up to record this.")
-	errPast    = problem(http.StatusConflict, "part_gone", "That part isn't here any more.")
+	errUnknown = problem(http.StatusNotFound, "gone", "This recording no longer exists.")
+	errTimes   = problem(http.StatusBadRequest, "bad_times", "The end must be after the start, within 12 hours.")
+	errChannel = problem(http.StatusNotFound, "no_channel", "This channel is no longer available.")
+	errOver    = problem(http.StatusConflict, "over", "This has already been recorded.")
+	errEnough  = problem(http.StatusConflict, "enough", "You already have 3 recordings scheduled. Ask an adult for more.")
+	errKids    = problem(http.StatusForbidden, "not_allowed", "Ask an adult to record this.")
+	errPast    = problem(http.StatusConflict, "part_gone", "This part of the video is no longer available.")
 	errNotYet  = problem(http.StatusConflict, "not_yet", "This recording hasn't started.")
-	errStuck   = problem(http.StatusServiceUnavailable, "not_stopped", "It would not stop. Try again in a moment.")
+	errStuck   = problem(http.StatusServiceUnavailable, "not_stopped", "The recording didn't stop. Try again in a moment.")
 )
 
 const (
@@ -389,19 +443,20 @@ func (k *Keeper) fromHere(channel string, now time.Time) time.Time {
 // with FromReel or a start in the past, something that has already been on. Without a
 // start it is what a screen shows at this moment.
 func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	now := time.Now()
+	before, after := k.o.Pads()
 	r := Rec{
 		Channel: q.Channel, Event: q.Event, Title: strings.TrimSpace(q.Title), Start: time.Unix(q.Start, 0), Stop: time.Unix(q.Stop, 0),
-		PadStart: pad(q.PadStart), PadStop: pad(q.PadStop), Must: q.Must && who.Adult, Profile: who.Profile, State: Scheduled, Created: now,
+		PadStart: padded(q.PadStart, before, before), PadStop: padded(q.PadStop, after, after), Must: q.Must && who.Adult, Profile: who.Profile, State: Scheduled, Created: now,
 	}
 	if q.Event != "" {
 		ev, ok := k.d.Guide.Event(q.Event)
 		if !ok || len(ev.Feeds) == 0 {
 			return api.Recording{}, errChannel
 		}
-		// Of several channels it is on, the first that is not locked, as when somebody plays it.
-		open := slices.IndexFunc(ev.Feeds, func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) })
-		r.Channel, r.Event = ev.Feeds[max(open, 0)].Channel, ev.Key
+		r.Channel, r.Event = k.feed(who, ev, r.Start, r.Stop, now), ev.Key
 		if r.Title == "" {
 			r.Title = ev.Title
 		}
@@ -442,6 +497,10 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	if r.Title == "" {
 		r.Title = name
 	}
+	// Asked for as a program: what a screen shows now, up to that program's end, or its own hours.
+	r.OfProgram = slices.ContainsFunc(k.d.Guide.Listings(r.Channel, r.Start, r.Stop), func(p model.Program) bool {
+		return sameTitle(r.Title, p.Title) && p.Stop == r.Stop.Unix() && (q.Start == 0 || p.Start == r.Start.Unix())
+	})
 	if t := []rune(r.Title); len(t) > mostTitle {
 		r.Title = string(t[:mostTitle])
 	}
@@ -461,16 +520,21 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if o.open() && o.Profile == who.Profile {
 			theirs++
 		}
-		same := o.Start.Equal(r.Start) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
-		if o.Channel == r.Channel && same && o.State != Missed && o.State != Skipped {
+		// One that somebody has stopped is no answer to whoever wants the rest of it, and one that keeps only a stretch of
+		// what is asked for is none either: both are recorded then, from one connection.
+		same := o.Start.Equal(r.Start) && (o.Stop.After(now) || !r.Stop.After(now)) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
+		all := q.Stop == 0 && o.Stop.After(now) || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false, false) >= model.CoversAll
+		if o.Channel == r.Channel && same && all && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
-			if r.Series != 0 && o.Series != r.Series {
-				k.mark(ctx, o.ID, func(o *Rec) { o.Series = r.Series })
+			// The one that serves is the program's from now on, where the program is what was asked for.
+			of := r.OfProgram && sameTitle(o.Title, r.Title)
+			if of && !o.OfProgram || r.Series != 0 && o.Series != r.Series {
+				k.mark(ctx, o.ID, func(o *Rec) { o.OfProgram, o.Series = o.OfProgram || of, cmp.Or(r.Series, o.Series) })
 			}
 			if q.Series {
-				k.GuideChanged(ctx)
+				k.guideChanged(ctx)
 			}
-			return k.one(who, o.ID)
+			return k.told(who, o.ID, true, q.Series)
 		}
 	}
 	k.mu.Unlock()
@@ -479,7 +543,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	}
 
 	if !r.Stop.After(now) {
-		return k.keepPast(ctx, who, r)
+		return k.keepPast(ctx, who, r, q.Series)
 	}
 	r, err := k.put(ctx, r)
 	if err != nil {
@@ -492,15 +556,40 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		}
 	}
 	if q.Series {
-		k.GuideChanged(ctx)
+		k.guideChanged(ctx)
 	}
 	k.nudge()
-	return k.one(who, r.ID)
+	return k.told(who, r.ID, false, q.Series)
+}
+
+// feed is which of the channels a game is on records it: the first that is not locked, as when somebody plays it. One
+// that has something booked at those hours comes before it, as one connection to one channel serves both and two
+// channels cannot overlap; but not away from the one that is being watched this moment.
+func (k *Keeper) feed(who model.Viewer, ev model.Event, from, to, now time.Time) string {
+	may := func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) }
+	first := ev.Feeds[max(slices.IndexFunc(ev.Feeds, may), 0)].Channel
+	if use := k.d.Line.Status().Use; !from.After(now) && (use.Use == model.UseLive || use.Use == model.UseExternal) && use.Channel == first {
+		return first
+	}
+	k.mu.Lock()
+	var taken []string
+	for _, o := range k.recs {
+		if o.open() && !o.Archive && o.Start.Before(to) && from.Before(o.Stop) {
+			taken = append(taken, o.Channel)
+		}
+	}
+	k.mu.Unlock()
+	for _, f := range ev.Feeds {
+		if ch, ok := k.d.Guide.Channel(f.Channel); ok && slices.Contains(taken, ch.Key) && may(f) && k.d.Guide.Allowed(who.Profile, ch.Key) {
+			return f.Channel
+		}
+	}
+	return first
 }
 
 // keepPast is "keep this" after the fact: what the reel has, and the rest from
 // the archive when the channel has one.
-func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec) (api.Recording, error) {
+func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec, series bool) (api.Recording, error) {
 	var kept Kept
 	for _, s := range k.d.Reel.Span(r.Channel) {
 		if s.From.Before(r.Stop) && s.To.After(r.Start) {
@@ -527,7 +616,7 @@ func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec) (api.Rec
 		k.close(ctx, r, "")
 	}
 	k.nudge()
-	return k.one(who, r.ID)
+	return k.told(who, r.ID, false, series)
 }
 
 func (k *Keeper) pin(ctx context.Context, r Rec) error {
@@ -540,6 +629,10 @@ func (k *Keeper) pin(ctx context.Context, r Rec) error {
 // Update answers PUT /api/recordings/{id}: other times, padding or weight. One
 // that is running can end later or earlier.
 func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.RecordRequest) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -548,15 +641,16 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		return api.Recording{}, err
 	}
 	var refused error
+	before, after := k.o.Pads()
 	r, err = k.change(ctx, id, func(r *Rec) {
 		n := *r
-		if n.State == Scheduled && q.Start > 0 {
-			n.Start = time.Unix(q.Start, 0)
+		if n.State == Scheduled && q.Start > 0 && q.Start != n.Start.Unix() {
+			n.Start, n.OfProgram = time.Unix(q.Start, 0), false // hours of somebody's own now
 		}
 		if q.Stop > 0 {
 			n.Stop = time.Unix(q.Stop, 0)
 		}
-		n.PadStart, n.PadStop = pad(q.PadStart), pad(q.PadStop)
+		n.PadStart, n.PadStop = padded(q.PadStart, n.PadStart, before), padded(q.PadStop, n.PadStop, after)
 		if who.Adult {
 			n.Must = q.Must
 		}
@@ -578,13 +672,17 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		}
 	}
 	k.nudge()
-	return k.one(who, id)
+	return k.told(who, id, false, false)
 }
 
 // Stop answers POST /api/recordings/{id}/stop: it ends now, which is this server's now,
 // and what is here is kept. A recording nothing of which has come in leaves nothing
 // behind; the answer says so with the state "missed" and Secs 0.
 func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -640,8 +738,12 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 }
 
 // Remove answers DELETE /api/recordings/{id}: it cancels what has not been
-// recorded and deletes what has.
-func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
+// recorded and deletes what has. With a stamp, only what a person has not changed since.
+func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64, stamp string) error {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return err
@@ -649,7 +751,21 @@ func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
 	if err := k.mayTouch(who, r); err != nil {
 		return err
 	}
+	if model.Changed(ctx, thing("recording", id), stamp, r.stamp()) {
+		name := k.called(r, r.Title, k.clockOf(who))
+		if k.unnamed(who, r.Channel) {
+			name = "Something on " + k.channelName(r)
+		}
+		no := api.NotDeleted(name)
+		return problem(no.Status, no.Code, no.Message)
+	}
 	return k.remove(ctx, r)
+}
+
+// stamp is what a person can change of a recording, the series it was made part of among it. Its state, size and channel
+// are not: time and the guide move those.
+func (r *Rec) stamp() string {
+	return model.Stamp(r.Start.Unix(), r.Stop.Unix(), int(r.PadStart/time.Minute), int(r.PadStop/time.Minute), r.Must, r.Held, r.GoDays, r.Series)
 }
 
 func (k *Keeper) remove(ctx context.Context, r Rec) error {
@@ -736,6 +852,18 @@ func pad(minutes int) time.Duration {
 	return min(max(0, time.Duration(minutes)*time.Minute), mostPad)
 }
 
+// padded is the extra minutes somebody asked for: nothing said leaves them as they were, api.HouseholdPad takes the
+// household's, and 0 is none.
+func padded(asked *int, was, house time.Duration) time.Duration {
+	switch {
+	case asked == nil:
+		return was
+	case *asked == api.HouseholdPad:
+		return house
+	}
+	return pad(*asked)
+}
+
 // ---- lists, for the API and the player ----
 
 // List is every recording this person may see, running and coming ones first, then
@@ -764,6 +892,8 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 		x := k.wire(who, r, slots[r.ID])
 		if k.closed(who, r) {
 			x = veiled(x)
+		} else if k.shut(model.Viewer{Shut: true}, r.Channel) {
+			x.Card.Lock = api.LockOpen // told here all the same: a screen takes it away when the PIN's time is over
 		}
 		out = append(out, x)
 	}
@@ -774,6 +904,12 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 func (k *Keeper) shut(who model.Viewer, channel string) bool {
 	w, ok := k.d.Guide.(play.Warden)
 	return ok && who.Shut && w.Shut(who, channel)
+}
+
+// unnamed: what is on this channel is not to be put on that screen in words, also where a PIN has just let one press
+// through.
+func (k *Keeper) unnamed(who model.Viewer, channel string) bool {
+	return k.shut(model.Viewer{Shut: who.Shut}, channel)
 }
 
 // closed reports whether a recording is of a locked channel, and closed on this viewer's screen. On one that asks every
@@ -812,9 +948,15 @@ func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
 // veiled is a recording of a locked channel: that there is one, of which channel and when, and not
 // what it is.
 func veiled(r api.Recording) api.Recording {
+	// That it lost its time to another one is no secret of what it is, and without it a screen would promise it.
+	clash, plan := "", ""
+	if r.Clash != "" {
+		clash, plan = "Overlaps another recording", "Only one can be recorded, and the other one has priority."
+	}
+	r.ClashTimed, r.PlanTimed, r.NoteTimed = "", "", "" // the same sentences, for an app with a clock of its own
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
-	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", "", ""
+	r.Event, r.Code, r.Aired, r.About, r.Part, r.Clash, r.Plan, r.Note = "", "", "", "", "", clash, plan, ""
 	return r
 }
 
@@ -822,15 +964,19 @@ const sayLocked = "Locked"
 
 func keyOf(id int64) string { return "r:" + strconv.FormatInt(id, 10) }
 
+// sayMust is what "Record even if someone is watching" does: the same words as beside the switch in both apps (web
+// mustSays, TV MUST_ABOUT), which TestTheThreePlacesSayWhatPriorityDoes holds them to.
+const sayMust = "Stops what viewers in Tallylamp are watching; they may be asked first and can then skip the recording. Another TV app is stopped only if an adult chooses Start recording."
+
 // ifBusy is what happens when somebody has the line at that hour, told in advance.
 func (k *Keeper) ifBusy(r Rec) string {
 	switch {
 	case k.archived(r, r.Stop):
-		return "If somebody has the line then, it is fetched from the archive afterwards."
+		return "If something else is streaming then, this is saved from catch-up later."
 	case r.Must:
-		return "It takes the line from whoever is watching here. Before it stops the TV, it asks."
+		return sayMust
 	}
-	return "If somebody has the line then, they are asked first. This channel has no archive to fetch it from later."
+	return "If something else is streaming then, viewers are asked first. This channel doesn't have catch-up."
 }
 
 // wire is a recording as one viewer may read it: the one that is in its way has a name only for somebody who may
@@ -840,24 +986,58 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, logo, hue = ch.Name, ch.LogoID, ch.Hue
 	}
+	// A sentence that names a time of day goes out twice: written for this viewer, and with the moment, for an app that
+	// writes it on its own clock (Recording.ClashTimed and its neighbors).
+	note, noteTimed, h24 := r.Note, "", false
+	if s.clash != nil || strings.Contains(note, mark) {
+		h24 = k.clock24(who)
+		if strings.Contains(note, mark) {
+			noteTimed = note
+		}
+		note = written(note, h24, k.o.Zone())
+	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: r.Note,
-		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held,
+		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, OfProgram: r.OfProgram, Start: r.Start.Unix(), Stop: r.Stop.Unix(),
+		State: string(r.State), Note: note,
+		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed, Stamp: r.stamp(),
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}
 	if r.Sub != "" {
 		out.Card.Sub = r.Sub
 	}
+	if r.open() {
+		out.PadStart, out.PadStop = int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
+	}
+	if r.State == Recording {
+		to := s.to
+		if to.IsZero() {
+			to = r.Stop.Add(r.PadStop)
+		}
+		out.Until, out.Part = to.Unix(), k.partOf(who, r)
+	}
 	if s.clash != nil {
-		over, first := "Overlaps another recording", "the other one"
+		over, first, overTimed := "Overlaps another recording", "the other one", ""
+		firstTimed := first
 		if k.sees(who, *s.clash) && !k.closed(who, *s.clash) {
-			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone())), s.clash.Title
+			title := s.clash.Title
+			over = noteClash(title, play.Clock(s.clash.Start.In(k.o.Zone()), h24))
+			overTimed = noteClash(title, stamp(s.clash.Start))
+			// Two of one channel that nobody named are told apart by their hours here too.
+			first = k.called(*s.clash, title, k.clockOf(who))
+			firstTimed = k.called(*s.clash, title, stamp)
 		}
 		if s.later {
-			out.Plan = over + ", so it is fetched from the archive afterwards."
+			out.Later = true
+			out.Plan = over + ", so it is saved from catch-up later."
+			if overTimed != "" {
+				out.PlanTimed = overTimed + ", so it is saved from catch-up later."
+			}
 		} else {
-			out.Clash = over
-			out.Plan = "Only one of them can be recorded, and " + first + " comes first."
+			out.Clash, out.ClashTimed = over, overTimed
+			out.Plan = "Only one can be recorded, and " + first + " has priority."
+			if firstTimed != first {
+				out.PlanTimed = "Only one can be recorded, and " + firstTimed + " has priority."
+			}
 		}
 	} else if r.State == Scheduled {
 		out.Plan = k.ifBusy(r)
@@ -920,29 +1100,73 @@ func (k *Keeper) Open(ctx context.Context, id int64) (model.LiveReader, error) {
 	return k.d.Reel.OpenKept(ctx, id)
 }
 
-// Running is the recording being made now.
-func (k *Keeper) Running() (api.Recording, bool) {
-	k.mu.Lock()
-	var r Rec
-	on := false
-	for id, j := range k.jobs {
-		if j.src != "" && (!on || k.recs[id].Start.Before(r.Start)) {
-			r, on = k.recs[id], true
+// partOf is what the channel shows now, where the recording keeps only a part of it. A game's recording is the game's.
+func (k *Keeper) partOf(who model.Viewer, r Rec) string {
+	if r.Event != "" {
+		return ""
+	}
+	now := time.Now()
+	for _, p := range k.d.Guide.Listings(r.Channel, now, now.Add(time.Second)) {
+		named := strings.EqualFold(r.Title, p.Title)
+		switch {
+		case model.Covers(r.Start.Unix(), r.Stop.Unix(), p.Start, p.Stop, r.OfProgram && named, named) != model.CoversPart:
+		case !k.d.Guide.Suits(who.Profile, p):
+			return "a program"
+		default:
+			return p.Title
 		}
 	}
-	k.mu.Unlock()
-	if !on {
-		return api.Recording{}, false
-	}
-	return k.wire(model.Viewer{}, r, slot{}), true
+	return ""
 }
 
-// Upcoming is the next one on the schedule.
+// leading is the running recording that says what the recorder is doing: of those being made, on one source or on any, the
+// one that goes on longest, with its slot. of picks whose.
+func (k *Keeper) leading(src model.SourceID, of func(Rec) bool) (lead Rec, at slot, ok bool) {
+	all := k.all()
+	slots := plan(all, k.fromArchive(all))
+	if of != nil {
+		all = slices.DeleteFunc(all, func(r Rec) bool { return !of(r) })
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, r := range all { // the earliest first, which stays where two end at once
+		if j := k.jobs[r.ID]; j == nil || j.src == "" || src != "" && j.src != src {
+			continue
+		}
+		if s := slots[r.ID]; !ok || s.to.After(at.to) {
+			lead, at, ok = r, s, true
+		}
+	}
+	return lead, at, ok
+}
+
+// Running is the recording being made now.
+func (k *Keeper) Running() (api.Recording, bool) {
+	r, s, ok := k.leading("", nil)
+	if !ok {
+		return api.Recording{}, false
+	}
+	return k.wire(model.Viewer{}, r, s), true
+}
+
+// Heard is the one this person may hear of, as they read it. It is play.Recordings.
+func (k *Keeper) Heard(who model.Viewer) (api.Recording, bool) {
+	r, s, ok := k.leading("", func(r Rec) bool { return k.sees(who, r) && !k.closed(who, r) })
+	if !ok {
+		return api.Recording{}, false
+	}
+	return k.wire(who, r, s), true
+}
+
+// Upcoming is the next one on the schedule that will be recorded at its hour: what says "Recording at 8" must not name one
+// that something else has that hour of.
 func (k *Keeper) Upcoming() (api.Recording, bool) {
+	all := k.all()
+	slots := plan(all, k.fromArchive(all))
 	k.mu.Lock()
 	var next Rec
 	for _, r := range k.recs {
-		if r.State == Scheduled && k.jobs[r.ID] == nil && (next.ID == 0 || r.Start.Before(next.Start)) {
+		if r.State == Scheduled && k.jobs[r.ID] == nil && slots[r.ID].clash == nil && (next.ID == 0 || r.Start.Before(next.Start)) {
 			next = r
 		}
 	}

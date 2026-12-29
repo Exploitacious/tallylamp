@@ -67,7 +67,7 @@ func TestTheFirstScreenGetsTheLine(t *testing.T) {
 		if too.ID != "join" || too.Label != "Watch CNN too" || too.Target.Key != cnn {
 			t.Errorf("%+v", too)
 		}
-		if back.ID != "switch" || back.Label != "Take it back" || back.Note != "Stops Living room TV; their place is kept" || !back.Stops ||
+		if back.ID != "switch" || back.Label != "Switch back" || back.Note != "Stops Living room TV; their place is kept" || !back.Stops ||
 			back.Confirm != "Stop the living room TV now" || back.Target.Key != espn || back.Target.Start != int64(at) {
 			t.Errorf("%+v to %+v", back, back.Target)
 		}
@@ -137,16 +137,16 @@ func TestTheFirstScreenAndARecording(t *testing.T) {
 	half := time.Date(2000, 1, 1, 7, 32, 0, 0, time.UTC)
 	withTVs(t, func(h *home) { // an ordinary one gives way
 		defer h.record(abc, "Jeopardy", half)()
-		expect(t, h.sheet(tv, cnn, unasked), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live",
-			"stop-recording|Stop recording", "switch|Switch to CNN|The recording goes on when you're done", "notify|Tell me when it's done")
+		expect(t, h.sheet(tv, cnn, unasked), "Recording Jeopardy until 7:32 AM", "CNN has to wait until then.", "from-start|Watch from beginning", "live|Watch live",
+			"stop-recording|Stop recording", "switch|Switch to CNN|Recording will resume when you stop watching", "notify|Notify me when it ends")
 		h.play(tv, cnn)
 	})
 	withTVs(t, func(h *home) { // a must-have one is the one thing the screen is asked about
 		defer h.record(abc, "Jeopardy", half)()
 		h.line.Recording("live:abc0", &model.LineRecording{Title: "Jeopardy", Until: half, Must: true})
-		expect(t, h.sheet(tv, cnn), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live",
-			"stop-recording|Stop recording", "notify|Tell me when it's done")
-		expect(t, h.sheet(bed, cnn), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live", "notify|Tell me when it's done")
+		expect(t, h.sheet(tv, cnn), "Recording Jeopardy until 7:32 AM", "CNN has to wait until then.", "from-start|Watch from beginning", "live|Watch live",
+			"stop-recording|Stop recording", "notify|Notify me when it ends")
+		expect(t, h.sheet(bed, cnn), "Recording Jeopardy until 7:32 AM", "CNN has to wait until then.", "from-start|Watch from beginning", "live|Watch live", "notify|Notify me when it ends")
 		h.play(tv, cnn, choose("stop-recording"))
 	})
 }
@@ -159,12 +159,12 @@ func TestWantingTheLineOfAFirstScreen(t *testing.T) {
 		h.watch(tv, s, 0, 10*time.Second)
 		// It goes by Sam's profile, and nobody knows that it is Sam who sits there.
 		c := h.sheet(sam, cnn)
-		expect(t, c, "Living room TV is watching ESPN", "", "join|Watch it too", "ask|Ask to switch", stops)
+		expect(t, c, "Living room TV is watching ESPN", "", "join|Join stream", "ask|Ask to switch", stops)
 		if got := confirms(c); !slices.Equal(got, []string{"switch|Stop the living room TV now"}) {
 			t.Errorf("the second press says %q", got)
 		}
-		expect(t, h.sheet(ada, cnn), "Sam is watching ESPN on Living room TV", "", "join|Watch it too", "ask|Ask to switch", stops)
-		expect(t, h.sheet(mila, cnn, choose("switch")), "Sam is watching ESPN on Living room TV", "", "join|Watch it too", "ask|Ask to switch")
+		expect(t, h.sheet(ada, cnn), "Sam is watching ESPN on Living room TV", "", "join|Join stream", "ask|Ask to switch", stops)
+		expect(t, h.sheet(mila, cnn, choose("switch")), "Sam is watching ESPN on Living room TV", "", "join|Join stream", "ask|Ask to switch")
 
 		ask := func(say string) *api.Conflict {
 			go func() {
@@ -186,9 +186,9 @@ func TestWantingTheLineOfAFirstScreen(t *testing.T) {
 			}
 			return c
 		}
-		expect(t, ask(""), "Living room TV is still watching.", "", "join|Watch it too", stops, "notify|Tell me when it's free")
+		expect(t, ask(""), "Living room TV is still watching.", "", "join|Join stream", stops, "notify|Notify me when available")
 		h.watch(tv, s, 0, 20*time.Second)
-		expect(t, h.sheet(sam, cnn), "Living room TV is watching ESPN", "Living room TV didn't answer a moment ago.", "join|Watch it too", stops, "notify|Tell me when it's free")
+		expect(t, h.sheet(sam, cnn), "Living room TV is watching ESPN", "Living room TV didn't respond. Wait before asking again.", "join|Join stream", stops, "notify|Notify me when available")
 		h.watch(tv, s, 0, 5*time.Minute)
 		if c := ask("let"); c != nil {
 			t.Fatalf("they were let, and got %+v", c)
@@ -205,7 +205,7 @@ func TestWantingTheLineOfAFirstScreen(t *testing.T) {
 func TestAKidCannotStopAFirstScreen(t *testing.T) {
 	withTVs(t, func(h *home) {
 		h.play(bed, espn)
-		expect(t, h.sheet(mila, cnn, choose("switch")), "Bedroom TV is watching ESPN", "", "join|Watch it too", "ask|Ask to switch")
+		expect(t, h.sheet(mila, cnn, choose("switch")), "Bedroom TV is watching ESPN", "", "join|Join stream", "ask|Ask to switch")
 	})
 }
 
@@ -267,7 +267,7 @@ func taking(t *testing.T, h *home) *api.Session {
 func TestTakenFromAFirstScreenOfOurs(t *testing.T) {
 	withTVs(t, func(h *home) {
 		s := taking(t, h)
-		if on := h.p.LineFor(ada).Taken; on == nil || on.Waiting || !on.Back || on.Say != "Taken from the living room TV" || on.Note != sayHasNotAsked {
+		if on := h.p.LineFor(ada).Taken; on == nil || on.Waiting || !on.Back || on.Say != "Playback on the living room TV was interrupted." || on.Note != sayHasNotAsked {
 			t.Fatalf("Ada sees %+v", on)
 		}
 		h.watch(sam, s, 0, 5*time.Minute)
@@ -277,9 +277,9 @@ func TestTakenFromAFirstScreenOfOurs(t *testing.T) {
 			t.Errorf("Ada sees %+v", on)
 		}
 		// Somebody presses there.
-		expect(t, h.sheet(tv, espn), "Sam is watching News at Nine on Desk", "The line was taken from this screen until News at Nine is over.",
-			"join|Watch it too", "ask|Ask to switch", "switch|Switch now|Stops Desk; their place is kept")
-		if on := h.p.LineFor(ada).Taken; !on.Waiting || on.Say != "Living room TV is waiting" || on.Note != "Somebody there wants the line." {
+		expect(t, h.sheet(tv, espn), "Sam is watching News at Nine on Desk", "Another device is using this connection until News at Nine ends.",
+			"join|Join stream", "ask|Ask to switch", "switch|Switch now|Stops Desk; their place is kept")
+		if on := h.p.LineFor(ada).Taken; !on.Waiting || on.Say != "Living room TV is waiting" || on.Note != "Someone on that device wants to start a stream." {
 			t.Errorf("Ada sees %+v", on)
 		}
 		h.watch(sam, s, 0, 5*time.Second)
@@ -289,18 +289,18 @@ func TestTakenFromAFirstScreenOfOurs(t *testing.T) {
 				told = append(told, n)
 			}
 		}
-		if len(told) != 1 || told[0].Say != "Living room TV is waiting for the line." {
+		if len(told) != 1 || told[0].Say != "Living room TV is waiting to stream." {
 			t.Errorf("Sam was told %+v", told)
 		}
 		b, err := h.p.GiveBack(ada, h.p.LineFor(ada).Holder)
-		if err != nil || b.Say != "Living room TV can have the line again." {
+		if err != nil || b.Say != "Living room TV can stream again." {
 			t.Fatalf("%+v, %v", b, err)
 		}
-		if st := stopped(t, h, "desk"); st == nil || st.Title != "Ada gave the line back to the living room TV" {
+		if st := stopped(t, h, "desk"); st == nil || st.Title != "Ada returned the connection to the living room TV" {
 			t.Errorf("Sam was told %+v", st)
 		}
 		n := append([]api.Notice{{}}, got[api.Notice](h.hub, "tv")...)
-		if last := n[len(n)-1]; last.Say != "Ada gave the line back. ESPN can start now." || last.Action == nil || last.Action.Target.Key != espn {
+		if last := n[len(n)-1]; last.Say != "Ada released the connection. ESPN can start now." || last.Action == nil || last.Action.Target.Key != espn {
 			t.Errorf("the TV was told %+v", last)
 		}
 		h.play(tv, espn)
@@ -313,7 +313,7 @@ func TestTheProgramItWasTakenForIsOver(t *testing.T) {
 	withTVs(t, func(h *home) {
 		s := taking(t, h)
 		h.watch(sam, s, 0, 25*time.Minute)
-		if c := h.sheet(tv, espn, choose("notify")); c.Title != "We'll tell you when News at Nine is done." {
+		if c := h.sheet(tv, espn, choose("notify")); c.Title != "We'll notify you when News at Nine ends." {
 			t.Errorf("%+v", c)
 		}
 		h.watch(sam, s, 0, 4*time.Minute)
@@ -322,15 +322,15 @@ func TestTheProgramItWasTakenForIsOver(t *testing.T) {
 		}
 		h.watch(sam, s, 0, time.Minute)
 		q := h.open("desk")
-		if q == nil || q.Title != "News at Nine is over. Living room TV is waiting for the line." || q.Default != "back" {
+		if q == nil || q.Title != "News at Nine is over. Living room TV is waiting to stream." || q.Default != "back" {
 			t.Fatalf("asked %+v", q)
 		}
 		h.watch(sam, s, 0, 40*time.Second)
 		time.Sleep(20 * time.Second)
-		if st := stopped(t, h, "desk"); st == nil || st.Title != "Tallylamp gave the line back to the living room TV" {
+		if st := stopped(t, h, "desk"); st == nil || st.Title != "Tallylamp returned the connection to the living room TV" {
 			t.Errorf("Sam was told %+v", st)
 		}
-		if n := notices(h, "tv"); len(n) == 0 || n[len(n)-1] != "Tallylamp gave the line back. ESPN can start now." {
+		if n := notices(h, "tv"); len(n) == 0 || n[len(n)-1] != "Tallylamp released the connection. ESPN can start now." {
 			t.Errorf("the TV was told %q", n)
 		}
 	})
@@ -384,12 +384,12 @@ func TestAFirstScreenThatWakesUp(t *testing.T) {
 		s := h.play(mila, espn)
 		h.watch(mila, s, 0, 5*time.Second)
 		c := h.sheet(tv, cnn, unasked)
-		expect(t, c, "Mila is watching ESPN on Kitchen iPad", "", "join|Watch it too", "switch|Switch now|Stops Kitchen iPad; their place is kept")
+		expect(t, c, "Mila is watching ESPN on Kitchen iPad", "", "join|Join stream", "switch|Switch now|Stops Kitchen iPad; their place is kept")
 		if c.Holder.Card == nil || c.Holder.Card.Key != espn || c.Holder.Join == nil {
 			t.Errorf("it is not told what is on: %+v", c.Holder)
 		}
 		expect(t, h.sheet(bed, cnn, unasked), "Mila is watching ESPN on Kitchen iPad", "",
-			"join|Watch it too", "switch|Switch now|Stops Kitchen iPad; their place is kept")
+			"join|Join stream", "switch|Switch now|Stops Kitchen iPad; their place is kept")
 		h.watch(mila, s, 0, 10*time.Second)
 		if stopped(t, h, "ipad") != nil {
 			t.Error("Mila was stopped by a TV that woke up")
@@ -398,8 +398,8 @@ func TestAFirstScreenThatWakesUp(t *testing.T) {
 	})
 	withTVs(t, func(h *home) { // the other app of the TV has not gone for one that woke up behind it
 		h.tvIsOn("live:espn1", espn, "ESPN")
-		expect(t, h.sheet(tv, cnn, unasked), "Living room TV is watching ESPN", "Only one thing can come in at a time.",
-			"join|Watch ESPN too", "switch|Switch to CNN|Stops the living room TV", "notify|Tell me when it's free")
+		expect(t, h.sheet(tv, cnn, unasked), "Living room TV is watching ESPN", "Tallylamp plays one stream from your provider at a time.",
+			"join|Watch ESPN too", "switch|Switch to CNN|Stops the living room TV", "notify|Notify me when available")
 	})
 }
 
@@ -424,7 +424,7 @@ func TestAMovieNobodyPressedFor(t *testing.T) {
 		}
 		// Once is enough: it keeps the line until all of it is here, instead of lending it for a few minutes again.
 		h.watch(tv, s, 30, 10*time.Second)
-		if c := h.sheet(sam, espn); c.Title != "Dune is still coming in for the living room TV" || !slices.Equal(confirms(c), []string{"start-now|Stop the living room TV now"}) {
+		if c := h.sheet(sam, espn); c.Title != "Dune is still saving to the server for the living room TV" || !slices.Equal(confirms(c), []string{"start-now|Stop the living room TV now"}) {
 			t.Errorf("%+v", c)
 		}
 	})
@@ -501,7 +501,7 @@ func TestTheNewestWishWins(t *testing.T) {
 		time.Sleep(time.Second)
 		h.play(bed, cnn)
 		st := stopped(t, h, "tv")
-		if st == nil || st.Title != "Bedroom TV switched to CNN" || len(st.Options) != 2 || st.Options[1].Label != "Take it back" || st.Options[1].Confirm != "" {
+		if st == nil || st.Title != "Bedroom TV switched to CNN" || len(st.Options) != 2 || st.Options[1].Label != "Switch back" || st.Options[1].Confirm != "" {
 			t.Fatalf("the living room was told %+v", st)
 		}
 		h.play(tv, espn)
@@ -586,13 +586,13 @@ func TestAnAppElsewhereIsStoppedByOnePress(t *testing.T) {
 		h.tv.set(on)
 		h.line.Look(h.t.Context())
 		c := h.sheet(tv, cnn)
-		expect(t, c, "Guest room TV is watching ESPN", "Only one thing can come in at a time.",
-			"join|Watch ESPN too", "switch|Switch to CNN|Stops the guest room TV", "notify|Tell me when it's free")
+		expect(t, c, "Guest room TV is watching ESPN", "Tallylamp plays one stream from your provider at a time.",
+			"join|Watch ESPN too", "switch|Switch to CNN|Stops the guest room TV", "notify|Notify me when available")
 		if len(confirms(c)) != 0 {
 			t.Errorf("and a second one: %q", confirms(c))
 		}
-		expect(t, h.sheet(bed, cnn, choose("switch")), "Guest room TV is watching ESPN", "Only one thing can come in at a time.",
-			"join|Watch ESPN too", "notify|Tell me when it's free")
+		expect(t, h.sheet(bed, cnn, choose("switch")), "Guest room TV is watching ESPN", "Tallylamp plays one stream from your provider at a time.",
+			"join|Watch ESPN too", "notify|Notify me when available")
 		h.sheet(tv, cnn)
 		h.play(tv, cnn, choose("switch"))
 		if l := h.p.LineFor(ada); l.Taken == nil || l.Taken.Where != "Guest room TV" {
@@ -620,7 +620,7 @@ func TestARecordingIsDueWhileAFirstScreenWatches(t *testing.T) {
 			t.Error("the TV was asked about an ordinary recording")
 		}
 		q := h.open("desk")
-		if q == nil || q.Title != "Jeopardy records at 12:10 but the living room TV has the line." || q.Options[0].Note != "Stops the living room TV" || q.Default != "skip" {
+		if q == nil || q.Title != "Jeopardy records at 12:10 AM, but the living room TV is streaming." || q.Options[0].Note != "Stops the living room TV" || q.Default != "skip" {
 			t.Fatalf("prompt %+v", q)
 		}
 		// The desk changes profile while the question is open. A child there cannot
@@ -643,7 +643,7 @@ func TestARecordingIsDueWhileAFirstScreenWatches(t *testing.T) {
 		h.play(tv, espn)
 		out := ask(h, true)
 		q := h.open("tv")
-		if q == nil || q.Title != "Jeopardy records at 12:10 on ABC. You're watching ESPN." || q.Default != "switch" || h.open("desk") != nil {
+		if q == nil || q.Title != "Jeopardy records at 12:10 AM on ABC. You're watching ESPN." || q.Default != "switch" || h.open("desk") != nil {
 			t.Fatalf("prompt %+v", q)
 		}
 		kid := bed

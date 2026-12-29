@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
@@ -88,7 +89,7 @@ func TestAShowOnABreak(t *testing.T) {
 	inDen(t, func(d *den) {
 		d.guide.set(cc, other(1, 0, 60))
 		s := d.wish(api.SeriesRule{Channel: cc, Title: "late lamp with ada park", Nights: []int{1}, At: "23:00", Keep: "last", KeepN: 10})
-		if s.Say != "late lamp with ada park, Mondays about 11 PM on ARC, new episodes, keeps the last 10." || s.Wait != "Nothing on the schedule yet. The guide reaches Monday." || len(s.Coming) != 0 || *s.Rule.PadStop != 10 {
+		if s.Say != "late lamp with ada park, Mondays around 11 PM on ARC, new episodes, keeps the latest 10." || s.Wait != "No upcoming recordings. The guide goes up to Monday." || len(s.Coming) != 0 || *s.Rule.PadStop != 10 {
 			t.Errorf("%+v", s)
 		}
 		// Two weeks of reruns, seen from a guide that reaches half a day.
@@ -107,6 +108,53 @@ func TestAShowOnABreak(t *testing.T) {
 		d.until(18, 1, 0)
 		if got := d.story(); !slices.Equal(got, []string{"17 23:00 done"}) {
 			t.Errorf("%v", got)
+		}
+	})
+}
+
+// TestAnHourOfTheChosenNights: an hour of the chosen nights is recorded whatever the guide has there. What somebody took off stays off, and a new hour moves what is on the schedule.
+func TestAnHourOfTheChosenNights(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.guide.set(plain, other(1, 0, 24*12))
+		wish := api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45, Nights: []int{1, 3}, Keep: "last", KeepN: 3, Names: []string{"Ada Park"}}
+		s := d.wish(wish)
+		if s.Say != "Early hour, Mondays and Wednesdays from 6 PM to 6:45 PM on ABC, keeps the latest 3." || s.Rule.Minutes != 45 || s.Rule.Every || len(s.Rule.Names) != 0 {
+			t.Errorf("%+v", s)
+		}
+		if got := d.story(); !slices.Equal(got, []string{"3 18:00 scheduled", "5 18:00 scheduled"}) {
+			t.Fatalf("%v", got)
+		}
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		wish.At = "19:30"
+		if _, err := d.k.EditSeries(t.Context(), sam, s.ID, wish, false); err != nil {
+			t.Fatal(err)
+		}
+		if got := d.story(); !slices.Equal(got, []string{"5 19:30 scheduled"}) {
+			t.Fatalf("moved, and one taken off: %v", got)
+		}
+		d.until(5, 12, 0)
+		d.until(6, 1, 0)
+		d.k.GuideChanged(t.Context())
+		if got := d.story(); !slices.Equal(got, []string{"5 19:30 done", "10 19:30 scheduled", "12 19:30 scheduled"}) {
+			t.Errorf("a week on: %v", got)
+		}
+		for _, q := range []api.SeriesRule{{Channel: plain, Title: "x", Minutes: 30}, {Channel: plain, Title: "x", At: "18:00", Minutes: -1}, {Channel: plain, Title: "x", At: "18:00", Minutes: 13 * 60}} {
+			if _, err := d.k.TrySeries(sam, q, false); err == nil {
+				t.Errorf("took %+v", q)
+			}
+		}
+	})
+}
+
+// TestAnHourThatHasBegun: made in the middle of its hour it begins at once.
+func TestAnHourThatHasBegun(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.guide.set(plain, other(1, 0, 48))
+		d.until(1, 18, 10)
+		if s := d.wish(api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45}); len(s.Coming) == 0 || s.Coming[0].Start != time.Date(2000, 1, 1, 18, 0, 0, 0, time.UTC).Unix() {
+			t.Errorf("%+v", s.Coming)
 		}
 	})
 }
@@ -163,7 +211,7 @@ func TestTheGuideShrinksAndGrows(t *testing.T) {
 func TestTheNightAGuideIsMissing(t *testing.T) {
 	inDen(t, func(d *den) {
 		s := d.wish(api.SeriesRule{Channel: plain, Title: "The Late Lamp", Nights: []int{0}, At: "23:00"})
-		if s.Wait != "Nothing on the schedule yet. The guide has no listings for ABC. It goes by the clock." {
+		if s.Wait != "No upcoming recordings. The guide has no listings for ABC. It records by time." {
 			t.Error(s.Wait)
 		}
 		d.until(2, 21, 0)
@@ -190,11 +238,12 @@ func TestTwoSeriesAtOnce(t *testing.T) {
 		a := d.wish(api.SeriesRule{Channel: cc, Title: "The Late Lamp", At: "23:00"})
 		b := d.wish(api.SeriesRule{Channel: plain, Title: "Quiz Night", At: "23:00"})
 		// The one with an archive gives way, though it was first.
-		if r := d.series(a.ID).Coming[0]; r.Clash != "" || r.Plan != "Overlaps Quiz Night at 11:00, so it is fetched from the archive afterwards." {
-			t.Errorf("%q %q", r.Clash, r.Plan)
+		// A screen shows that plan by the field, not by how the sentence begins.
+		if r := d.series(a.ID).Coming[0]; r.Clash != "" || !r.Later || r.Plan != "Overlaps Quiz Night at 11:00 PM, so it is saved from catch-up later." {
+			t.Errorf("%q %v %q", r.Clash, r.Later, r.Plan)
 		}
-		if r := d.series(b.ID).Coming[0]; r.Clash != "" {
-			t.Errorf("%q", r.Clash)
+		if r := d.series(b.ID).Coming[0]; r.Clash != "" || r.Later {
+			t.Errorf("%q %v", r.Clash, r.Later)
 		}
 		d.until(1, 23, 30)
 		if got := d.story(); !slices.Equal(got, []string{"1 23:00 waiting", "1 23:00 recording"}) && !slices.Equal(got, []string{"1 23:00 recording", "1 23:00 waiting"}) {
@@ -235,8 +284,8 @@ func TestTheTVTakesTheLineInTheMiddle(t *testing.T) {
 	}{
 		{"and there is an archive", cc, 0, Done, "", 1},
 		{"and lets go again: it goes on, and the hole is filled", cc, 25, Done, "", 1},
-		{"and there is no archive", plain, 25, Partial, "Misses 16 minutes after 10 minutes. Living room TV had the line.", 0},
-		{"for good, and there is no archive", plain, 0, Partial, "Ends 35 minutes early. Living room TV had the line.", 0},
+		{"and there is no archive", plain, 25, Partial, "Misses 16 minutes after 10 minutes. Living room TV was streaming.", 0},
+		{"for good, and there is no archive", plain, 0, Partial, "Ends 35 minutes early. Living room TV was streaming.", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			inDen(t, func(d *den) {
@@ -248,7 +297,7 @@ func TestTheTVTakesTheLineInTheMiddle(t *testing.T) {
 				d.takes(true)
 				time.Sleep(time.Minute)
 				if c.channel == cc {
-					d.expect(id, Waiting, "Living room TV has the line. What is missing is fetched from the archive afterwards.")
+					d.expect(id, Waiting, "Living room TV is streaming. The rest is saved from catch-up later.")
 				} else {
 					d.expect(id, Waiting, "Waiting for Living room TV to finish")
 				}
@@ -260,7 +309,7 @@ func TestTheTVTakesTheLineInTheMiddle(t *testing.T) {
 				}
 				d.until(2, 2, 0)
 				if c.back == 0 && c.channel == cc {
-					d.expect(id, Waiting, "Living room TV had the line. What is missing is fetched from the archive afterwards.")
+					d.expect(id, Waiting, "Living room TV was streaming. The rest is saved from catch-up later.")
 				}
 				d.takes(false)
 				time.Sleep(20 * time.Minute)
@@ -326,7 +375,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if err != nil || r.Series != s.ID {
 			t.Fatalf("%+v, %v", r, err)
 		}
-		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		d.guided(plain, late23(1, 0, again), late23(2, 10), late23(3, 0))
@@ -351,7 +400,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if _, err := d.k.AddSeries(t.Context(), sam, api.SeriesRule{Channel: plain, Title: "Late Lamp"}, false); err == nil {
 			t.Error("the same show twice")
 		}
-		if err := d.k.RemoveRule(t.Context(), sam, s.ID); err != nil || len(d.story()) != 0 {
+		if err := d.k.RemoveRule(t.Context(), sam, s.ID, ""); err != nil || len(d.story()) != 0 {
 			t.Errorf("after ending it %v %v", d.story(), err)
 		}
 	})
@@ -417,14 +466,14 @@ func TestHowLongEpisodesStay(t *testing.T) {
 		say  map[int64]string
 	}{
 		{"all", Rule{ID: 1}, all, []Viewing{saw("sam", 1, 9)}, 0, nil, nil},
-		{"the last two", last2, all, nil, 0, []int64{2, 1}, map[int64]string{3: "Deleted when the next one is here"}},
-		{"one of them is on", last2, all, nil, 1, []int64{2}, map[int64]string{1: "Deleted once it has been watched", 3: "Deleted when the next one is here"}},
-		{"somebody is in the middle of one", last2, all, []Viewing{began("ada", 2, 3)}, 0, []int64{1}, map[int64]string{2: "Deleted once it has been watched", 3: "Deleted when the next one is here"}},
-		{"and has been for weeks", last2, all, []Viewing{began("ada", 2, 20)}, 0, []int64{2, 1}, map[int64]string{3: "Deleted when the next one is here"}},
-		{"one is marked to stay", last2, []Rec{rec(1, 4, held), rec(2, 3), rec(3, 2), rec(4, 1)}, nil, 0, []int64{2}, map[int64]string{3: "Deleted when the next one is here"}},
+		{"the last two", last2, all, nil, 0, []int64{2, 1}, map[int64]string{3: "Deletes when the next one is saved"}},
+		{"one of them is on", last2, all, nil, 1, []int64{2}, map[int64]string{1: "Deletes after watching", 3: "Deletes when the next one is saved"}},
+		{"somebody is in the middle of one", last2, all, []Viewing{began("ada", 2, 3)}, 0, []int64{1}, map[int64]string{2: "Deletes after watching", 3: "Deletes when the next one is saved"}},
+		{"and has been for weeks", last2, all, []Viewing{began("ada", 2, 20)}, 0, []int64{2, 1}, map[int64]string{3: "Deletes when the next one is saved"}},
+		{"one is marked to stay", last2, []Rec{rec(1, 4, held), rec(2, 3), rec(3, 2), rec(4, 1)}, nil, 0, []int64{2}, map[int64]string{3: "Deletes when the next one is saved"}},
 		{"fewer than that", last2, all[3:4], nil, 0, nil, nil},
-		{"three days after it was watched", after3, all, []Viewing{saw("sam", 1, 4), saw("sam", 2, 3), saw("sam", 3, 2)}, 0, []int64{2, 1}, map[int64]string{3: "Deleted tomorrow"}},
-		{"which is by everybody who follows it", after3, all, []Viewing{saw("sam", 1, 9), saw("sam", 2, 9), saw("ada", 2, 1), began("ada", 3, 1)}, 0, nil, map[int64]string{2: "Deleted on January 22"}},
+		{"three days after it was watched", after3, all, []Viewing{saw("sam", 1, 4), saw("sam", 2, 3), saw("sam", 3, 2)}, 0, []int64{2, 1}, map[int64]string{3: "Deletes tomorrow"}},
+		{"which is by everybody who follows it", after3, all, []Viewing{saw("sam", 1, 9), saw("sam", 2, 9), saw("ada", 2, 1), began("ada", 3, 1)}, 0, nil, map[int64]string{2: "Deletes on January 22"}},
 		{"nobody has seen anything", after3, all, nil, 0, nil, nil},
 		{"at once", Rule{ID: 1, Keep: KeepWatched}, all, []Viewing{saw("sam", 4, 0)}, 0, []int64{4}, nil},
 	} {
@@ -452,7 +501,7 @@ func TestOldEpisodesGo(t *testing.T) {
 		d.until(2, 0, 0)
 		d.until(3, 0, 0)
 		d.until(3, 12, 0)
-		if got := d.k.List(sam); len(got) != 4 || got[2].Goes != "" || got[3].Goes != "Deleted when the next one is here" {
+		if got := d.k.List(sam); len(got) != 4 || got[2].Goes != "" || got[3].Goes != "Deletes when the next one is saved" {
 			t.Errorf("%+v", got)
 		}
 		// When it cannot be told who has seen what, nothing goes.
@@ -542,4 +591,94 @@ func TestEveryEpisodeOfWhatIsOn(t *testing.T) {
 			t.Errorf("%v", got)
 		}
 	})
+}
+
+// What a series books is its programs' own, also one that was booked before that was noted; an hour by the clock is not,
+// whatever the guide lists in it.
+func TestWhatASeriesBooksIsTheProgram(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		show := model.Program{Title: "Jeopardy", Start: now.Add(time.Hour).Unix(), Stop: now.Add(2 * time.Hour).Unix()}
+		d.guide.set("c:abc", show)
+		d.wish(api.SeriesRule{Channel: "c:abc", Title: "Jeopardy"})
+		d.wish(api.SeriesRule{Channel: "c:espn", Title: "Night hour", At: "03:00", Minutes: 60})
+		check := func(when string) {
+			t.Helper()
+			synctest.Wait()
+			list := d.k.List(sam)
+			if len(list) < 2 {
+				t.Fatalf("%s: %d recordings", when, len(list))
+			}
+			for _, r := range list {
+				if r.OfProgram != (r.Channel == "c:abc") {
+					t.Errorf("%s: %s on %s: of a program %v", when, r.Card.Title, r.Channel, r.OfProgram)
+				}
+			}
+		}
+		check("made")
+		for _, r := range d.k.List(sam) {
+			d.k.mark(d.t.Context(), r.ID, func(r *Rec) { r.OfProgram = false })
+		}
+		d.guided("c:abc", show)
+		check("after the next guide")
+	})
+}
+
+// What was booked by hand and goes by its channel keeps its hours: a rule by the clock, or one for a show that is called like
+// the channel, moves it nowhere.
+func TestARuleMovesNoBookingThatGoesByItsChannel(t *testing.T) {
+	booked := func(d *den, day, hour int) int64 {
+		at := time.Date(2000, 1, day, hour, 0, 0, 0, time.UTC)
+		return d.in(plain, time.Until(at), 30*time.Minute, func(q *api.RecordRequest) { q.Title = "ABC" })
+	}
+	stays := func(d *den, id int64, day, hour int) {
+		d.t.Helper()
+		at := time.Date(2000, 1, day, hour, 0, 0, 0, time.UTC)
+		if r, err := d.k.Recording(d.t.Context(), id); err != nil || r.Start != at.Unix() || r.Series != 0 {
+			d.t.Errorf("booked for %s: %s, series %d (%v)", at, time.Unix(r.Start, 0).UTC(), r.Series, err)
+		}
+	}
+	t.Run("an evening that the rule by the clock comes to only later", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.wish(api.SeriesRule{Channel: plain, Title: "ABC", At: "21:00", Minutes: 30})
+			id := booked(d, 11, 18)
+			d.until(7, 0, 0)
+			d.k.GuideChanged(t.Context())
+			stays(d, id, 11, 18)
+		})
+	})
+	t.Run("a show of that name", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			start := time.Date(2000, 1, 1, 21, 0, 0, 0, time.UTC)
+			id := booked(d, 1, 19)
+			d.guide.set(plain, model.Program{Title: "ABC", Start: start.Unix(), Stop: start.Add(time.Hour).Unix()})
+			d.wish(api.SeriesRule{Channel: plain, Title: "ABC"})
+			stays(d, id, 1, 19)
+		})
+	})
+}
+
+// Two that nobody named follow one another only when they are of one hour: their name is the channel's and says no show.
+func TestBetweenOnesThatGoByTheirChannel(t *testing.T) {
+	inDen(t, func(d *den) {
+		for day, hour := range []int{23, 19, 23} {
+			at := time.Date(2000, 1, day+1, hour, 0, 0, 0, time.UTC)
+			if _, err := d.k.put(t.Context(), Rec{Channel: plain, Title: "ABC", State: Done, Start: at}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for id, want := range map[int64]string{1: " r:3", 2: " ", 3: "r:1 r:1"} {
+			if prev, next, err := d.k.Beside(t.Context(), "p1", id); err != nil || prev+" "+next != want {
+				t.Errorf("around %d: %q %q %v, want %q", id, prev, next, err, want)
+			}
+		}
+	})
+}
+
+// A locked one says nothing by any clock: the sentences an app writes its own times into go with the others.
+func TestALockedOneHasNoTimedSentences(t *testing.T) {
+	r := veiled(api.Recording{Clash: "Overlaps A", ClashTimed: "Overlaps A", PlanTimed: "A has priority.", NoteTimed: "Overlaps A"})
+	if got := r.ClashTimed + r.PlanTimed + r.NoteTimed; got != "" {
+		t.Errorf("%q", got)
+	}
 }

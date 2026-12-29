@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { data, session, type ShelfKind } from '../../lib/api';
+  import { data, nothing, session, type ShelfKind } from '../../lib/api';
   import { look } from '../../lib/look.svelte';
   import { Button, EmptyState } from '../../lib/ui';
   import { router } from '../../router';
@@ -59,17 +59,23 @@
   /** The filter bar stays in sight, except across the room, where the posters need the height. */
   const under = $derived(look.tv ? 0 : look.frame === 'phone' ? 3.25 : 3.5);
   const on = $derived(active(shown));
+  const loading = $derived(session.boot?.catalog.state === 'loading');
+  const what = $derived(shelf === 'films' ? 'movies' : 'shows');
+  /** Nothing matches, and the server has said so just now. */
+  const none = $derived(first.data?.total === 0 && nothing(first) === 'none');
   const known = $derived(knownWords(shelf, first.data, shown));
   /** What their way of following leaves out, and the way back once it is shown. */
   const held = $derived.by(() => {
     if (shown.lang === 'any' && follow !== 'all')
       return {
         say: 'Nothing is left out here.',
-        act: follow === 'spoken' ? 'Only what is spoken in my languages' : 'Only what I can follow',
+        act: follow === 'spoken' ? 'Only spoken in my languages' : 'Only my languages',
         lang: undefined,
       };
     const n = first.data?.held;
-    return n ? { say: heldWords(n, follow, session.prefs.languages), act: 'Show them', lang: 'any' } : undefined;
+    return n
+      ? { say: heldWords(n, follow, session.prefs.languages), act: 'Show all languages', lang: 'any' }
+      : undefined;
   });
 </script>
 
@@ -92,21 +98,25 @@
   <WallFilters {shelf} {filters} page={page.data} onchange={change} />
 </div>
 
-{#if first.data?.total === 0}
+{#if none}
   <EmptyState
-    title={on.length ? 'Nothing fits all of that' : 'Nothing to show yet'}
+    title={on.length ? 'No titles match these filters' : loading ? `Loading ${what}` : `No ${what} found`}
     say={on.length
-      ? 'Take one of these off to see more.'
-      : 'The lists are still coming in, or none are in your languages.'}
+      ? 'Remove a filter to see more.'
+      : loading
+        ? 'Movies and shows are still loading. They appear here as they arrive.'
+        : shown.lang
+          ? 'Check your profile settings.'
+          : 'Try showing all languages or check your profile settings.'}
     icon={shelf === 'films' ? 'movies' : 'shows'}
   >
     {#each on as k (k)}
       <Button icon="close" onclick={() => change({ [k]: undefined })}>{filterWord(k, shown, names)}</Button>
     {/each}
-    {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Look in every language</Button>{/if}
+    {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Show all languages</Button>{/if}
   </EmptyState>
-{:else if first.error && !first.data}
-  <EmptyState title="{shelf === 'films' ? 'Movies' : 'Shows'} didn't load" say={first.error.message} icon="refresh">
+{:else if first.error && !first.data?.total}
+  <EmptyState title="Couldn't load {what}" say={first.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void first.refresh()}>Try again</Button>
   </EmptyState>
 {:else}

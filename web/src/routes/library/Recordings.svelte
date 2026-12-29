@@ -1,18 +1,32 @@
 <script lang="ts">
   import { play, playCard } from '../../lib/actions';
-  import { data, marks, session, type Recording, type Series } from '../../lib/api';
+  import { data, house as line, marks, session, type Recording, type Series } from '../../lib/api';
   import { laterData } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
-  import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
+  import { atClock } from '../../lib/format/before';
+  import { ago, clockTime, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
   import { shelve, upNext, type Group } from '../../lib/series/shelf';
-  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard, tip } from '../../lib/ui';
+  import {
+    Button,
+    contextMenu,
+    EmptyState,
+    Icon,
+    IconButton,
+    menu,
+    Plate,
+    Progress,
+    RowCard,
+    Skeleton,
+  } from '../../lib/ui';
+  import Unread from '../../lib/ui/Unread.svelte';
   import { router } from '../../router';
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
   import Head from './Head.svelte';
   import OneSeries from './OneSeries.svelte';
-  import { channelOf, isGone, lengthOf, recordingMenu, remove, stopNow } from './recordings';
+  import { channelOf, isGone, lengthOf, nameOf, recordingMenu, remove, stopNow } from './recordings';
+  import { hourOf } from '../../lib/format/words';
 
   let { recordings }: { recordings: Recording[] } = $props();
 
@@ -33,8 +47,10 @@
   const series = $derived((rules.data ?? []).filter((s) => !marks.gone(`series/${s.id}`)));
   const ruleOf = (r: Recording): Series | undefined => series.find((s) => s.id === r.series);
 
+  /** What a running one keeps only a part of: the line is told as that changes, a list is as old as its reading. */
+  const partOf = (r: Recording) => (line.line.recording?.id === r.id ? line.line.recording.part : r.part);
   const seen = (r: Recording) => marks.seen(r.card);
-  const shelves = $derived(shelve(here, series, seen));
+  const shelves = $derived(shelve(here, series, seen, h24));
   const show = $derived(router.match?.query.get('show'));
   const one = $derived(show ? shelves.groups.find((g) => g.id === show) : undefined);
 
@@ -43,15 +59,20 @@
   const grown = $derived(!session.kid);
   const items = (r: Recording) => recordingMenu(r, ruleOf(r));
   const openMenu = (r: Recording) => (e: MouseEvent) =>
-    menu.open(items(r), { at: e.currentTarget as Element, title: r.card.title });
+    menu.open(items(r), { at: e.currentTarget as Element, title: nameOf(r) });
 
+  /** A word that stands alone elsewhere, further along in a list: "7.0 GB, protected". */
+  const after = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  /** Where and when: one that is called after its channel has said where. */
+  const at = (r: Recording, time: string) =>
+    r.card.title === channelOf(r) ? time : `${channelOf(r)}, ${midway(time)}`;
   const about = (r: Recording): string =>
     [
-      channelOf(r),
-      midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
+      // Its name says nothing of when, so the day and the hour stand here whole.
+      at(r, hourOf(r.card, now, h24) ?? (daysAgo(r.start) ? dayName(r.start, now) : ago(r.stop, now))),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
-      r.keep ? 'Kept' : (r.goes ?? ''),
+      after(r.keep ? 'Protected' : (r.goes ?? '')),
     ]
       .filter(Boolean)
       .join(', ');
@@ -63,12 +84,13 @@
         ? `${many(g.unseen, 'episode')} to watch`
         : `${many(g.episodes.length, 'episode')}, all watched`
       : '';
+    // A schedule named with its hour says only the day of the next one.
     const then = next
-      ? `next ${midway(when(next.start, now, h24))}`
+      ? `next ${g.title === g.series!.title ? atClock(when(next.start, now, h24)) : midway(dayName(next.start, now))}`
       : g.series
         ? g.series.coming.length
           ? ''
-          : 'nothing on the schedule yet'
+          : 'nothing scheduled yet'
         : '';
     const words = [has, then].filter(Boolean).join(', ');
     return words.charAt(0).toUpperCase() + words.slice(1);
@@ -78,70 +100,89 @@
 {#if one}<OneSeries group={one} {seen} />{:else}
   <Head title="Recordings">
     {#if grown}
-      <Button icon="record" onclick={() => openSeries()}>Record a show</Button>
-      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Record a time</Button>
+      <Button icon="record" onclick={() => openSeries()}>Record a series</Button>
+      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Set a weekly schedule</Button>
     {/if}
   </Head>
 
+  {#if house?.error && !house.data}
+    <Unread
+      title="Couldn't load the free space"
+      why={house.error.message}
+      busy={house.busy}
+      again={() => house.refresh()}
+    />
+  {/if}
   {#if used > 0 || free}
     <div class="room">
       <p class="t-label num">
-        {used ? `${size(used)} of recordings` : 'Room for recordings'}{#if free}<span class="ink-2">
+        {used ? `${size(used)} of recordings` : 'Recording storage'}{#if free}<span class="ink-2">
             {size(free)} free
           </span>{/if}
       </p>
-      {#if free}<Progress value={used / (used + free)} label="Space the recordings take" />{/if}
+      {#if free}<Progress value={used / (used + free)} label="Recording storage used" />{/if}
     </div>
   {/if}
 
-  {#if !here.length && !series.length}
+  {#if !here.length && !series.length && rules.data}
+    <!-- The buttons for a series or a time stand in the head: here is only the way that is not one of them. -->
     <EmptyState
-      title="Nothing recorded"
-      say="Press Record on anything in the guide, or name a show to record every time it is on. It doesn't have to be on today."
+      title="No recordings"
+      say={grown
+        ? 'For one program, choose Record in the guide. To record at the same time each week, set a weekly schedule.'
+        : 'To record a program, choose Record in the guide.'}
       icon="record"
     >
-      {#if grown}<Button kind="primary" onclick={() => openSeries()}>Record a show</Button>{/if}
-      <Button href={router.href('guide')}>Open the guide</Button>
+      <Button kind="primary" href={router.href('guide')}>Open the guide</Button>
     </EmptyState>
   {/if}
 
   <div class="stack">
     {#each running as r (r.id)}
+      {const end = $derived(r.until ?? r.stop)}
+      {const part = $derived(partOf(r))}
       <section
         class="now"
         data-hue={r.card.hue}
         aria-label="Recording now"
         {@attach contextMenu(
           () => items(r),
-          () => r.card.title,
+          () => nameOf(r),
         )}
       >
         <div class="words">
           <p class="t-label state">
-            <span class="lamp"></span><span class="cut">
-              {r.since ? 'Recording now on' : 'Waiting for the picture of'}
-              {channelOf(r)}
+            <!-- The channel's name is read whole: on a second line where the card has not the width for one. -->
+            <!-- One that is called after its channel says it once, below. -->
+            <span class="lamp"></span><span>
+              {r.since ? 'Recording' : 'Waiting to record'}
+              {r.card.title === channelOf(r) ? '' : `${r.since ? 'on ' : ''}${channelOf(r)}`}
             </span>
           </p>
           <h2 class="t-title cut-2">{r.card.title}</h2>
+          {#if part}<p class="t-label">Part of {part}</p>{/if}
+          {#if r.note}<p class="t-label ink-2">{r.note}</p>{/if}
+          <!-- The booked hour, whenever it really began, and when it ends. -->
           <div class="rail t-small num">
-            <span>{when(r.since ?? r.start, now, h24)}</span>
-            <Progress value={through(r.start, r.stop, now)} hue label={left(r.stop - now)} />
-            <span>{left(r.stop - now)}</span>
+            <span>{when(r.start, now, h24)}</span>
+            <Progress value={through(r.start, end, now)} hue label={left(end - now)} />
+            <span>until {clockTime(end, h24)}</span>
           </div>
         </div>
         <div class="do" data-nav="row">
-          <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from the start</Button>
+          <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from beginning</Button>
           <Button icon="tv" onclick={() => play({ key: r.channel })}>Watch live</Button>
-          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>Stop and keep</Button>{/if}
-          <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
+          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>
+              {r.since ? 'Stop and keep' : 'Cancel recording'}
+            </Button>{/if}
+          <IconButton icon="more" label="More for {nameOf(r)}" onclick={openMenu(r)} />
         </div>
       </section>
     {/each}
 
     {#if ahead.length}
       <section aria-labelledby="r-coming">
-        <h2 id="r-coming" class="t-head">Next recordings</h2>
+        <h2 id="r-coming" class="t-head">Upcoming recordings</h2>
         <Coming list={coming} {ruleOf} />
         {#if ahead.length > coming.length}
           <Button size="s" kind="quiet" onclick={() => (all = true)}>Show all {ahead.length}</Button>
@@ -149,12 +190,19 @@
       </section>
     {/if}
 
-    {#if rules.error && !rules.data}
-      <p class="t-label ink-2">Which series are recorded can't be told right now. {rules.error.message}</p>
+    {#if !rules.data && rules.error}
+      <Unread
+        title="Couldn't load your series recordings"
+        why={rules.error.message}
+        busy={rules.busy}
+        again={() => rules.refresh()}
+      />
+    {:else if !rules.data}
+      <Skeleton w="14rem" />
     {/if}
     {#if shelves.groups.length}
       <section aria-labelledby="r-series">
-        <h2 id="r-series" class="t-head">Shows</h2>
+        <h2 id="r-series" class="t-head">Series</h2>
         <ul class="shows" data-nav="grid">
           {#each shelves.groups as g (g.id)}
             {const next = $derived(upNext(g, seen))}
@@ -178,7 +226,7 @@
                     width={5}
                   />{/if}
                 <span class="what">
-                  <span class="t-head cut">{g.title}</span>
+                  <span class="t-head cut-2">{g.title}</span>
                   <span class="t-small ink-2 cut-2 num">{howFar(g)}</span>
                   {#if g.bytes}<span class="t-small ink-3 num">{size(g.bytes)}</span>{/if}
                 </span>
@@ -199,14 +247,15 @@
         <h2 id="r-done" class="t-head">Recorded</h2>
         <div class="rows" data-nav="list">
           {#each shelves.single as r (r.id)}
-            <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
-              {#snippet trailing()}
-                {#if r.note}<span class="ink-2 note" {@attach tip(() => r.note ?? '')}>
-                    <Icon name="warn" size={1.125} /><span class="t-small cut">{r.note}</span>
-                  </span>{/if}
-                <IconButton icon="more" label="More for {r.card.title}" size="s" tabindex={-1} onclick={openMenu(r)} />
-              {/snippet}
-            </RowCard>
+            <div>
+              <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
+                {#snippet trailing()}
+                  <IconButton icon="more" label="More for {nameOf(r)}" size="s" tabindex={-1} onclick={openMenu(r)} />
+                {/snippet}
+              </RowCard>
+              <!-- Whole and in words, under its row: a finger finds no tooltip, and beside the name it was cut or gone. -->
+              {#if r.note}<p class="note t-small ink-2"><Icon name="warn" size={1.125} /><span>{r.note}</span></p>{/if}
+            </div>
           {/each}
         </div>
       </section>
@@ -220,14 +269,14 @@
             <li>
               <button type="button" class="line" onclick={openMenu(r)}>
                 <span class="what">
-                  <span class="t-label cut">{r.card.title}</span>
-                  <span class="t-small ink-2 cut num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
+                  <span class="t-label cut-2">{r.card.title}</span>
+                  <span class="t-small ink-2 cut-2 num">{at(r, when(r.start, now, h24))}</span>
                 </span>
-                <span class="why t-label ink-2">{r.note ?? 'It could not be recorded.'}</span>
+                <span class="why t-label ink-2">{r.note ?? "It couldn't be recorded."}</span>
               </button>
               {#if grown}<IconButton
                   icon="close"
-                  label="Take {r.card.title} off the list"
+                  label="Remove {nameOf(r)} from the list"
                   size="s"
                   tabindex={-1}
                   onclick={() => void remove(r)}
@@ -249,8 +298,13 @@
   }
   .room p {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--s16);
+    gap: 0 var(--s16);
+  }
+  /* "306 GB free" goes under the sum as one, not a word at a time beside it. */
+  .room span {
+    white-space: nowrap;
   }
   .stack {
     display: grid;
@@ -271,6 +325,7 @@
   }
   .now .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1 1 20rem;
     gap: var(--s8);
     min-width: 0;
@@ -293,6 +348,7 @@
   }
   .rail {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.625rem;
     color: var(--ink-2);
@@ -343,6 +399,7 @@
     margin-top: var(--s8);
   }
   .shows li {
+    flex-wrap: wrap;
     padding: var(--s12);
     border-radius: var(--tube);
     corner-shape: squircle;
@@ -351,7 +408,7 @@
   .show {
     display: flex;
     align-items: center;
-    flex: 1;
+    flex: 1 1 8rem;
     gap: var(--s16);
     min-width: 0;
     min-height: 4.5rem;
@@ -362,10 +419,8 @@
   }
   .note {
     display: flex;
-    align-items: center;
     gap: 0.375rem;
-    min-width: 0;
-    max-width: 40%;
+    margin: 0 var(--s8) var(--s8) 6.75rem;
   }
   .note > :global(svg) {
     flex: none;
@@ -380,17 +435,36 @@
     }
   }
   @media (max-width: 699px) {
+    /* No room for two columns: why it was missed goes under what was. */
     .line {
-      gap: var(--s12);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.125rem;
     }
     .why {
-      display: none;
+      flex: none;
     }
-    .note .cut {
-      display: none;
+    .note {
+      margin-left: var(--s8);
     }
     .now {
       padding: var(--s16);
+    }
+  }
+  /* Large text on a phone: the logo would leave the series' name a few letters. */
+  @media (max-width: 18rem) {
+    .show > :global(.plate) {
+      display: none;
+    }
+    /* What runs: its buttons have the card from side to side, their words without the drawings. */
+    .now {
+      padding-inline: var(--s8);
+    }
+    .now .do > :global(.button) {
+      padding-inline: var(--s8);
+    }
+    .now .do > :global(.button svg) {
+      display: none;
     }
   }
 </style>

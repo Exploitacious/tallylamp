@@ -51,6 +51,17 @@ describe('typing', () => {
     expect(f.found?.query).toBe('d1u'); // still on screen
   });
 
+  it('asks for a channel by its number only when it can be one', async () => {
+    const f = new Finder();
+    f.type('0000');
+    await flush();
+    answers['0000']!.ok();
+    await flush();
+    f.type('105');
+    await flush();
+    expect(h.tune.mock.calls.map((c) => c[0] as string)).toEqual(['105']);
+  });
+
   it('skips the letters in between on a slow connection', async () => {
     const f = new Finder();
     for (const q of ['e1', 'e1a', 'e1as', 'e1ast']) f.type(q);

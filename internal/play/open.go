@@ -21,6 +21,7 @@ var errSlow = errors.New("play: no picture in time")
 // nothing gets as long as this household's engine is known to take (pace.go), because the
 // next one would start from nothing and take as long again.
 func (p *Player) tune(s *session) {
+	p.leftBehind(s)
 	it := *s.item
 	it.tries = slices.Clone(it.tries)
 	began := time.Now()
@@ -30,8 +31,8 @@ func (p *Player) tune(s *session) {
 	if it.way == wayFilm {
 		other = sayOtherSource
 	}
-	var err, cannot error
-	var quiet []model.SourceID // gave nothing in their time, which may be the engine's doing
+	var err, cannot, taken error // taken: the connection was, and what is saved was tried instead
+	var quiet []model.SourceID   // gave nothing in their time, which may be the engine's doing
 	joinedInstead, once := false, false
 	for i := 0; i < len(it.tries) && s.ctx.Err() == nil; i++ {
 		left := time.Until(deadline)
@@ -55,7 +56,9 @@ func (p *Player) tune(s *session) {
 		p.mu.Lock()
 		s.item, s.took = &now, ""
 		p.mu.Unlock()
-		if err = p.attempt(s, &now, now.tries[i], usual, patience, left); err == nil {
+		x := now.tries[i]
+		x.spare = p.saved(&now, i) >= 0
+		if err = p.attempt(s, &now, x, usual, patience, left); err == nil {
 			p.gave(slices.DeleteFunc(quiet, func(q model.SourceID) bool { return q == src }))
 			p.settled(s, now.tries[i], nil, nil)
 			return
@@ -87,6 +90,10 @@ func (p *Player) tune(s *session) {
 		}
 		if it.here != nil && s.ctx.Err() == nil && (inUse || last) {
 			it, i = *it.here, -1 // the rest cannot be had, but some of it is in the house
+			continue
+		}
+		if j := p.saved(&it, i); inUse && j >= 0 && s.ctx.Err() == nil {
+			taken, i = err, j-1 // nor this copy, but another one is all here
 			continue
 		}
 		if b, busy := errors.AsType[*model.Busy](err); inUse {
@@ -137,6 +144,9 @@ func (p *Player) tune(s *session) {
 	if len(quiet) > 0 {
 		p.learn(it.way, pace.silent)
 	}
+	if taken != nil {
+		err = taken // what is saved did not play either, and the connection is what can be had
+	}
 	// A second picture never gets the sheet: that would offer to take the line from somebody.
 	p.mu.Lock()
 	guest := s.guest
@@ -156,6 +166,21 @@ func (p *Player) tune(s *session) {
 		return
 	}
 	p.settled(s, try{}, p.troubleFor(s.ctx, s.who, &it, err), nil)
+}
+
+// saved is the first copy of a film or an episode behind the ith that is all on the server and that this screen
+// can play, -1 for none. It plays when the one ahead of it cannot come in because the connection is taken:
+// subtitles or a better picture are no reason to ask anybody for it. One the person picked is asked for.
+func (p *Player) saved(it *item, i int) int {
+	if it.way != wayFilm || it.tries[i].choice.Picked {
+		return -1
+	}
+	for j := i + 1; j < len(it.tries); j++ {
+		if it.tries[j].choice.Way.Mode != "" && p.d.Films.Status(it.tries[j].src).Complete {
+			return j
+		}
+	}
+	return -1
 }
 
 // down: nobody could be reached, which says nothing about this source.
@@ -205,7 +230,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		}
 		return err
 	}
-	asked := false
+	var asked atomic.Bool // written where the line is given, which can be another goroutine
 	won := func() error {
 		if !over.CompareAndSwap(false, true) {
 			return fail(errSlow) // the picture and the end of our patience crossed
@@ -214,7 +239,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		took := s.took
 		p.mu.Unlock()
 		// How quick the engine was, when it was asked for this and had nobody to stop first.
-		if st := p.d.Line.Status(); asked && took == "" && st.Grant != "" && st.Use.Source == x.src && !st.Asked.IsZero() && !st.Bytes.IsZero() {
+		if st := p.d.Line.Status(); asked.Load() && took == "" && st.Grant != "" && st.Use.Source == x.src && !st.Asked.IsZero() && !st.Bytes.IsZero() {
 			p.learn(it.way, func(c pace) pace { return c.answered(st.Bytes.Sub(st.Asked)) })
 		}
 		return nil
@@ -226,7 +251,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 	p.mu.Unlock()
 	grant := func(pri model.Priority) (model.Grant, error) {
-		asked = true
+		asked.Store(true)
 		return p.claim(ctx, s, it, x, pri)
 	}
 
@@ -257,7 +282,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 			p.begin(s, it, info.Seconds)
 		}
 		p.mu.Lock()
-		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked
+		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked.Load()
 		if info.Seconds > 0 {
 			s.run.dur, it.dur = info.Seconds, info.Seconds
 		}
@@ -290,7 +315,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	view.Wish, view.Safe = it.wish, p.careful(s.who.Screen, x.src, view.Safe)
 	fitted := p.d.Live.Fit(r, view)
 	p.mu.Lock()
-	s.reader, s.joined = fitted, !asked
+	s.reader, s.joined = fitted, !asked.Load()
 	p.mu.Unlock()
 	s.gotOnce.Do(func() { close(s.got) })
 	// What is on the disk already says before anything is made of it.
@@ -420,7 +445,9 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	if beside {
 		instead = p.instead(s, before)
 	}
-	first := s.who.First && s.there && !s.gave && pri == model.PriPerson && !beside
+	// A screen that comes first takes nothing to fetch what is saved in another copy. One that is running on
+	// this copy and needs the rest of it is another matter.
+	first := s.who.First && s.there && !s.gave && pri == model.PriPerson && !beside && (s.open || !x.spare)
 	if first && !s.same && it.way == wayLive && !it.explicit && before.Grant != "" && before.Use.Use == model.UseLive &&
 		before.Use.Channel == x.channel && before.Use.Source != x.src {
 		// Somebody has just come on with the very channel this one wants, in another feed. That is
@@ -505,8 +532,8 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 	if !ok {
 		if replied {
 			if no, is := errors.AsType[*Problem](failed); trouble == nil && is {
-				// A second picture that was refused after its screen had the session: the sentence, and nothing to press.
-				trouble = &api.Conflict{Title: no.Message, Holder: p.LineFor(s.who), Options: []api.ConflictOption{}}
+				// Refused after its screen had the session: the sentence, and nothing to press.
+				trouble = p.which(s.who, no.Message, "")
 			}
 			if trouble != nil {
 				p.send(s.who.Screen, "stage", api.Stage{Session: s.id, Stage: "failed", Ms: time.Since(s.began).Milliseconds(), Say: trouble.Title, Trouble: trouble})
@@ -540,6 +567,19 @@ func (p *Player) card(profile string, it *item) api.Card {
 	return api.Card{Key: it.key, Kind: it.kind, Title: it.title}
 }
 
+// marked is card with their marks and place on a recording too, which the recorder's card comes without. Only for
+// an answer, never under p.mu: it looks through the recordings.
+func (p *Player) marked(profile string, it *item) api.Card {
+	c := p.card(profile, it)
+	if it.way == wayKept {
+		// What the recorder hides of a locked channel stays hidden.
+		if m, ok := p.d.Catalog.Card(profile, it.key); ok {
+			c.Seen, c.Progress = m.Seen, m.Progress
+		}
+	}
+	return c
+}
+
 func (p *Player) answer(s *session) *api.Session {
 	p.mu.Lock()
 	it, x, q, path := *s.item, s.playing(), s.quality, s.path
@@ -559,7 +599,7 @@ func (p *Player) answer(s *session) *api.Session {
 	}
 	out := &api.Session{
 		ID: s.id, Key: it.key, Kind: it.kind, Mode: "hls", URL: p.mediaURL(s, "index.m3u8"),
-		Card: p.card(profile, &it), Duration: it.dur, Quality: q, Path: path, Joined: joined && it.way == wayLive,
+		Card: p.marked(profile, &it), Duration: it.dur, Quality: q, Path: path, Joined: joined && it.way == wayLive,
 		With: p.with(s, src), External: s.external,
 	}
 	p.mu.Lock()
@@ -626,7 +666,7 @@ func (p *Player) answer(s *session) *api.Session {
 			out.Variants = append(out.Variants, asRow(line))
 			if t.src == x.src {
 				out.Line = line.Line
-				if line.Way == "changed" || c.Way.Path == "sound converted" || c.Facts.HDR() && !s.view.Caps.HDR {
+				if line.Way == "changed" || c.Way.Path == "audio converted" || c.Facts.HDR() && !s.view.Caps.HDR {
 					out.Here = line.Here
 				}
 			}
@@ -700,10 +740,14 @@ func (p *Player) liveInfo(r model.LiveReader, channel string, days int, it *item
 		}
 	}
 	l := &api.LiveInfo{WindowStart: start.Unix(), Edge: edge.Unix(), Catchup: days}
-	if (it.way == wayCatchup || it.way == wayReel) && !it.to.IsZero() && it.to.Before(now) {
+	switch past := it.way == wayCatchup || it.way == wayReel; {
+	case past && !it.to.IsZero() && it.to.Before(now):
 		l.Ends = max(l.Edge, it.to.Unix())
+	case past:
+		l.Now = now.Unix()
 	}
-	l.Programs = p.d.Catalog.Programs(channel, start, edge.Add(3*time.Hour))
+	// Never null on the wire: the web app looks through the list, and a channel without listings has an empty one.
+	l.Programs = append([]model.Program{}, p.d.Catalog.Programs(channel, start, edge.Add(3*time.Hour))...)
 	l.Comes = comes(r, it.caps)
 	return l
 }
@@ -802,7 +846,10 @@ var words = map[string]int{sayChanging: 1, slowProvider: 2, sayWaking: 2, saySti
 
 // stageTo reports a step once; the words of a step may change while it lasts. Trying
 // something else begins the step again.
-func (p *Player) stageTo(s *session, stage, say string) {
+func (p *Player) stageTo(s *session, stage, say string) { p.stageAt(s, stage, say, time.Time{}) }
+
+// stageAt is stageTo with the moment the words are about.
+func (p *Player) stageAt(s *session, stage, say string, at time.Time) {
 	n := stages[stage]
 	other := say == sayOtherSource || say == sayBackup || say == sayOnceMore
 	p.mu.Lock()
@@ -813,9 +860,11 @@ func (p *Player) stageTo(s *session, stage, say string) {
 	s.stage, s.said = n, words[say]
 	usual := p.paces[s.item.way.pace()]
 	p.mu.Unlock()
-	p.send(s.who.Screen, "stage", api.Stage{
-		Session: s.id, Stage: stage, Ms: time.Since(s.began).Milliseconds(), Say: say, Usual: int64(usual.Usual * 1000),
-	})
+	out := api.Stage{Session: s.id, Stage: stage, Ms: time.Since(s.began).Milliseconds(), Say: say, Usual: int64(usual.Usual * 1000)}
+	if !at.IsZero() {
+		out.At = at.Unix()
+	}
+	p.send(s.who.Screen, "stage", out)
 }
 
 // stagesFromLine passes on how far the opening has come at the provider's end.
@@ -851,7 +900,7 @@ func (p *Player) stagesFromLine(st model.LineStatus) {
 		case model.StepBytes:
 			p.stageTo(s, "opening", waiting[s]) // in case it went by too fast to see
 			if at, ok := going[s]; ok {         // the archive begins on a minute, and winds on to the moment
-				p.stageTo(s, "bytes", sayWinding(Clock(at.In(p.o.Zone()), p.clock24(s.who))))
+				p.stageAt(s, "bytes", sayWinding(Clock(at.In(p.o.Zone()), p.clock24(s.who))), at)
 				continue
 			}
 			p.stageTo(s, "bytes", sayFirstBytes)

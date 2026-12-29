@@ -30,21 +30,21 @@ type stay struct {
 func (s stay) say(now time.Time, z *time.Location) string {
 	switch {
 	case s.still:
-		return "Deleted once it has been watched"
+		return "Deletes after watching"
 	case s.next:
-		return "Deleted when the next one is here"
+		return "Deletes when the next one is saved"
 	case s.at.IsZero():
 		return ""
 	case !s.at.After(now):
-		return "Deleted today"
+		return "Deletes today"
 	}
 	switch day := s.at.In(z); {
 	case evening(day, z).Equal(evening(now, z)):
-		return "Deleted today"
+		return "Deletes today"
 	case evening(day, z).Sub(evening(now, z)) == 24*time.Hour:
-		return "Deleted tomorrow"
+		return "Deletes tomorrow"
 	default:
-		return "Deleted on " + day.Format("January 2")
+		return "Deletes on " + day.Format("January 2")
 	}
 }
 
@@ -179,6 +179,10 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 
 // Hold marks a recording to stay, whatever its series says, or takes the mark away.
 func (k *Keeper) Hold(ctx context.Context, who model.Viewer, id int64, yes bool) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -211,9 +215,17 @@ func (k *Keeper) Beside(ctx context.Context, profile string, id int64) (prev, ne
 	if me < 0 {
 		return "", "", play.ErrNotFound
 	}
+	// One that goes by its channel is a show only with those of its hour, as its name says with the hour.
+	hour := func(r Rec) string {
+		if !k.byChannel(r, r.Title) {
+			return ""
+		}
+		return r.Start.In(k.o.Zone()).Format("15:04")
+	}
 	same := func(r Rec) bool {
 		return (r.State == Done || r.State == Partial) && r.ID != id &&
-			(all[me].Series != 0 && r.Series == all[me].Series || r.Channel == all[me].Channel && sameTitle(r.Title, all[me].Title))
+			(all[me].Series != 0 && r.Series == all[me].Series ||
+				r.Channel == all[me].Channel && sameTitle(r.Title, all[me].Title) && hour(r) == hour(all[me]))
 	}
 	var before, after, missed int64
 	for i, r := range all { // by start

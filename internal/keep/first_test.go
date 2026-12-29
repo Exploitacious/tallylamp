@@ -29,7 +29,7 @@ func TestARecordingGivesWayToAFirstScreen(t *testing.T) {
 			t.Fatal(err)
 		}
 		time.Sleep(10 * time.Minute)
-		d.expect(id, Waiting, "Living room TV has the line. What is missing is fetched from the archive afterwards.")
+		d.expect(id, Waiting, "Living room TV is streaming. The rest is saved from catch-up later.")
 		if d.asked() != 0 {
 			t.Error("somebody was asked")
 		}
@@ -49,7 +49,7 @@ func TestARecordingGivesWayToAFirstScreen(t *testing.T) {
 		time.Sleep(10 * time.Minute)
 		g.Release()
 		time.Sleep(time.Hour)
-		if r, _ := d.k.Recording(d.t.Context(), id); r.State != string(Partial) || r.Note != "Misses 11 minutes after 5 minutes. Living room TV had the line." {
+		if r, _ := d.k.Recording(d.t.Context(), id); r.State != string(Partial) || r.Note != "Misses 11 minutes after 5 minutes. Living room TV was streaming." {
 			t.Errorf("%s %q", r.State, r.Note)
 		}
 	})
