@@ -1,12 +1,14 @@
 package dispatcharr
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,27 +24,82 @@ import (
 // copy when somebody opens it, and everything else is asked of the provider itself.
 // docs/DISPATCHARR.md says more.
 
-// ProviderFilm is the provider's own number of a film in Dispatcharr's lists. It reads what
-// Dispatcharr knows and changes nothing there.
-func (e *Engine) ProviderFilm(ctx context.Context, id int) (int, error) {
-	const op = "dispatcharr: film"
-	var copies []struct {
-		ID     flex.Int `json:"id"`
-		Stream flex.Int `json:"stream_id"`
+// maxEpisodes holds a long show's episodes, each file with all there is about its account.
+const maxEpisodes = 64 << 20
+
+// relation is one file Dispatcharr holds under a film or an episode. Only these fields are read:
+// the account beside them carries the provider's login.
+type relation struct {
+	ID      flex.Int    `json:"id"`
+	Stream  flex.Int    `json:"stream_id"`
+	Ext     flex.String `json:"container_extension"`
+	Account flex.Object[struct {
+		Priority flex.Int `json:"priority"`
+	}] `json:"m3u_account"`
+	Custom flex.Object[struct {
+		Film    flex.Object[listing] `json:"basic_data"` // the provider's row, as it listed it
+		Episode flex.Object[listing] `json:"info"`
+	}] `json:"custom_properties"`
+}
+
+type listing struct {
+	Name  flex.String `json:"name"`
+	Title flex.String `json:"title"`
+}
+
+// episodeFiles is one episode of a show in Dispatcharr's own list of them.
+type episodeFiles struct {
+	ID    flex.Int   `json:"id"`
+	Files []relation `json:"providers"`
+}
+
+// Files is what Dispatcharr holds under the number of a film, or of an episode of the show in row
+// show. The first is what it hands out when no file is named. It reads what Dispatcharr knows and
+// changes nothing there.
+func (e *Engine) Files(ctx context.Context, src, show model.SourceID) ([]model.File, error) {
+	const op = "dispatcharr: files"
+	gone := &neterr.Error{Op: op, Why: "nothing under this number", Kind: model.ErrGone}
+	kind, num, _ := strings.Cut(string(src), ":")
+	id, err := strconv.Atoi(num)
+	if err != nil {
+		return nil, gone
 	}
-	if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &copies); err != nil {
-		return 0, err
+	var list []relation
+	if kind == "episode" {
+		var episodes []episodeFiles
+		series, err := strconv.Atoi(strings.TrimPrefix(string(show), "series:"))
+		if err != nil {
+			return nil, &neterr.Error{Op: op, Why: "an episode of no show", Kind: model.ErrUnavailable}
+		}
+		err = e.request(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/series/%d/episodes/", series), nil, func(r io.Reader) error {
+			if err := json.UnmarshalRead(io.LimitReader(r, maxEpisodes), &episodes, flex.Options); err != nil {
+				return &neterr.Error{Op: op, Why: "unreadable answer", Kind: model.ErrUnavailable}
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(episodes, func(x episodeFiles) bool { return int(x.ID) == id })
+		if i < 0 {
+			return nil, gone
+		}
+		list = episodes[i].Files
+	} else if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &list); err != nil {
+		return nil, err
 	}
-	var oldest, stream flex.Int // of films that were joined, the oldest copy is what plays
-	for _, c := range copies {
-		if c.Stream > 0 && (stream == 0 || c.ID < oldest) {
-			oldest, stream = c.ID, c.Stream
+	slices.SortFunc(list, func(a, b relation) int {
+		return cmp.Or(cmp.Compare(b.Account.V.Priority, a.Account.V.Priority), cmp.Compare(a.ID, b.ID))
+	})
+	var out []model.File
+	for _, x := range list {
+		if x.Stream > 0 {
+			c := x.Custom.V
+			name := cmp.Or(c.Film.V.Name, c.Episode.V.Title, c.Episode.V.Name)
+			out = append(out, model.File{Stream: int(x.Stream), Name: string(name), Ext: strings.ToLower(string(x.Ext))})
 		}
 	}
-	if stream == 0 {
-		return 0, &neterr.Error{Op: op, Why: "no copy with a number", Kind: model.ErrGone}
-	}
-	return int(stream), nil
+	return out, nil
 }
 
 // Find is what Dispatcharr has under the name a film or a show is listed under. A film that was

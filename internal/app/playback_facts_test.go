@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -62,7 +63,7 @@ func TestTheProvidersLoginGoesByItsAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Now()
-	ask := func() error { _, err := lister{c.own, c}.FilmInfo(t.Context(), 7); return err }
+	ask := func() error { _, err := lister{c.own, c, oneFile(70)}.FilmInfo(t.Context(), 7); return err }
 	is := func(when, want string) {
 		t.Helper()
 		if got := c.files(); got != want {
@@ -115,6 +116,17 @@ func TestTheProvidersLoginGoesByItsAnswers(t *testing.T) {
 	_ = ask()
 	c.checkLogin(t.Context(), at.Add(3*loginAgain))
 	is("the films are refused, the login is not", "provider")
+}
+
+// oneFile is rows where every row means the one file of this number.
+type oneFile int
+
+func (n oneFile) File(_ context.Context, src model.SourceID) (model.Which, error) {
+	return model.Which{At: src, Stream: int(n)}, nil
+}
+
+func (oneFile) FileAgain(context.Context, model.SourceID, model.Which) (model.Which, bool) {
+	return model.Which{}, false
 }
 
 // The same in the whole house, as an adult reads it.

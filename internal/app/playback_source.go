@@ -37,10 +37,10 @@ type engineRoom struct {
 	now   atomic.Pointer[connection]
 }
 
-// rows knows the numbers the engine has its films and episodes under (catalog.Now, catalog.Again).
+// rows knows where the engine has the files of films and episodes (catalog.File, catalog.FileAgain).
 type rows interface {
-	Now(src model.SourceID) model.SourceID
-	Again(ctx context.Context, src, tried model.SourceID) (model.SourceID, bool)
+	File(ctx context.Context, src model.SourceID) (model.Which, error)
+	FileAgain(ctx context.Context, src model.SourceID, tried model.Which) (model.Which, bool)
 }
 
 // findLimit is how long somebody who wants to see a film waits for its new number.
@@ -255,22 +255,25 @@ func (d tvDoor) OpenFilm(ctx context.Context, id model.SourceID, ext string, fro
 	return d.r.openFilm(ctx, d.Client, id, ext, from)
 }
 
-// openFilm opens a film or an episode under the number the engine has for it. One that is gone
-// is looked for by its name, once: the lists here can be hours behind the engine, and whoever wants
-// to see it is to get this very copy, not another one.
+// openFilm opens the very file a row means: under the number the engine has it, which can be another than
+// the lists', and named where that number holds several. One that is gone is looked for, once: the lists
+// here can be hours behind the engine, and whoever wants to see it is to get this very copy, not another one.
 func (r *engineRoom) openFilm(ctx context.Context, door *upstream.Client, id model.SourceID, ext string, from int64) (*model.Range, error) {
-	at := r.rows.Now(id)
-	rg, err := door.OpenFilm(ctx, at, ext, from)
+	which, err := r.rows.File(ctx, id)
+	var rg *model.Range
+	if err == nil {
+		rg, err = door.OpenFile(ctx, which.At, ext, from, which.Stream)
+	}
 	if !errors.Is(err, model.ErrGone) {
 		return rg, err
 	}
 	look, cancel := context.WithTimeout(ctx, findLimit)
-	now, ok := r.rows.Again(look, id, at)
+	now, ok := r.rows.FileAgain(look, id, which)
 	cancel()
 	if !ok {
 		return nil, err
 	}
-	return door.OpenFilm(ctx, now, ext, from)
+	return door.OpenFile(ctx, now.At, ext, from, now.Stream)
 }
 
 // errNoSource: nobody has said yet where television comes from.

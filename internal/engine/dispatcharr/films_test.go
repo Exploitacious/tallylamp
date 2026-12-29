@@ -12,16 +12,24 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-func TestProviderFilm(t *testing.T) {
+// What Dispatcharr holds under a number: the files, each with the provider's own number and name, the one
+// it hands out unnamed first. An account of a higher priority goes before an older entry. Nothing of the
+// account is read, which has the provider's login in it.
+func TestFiles(t *testing.T) {
+	const account = `"m3u_account":{"id":2,"priority":0,"server_url":"http://provider.invalid","username":"CANARY-USER","password":"CANARY-PASS"}`
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.Header.Get("X-API-Key") == "" {
 			t.Errorf("%s %s without a key", r.Method, r.URL.Path)
 		}
 		switch r.URL.Path {
 		case "/api/vod/movies/7/providers/":
-			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"mp4","m3u_account":{"id":2,"server_url":"http://x"}}]`)
-		case "/api/vod/movies/8/providers/": // two films that were joined: the older copy plays
-			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527},{"id":91,"stream_id":"81286"},{"id":80,"stream_id":""}]`)
+			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"MP4",`+account+`,"custom_properties":{"basic_data":{"name":"EN - Kite Season"}}}]`)
+		case "/api/vod/movies/8/providers/": // two films that were joined, the older file first
+			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527,"m3u_account":2,"custom_properties":null},{"id":91,"stream_id":"81286","custom_properties":{"basic_data":false}},{"id":80,"stream_id":""}]`)
+		case "/api/vod/movies/11/providers/":
+			_, _ = io.WriteString(w, `[{"id":1,"stream_id":5},{"id":2,"stream_id":6,"m3u_account":{"priority":3}}]`)
+		case "/api/vod/series/30/episodes/":
+			_, _ = io.WriteString(w, `[{"id":4001,"providers":[{"id":60,"stream_id":"700","container_extension":"mkv","custom_properties":{"info":{"title":"Harbor Lights - S01E01"}}}]},{"id":4002,"providers":[]}]`)
 		case "/api/vod/movies/9/providers/":
 			_, _ = io.WriteString(w, `[]`)
 		default:
@@ -30,14 +38,23 @@ func TestProviderFilm(t *testing.T) {
 	}))
 	defer s.Close()
 	e := newEngine(t, Config{URL: s.URL})
-	for id, want := range map[int]int{7: 1154080, 8: 81286} {
-		if got, err := e.ProviderFilm(context.Background(), id); err != nil || got != want {
-			t.Errorf("film %d: %d, %v, want %d", id, got, err, want)
-		}
-	}
-	for _, id := range []int{9, 10} {
-		if _, err := e.ProviderFilm(context.Background(), id); !errors.Is(err, model.ErrGone) {
-			t.Errorf("film %d: %v", id, err)
+	for _, c := range []struct {
+		src, show model.SourceID
+		want      []model.File
+		gone      bool
+	}{
+		{"movie:7", "", []model.File{{Stream: 1154080, Name: "EN - Kite Season", Ext: "mp4"}}, false},
+		{"movie:8", "", []model.File{{Stream: 81286}, {Stream: 952527}}, false},
+		{"movie:11", "", []model.File{{Stream: 6}, {Stream: 5}}, false},
+		{"movie:9", "", nil, false},
+		{"movie:10", "", nil, true},
+		{"episode:4001", "series:30", []model.File{{Stream: 700, Name: "Harbor Lights - S01E01", Ext: "mkv"}}, false},
+		{"episode:4009", "series:30", nil, true},
+		{"episode:4001", "series:31", nil, true},
+	} {
+		got, err := e.Files(context.Background(), c.src, c.show)
+		if errors.Is(err, model.ErrGone) != c.gone || err != nil && !c.gone || !slices.Equal(got, c.want) {
+			t.Errorf("%s of %s: %+v, %v, want %+v", c.src, c.show, got, err, c.want)
 		}
 	}
 }

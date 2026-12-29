@@ -118,8 +118,8 @@ Settings says which of the two it is, and whether the provider takes that login,
 
 The same thing makes a movie answer "not found": its copy was joined with another one, or is back under a new number, and the lists here are from before. Then Tallylamp
 
-1. looks for it in Dispatcharr's own list by its listed name (`/api/vod/movies/?name=`, with the admin key; it changes nothing there) and plays it under the number it has now;
-   an episode is found by asking for its show again;
+1. looks for its file where [Which file plays](#which-file-plays) says, also in Dispatcharr's own list by its listed name (`/api/vod/movies/?name=`, with the admin key; it changes nothing there), and plays it
+   under the number it has now; an episode is found by asking for its show again;
 2. reads the movie lists again as soon as nobody watches or records, half an hour after the last time at the earliest;
 3. takes along everything that it keeps by the number: what is known about the file, the copy somebody chose, corrections, what is here of it on the disk. Places, favorites and history go by
    the movie's name and are not touched. A row that is in no list is remembered for 60 days, because it comes back only with Dispatcharr's next refresh.
@@ -130,6 +130,26 @@ no TMDB number. Two of one name and year are left alone, and so is whatever leav
 the second one brings the movie back.
 
 An engine that isn't Dispatcharr is asked freely. Until it is known what it is, it is taken to be Dispatcharr.
+
+## Which file plays
+
+An entry that copies were joined into holds several files, and an Xtream address names only the entry: `/movie/…/ID.ext` and `/series/…/ID.ext` hand out the oldest file (an account of a higher priority goes first).
+So another movie, listed by the provider under the same TMDB number, could play in the place of the right one. Dispatcharr also takes the provider's own number of a file in the address (`?stream_id=`), and that number
+stays over refreshes. So every opening of a movie or an episode names its file: to play it, to jump in it, to read its header, to bring it into the house.
+
+- **Which file a row means** is told by its listed name, in Dispatcharr's own list of the files under an entry (`GET /api/vod/movies/ID/providers/`, `GET /api/vod/series/ID/episodes/`, with the admin key;
+  neither changes anything there, and `get_vod_info` is never asked for this). Of two files of one name the kind of file decides. The number is then kept with the row and counts over the name, for as long as the row is
+  listed under that name.
+- **It is asked** once for an opening, and not again for five minutes. It waits about a second at the most: when Dispatcharr does not answer, the address is as it would be without all this (with the number, when one was
+  kept), and that row is not asked about for a minute. Without the admin key there is nobody to ask.
+- **A row whose entry was joined away** is looked for under the other copies of its movie or episode, and a movie also under whatever Dispatcharr lists by its name, for about a second more. It plays where it is found. While it
+  is among the other copies, it stays one of the choices until the lists are read again.
+- **An entry that holds only other files** than the one whose number was kept counts as not there: another movie in its place would be worse.
+- **What is known about a file** is asked about that file: the provider by the file's own number. Without the provider's login Dispatcharr answers for the file it would hand out, and what it says of another one than the row's is not
+  kept.
+
+What was kept before this could be about another file. The length decides what plays by itself, so the update forgot the lengths of all movies once: they come again from the provider when somebody presses Play (with its login), or
+from the file's header when it plays. The rest is replaced when the copy is played or looked up again. A movie that had already come into the house whole from the wrong file stays on the disk as it is until it makes room for others.
 
 ## Whom it turned away
 

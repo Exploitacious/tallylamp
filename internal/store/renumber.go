@@ -15,7 +15,7 @@ var numbered = []struct {
 	table string
 	one   bool
 }{
-	{"facts", true}, {"quality", true}, {"outcomes", true}, {"regroups", true}, {"picked", false}, {"progress", false},
+	{"facts", true}, {"quality", true}, {"outcomes", true}, {"regroups", true}, {"files", true}, {"picked", false}, {"progress", false},
 }
 
 // Renumber takes what is kept by the numbers of rows along to their new ones: what copies hold

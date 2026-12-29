@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -17,19 +18,41 @@ import (
 // when the house has its login, else at the engine (internal/engine/dispatcharr, films.go).
 type lister struct {
 	*upstream.Client
-	c *connection
+	c    *connection
+	rows rows // says which file a row means: what is told here is kept for that row
+}
+
+// Files is catalog.Filer. Only Dispatcharr's API, with its key, says which files are under a number.
+func (l lister) Files(ctx context.Context, src, show model.SourceID) ([]model.File, error) {
+	if l.c.engine == nil {
+		return nil, errNoSearch
+	}
+	return l.c.engine.Files(ctx, src, show)
 }
 
 func (l lister) FilmInfo(ctx context.Context, id int) (model.RawFilmInfo, error) {
+	var which model.Which
+	var err error
+	entry := model.SourceID("movie:" + strconv.Itoa(id))
+	if l.c.engine != nil {
+		which, err = l.rows.File(ctx, entry) // before the engine is asked, which can join entries
+	}
 	if l.c.provider == nil {
-		return l.Client.FilmInfo(ctx, id)
+		info, ferr := l.Client.FilmInfo(ctx, id)
+		// The engine answers for the file it would hand out, which need not be the row's.
+		if l.c.engine != nil && (err != nil || which.Other || which.At != entry) {
+			info.Facts, info.RuntimeSec = nil, 0
+		}
+		return info, ferr
 	}
 	if l.c.engine != nil {
-		own, err := l.c.engine.ProviderFilm(ctx, id)
-		if err != nil {
+		switch {
+		case err != nil:
 			return model.RawFilmInfo{}, err
+		case which.Stream == 0:
+			return model.RawFilmInfo{}, errNoFile
 		}
-		id = own
+		id = which.Stream
 	}
 	if l.c.login.now() == loginRefused { // a wrong password is not tried once for every copy
 		return model.RawFilmInfo{}, errRefused
@@ -47,7 +70,10 @@ func (l lister) Find(ctx context.Context, kind model.TitleKind, name string) ([]
 	return l.c.engine.Find(ctx, kind == model.Show, name)
 }
 
-var errNoSearch = errors.New("app: the engine has no key to be asked with")
+var (
+	errNoSearch = errors.New("app: the engine has no key to be asked with")
+	errNoFile   = fmt.Errorf("app: the engine did not say which file a movie is: %w", model.ErrUnavailable)
+)
 
 // joins: this engine makes one film of the copies it is asked about, and there is no way around it.
 // It is taken to be one until it is known.

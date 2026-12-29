@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,9 @@ type Engine struct {
 	Cut        map[string]int   // rows after which a list breaks off with an error
 	Wait       chan struct{}    // while set, "info" calls wait for it to close
 	Blind      bool             // it cannot be asked where a row is
+
+	Held map[model.SourceID][]model.File // the files under each number, for Files; a number not in it has none
+	Mute bool                            // Files gets no answer until it is given up
 
 	calls   map[string]int
 	asked   []int // films, in the order they were asked about
@@ -188,6 +192,24 @@ func (e *Engine) Find(_ context.Context, kind model.TitleKind, name string) ([]m
 		}
 	}
 	return found, nil
+}
+
+// Files is catalog.Filer. Fail["files"] is an engine that cannot say.
+func (e *Engine) Files(ctx context.Context, src, _ model.SourceID) ([]model.File, error) {
+	err := e.call("files")
+	e.mu.Lock()
+	files, ok, mute := slices.Clone(e.Held[src]), e.Held[src] != nil, e.Mute
+	e.mu.Unlock()
+	switch {
+	case mute:
+		<-ctx.Done()
+		return nil, fmt.Errorf("no answer: %w", model.ErrUnavailable)
+	case err != nil:
+		return nil, err
+	case !ok:
+		return nil, fmt.Errorf("nothing under this number: %w", model.ErrGone)
+	}
+	return files, nil
 }
 
 // Renumber gives the films and shows that match other numbers: from on, one after the other.

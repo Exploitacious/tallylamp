@@ -252,7 +252,7 @@ func (p *Playback) Lister() (model.Lister, bool) {
 	if c == nil {
 		return nil, false
 	}
-	return lister{c.own, c}, true
+	return lister{c.own, c, p.c.Catalog}, true
 }
 
 // Films lists what is in the house, at least in part, most recently watched first.

@@ -63,6 +63,21 @@ type RawSeries struct {
 // ListedRow is what tells rows of one listed name apart.
 type ListedRow struct{ ID, Year int }
 
+// File is one of the files an engine holds under one number of a film or an episode.
+type File struct {
+	Stream int    // the provider's number of it, which stays
+	Name   string // as the provider listed it; "" when the engine does not say
+	Ext    string
+}
+
+// Which is how to open the file a row means.
+type Which struct {
+	At     SourceID // the number of the engine it is under
+	Stream int      // the provider's number of the file; 0: what the engine hands out there
+	Other  bool     // what the engine says of its number without a file named may be about another file
+	Before bool     // from an answer of a little while ago
+}
+
 // RawFilmInfo and RawSeriesInfo are the per-title calls. The engine may ask the
 // provider for them, so they are cached and rate limited by the caller. They
 // never use the line.

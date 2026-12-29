@@ -137,6 +137,8 @@ What a copy was found to hold, which copy somebody picked, an adult's correction
 (Dispatcharr does, [docs/DISPATCHARR.md](docs/DISPATCHARR.md), "Copies of a film"). Every reading of the film and show lists pairs the rows that are gone with the new ones by listed name, year and file type,
 and `catalog.move` takes everything along (`internal/catalog/numbers.go`, `store.Renumber`, `film.Store.Move`). A row in no list is remembered for 60 days. When the engine says "not found" in the meantime,
 the connection to the engine (`internal/app/playback_source.go`) asks for the number of today and opens that; everybody above it goes on with the number the lists have, until they are read again.
+Dispatcharr can also hold several files under one id and hands out the oldest unless one is named. So every opening of a movie or an episode names its own by the provider's number, which the catalog finds by the row's
+listed name and keeps with the row (`internal/catalog/files.go`, [docs/DISPATCHARR.md](docs/DISPATCHARR.md), "Which file plays").
 
 A channel without a country is `c:int:...`; an event whose day the provider did not give is `e:undated:...`.
 Keys are derived from cleaned text, never from engine ids. Every row a person decided on keeps its key **and** the source ids it stood for. When a

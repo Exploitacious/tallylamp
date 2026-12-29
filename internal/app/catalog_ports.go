@@ -208,6 +208,16 @@ func (p Playable) Again(ctx context.Context, src, tried model.SourceID) (model.S
 	return p.c.Catalog.Again(ctx, src, tried)
 }
 
+// File says how to open the file a row means.
+func (p Playable) File(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return p.c.Catalog.File(ctx, src)
+}
+
+// FileAgain is for a file that the engine did not have where File said.
+func (p Playable) FileAgain(ctx context.Context, src model.SourceID, tried model.Which) (model.Which, bool) {
+	return p.c.Catalog.FileAgain(ctx, src, tried)
+}
+
 // Facts is what is known about a copy of a film or an episode.
 func (p Playable) Facts(x *model.Copy) *model.Facts { return p.c.EpisodeFacts(x) }
 
