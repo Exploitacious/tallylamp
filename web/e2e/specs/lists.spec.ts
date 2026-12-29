@@ -213,7 +213,7 @@ test('a remote alone sets the time of a weekly schedule', async ({ app }) => {
   await app.key('Enter'); // and one on
   const hour = (new Date().getHours() + 1) % 24;
   await expect(app.sheet.getByRole('button', { name: 'More: Start time, hour' })).toBeFocused();
-  await expect(app.sheet.getByText(/every day from .* on Marigold/)).toBeVisible();
+  await expect(app.sheet.getByText(/every day from .* on Marigold/i)).toBeVisible();
   await shot(page, 'by-the-clock-tv');
   await app.sheet.getByRole('button', { name: 'Save schedule' }).press('Enter');
   await expect
@@ -234,7 +234,7 @@ test('a time is recorded every day, and a single recording is given days', async
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
   await app.sheet.getByLabel('Start time', { exact: true }).fill(soon);
-  await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
+  await expect(app.sheet.getByText(/every day from .* to .* on Marigold/i)).toBeVisible();
   await shot(page, 'by-the-clock-form');
   await app.choose('Save schedule');
   // Without a name it is called after its channel, and the page says its hour with it.

@@ -60,11 +60,13 @@
 
   /** A word that stands alone elsewhere, further along in a list: "7.0 GB, protected". */
   const after = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  /** Where and when: one that is called after its channel has said where. */
+  const at = (r: Recording, time: string) =>
+    r.card.title === channelOf(r) ? time : `${channelOf(r)}, ${midway(time)}`;
   const about = (r: Recording): string =>
     [
-      channelOf(r),
       // Its name says nothing of when, so the day and the hour stand here whole.
-      midway(hourOf(r.card, now, h24) ?? (daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now))),
+      at(r, hourOf(r.card, now, h24) ?? (daysAgo(r.start) ? dayName(r.start, now) : ago(r.stop, now))),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
       after(r.keep ? 'Protected' : (r.goes ?? '')),
@@ -259,7 +261,7 @@
               <button type="button" class="line" onclick={openMenu(r)}>
                 <span class="what">
                   <span class="t-label cut-2">{r.card.title}</span>
-                  <span class="t-small ink-2 cut-2 num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
+                  <span class="t-small ink-2 cut-2 num">{at(r, when(r.start, now, h24))}</span>
                 </span>
                 <span class="why t-label ink-2">{r.note ?? "It couldn't be recorded."}</span>
               </button>

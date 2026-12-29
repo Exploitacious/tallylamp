@@ -242,6 +242,8 @@ class RuleClockTest {
         val server = "Lumen 6 PM, Mondays to Fridays from 1:15 PM to 2:15 PM on Lumen, keeps all episodes."
         assertEquals(server, RuleClock.says(rule, server, "Lumen", Say(zone = ny), ny, now))
         assertEquals("Lumen 6 PM, Mondays to Fridays from 6:15 PM to 7:15 PM on Lumen, keeps all episodes.", RuleClock.says(rule, server, "Lumen", says, ny, now))
+        val unnamed = SeriesRule("c:a", "Lumen", at = "13:15", minutes = 60)
+        assertEquals("called after its channel, it is said once", "Every day from 6:15 PM to 7:15 PM on Lumen, keeps all episodes.", RuleClock.says(unnamed, "Every day from 1:15 PM to 2:15 PM on Lumen, keeps all episodes.", "Lumen", says, ny, now))
         val show = SeriesRule("c:a", "Porch Light", nights = listOf(1, 3), at = "23:00", keep = "last", keepN = 5, must = true)
         assertEquals(
             "Porch Light, Tuesdays and Thursdays around 4 AM on Lumen, new episodes, keeps the latest 5, records even if someone is watching",

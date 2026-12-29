@@ -94,6 +94,9 @@ func TestARuleInWords(t *testing.T) {
 		want string
 	}{
 		{func(*Rule) {}, "The Daily Show, Mondays around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
+		{func(r *Rule) { r.Span, r.Nights, r.Keep = 30*time.Minute, 0, KeepAll }, "The Daily Show, every day from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
+		{func(r *Rule) { r.Title, r.Span, r.Keep = "Comedy Central", 30*time.Minute, KeepAll }, "Mondays from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
+		{func(r *Rule) { r.Title, r.Span, r.Nights, r.Keep = "Comedy Central", 30*time.Minute, 0, KeepAll }, "Every day from 11 PM to 11:30 PM on Comedy Central, keeps all episodes"},
 		{func(r *Rule) { r.Names, r.Either = []string{"Jon Stewart"}, true }, "The Daily Show, Mondays or any night with Jon Stewart, around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
 		{func(r *Rule) { r.Names = []string{"Jon Stewart"} }, "The Daily Show, Mondays with Jon Stewart around 11 PM on Comedy Central, new episodes, keeps the latest 10"},
 		{func(r *Rule) { r.Nights, r.Names = 0, []string{"Jon Stewart", "Desi Lydic"} }, "The Daily Show, any night with Jon Stewart or Desi Lydic around 11 PM on Comedy Central, new episodes, keeps the latest 10"},

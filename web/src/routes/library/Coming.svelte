@@ -20,7 +20,10 @@
   const episode = (r: Recording) => (r.card.sub !== channelOf(r) ? r.card.sub : '');
   const name = (r: Recording) => (own && episode(r)) || r.card.title;
   const about = (r: Recording) =>
-    [[own ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '), own ? r.about : '']
+    [
+      [own || name(r) === channelOf(r) ? '' : channelOf(r), own ? '' : episode(r), r.code].filter(Boolean).join(', '),
+      own ? r.about : '',
+    ]
       .filter(Boolean)
       .join('. ');
 </script>

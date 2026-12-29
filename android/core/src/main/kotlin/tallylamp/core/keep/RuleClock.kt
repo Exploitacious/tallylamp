@@ -70,7 +70,7 @@ object RuleClock {
         if (wall.at == at && wall.nights == rule.nights.toSet().orEveryDay()) return server
         val nights = nightsSaid(wall.nights)
         val start = says.oclock(wall.at)
-        val sentence = if (rule.minutes > 0) "${rule.title}, ${nights.ifEmpty { "every day" }} from $start to ${says.oclock((wall.at + rule.minutes) % (24 * 60))} on $channel" else {
+        val sentence = if (rule.minutes > 0) "${nights.ifEmpty { "every day" }} from $start to ${says.oclock((wall.at + rule.minutes) % (24 * 60))} on $channel".let { if (rule.title == channel) it.replaceFirstChar(Char::uppercase) else "${rule.title}, $it" } else {
             val who = Say.list(rule.names, "or")
             var on = when {
                 who.isEmpty() -> nights

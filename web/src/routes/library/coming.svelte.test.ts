@@ -17,6 +17,12 @@ const recording = (id: number, more: Partial<Recording>): Recording => ({
   ...more,
 });
 
+/** Nobody named it: it is called after its channel. */
+const unnamed = (more: Partial<Recording>): Recording => {
+  const r = recording(1, more);
+  return { ...r, card: { ...r.card, title: 'Beacon', sub: 'Beacon', starts: r.start } };
+};
+
 let close: () => void;
 beforeEach(() => {
   document.body.innerHTML = '<main></main>';
@@ -43,6 +49,10 @@ describe('Upcoming recordings', () => {
     expect(said).toContain('Saved from catch-up after the other one.');
     expect(said).not.toContain('viewers are asked first');
   });
+
+  it('says the channel of one that is called after it once', () => {
+    expect(open(Coming, { list: [unnamed({})] }).match(/Beacon/g)).toHaveLength(1);
+  });
 });
 
 describe('Recorded', () => {
@@ -55,5 +65,15 @@ describe('Recorded', () => {
     });
     expect(said).toContain('GB, protected');
     expect(said).toContain('GB, deletes on January 9');
+  });
+
+  it('says the channel of one that is called after it once, and when it was', () => {
+    const done = { start: 1_700_000_000, stop: 1_700_001_800, bytes: 2e9 };
+    const said = open(Recordings, {
+      recordings: [unnamed({ id: 1, state: 'done', ...done }), unnamed({ id: 2, state: 'missed', ...done })],
+    });
+    expect(said).toMatch(/Beacon \w{3} Nov 1\d 2023 [\d:]+ \wM, 30 minutes/);
+    expect(said).toMatch(/Missed Beacon \w{3} Nov 1\d/);
+    expect(said).not.toContain('Beacon, ');
   });
 });

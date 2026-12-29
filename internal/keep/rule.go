@@ -175,7 +175,11 @@ func oclock(t time.Time, h24 bool) string {
 func (r *Rule) Say(channel string, h24 bool) string {
 	if r.Span > 0 {
 		from := time.Date(2000, 1, 1, 0, r.At, 0, 0, time.UTC)
-		return r.kept(r.Title + ", " + cmp.Or(nightsSaid(r.Nights), "every day") + " from " + oclock(from, h24) + " to " + oclock(from.Add(r.Span), h24) + " on " + channel)
+		when := cmp.Or(nightsSaid(r.Nights), "every day") + " from " + oclock(from, h24) + " to " + oclock(from.Add(r.Span), h24) + " on " + channel
+		if r.Title == channel { // called after its channel: once is enough
+			return r.kept(strings.ToUpper(when[:1]) + when[1:])
+		}
+		return r.kept(r.Title + ", " + when)
 	}
 	who := listed(r.Names, "or")
 	when := nightsSaid(r.Nights)
