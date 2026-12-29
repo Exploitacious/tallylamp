@@ -19,7 +19,7 @@ import (
 // can give it to another one. What no recording in the list is of is neither played nor deleted. It is put aside, in
 // keep/aside, and comes back with a list that has it (docs/INSTALL.md).
 
-var asideNote = regexp.MustCompile(`^([0-9]{1,18})\.-?[0-9]+\.-?[0-9]+\.json$`)
+var asideNote = regexp.MustCompile(`^([0-9]{1,18})\.-?[0-9]+\.-?[0-9]+(?:\.[0-9]+)?\.json$`)
 
 func (d *drawer) asideFolder(name string) string { return filepath.Join(d.dir, "aside", name) }
 func (d *drawer) asideFile(name string) string   { return d.asideFolder(name) + ".json" }
@@ -108,8 +108,13 @@ func (r *reel) Belong(ctx context.Context, recs []keep.Rec, same func(a, b strin
 			p.Made = made
 		}
 	}
-	for name, p := range d.aside {
-		if rec, on := listed[p.id]; on && d.pins[p.id] == nil && belongs(rec, p, same, now) {
+	// Of two that a number could mean the one that was made with that very row comes first.
+	for _, row := range []bool{true, false} {
+		for name, p := range d.aside {
+			rec, on := listed[p.id]
+			if !on || d.pins[p.id] != nil || row && p.Made != rec.Created.Unix() || !belongs(rec, p, same, now) {
+				continue
+			}
 			if err := d.bringBack(name); err != nil {
 				r.log.Error("app: a recording could not be brought back", "id", p.id, "error", err)
 			}
@@ -143,7 +148,11 @@ func (r *reel) free(ctx context.Context, id int64) error {
 
 func (d *drawer) putAside(id int64) error {
 	p := d.pins[id]
-	name := fmt.Sprintf("%d.%d.%d", id, p.From.Unix(), p.To.Unix())
+	plain := fmt.Sprintf("%d.%d.%d", id, p.From.Unix(), p.To.Unix())
+	name := plain
+	for n := 2; d.aside[name] != nil; n++ { // the same program, recorded under that number in two databases
+		name = fmt.Sprintf("%s.%d", plain, n)
+	}
 	if err := os.MkdirAll(filepath.Join(d.dir, "aside"), 0o700); err != nil {
 		return fmt.Errorf("app: putting a recording aside: %w", err)
 	}

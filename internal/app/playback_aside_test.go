@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -200,6 +201,56 @@ func TestWhichRecordingTheFootageIs(t *testing.T) {
 		if got := belongs(c.r, c.p, renamed, now); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+// A database that was lost and made anew can give the same program the same number again. Neither recording is in the
+// other's way, and each comes back with the list that has its row.
+func TestTwoOfOneNumberAndTime(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	eight := time.Date(2026, 12, 19, 20, 0, 0, 0, time.UTC)
+	write := func(name string, made int64) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name, "of"), fmt.Append(nil, made), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		note, err := json.Marshal(pinned{Channel: "c:us:news", From: eight, To: eight.Add(time.Hour), Done: true, Made: made})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name+".json"), note, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join("aside", fmt.Sprintf("1.%d.%d", eight.Unix(), eight.Add(time.Hour).Unix())), 500)
+	write("1", 700)
+	same := func(a, b string) bool { return a == b }
+	reads := func() *reel {
+		t.Helper()
+		d, err := newDrawer(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &reel{kept: d, log: slog.New(slog.DiscardHandler)}
+	}
+	reads().Belong(t.Context(), nil, same)
+	if left, err := filepath.Glob(filepath.Join(dir, "1*")); err != nil || len(left) != 0 {
+		t.Fatalf("still under its number: %q, %v", left, err)
+	}
+	for _, made := range []int64{500, 700, 500} {
+		r := reads()
+		if len(r.kept.aside) != 2 {
+			t.Fatalf("aside are %d", len(r.kept.aside))
+		}
+		r.Belong(t.Context(), []keep.Rec{{ID: 1, Channel: "c:us:news", Start: eight, Stop: eight.Add(time.Hour), State: keep.Done, Created: time.Unix(made, 0)}}, same)
+		if got, err := os.ReadFile(filepath.Join(dir, "1", "of")); err != nil || string(got) != fmt.Sprint(made) {
+			t.Errorf("the list with the row of %d brought back that of %q: %v", made, got, err)
+		}
+		r.Belong(t.Context(), nil, same)
 	}
 }
 

@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed: when a program was recorded under the same number and for the same hours in a database that was lost and again in the one made anew, the second recording could not be put aside for an import, and its number could not record again. Both are kept now, and each comes back with the file that has it.
 - Fixed in the web app: while something is recorded, the search field in the bar of a desktop window says "Search" where its whole hint has no room, instead of ending in dots.
 - Fixed in the web app: when saving a clip, a program that has just begun no longer sticks out of the strip.
 - Fixed: what is being recorded is named by its booking everywhere (the lamp, Home, Activity, the channel page, the guide, the player), and says when it ends, its extra minutes included. `Recording` has `until` and `part`, and `Line` has `recording`.
