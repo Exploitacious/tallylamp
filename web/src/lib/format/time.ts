@@ -18,12 +18,6 @@ export function shortDate(t: number): string {
   return `${DAYS[d.getDay()]!.slice(0, 3)} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** "Jan 9, 2027": the day a moment falls on here. */
-export function fullDate(t: number): string {
-  const d = date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
 /** A calendar day as the guide writes it, "2019-12-04": "Dec 4, 2019". It is a day, not a moment, so no time zone moves it. */
 export function dateOf(day: string): string {
   const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)/.exec(day) ?? [];
@@ -119,17 +113,6 @@ export function place(secs: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-}
-
-/** "1 hour 14 minutes": the same, for a screen reader. */
-export function placeSpoken(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
-  const say = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'} ` : '');
-  const h = Math.floor(s / 3600);
-  return (
-    (say(h, 'hour') + say(Math.floor((s % 3600) / 60), 'minute') + (h ? '' : say(s % 60, 'second'))).trim() ||
-    '0 seconds'
-  );
 }
 
 /** How far through something that has a start and an end, 0 to 1. */

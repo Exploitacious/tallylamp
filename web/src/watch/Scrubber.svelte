@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { session } from '../lib/api';
-  import { clockTime, place, placeSpoken } from '../lib/format/time';
+  import { clockTime, place } from '../lib/format/time';
   import { player } from '../lib/player';
   import {
     beginsAt,
@@ -26,6 +26,16 @@
     back?: string;
   }
   let { back = '' }: Props = $props();
+  /** "1 hour 14 minutes": a place in words, for a screen reader. */
+  function placeSpoken(secs: number): string {
+    const s = Math.max(0, Math.floor(secs));
+    const say = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'} ` : '');
+    const h = Math.floor(s / 3600);
+    return (
+      (say(h, 'hour') + say(Math.floor((s % 3600) / 60), 'minute') + (h ? '' : say(s % 60, 'second'))).trim() ||
+      '0 seconds'
+    );
+  }
   let bar = $state<HTMLElement>();
   let width = $state(1);
   let hover = $state<number>();

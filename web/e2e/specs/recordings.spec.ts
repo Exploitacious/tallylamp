@@ -209,7 +209,9 @@ test('the guide says "Recording," and then the channel, with a space between the
   const on = schedule.find((p) => p.s <= now && p.e > now)!;
   await app.api('POST', 'recordings', { channel: key, start: on.s, stop: on.e, title: on.t });
   await app.visit('guide');
-  await expect(app.page.getByRole('region', { name: 'About the program' })).toContainText(`Recording, ${other.name}, `);
+  await expect(app.page.getByRole('region', { name: 'About the program' })).toContainText(
+    new RegExp(`Recording until \\d+:\\d\\d [AP]M, ${other.name}, `),
+  );
 });
 
 test("one's own change, still on its way, does not keep a cancel from going, also over a reload", async ({ app }) => {

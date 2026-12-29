@@ -1,4 +1,5 @@
 import type { Library } from '../../lib/api/types';
+import { episodeCode } from '../../lib/format/words';
 import type { IconName } from '../../lib/ui/icons';
 
 /** The parts of the library, in the order people reach for them. */
@@ -18,3 +19,13 @@ export const PLACES = [
   { id: 'teams', name: 'Teams', icon: 'events', count: (l) => l.teams.length },
   { id: 'history', name: 'History', icon: 'clock' },
 ] as const satisfies Place[] as readonly Place[];
+
+/**
+ * A wall of posters draws four episodes of one show alike: the line under each says which it is. A pick's line already says why it
+ * is there, and keeps saying that.
+ */
+export function toldApart<C extends { kind: string; key: string; sub?: string; why?: string }>(card: C): C {
+  if (card.kind !== 'episode' || card.why) return card;
+  const why = [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
+  return why ? { ...card, why } : card;
+}

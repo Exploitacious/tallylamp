@@ -2,7 +2,7 @@
   import { cardHref, laterMenu, playCard } from '../actions';
   import { marks, session, type Card } from '../api';
   import { clock } from '../clock.svelte';
-  import { hourOf } from '../format/words';
+  import { calledOf, hourOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
@@ -38,7 +38,7 @@
     draggable="false"
     {@attach contextMenu(
       () => menu?.() ?? laterMenu.card(card),
-      () => card.title,
+      () => calledOf(card, session.prefs.clock24),
     )}
   >
     <Poster {card} {width} {eager} />
@@ -52,10 +52,11 @@
             <Icon name="starOn" size={0.6875} />{card.rating.toFixed(1)}
           </span>{/if}
         {#if card.badges}<span class="spec">{card.badges.filter((b) => /4K|HDR/.test(b)).join(' ')}</span>{/if}
-        {#if seen}<span class="rate">
-            <Icon name="check" size={0.8125} /><span class={width < 150 ? 'vh' : ''}>Watched</span>
-          </span>{/if}
       {/if}
+      <!-- Also beside a recording's hour, which stands where a pick says why. -->
+      {#if seen}<span class="rate">
+          <Icon name="check" size={0.8125} /><span class={width < 150 || why ? 'vh' : ''}>Watched</span>
+        </span>{/if}
     </span>
   </a>
   {#if near}

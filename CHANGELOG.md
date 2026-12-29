@@ -4,6 +4,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed: what is being recorded is named by its booking everywhere (the lamp, Home, Activity, the channel page, the guide, the player), says when it ends with its extra minutes, and says when it keeps only a part of a program. A booking of part of a show no longer reads as if the whole show was being recorded. `Recording` has `until` and `part`, and `Line` has `recording`.
+- Fixed: a recording that ended early (stopped and kept, or broken off) no longer says more is left than there is. Everybody's place in it takes its real length, and what is past the end by then counts as watched. Places kept before this are put right when the server starts.
+- Fixed in the web app: a recording nobody named keeps its hour over its menu, shows the watched mark, says its channel once in Activity and while it runs, and a weekly one is ended by "Stop recording this time slot" in every menu. Recordings that wait say their day.
+- Fixed in the web app: a late word about a change of a recording no longer follows its cancellation. A clock time in the middle of a sentence has its "at" ("Recording tomorrow at 8:00 PM").
 - Fixed in the web app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays. Its Undo brings back that removal and no other. `POST /api/watchlist/remove` takes named titles, saved programs and reminders in one step, so an app can remove a saved program and keep the reminder of the same broadcast.
 - Fixed: "Default" for start early and end late means the household's minutes also when a recording or a series is changed. `padStart` and `padStop` of -1 say so, and 0 is none.
 - Fixed: a question about a movie, such as "This may be another movie", no longer shows the picture and name of what somebody else is watching or recording at that moment.

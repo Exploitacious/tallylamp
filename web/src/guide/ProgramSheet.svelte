@@ -5,7 +5,6 @@
   import { clock } from '../lib/clock.svelte';
   import { around, dateOf, left, through } from '../lib/format/time';
   import { actsOf, flagOf, phaseOf, programs, whenOf, type On } from '../lib/guide/programs.svelte';
-  import { recordingWords } from '../lib/record';
   import RecordMark from '../lib/RecordMark.svelte';
   import { Art, Button, Plate, Progress, RowCard, Sheet, Skeleton } from '../lib/ui';
   import { router } from '../router';
@@ -61,7 +60,7 @@
               {told
                 ? `Reminder set${planned && !parts.length ? ', ' : ''}`
                 : ''}{#if planned && !parts.length}<RecordMark state={planned} said />
-                {recordingWords(planned)}{/if}
+                {programs().recordWords(of.on.key, of.p)}{/if}
             </p>{/if}
           <!-- Only a stretch of it is booked: which one, and by what. -->
           {#if planned && parts.length}<p class="t-label" role="status">

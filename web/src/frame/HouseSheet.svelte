@@ -5,7 +5,8 @@
   import { joinLine, play, watchHref } from '../lib/actions';
   import { router } from '../router';
   import { clock } from '../lib/clock.svelte';
-  import { ago, around, left, midway, span } from '../lib/format/time';
+  import { atClock } from '../lib/format/before';
+  import { ago, around, clockTime, left, midway, span } from '../lib/format/time';
   import { calledOf } from '../lib/format/words';
   import { player } from '../lib/player';
   import {
@@ -35,8 +36,9 @@
   const line = $derived(house.line);
   const now = $derived(clock.minute);
   const card = $derived(line.state === 'busy' ? line.card : undefined);
-  /** What is being saved from earlier is not what that channel has on now. */
-  const on = $derived(line.use === 'fetch' ? undefined : card?.on);
+  const rec = $derived(line.recording);
+  /** What is being saved from earlier is not what that channel has on now, and a recording goes by its booking. */
+  const on = $derived(line.use === 'fetch' || rec ? undefined : card?.on);
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const others = $derived(house.screens.filter((s) => !s.this));
   const adult = $derived(session.profile?.kind !== 'kid');
@@ -101,16 +103,22 @@
             />{:else}<Poster {card} width={64} />{/if}
         </span>
         <div class="what">
-          <p class="t-head cut-2">{on?.title ?? card.title}</p>
+          <p class="t-head cut-2">{rec?.card.title ?? on?.title ?? card.title}</p>
           {#if card.kind === 'episode' && card.sub}<p class="t-body ink-2 cut num">{card.sub}</p>{/if}
           <p class="t-label ink-2 state">
-            <Lamp state={lampOf(line, house.prompts)} /><span class="cut-2">{line.say}</span>
+            <!-- When a recording ends is read whole, however large the text. -->
+            <Lamp state={lampOf(line, house.prompts)} /><span class={{ 'cut-2': !rec }}>
+              {rec
+                ? `Recording${rec.part ? ' a part' : ''} until ${clockTime(rec.until!, session.prefs.clock24)}`
+                : line.say}
+            </span>
           </p>
           {#if line.since || on}
             <p class="t-small ink-2 num">
               {[
+                rec?.part ? `Part of ${rec.part}` : '',
                 who,
-                line.since ? `${who ? 'on' : 'On'} for ${span(now - line.since)}` : '',
+                line.since ? `${who || rec?.part ? 'on' : 'On'} for ${span(now - line.since)}` : '',
                 on ? left(on.stop - now) : '',
               ]
                 .filter(Boolean)
@@ -177,13 +185,16 @@
     {/if}
 
     {#if line.next}
+      {const on = $derived(line.next.channelName ?? line.next.card.sub)}
       <section class="row">
         <Icon name="record" size={1.375} />
         <div class="what">
           <p class="t-label cut">{line.next.card.title}</p>
           <p class="t-small ink-2 num">
-            Recording {midway(around(line.next.start, now, session.prefs.clock24))} on {line.next.channelName ??
-              line.next.card.sub}{line.next.clash ? `. ${line.next.clash}` : ''}
+            <!-- One that is called after its channel has said where. -->
+            Recording {atClock(around(line.next.start, now, session.prefs.clock24))}{line.next.card.title === on
+              ? ''
+              : ` on ${on}`}{line.next.clash ? `. ${line.next.clash}` : ''}
           </p>
         </div>
       </section>

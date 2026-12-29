@@ -13,7 +13,10 @@
   const lamp = $derived(lampOf(house.line, house.prompts));
   const words = $derived(lineWords(house.line, clock.minute));
   const spoken = $derived(
-    house.line.say || (lamp === 'free' ? 'Nothing is streaming' : words) || 'Provider connection',
+    (house.line.recording && words) ||
+      house.line.say ||
+      (lamp === 'free' ? 'Nothing is streaming' : words) ||
+      'Provider connection',
   );
 </script>
 
@@ -25,7 +28,12 @@
   {@attach tip(() => (words ? spoken : 'Nothing is streaming'), 'h')}
 >
   <Lamp state={lamp} size={small ? 0.875 : 0.75} />
-  {#if words && !small}<span class="cut num">{words}</span>{/if}
+  <!-- When a recording ends is always read whole: where the room is short, its name gives way. -->
+  {#if words && !small}<span class="cut num">{house.line.recording ? house.line.say : words}</span><span
+      class="num end"
+    >
+      {house.line.recording ? words.slice(house.line.say.length) : ''}
+    </span>{/if}
 </button>
 
 <style>
@@ -34,7 +42,7 @@
     align-items: center;
     gap: 0.5625rem;
     min-width: var(--control);
-    max-width: 19rem;
+    max-width: 28rem;
     height: var(--control);
     padding: 0 0.8125rem;
     border-radius: var(--round);
@@ -43,6 +51,13 @@
   }
   .lamp:active {
     transform: scale(0.97);
+  }
+  .end {
+    flex: none;
+    margin-left: -0.3125rem; /* one sentence with the name */
+  }
+  .end:empty {
+    display: none;
   }
   .small {
     padding: 0;
@@ -57,7 +72,7 @@
     :global(:root:not([data-tv])) .lamp {
       padding: 0;
     }
-    :global(:root:not([data-tv])) .lamp > .cut {
+    :global(:root:not([data-tv])) .lamp > :is(.cut, .end) {
       display: none;
     }
   }

@@ -107,7 +107,9 @@
             </span>
           {/if}
           <div>
-            {#if card}<p class="t-label cut-2">{card.on?.title ?? card.title}</p>{/if}
+            {#if card}<p class="t-label cut-2">
+                {shown.holder.recording?.card.title ?? card.on?.title ?? card.title}
+              </p>{/if}
             {#if card?.kind === 'episode' && card.sub}<p class="t-small ink-2 cut num">{card.sub}</p>{/if}
             {#if since}<p class="t-small ink-2 num">{since}</p>{/if}
             {#if shown.body}<p class="t-body ink-2">{shown.body}</p>{/if}

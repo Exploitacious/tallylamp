@@ -3,7 +3,7 @@
   import { session, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { left } from '../format/time';
-  import { episodeCode, hourOf, subOf } from '../format/words';
+  import { calledOf, episodeCode, hourOf, subOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
@@ -34,6 +34,8 @@
   /** A film somebody is in the middle of goes on where it was; one nobody started opens its page. */
   const resumes = $derived(card.kind === 'film' && !!card.progress && !!card.play);
   const items = () => menu?.() ?? laterMenu.card(card);
+  /** Over its menu nothing stands beside the name: there the hour goes with it. */
+  const name = () => calledOf(card, session.prefs.clock24);
 </script>
 
 <div class="card">
@@ -45,7 +47,7 @@
     data-fk={card.key}
     {tabindex}
     draggable="false"
-    {@attach contextMenu(items, () => card.title)}
+    {@attach contextMenu(items, name)}
   >
     <span class="picture">
       <Wide {card} {width} {eager} />
@@ -62,7 +64,7 @@
       label="More for {card.title}"
       size="s"
       tabindex={-1}
-      onclick={(e) => menus.open(items(), { at: e.currentTarget, title: card.title })}
+      onclick={(e) => menus.open(items(), { at: e.currentTarget, title: name() })}
     />
   </span>
 </div>

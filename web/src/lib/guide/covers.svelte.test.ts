@@ -290,3 +290,33 @@ describe('a stretch of a game', () => {
     expect(games.partsOf(game)).toEqual([]);
   });
 });
+
+describe('one that is being recorded', () => {
+  /** It runs on past its booked end by its extra minutes. */
+  const now = (title: string, start: number, stop: number) =>
+    booked(title, start, stop, { state: 'recording', since: start, until: stop + 300 });
+
+  it('says until when, extra minutes included, of a part and by its mark', async () => {
+    has(now('Last fifteen minutes', at(4, 30), at(4, 45)));
+    const says = '“Last fifteen minutes” is recording 4:30 to 4:50 AM of this.';
+    expect(programs().partsSaid(on.key, p)).toEqual([says]);
+    expect(programs().runningSaid(on.key, p)).toEqual([]); // the part says it
+    expect(labels()).toContain('Stop and delete “Last fifteen minutes”, 4:30 to 4:50 AM');
+    has(now(p.t, p.s, p.e)); // the program's own: its name stands above
+    expect(programs().recordWords(on.key, p)).toBe('Recording until 5:05 AM');
+    expect(programs().runningSaid(on.key, p)).toEqual(['Recording until 5:05 AM.']);
+  });
+
+  it('says it in the reader and the sheet', async () => {
+    has({ ...now(p.t, p.s, p.e), ofProgram: true });
+    const sheet = show(ProgramSheet, { open: true, of: { on, p } });
+    await settle();
+    expect(read(sheet)).toContain('Recording until 5:05 AM');
+  });
+
+  it('says of one booked over a longer stretch which one records, and until when', () => {
+    has(now('All night', at(3), at(7)));
+    expect(programs().runningSaid(on.key, p)).toEqual(['“All night” is recording until 7:05 AM.']);
+    expect(programs().runningSaid(on.key, undefined)).toEqual(['“All night” is recording until 7:05 AM.']);
+  });
+});

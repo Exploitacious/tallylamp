@@ -199,9 +199,12 @@
                   : 'You can still watch this channel, or schedule a recording.'}
             </p>
           {/if}
-          {#if on && current}
-            {#each programs().partsSaid(on.key, current) as part (part)}<p class="t-label">
-                {part}
+          {#if on}
+            <!-- What is booked of a part of it, and what runs now: by its booking, and until when. -->
+            {#each [...(current ? programs().partsSaid(on.key, current) : []), ...programs().runningSaid(on.key, current)] as said (said)}<p
+                class="t-label"
+              >
+                {said}
               </p>{/each}
           {/if}
           <div class="do" data-nav="row">

@@ -53,6 +53,45 @@ describe('Upcoming recordings', () => {
   it('says the channel of one that is called after it once', () => {
     expect(open(Coming, { list: [unnamed({})] }).match(/Beacon/g)).toHaveLength(1);
   });
+
+  it('says the day of each that waits, also at the same hour', () => {
+    const note = 'Waiting for the TV to finish';
+    const list = [
+      recording(1, { state: 'waiting', note }),
+      recording(2, { state: 'waiting', note, start: 2_000_086_400, stop: 2_000_088_200 }),
+    ];
+    open(Coming, { list });
+    const [one, other] = [...document.querySelectorAll('.time')].map((t) => t.textContent!.replace(/\s+/g, ' '));
+    expect(one).not.toBe(other);
+  });
+});
+
+describe('Recording now', () => {
+  /** Booked for half an hour with five minutes after it, and begun a minute early. */
+  const running = (more: Partial<Recording>) => ({
+    state: 'recording' as const,
+    since: more.start! - 60,
+    until: more.stop! + 300,
+    ...more,
+  });
+
+  it('has the booked hour, when it ends, the channel once and that it keeps a part', () => {
+    const start = new Date().setHours(5, 23, 0, 0) / 1000;
+    const hours = { start, stop: start + 840 };
+    const said = open(Recordings, {
+      recordings: [unnamed(running({ ...hours, part: 'Station and Bargain' }))],
+    });
+    expect(said).toContain('5:23 AM');
+    expect(said).toContain('until 5:42 AM');
+    expect(said).toContain('Part of Station and Bargain');
+    expect(said).not.toContain('5:22');
+    expect(document.querySelector('.state')!.textContent!.trim()).toBe('Recording');
+  });
+
+  it('says on which channel one records that goes by another name', () => {
+    open(Recordings, { recordings: [recording(1, running({ start: 1_700_000_000, stop: 1_700_001_800 }))] });
+    expect(document.querySelector('.state')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Recording on Beacon');
+  });
 });
 
 describe('Recorded', () => {

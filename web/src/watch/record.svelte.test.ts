@@ -64,6 +64,12 @@ describe("the player's record menu", () => {
       'Record series',
     ]);
   });
+  it('says beside stopping one when it ends, not since when it runs', () => {
+    const list = [{ ...booked(program.t, program.s, program.e, 'recording'), until: program.e + 300 }];
+    data.recordings().put(list);
+    const stop = recordMenu(running(list)).find((i) => i && i.label.startsWith('Stop recording'));
+    expect(stop && stop.note).toBe("Until 5:05 AM. What's recorded so far is kept");
+  });
   it("stops the program's own recording, before a stretch of it", () => {
     const list = [
       booked('Last fifteen minutes', at(4, 45), at(5), 'recording'),
@@ -112,14 +118,15 @@ describe('a line of the record menu pressed after the next program has begun', (
 });
 
 describe("the player's record button, of a recording that goes by its channel", () => {
-  it('says which one is running or waiting for video, by its hour', () => {
+  it('says of one that runs when it ends, its extra minutes included, and of one that waits its hour', () => {
     session.boot = { features: { recording: true } } as T.Boot;
     for (const [since, words] of [
-      [at(3, 30), 'Recording Lumen at 3:30 AM'],
+      [at(3, 30), 'Recording Lumen until 5:05 AM'],
       [undefined, 'Waiting to record Lumen at 3:30 AM'],
     ] as const) {
       const card = { key: 'r:1', kind: 'recording', title: 'Lumen', sub: 'Lumen', starts: at(3, 30) };
-      data.recordings().put([{ ...booked('Lumen', at(3, 30), at(5), 'recording'), since, card } as T.Recording]);
+      const r = { ...booked('Lumen', at(3, 30), at(5), 'recording'), since, until: at(5, 5), card } as T.Recording;
+      data.recordings().put([r]);
       const made = mount(Buttons, { target: document.body, props: { part: 'tools' } });
       flushSync();
       const named = [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));

@@ -7,7 +7,7 @@
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
   import { over } from './over';
   import { answerMenu, canSave, isSaved, saveLabel, toggleSaved } from './saved.svelte';
-  import { subOf, teamCode } from '../../lib/format/words';
+  import { calledOf, subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import {
     Button,
@@ -77,6 +77,8 @@
         : 'poster',
   );
   const items = () => answerMenu(card);
+  /** Over its menu no hours stand beside the name. */
+  const name = () => calledOf(card, h24);
   function act(it: Do) {
     if (it.opens) return onopen(card);
     it.run();
@@ -84,7 +86,7 @@
   }
 </script>
 
-<section class="top" data-hue={card.hue} aria-label="Top result" {@attach contextMenu(items, () => card.title)}>
+<section class="top" data-hue={card.hue} aria-label="Top result" {@attach contextMenu(items, name)}>
   <a class="art {art}" href={cardHref(card)} onclick={(e) => cardPress(card, e)} tabindex="-1" aria-hidden="true">
     {#if event?.sides}
       <Plate name={teamCode(event.sides[0])} hue={card.hue} width={phone ? 3.5 : 4.5} />
@@ -152,7 +154,7 @@
     <IconButton
       icon="more"
       label="More for {card.title}"
-      onclick={(e) => menu.open(items(), { at: e.currentTarget, title: card.title })}
+      onclick={(e) => menu.open(items(), { at: e.currentTarget, title: name() })}
     />
   </div>
 </section>

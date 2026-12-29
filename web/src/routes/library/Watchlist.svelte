@@ -8,7 +8,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { dayName } from '../../lib/format/time';
   import { onAt } from './onat';
-  import { many } from '../../lib/format/words';
+  import { calledOf, many } from '../../lib/format/words';
   import { programKey, saveProgram } from '../../lib/record';
   import { session } from '../../lib/api';
   import { Button, IconButton, menu, RowCard, type MenuItems } from '../../lib/ui';
@@ -40,7 +40,7 @@
   };
 
   async function take(p: SavedProgram): Promise<void> {
-    const name = p.card.lock === 'shut' ? `Something on ${p.card.sub}` : p.card.title;
+    const name = p.card.lock === 'shut' ? `Something on ${p.card.sub}` : calledOf(p.card, session.prefs.clock24);
     // One that nothing can play any more can't be saved again, so it gets no Undo.
     if (p.state === 'gone') await marks.set('listed', listKey(p), false, () => later.removeProgram(p.key), ['library']);
     else await saveProgram(p.channel, p.start, name, false);

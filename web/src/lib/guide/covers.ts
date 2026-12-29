@@ -44,6 +44,9 @@ export function partState(r: Recording): RecordState {
   return state === 'recording' ? 'parting' : state === 'conflict' ? state : 'part';
 }
 
+/** A running one goes on to where the recorder lets go, its extra minutes included. */
+const endOf = (r: Recording) => r.until || r.stop;
+
 /** A locked one keeps its name to itself. */
 const named = (r: Recording) => (r.card.lock === 'shut' ? 'Another recording' : `“${r.card.title}”`);
 
@@ -57,10 +60,10 @@ function says(r: Recording, from: number, to: number, h24: boolean): string {
 }
 /** "“Last fifteen minutes” will record 4:45 to 5:00 AM of this." */
 export const partSaid = (r: Recording, p: Stretch, h24: boolean): string =>
-  `${says(r, Math.max(p.s, r.start), Math.min(p.e, r.stop), h24)} of this.`;
+  `${says(r, Math.max(p.s, r.start), Math.min(p.e, endOf(r)), h24)} of this.`;
 /** Of one that keeps all of it and is not the program's own, where only a button that names it says so: by what hours. */
 export const otherSaid = (r: Recording, p: Stretch, h24: boolean): string | undefined =>
-  covers(r, p) === 'own' ? undefined : `${says(r, r.start, r.stop, h24)}.`;
+  covers(r, p) === 'own' ? undefined : `${says(r, r.start, endOf(r), h24)}.`;
 
 /** The press that takes a booking away is named by what goes: another one than the program's own, with its times. */
 export function cancelOf(r: Recording, p: Stretch, h24: boolean): { label: string; note: string | undefined } {
@@ -68,12 +71,12 @@ export function cancelOf(r: Recording, p: Stretch, h24: boolean): { label: strin
   const own = covers(r, p) === 'own';
   return {
     label: own || r.card.lock === 'shut' ? `${does} recording` : `${does} ${named(r)}`,
-    note: own ? undefined : clockRange(r.start, r.stop, h24),
+    note: own ? undefined : clockRange(r.start, endOf(r), h24),
   };
 }
 
 /** What is said once it has gone, where it was not the program's own. */
 export function canceledSaid(r: Recording, p: Stretch, h24: boolean): string | undefined {
   if (covers(r, p) === 'own') return undefined;
-  return `${begun(r) ? 'Deleted' : 'Canceled'} ${named(r)}, ${clockRange(r.start, r.stop, h24)}.`;
+  return `${begun(r) ? 'Deleted' : 'Canceled'} ${named(r)}, ${clockRange(r.start, endOf(r), h24)}.`;
 }

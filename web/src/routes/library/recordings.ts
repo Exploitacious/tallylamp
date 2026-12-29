@@ -22,7 +22,7 @@ import { begun } from '../../lib/record';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later, laterData } from '../../lib/api/later';
-import { remove as takeAway, since } from '../../lib/api/turns';
+import { followed, remove as takeAway, since } from '../../lib/api/turns';
 
 export { idOf, isGone } from './batches.svelte';
 
@@ -131,10 +131,21 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
     moved: since(data.recordings(), (all) => all, list, kept),
   });
 }
+/**
+ * Asked for once a write about a recording is on its way. Then: was it taken away or pressed again meanwhile? That press
+ * has the word, and a late one about this would follow it.
+ */
+function overtaken(r: Recording): () => boolean {
+  const mine = followed(idOf(r)).at(-1);
+  return () => marks.gone(idOf(r)) || followed(idOf(r)).at(-1) !== mine;
+}
 async function hold(r: Recording, yes: boolean): Promise<void> {
   try {
-    await ask.keep(r.id, yes);
+    const sent = ask.keep(r.id, yes);
+    const late = overtaken(r);
+    await sent;
     invalidate(...STALE);
+    if (late()) return;
     notices.say(yes ? 'Kept until someone deletes it.' : 'It will be deleted automatically.', { kind: 'good' });
   } catch (err) {
     notices.fail(err);
@@ -157,7 +168,7 @@ export async function endSeries(s: Series): Promise<boolean> {
 
 async function change(r: Recording, what: Partial<RecordRequest>, say: string): Promise<void> {
   try {
-    const now = await later.saveRecording(r.id, {
+    const sent = later.saveRecording(r.id, {
       channel: r.channel,
       start: 0, // 0 keeps what it has: its hours may have been changed elsewhere since this screen read them
       stop: 0,
@@ -166,7 +177,10 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
       must: r.must ?? false,
       ...what,
     });
+    const late = overtaken(r);
+    const now = await sent;
     invalidate(...STALE);
+    if (late()) return;
     // Taking priority, or giving it up, moves who has that hour: then the server says who does.
     const clashes = now.warn ? ` ${now.say}` : '';
     notices.say(say + clashes, { kind: now.warn ? 'warn' : 'good', stay: 9000 }); // not read in the usual time
@@ -176,9 +190,12 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
 }
 /** Ends it now, by the clock of the house. What there is so far is kept. */
 export function stopNow(r: Recording): void {
-  later.stopRecording(r.id).then(
+  const sent = later.stopRecording(r.id);
+  const late = overtaken(r);
+  sent.then(
     ({ secs }) => {
       invalidate(...STALE);
+      if (late()) return;
       if (secs) notices.say(`Saved ${span(secs)} of ${named(r)}.`, { kind: 'good' });
       else notices.say(`Nothing was recorded yet, so ${named(r)} wasn't saved.`);
     },
@@ -202,8 +219,11 @@ async function setAge(r: Recording, days: number): Promise<void> {
   // Chosen already by what stands now, which may not be what the menu ticked.
   if (((nowOf(r) ?? r).goAfter ?? 0) === days) return;
   try {
-    const now = await later.goAfter(r.id, days);
+    const sent = later.goAfter(r.id, days);
+    const late = overtaken(r);
+    const now = await sent;
     invalidate(...STALE);
+    if (late()) return;
     notices.say(now.goes ? `${now.goes}.` : 'Kept until someone deletes it.', { kind: 'good' });
   } catch (err) {
     notices.fail(err);
@@ -254,7 +274,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     grown && r.state === 'recording' && begun(r) && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
     grown &&
       series && {
-        label: 'Stop recording this series',
+        label: series.rule?.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
         icon: 'loop',
         moved: ended(series),
         run: () => void endSeries(series),

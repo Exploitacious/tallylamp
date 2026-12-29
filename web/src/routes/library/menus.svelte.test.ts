@@ -71,6 +71,51 @@ const choose = async (label: string) => {
 };
 const said = () => notices.items.map((n) => n.say);
 
+describe('the rule of a recording by time', () => {
+  it('has one name in every menu', () => {
+    const r = { id: 1, state: 'scheduled', card: { key: 'r:1', kind: 'recording', title: 'Lumen' } } as T.Recording;
+    const named = (minutes: number) =>
+      recordingMenu(r, { id: 2, title: 'Lumen', rule: { minutes } } as T.Series).flatMap((i) => (i ? [i.label] : []));
+    expect(named(30)).toContain('Stop recording this time slot');
+    expect(named(0)).toContain('Stop recording this series');
+  });
+});
+
+describe('a word about a change that the server answers late', () => {
+  const r = {
+    id: 9,
+    state: 'scheduled',
+    card: { key: 'r:9', kind: 'recording', title: 'Night train' },
+  } as T.Recording;
+  async function change(then: () => void | Promise<void>) {
+    let answer!: (now: T.Recording) => void;
+    vi.spyOn(later, 'saveRecording').mockReturnValue(new Promise<T.Recording>((done) => (answer = done)));
+    vi.spyOn(later, 'removeRecording').mockResolvedValue(undefined);
+    const lines = recordingMenu(r).flatMap((i) => (i ? [i] : []));
+    lines.find((i) => i.label === 'Record even if someone is watching')!.run!();
+    await then();
+    await settle();
+    answer({ ...r, warn: true, say: 'It takes priority over what was streaming here.' });
+    await settle();
+  }
+
+  it('is said when nothing else was pressed', async () => {
+    await change(() => undefined);
+    expect(said().join()).toContain('It takes priority');
+  });
+
+  it('does not follow a cancellation', async () => {
+    await change(async () => {
+      recordingMenu(r)
+        .flatMap((i) => (i ? [i] : []))
+        .find((i) => i.label === 'Cancel recording')!.run!();
+      await settle();
+    });
+    expect(said().join()).not.toContain('It takes priority');
+    expect(said().join()).toContain("won't be recorded");
+  });
+});
+
 describe('the menu of a recorded show', () => {
   const episode = (id: number, seen: boolean, stamp = `made-${id}`): T.Recording => ({
     id,

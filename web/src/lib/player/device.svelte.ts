@@ -1,5 +1,8 @@
 import { image } from '../api/client';
+import { session } from '../api/stores.svelte';
 import type { Card } from '../api/types';
+import { clock } from '../clock.svelte';
+import { subOf } from '../format/words';
 
 /** The parts of the device a player touches: lock screen controls, the screen that must not sleep, full screen. */
 
@@ -27,7 +30,7 @@ export function mediaSession(
   const channel = card.kind === 'channel';
   ms.metadata = new MediaMetadata({
     title: channel ? (now ?? card.on?.title ?? card.title) : card.title,
-    artist: channel ? card.title : (card.sub ?? ''),
+    artist: channel ? card.title : (subOf(card, clock.now(), session.prefs.clock24) ?? ''),
     album: 'Tallylamp',
     artwork: art
       ? [360, 780].map((w) => ({

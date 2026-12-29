@@ -12,6 +12,7 @@
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { clockTime, place } from '../lib/format/time';
+  import { calledOf } from '../lib/format/words';
   import { Button, IconButton, menu } from '../lib/ui';
   import { router } from '../router';
   import Banner from '../watch/Banner.svelte';
@@ -128,7 +129,7 @@
     });
   });
   $effect(() => {
-    if (player.card) router.title = player.card.title;
+    if (player.card) router.title = calledOf(player.card, session.prefs.clock24);
   });
   $effect(() => {
     if (player.changedAt < 0 || !player.previous || player.previous.key === player.card?.key || !player.session) {

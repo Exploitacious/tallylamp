@@ -19,7 +19,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
+import { recordingWords, recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 import { cancelOf, canceledSaid, covers, otherSaid, partSaid, partState, type Stretch } from './covers';
@@ -109,6 +109,21 @@ class Programs {
     }
     const part = this.partsOf(channel, p)[0];
     return part && partState(part);
+  }
+  /** Its mark in words; while all of it is being recorded, until when. */
+  recordWords(channel: string, p: Stretch): string {
+    const words = recordingWords(this.recordState(channel, p));
+    const until = this.recordingOf(channel, p)?.until;
+    return until ? `${words} until ${clockTime(until, session.prefs.clock24)}` : words;
+  }
+  /** What is being recorded on a channel now and no line about a part says: by which booking, and until when. */
+  runningSaid(channel: string, p: Stretch | undefined): string[] {
+    return (this.#byChannel().get(channel) ?? [])
+      .filter((r) => r.since && r.until && r.card.lock !== 'shut' && !(p && covers(r, p) === 'part'))
+      .map(
+        (r) =>
+          `${p && covers(r, p) === 'own' ? 'Recording' : `“${r.card.title}” is recording`} until ${clockTime(r.until!, session.prefs.clock24)}.`,
+      );
   }
   /** Which part of it is booked, and by which booking; nothing where all of it is. */
   partsSaid(channel: string, p: Stretch): string[] {

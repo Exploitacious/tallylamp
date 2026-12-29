@@ -30,7 +30,6 @@
   import { cellAt, floorHalf, HALF, homeAt, HOUR } from '../lib/guide/axis';
   import { Painter, type Metrics } from '../lib/guide/paint';
   import { flagOf, programs, whenOf } from '../lib/guide/programs.svelte';
-  import { recordingWords } from '../lib/record';
   import type { GuideSource } from '../lib/guide/source.svelte';
   import { marks, session } from '../lib/api';
   import { look } from '../lib/look.svelte';
@@ -113,7 +112,7 @@
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
     if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
-    const planned = recordingWords(programs().recordState(p.channel.key, c.p));
+    const planned = programs().recordWords(p.channel.key, c.p);
     return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when, planned]
       .filter(Boolean)
       .join(', ');

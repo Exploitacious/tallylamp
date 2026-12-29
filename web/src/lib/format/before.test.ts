@@ -17,6 +17,6 @@ describe('the way back', () => {
     });
   });
   it('says you for this screen, and the day when it was not today', () => {
-    expect(beforeWords(p(24, 'Desk'), 'Desk', now).note).toBe('where you were yesterday 10:00 PM');
+    expect(beforeWords(p(24, 'Desk'), 'Desk', now).note).toBe('where you were yesterday at 10:00 PM');
   });
 });

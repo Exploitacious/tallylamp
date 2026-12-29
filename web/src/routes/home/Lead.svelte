@@ -6,7 +6,7 @@
   import { focus, navHost } from '../../lib/focus';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
-  import { episodeCode, subOf, teamCode } from '../../lib/format/words';
+  import { calledOf, episodeCode, subOf, teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { afterFrame } from '../../lib/quiet';
   import {
@@ -34,7 +34,9 @@
   const h24 = $derived(session.prefs.clock24);
   const channel = $derived(card.kind === 'channel');
   const event = $derived(card.kind === 'event' ? viewEvent(card) : undefined);
-  const on = $derived(onNow(card.on, now));
+  /** A booking that is being recorded leads under its own name and with its own end: the broadcast's are not its. */
+  const rec = $derived(house.line.card?.key === card.key ? house.line.recording : undefined);
+  const on = $derived(rec ? undefined : onNow(card.on, now));
   const live = $derived(
     channel || (event ? event.begins > 0 && event.begins <= now && (!event.ends || event.ends > now) : !!on),
   );
@@ -43,8 +45,13 @@
   const part = $derived(card.progress?.dur ? card.progress.pos / card.progress.dur : 0);
   const rest = $derived(card.progress && part > 0 ? left(card.progress.dur - card.progress.pos) : lead.left);
 
-  const title = $derived(channel ? (on?.title ?? card.title) : card.title);
+  const title = $derived(rec?.card.title ?? (channel ? (on?.title ?? card.title) : card.title));
   const facts = $derived.by((): string[] => {
+    if (rec)
+      return [
+        rec.part ? `Part of ${rec.part}` : rec.card.title === card.title ? '' : card.title,
+        `Until ${clockTime(rec.until!, h24)}`,
+      ];
     if (channel) return [on ? card.title : '', on?.stop ? left(on.stop - now) : ''];
     if (event)
       return [
@@ -72,6 +79,7 @@
 
   const wide = $derived(look.frame === 'phone' && innerWidth < 700 ? innerWidth : innerWidth * 0.62);
   const items = () => laterMenu.card(card);
+  const name = () => calledOf(card, h24);
   /** Coming in with the arrows from anywhere: to the button that matters. */
   const toFirst = () => {
     const el = document.querySelector<HTMLElement>('[data-fk="lead"]');
@@ -108,7 +116,7 @@
   data-reveal
   aria-labelledby="lead-title"
   {@attach navHost({ enter: toFirst })}
-  {@attach contextMenu(items, () => card.title)}
+  {@attach contextMenu(items, name)}
 >
   <!-- The picture is a way in for a pointer; the title and the buttons say the same to everybody else. -->
   <a
@@ -171,7 +179,8 @@
     {:else if part > 0}
       <div class="rail"><Progress value={part} label={rest} /></div>
     {/if}
-    {#if lead.plot}<p class="plot t-body cut-2">{lead.plot}</p>
+    <!-- What the program is about goes only under its own name. -->
+    {#if lead.plot && (!rec || rec.card.title === card.on?.title)}<p class="plot t-body cut-2">{lead.plot}</p>
     {:else if on?.next}<p class="plot t-body cut">{midway(`Then ${on.next}`)}</p>{/if}
     <div class="do" data-nav="row">
       <Button
@@ -189,7 +198,7 @@
       <IconButton
         icon="more"
         label="More for {card.title}"
-        onclick={(e) => menu.open(items(), { at: e.currentTarget, title: card.title })}
+        onclick={(e) => menu.open(items(), { at: e.currentTarget, title: name() })}
       />
     </div>
   </div>

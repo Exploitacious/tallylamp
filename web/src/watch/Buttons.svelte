@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, marks, session } from '../lib/api';
   import { calledOf } from '../lib/format/words';
+  import { clockTime } from '../lib/format/time';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { Button, Icon, IconButton, menu } from '../lib/ui';
@@ -210,7 +211,8 @@
           ? 'Record. Part is being recorded'
           : rec
             ? rec.since
-              ? `Recording ${calledOf(rec.card, session.prefs.clock24)}`
+              ? // By its booking, and when it ends: the words of the lamp.
+                `Recording ${rec.part ? 'part: ' : ''}${rec.card.title} until ${clockTime(rec.until!, session.prefs.clock24)}`
               : `Waiting to record ${calledOf(rec.card, session.prefs.clock24)}`
             : 'Recording options',
         rec && !stretch ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
