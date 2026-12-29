@@ -37,6 +37,7 @@ type Copy struct {
 	Facts   *model.Facts // nil: not known yet
 	InHouse bool
 	Failed  bool // gave no picture a short while ago
+	Run     Run  // how its length goes with the film's (length.go)
 }
 
 // Choice is a copy as it would reach a screen.
@@ -63,17 +64,20 @@ func (c *Choice) Labelled() string {
 //  1. a language the person understands, by what is really spoken: a German 4K copy never
 //     beats an English one of any size, unless its header shows English sound. A copy without
 //     a language comes after those, and one that says English and speaks French after that;
-//  2. what gave no picture a short while ago goes last among them;
-//  3. a film over a recording of a cinema screen;
-//  4. what this screen can show as it is over what has to be converted for it, but for an SD
+//  2. what is far longer or shorter than the film, which is another movie or a piece of one, goes
+//     last among them, also after what failed;
+//  3. what does not fit its length goes after what does;
+//  4. what gave no picture a short while ago goes last among those;
+//  5. a film over a recording of a cinema screen;
+//  6. what this screen can show as it is over what has to be converted for it, but for an SD
 //     picture where another one stays sharp when it is converted, unless they save data;
-//  5. the picture, as far as this screen shows it and the person wants it;
-//  6. HDR where it can be seen, and none where it cannot;
-//  7. surround sound;
-//  8. the subtitles they want;
-//  9. what is in the house already;
-//  10. what the provider has been fast enough for;
-//  11. sound that needs no converting, then the curator's order.
+//  7. the picture, as far as this screen shows it and the person wants it;
+//  8. HDR where it can be seen, and none where it cannot;
+//  9. surround sound;
+//  10. the subtitles they want;
+//  11. what is in the house already;
+//  12. what the provider has been fast enough for;
+//  13. sound that needs no converting, then the curator's order.
 //
 // chosen is the copy the person picked for this title, which beats all of that. speed is
 // what the provider sends, in bytes per second; 0 when nobody has measured it.
@@ -81,7 +85,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 	ask = w.On(ask)
 	type ranked struct {
 		Choice
-		key [14]int
+		key [16]int
 	}
 	all := make([]ranked, len(cs))
 	for i, c := range cs {
@@ -116,7 +120,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 			words = 1
 		}
 		r.key = [...]int{
-			flag(!r.Picked), flag(r.Foreign), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
+			flag(!r.Picked), flag(r.Foreign), flag(c.Run.Fit == Far), flag(c.Run.Fit == Off), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
 			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "sound converted"), c.Rank,
 		}
 		all[i] = r
@@ -133,7 +137,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		for at < len(all[0].key)-1 && all[0].key[at] == all[1].key[at] {
 			at++
 		}
-		out[0].Why = why(at, &all[0].Choice, &all[1].Choice, len(all), w, ask.Caps)
+		out[0].Why = reason(at, &all[0].Choice, &all[1].Choice, len(all), w, ask.Caps)
 	}
 	return out
 }
@@ -305,7 +309,7 @@ func Better(list []Choice) (name string, src model.SourceID) {
 	}
 	have := estimate(list[0].Copy)
 	for _, c := range list[1:] {
-		if c.Lang == list[0].Lang && c.Way.Convert && !slices.Contains(c.Tags, TagCAM) && (estimate(c.Copy) > have || c.Facts.HDR() && !list[0].Facts.HDR()) {
+		if c.Lang == list[0].Lang && c.Way.Convert && !slices.Contains(c.Tags, TagCAM) && c.Run.Fit != Off && c.Run.Fit != Far && (estimate(c.Copy) > have || c.Facts.HDR() && !list[0].Facts.HDR()) {
 			return cmp.Or(PictureName(c.Facts), estimate(c.Copy).String()), c.Source
 		}
 	}
