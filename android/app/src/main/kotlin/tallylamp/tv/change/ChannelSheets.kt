@@ -214,7 +214,10 @@ internal fun LogoSheet(at: Where, c: ChannelRow) {
     var text by draft("search") { "" }
     var on by remember { mutableStateOf("") }
     val found = rememberRead(words) { at.room.hub.client.findChannels(words) }
-    fun take(logo: String) = if (logo == d.changed.logo) at.tv.sheets.close().let { } else at.closing { Changes(at).logo(c, d.changed, logo) }
+    // The one it has already is not written again: the sheet just closes.
+    fun take(logo: String) {
+        if (logo == d.changed.logo) at.tv.sheets.close() else at.closing { Changes(at).logo(c, d.changed, logo) }
+    }
     SideSheet("Logo", on.ifEmpty { c.name }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
             Choice("now", ORIGINAL, begins = true, onFocus = { on = ORIGINAL }, onPress = { take("") }) { Plate(d.was?.name ?: c.name, d.was?.logo ?: c.logo, d.was?.plate ?: c.plate, c.hue, LOGO) }

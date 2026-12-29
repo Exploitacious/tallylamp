@@ -324,6 +324,10 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
         each(list.take(6), { "was/$it" }) { _, w ->
             ListRow(w, { ask(w) }, Modifier.focusName(if (w == list[0]) "first" else "was/$w"), icon = Icon.CLOCK, onHold = { acts.tv.sheets.show("was") { Forget(w) { acts.tv.sheets.close("was") } } })
         }
+        // What can be found comes with Home: without it there are no suggestions, and that is said.
+        if (home == null) item("home") {
+            acts.catalogue.home.why()?.let { ListRow("Try again", { acts.catalogue.home.stale() }, Modifier.focusName("home/again"), it.say, icon = Icon.REFRESH) } ?: Waiting("Loading suggestions")
+        }
         if (tries.isNotEmpty()) item("tries") { Words("Try searching for", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
         each(tries, { "try/${it.first}" }) { _, (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
         if (channels.isNotEmpty()) item("channels") {
