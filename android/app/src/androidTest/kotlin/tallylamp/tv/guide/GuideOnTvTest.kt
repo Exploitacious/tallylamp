@@ -349,11 +349,12 @@ class GuideOnTvTest {
         e.guide()
         press(KEYCODE_DPAD_CENTER)
         e.plays("something")
-        val at = System.currentTimeMillis()
+        press(KEYCODE_DPAD_DOWN) // it may have taken a while until it played
         Thread.sleep(12_000)
+        val at = System.currentTimeMillis()
         press(KEYCODE_DPAD_DOWN) // somebody is there
         until("the picture has the screen again", 45_000) { tv.pages.top == Page.Watching }
-        assertTrue("half a minute after the last press", System.currentTimeMillis() - at > 40_000)
+        assertTrue("half a minute after the last press", System.currentTimeMillis() - at > 29_000)
     }
 
     @Test

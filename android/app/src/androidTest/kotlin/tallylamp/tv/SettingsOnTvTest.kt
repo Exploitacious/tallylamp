@@ -117,29 +117,36 @@ class SettingsOnTvTest {
 
     /** Each part from its first line to its last, at every text size: a picture of each screenful, and no line of words cut through. */
     @Test
-    fun everyPartReadsAtEveryTextSize() {
+    fun everyPartReadsWithSmallText() = everyPartReads(Size.SMALL)
+
+    @Test
+    fun everyPartReadsWithNormalText() = everyPartReads(Size.NORMAL)
+
+    @Test
+    fun everyPartReadsWithLargeText() = everyPartReads(Size.LARGE)
+
+    /** Down every part of the settings, line by line: a long way, so each size goes by itself. */
+    private fun everyPartReads(size: Size) {
         Hands.onMain { tv.watch(h.channels[0]) }
         h.plays("a channel")
         val cut = java.util.concurrent.ConcurrentSkipListSet<String>()
         try {
-            for (size in tallylamp.core.settings.Size.entries) {
-                Hands.onMain { tv.settings.change { Settings().with(All.Look.text, size) } }
-                for (g in Group.entries) {
-                    Clipped.hears = { cut += "$size ${g.name}: ${it.take(60)}" }
-                    open(g)
-                    Thread.sleep(700) // what the house says about it is here
-                    val name = "p-${size.id}-${g.name.lowercase()}"
-                    Hands.press(KEYCODE_DPAD_RIGHT)
-                    h.shot("$name-0")
-                    var was = ""
-                    var n = 0
-                    while (Hands.focused != was && n < 60) {
-                        was = Hands.focused
-                        Hands.press(KEYCODE_DPAD_DOWN)
-                        if (++n % 6 == 0) h.shot("$name-${n / 6}")
-                    }
-                    if (n % 6 > 1) h.shot("$name-end")
+            Hands.onMain { tv.settings.change { Settings().with(All.Look.text, size) } }
+            for (g in Group.entries) {
+                Clipped.hears = { cut += "$size ${g.name}: ${it.take(60)}" }
+                open(g)
+                Thread.sleep(700) // what the house says about it is here
+                val name = "p-${size.id}-${g.name.lowercase()}"
+                Hands.press(KEYCODE_DPAD_RIGHT)
+                h.shot("$name-0")
+                var was = ""
+                var n = 0
+                while (Hands.focused != was && n < 60) {
+                    was = Hands.focused
+                    Hands.press(KEYCODE_DPAD_DOWN)
+                    if (++n % 6 == 0) h.shot("$name-${n / 6}")
                 }
+                if (n % 6 > 1) h.shot("$name-end")
             }
         } finally {
             Clipped.hears = null

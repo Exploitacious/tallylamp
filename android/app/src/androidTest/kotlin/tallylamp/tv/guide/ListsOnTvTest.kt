@@ -2,6 +2,7 @@ package tallylamp.tv.guide
 
 import tallylamp.tv.kit.rememberSending
 import tallylamp.tv.kit.Sending
+import android.os.SystemClock
 import android.view.KeyEvent.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -56,15 +57,18 @@ class ListsOnTvTest {
             val soft = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
             return (204 until 470).flatMap { x -> listOf(-8, -4, 0, 4, 8).map { soft.getPixel(x, y.toInt() + it) } }
         }
-        Thread.sleep(400)
-        Hands.shot("list-21-long-name")
-        Thread.sleep(1200)
-        val goes = name(Hands.shot("list-22-it-goes-along"))
+        Thread.sleep(9000) // the list has come to rest, and the name has been along
+        val stands = name(Hands.shot("list-21-long-name"))
+        Hands.eventually("it goes along once somebody rests on it") {
+            Hands.onMain { desk.goToRow(at) }
+            val end = SystemClock.elapsedRealtime() + 4000
+            var goes = false
+            while (!goes && SystemClock.elapsedRealtime() < end) goes = name(Hands.now()) != stands
+            goes
+        }
+        Hands.shot("list-22-it-goes-along")
         Thread.sleep(9000)
-        val stands = name(Hands.shot("list-22-it-stands"))
-        assertTrue("it goes along", goes != stands)
-        Thread.sleep(2000)
-        assertEquals("once, and then it stands", stands, name(Hands.now()))
+        assertEquals("once, and then it stands", stands, name(Hands.shot("list-22-it-stands")))
         // A channel nobody has listings of says so in its row, and OK watches it all the same.
         val bare = runBlocking { e.ok(e.phone.guide("mine", 0, 100, hours = 1.0, bare = true)) }.channels.first()
         Hands.onMain { desk.goTo(bare.key, null) }
