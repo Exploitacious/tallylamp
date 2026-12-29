@@ -106,7 +106,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/play` P | PlayRequest | Session, or 409 Conflict |
 | POST `/api/play/{id}/beat` P | Beat | BeatReply; `stopped` says who ended a session that is over, and then it is not to be opened again unasked |
 | POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session; what a PIN opened goes on, also when its time is over |
-| DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon | 204 |
+| DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon. The id can be the `ask` of the play or seek request, for a screen that never heard the answer | 204 |
 | GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
 | GET `/api/play/{id}/beside` P | | Beside: what can stand next to what plays on this screen, in rows of cards, or `full` with why nothing more can |
 | PUT `/api/private` P | {on} this screen watches privately until it is turned off | 204; 403 `kid_screen`. On is for adults (403 `adult_needed`), off for whoever is on the screen |

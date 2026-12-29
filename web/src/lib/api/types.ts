@@ -1569,6 +1569,11 @@ export interface PlayRequest {
    * Such a session sends no beats.
    */
   external?: boolean;
+  /**
+   * Ask is a name the screen makes up for this request. Whoever stops waiting may have crossed with the
+   * answer and never learns the session's id: DELETE /api/play/{ask} ends what was opened for it.
+   */
+  ask?: string;
 }
 /**
  * Session is 200 from POST /api/play.
@@ -1762,6 +1767,7 @@ export interface Beat {
 export interface SeekRequest {
   start: number /* int64 */;
   last?: Beat; // as in PlayRequest
+  ask?: string; // as in PlayRequest
 }
 /**
  * PromptAnswer is POST /api/prompts/{id}.

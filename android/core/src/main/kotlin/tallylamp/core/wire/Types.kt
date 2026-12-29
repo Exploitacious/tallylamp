@@ -1900,6 +1900,11 @@ data class PlayRequest(
      * Such a session sends no beats.
      */
     val external: Boolean = false,
+    /**
+     * Ask is a name the screen makes up for this request. Whoever stops waiting may have crossed with the
+     * answer and never learns the session's id: DELETE /api/play/{ask} ends what was opened for it.
+     */
+    val ask: String = "",
 )
 
 /** Session is 200 from POST /api/play. */
@@ -2135,6 +2140,8 @@ data class SeekRequest(
     val start: Long,
     /** as in PlayRequest */
     val last: Beat? = null,
+    /** as in PlayRequest */
+    val ask: String = "",
 )
 
 /** PromptAnswer is POST /api/prompts/{id}. */

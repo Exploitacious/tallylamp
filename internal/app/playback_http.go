@@ -171,7 +171,7 @@ func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) err
 	if in.Start <= 0 {
 		return bad("Choose a time.")
 	}
-	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in.Start, in.Last)
+	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in)
 	reachable(s, who)
 	return played(w, r, s, c, err)
 }

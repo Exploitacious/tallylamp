@@ -359,7 +359,7 @@ class HouseClientTest {
         reply = { Reply(200, golden("home"), before = { Thread.sleep(1500) }) }
         val late = house.play(request, 300.milliseconds) as PlayAnswer.Not
         assertTrue((late.why as Failed.Unreachable).late)
-        assertEquals("it had its time", 1, seen.size)
+        assertEquals("it had its time", 1, seen.count { it.path == "/api/play" })
         server.stop(0)
         val gone = house.home() as Failed.Unreachable
         assertFalse(gone.late)
@@ -367,7 +367,7 @@ class HouseClientTest {
     }
 
     @Test
-    fun `a press that is taken back hangs up`() = test {
+    fun `a press that is taken back hangs up, and ends what may have been opened for it`() = test {
         val asked = CountDownLatch(1)
         val answer = CountDownLatch(1)
         reply = { s -> if (s.path == "/api/play") Reply(200, golden("play-live"), before = { asked.countDown(); answer.await(5, TimeUnit.SECONDS) }) else Reply(204, "") }
@@ -377,8 +377,8 @@ class HouseClientTest {
         press.cancelAndJoin()
         assertTrue("it does not wait for an answer", System.nanoTime() - began < 2_000_000_000)
         answer.countDown()
-        delay(200)
-        assertEquals(listOf("/api/play"), seen.map { it.path })
+        for (i in 0..200) if (seen.size < 2) delay(10)
+        assertEquals(listOf("/api/play", "/api/play/${asked()}?end=1"), seen.map { it.path })
     }
 
     @Test
@@ -396,9 +396,11 @@ class HouseClientTest {
         answered.run()
         while (busy.work.isNotEmpty()) busy.work.take().run()
         for (i in 0..200) if (seen.size < 2) delay(10)
-        val id = WireJson.decodeFromString(tallylamp.core.wire.Session.serializer(), golden("play-live")).id
-        assertEquals(listOf("/api/play", "/api/play/$id?end=1"), seen.map { it.path })
+        assertEquals(listOf("/api/play", "/api/play/${asked()}?end=1"), seen.map { it.path })
     }
+
+    /** The name the first request came with. */
+    private fun asked() = Regex(""""ask":"(\w+)"""").find(seen.first().body)!!.groupValues[1]
 
     @Test
     fun `the last word goes with the end`() = test {

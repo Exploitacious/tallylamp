@@ -29,6 +29,24 @@ describe('the client', () => {
       ConflictError,
     );
   });
+  it('ends by its own name what was opened for a play that nobody waits for any more', async () => {
+    const sent: string[] = [];
+    let ask = '';
+    serve((url: string, init: RequestInit) => {
+      sent.push(`${init.method} ${url.split('/api/')[1]}`);
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      ask = (JSON.parse(init.body as string) as { ask: string }).ask;
+      return new Promise((_, no) =>
+        init.signal!.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))),
+      );
+    });
+    const stop = new AbortController();
+    const playing = api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' }, { signal: stop.signal });
+    await vi.waitFor(() => expect(ask).toMatch(/^\w{6,}$/));
+    stop.abort();
+    await expect(playing).rejects.toMatchObject({ name: 'AbortError' });
+    expect(sent).toEqual(['POST play', `DELETE play/${ask}`]);
+  });
   it('does not mistake the page of something in between for an answer', async () => {
     serve(() => answer(200, '<html>Sign in to the hotel</html>'));
     await expect(api.boot()).rejects.toMatchObject({ code: 'not_json' });
@@ -52,10 +70,10 @@ describe('the client', () => {
     await expect(api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' })).rejects.toMatchObject({
       code: 'unreachable',
     });
-    expect(post).toHaveBeenCalledTimes(5);
+    expect(post).toHaveBeenCalledTimes(6); // and once the end of what it may have opened
     // A favorite is sent once: sent again, the server would answer that this press added nothing.
     await expect(api.setFavorite('c:us:x')).rejects.toMatchObject({ code: 'unreachable' });
-    expect(post).toHaveBeenCalledTimes(6);
+    expect(post).toHaveBeenCalledTimes(7);
   });
   it('gives up at the deadline and says so', async () => {
     vi.useFakeTimers();

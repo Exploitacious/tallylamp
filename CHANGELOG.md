@@ -4,6 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed: Stop pressed in the very moment a picture starts left it running on the server for half a minute, with your provider's connection taken. It ends at once now, in the web app and on the TV. `POST /api/play` and `/seek` take a name for the request (`ask`), and `DELETE /api/play/{ask}` ends what was opened for it.
+- Fixed in the TV app: when a movie or show is on TV, its page says the day and the hour whole, "Wednesday 6:00 PM" and not "Wednesday 6:0...".
+- Fixed in the TV app: a child's profile is no longer offered "Schedule a recording", "Other airings" or changes to a recording, which only an adult can do. The Recordings page says so.
+- Fixed in the TV app: under "Locked channels and groups" nothing says "Unlocked" before the PIN is entered.
+- Fixed in the TV app: "Other airings" and "Add a picture" can be closed while they load, and after they could not.
+- Fixed in the TV app: a program's details over the guide dim the page behind them and have an edge, and messages stay clear of them.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

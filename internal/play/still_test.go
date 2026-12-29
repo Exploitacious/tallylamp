@@ -66,7 +66,7 @@ func TestStillWatchingAfterTheChosenTime(t *testing.T) {
 			time.Sleep(time.Second)
 			h.watch(mila, s, 0, 2*time.Minute)
 			h.under(func() { h.live.spans[espn] = []model.Stretch{{From: time.Now().Add(-2 * time.Minute), To: time.Now()}} })
-			next, _, err := h.p.Seek(h.t.Context(), mila, s.ID, time.Now().Unix()-60, nil)
+			next, _, err := h.p.Seek(h.t.Context(), mila, s.ID, api.SeekRequest{Start: time.Now().Unix() - 60})
 			if err != nil || next == nil {
 				t.Fatalf("seek: %+v %v", next, err)
 			}

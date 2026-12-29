@@ -1360,6 +1360,9 @@ type PlayRequest struct {
 	// good without a cookie, and alive only while it is fetched from (docs/API.md, "Another app plays it").
 	// Such a session sends no beats.
 	External bool `json:"external,omitempty"`
+	// Ask is a name the screen makes up for this request. Whoever stops waiting may have crossed with the
+	// answer and never learns the session's id: DELETE /api/play/{ask} ends what was opened for it.
+	Ask string `json:"ask,omitempty"`
 }
 
 // Session is 200 from POST /api/play.
@@ -1508,8 +1511,9 @@ type Beat struct {
 
 // SeekRequest is POST /api/play/{id}/seek.
 type SeekRequest struct {
-	Start int64 `json:"start"`
-	Last  *Beat `json:"last,omitempty"` // as in PlayRequest
+	Start int64  `json:"start"`
+	Last  *Beat  `json:"last,omitempty"` // as in PlayRequest
+	Ask   string `json:"ask,omitempty"`  // as in PlayRequest
 }
 
 // PromptAnswer is POST /api/prompts/{id}.

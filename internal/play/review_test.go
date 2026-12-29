@@ -296,7 +296,7 @@ func TestAfterAHandoverThePictureIsAFirstOne(t *testing.T) {
 		other := h.play(ada, "c:us:espn")
 		h.alive(ada, 10*time.Second, other)
 		// Back into the archive, with somebody else on the line: the sheet, like anybody's.
-		got, sheet, err := h.p.Seek(h.t.Context(), sam, next.ID, start.Unix(), nil)
+		got, sheet, err := h.p.Seek(h.t.Context(), sam, next.ID, api.SeekRequest{Start: start.Unix()})
 		if err != nil || sheet == nil && got == nil {
 			t.Fatalf("a jump back: %+v %+v %v", got, sheet, err)
 		}
@@ -314,7 +314,7 @@ func TestTheOnlyPictureLeftSeeksLikeAny(t *testing.T) {
 		h.p.Stop(sam, first.ID)
 		h.alive(sam, 5*time.Second, second)
 		h.play(ada, "c:us:cnn", choose("switch"))
-		_, sheet, err := h.p.Seek(h.t.Context(), sam, second.ID, time.Now().Add(-40*time.Hour).Unix(), nil)
+		_, sheet, err := h.p.Seek(h.t.Context(), sam, second.ID, api.SeekRequest{Start: time.Now().Add(-40 * time.Hour).Unix()})
 		if err != nil || sheet == nil {
 			t.Fatalf("a jump: %+v %v", sheet, err)
 		}

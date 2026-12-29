@@ -873,6 +873,26 @@ func TestScreenThatGoesAway(t *testing.T) {
 	})
 }
 
+// Stop is pressed in the moment the answer is on its way: the screen has no id to stop, only the name it asked with.
+func TestStoppedByTheNameItWasAskedFor(t *testing.T) {
+	inHome(t, func(h *home) {
+		s, _, err := h.p.Play(h.t.Context(), sam, false, api.PlayRequest{Target: api.Target{Key: cnn}, Ask: "mine"})
+		if err != nil || s == nil {
+			t.Fatalf("no session: %v", err)
+		}
+		h.p.Stop(mila, "mine")
+		h.p.Stop(sam, "")
+		if h.p.Playing(sam.Screen) == nil {
+			t.Fatal("another screen's word ended it, or none at all")
+		}
+		h.p.Stop(sam, "mine")
+		time.Sleep(time.Second)
+		if h.p.Playing(sam.Screen) != nil || h.line.Status().Grant != "" {
+			t.Error("it still has the line")
+		}
+	})
+}
+
 func TestStillThere(t *testing.T) {
 	const pos = 1000
 	paused := func(h *home) *api.Session {

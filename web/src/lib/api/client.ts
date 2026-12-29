@@ -175,6 +175,21 @@ export const post = <R>(path: string, body?: unknown, o: CallOptions = {}) => ca
 export const put = <R>(path: string, body?: unknown, o: CallOptions = {}) => call<R>('PUT', path, undefined, body, o);
 export const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
 
+/**
+ * Asks for a picture under a name of its own. When the answer is no longer waited for, or never came, that name ends
+ * what the server opened: it would hold the connection, and nobody here knows its id.
+ */
+async function opens(path: string, body: object, o?: CallOptions): Promise<T.Session> {
+  const ask = Math.random().toString(36).slice(2);
+  try {
+    return await post<T.Session>(path, { ...body, ask }, { deadline: 20_000, twice: true, ...o });
+  } catch (err) {
+    if (!(err instanceof ConflictError || (err instanceof ApiError && err.status)))
+      void del(`play/${ask}`).catch(() => undefined);
+    throw err;
+  }
+}
+
 export interface GuideQuery {
   /** Only channels without listings. */
   bare?: boolean;
@@ -254,11 +269,11 @@ export const api = {
    * Throws `ConflictError` when someone else has the line. The grant itself may take a few seconds. A screen has one session, so
    * asking twice opens one thing.
    */
-  play: (r: T.PlayRequest, o?: CallOptions) => post<T.Session>('play', r, { deadline: 20_000, twice: true, ...o }),
+  play: (r: T.PlayRequest, o?: CallOptions) => opens('play', r, o),
   beat: (session: string, b: T.Beat, o?: CallOptions) =>
     post<T.BeatReply>(`play/${id(session)}/beat`, b, { deadline: 8_000, ...o }),
   seekLive: (session: string, start: number, last: T.Beat, o?: CallOptions) =>
-    post<T.Session>(`play/${id(session)}/seek`, { start, last }, { deadline: 20_000, twice: true, ...o }),
+    opens(`play/${id(session)}/seek`, { start, last }, o),
   stop: (session: string, o?: CallOptions) => del<void>(`play/${id(session)}`, o),
 
   line: (o?: CallOptions) => get<T.Line>('line', undefined, o),
