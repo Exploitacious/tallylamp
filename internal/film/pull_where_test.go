@@ -16,7 +16,12 @@ func TestNothingIsOpenedBeforeThePlaceIsKnown(t *testing.T) {
 	}
 	defer r.Close()
 	m := r.m
-	until(t, "the first bytes of the place are here", func() bool { r.f.mu.Lock(); defer r.f.mu.Unlock(); return !r.f.wanted() && r.f.pull.reading })
+	until(t, "the first bytes of the place are here", func() bool {
+		r.f.mu.Lock()
+		defer r.f.mu.Unlock()
+		p := r.f.pull // which may still be at the end of the index, with the place not asked for yet
+		return !r.f.wanted() && p.reading && p.from == m.byteAt(80*time.Second) && p.pos > p.from
+	})
 	// The same moment again, and as long as it takes to look at: the index is read, and its place not found yet.
 	r.f.mu.Lock()
 	r.m, r.f.focus = nil, 0

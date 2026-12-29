@@ -566,6 +566,10 @@ func (p *puller) read(from int64) (got int64, err error) {
 	}()
 	began := time.Now()
 	f.mu.Lock()
+	if at, _ := p.target(); at != from { // somebody asked for another place, or learned theirs, while we waited for the line
+		f.mu.Unlock()
+		return 0, errMoved
+	}
 	p.reading, p.pos, p.since, p.stop = true, from, began, stop
 	p.from, p.first = from, time.Time{}
 	p.speed.start(began)
