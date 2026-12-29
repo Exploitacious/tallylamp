@@ -25,12 +25,12 @@ const runs = (app: App) => app.page.evaluate(() => document.querySelector('video
 test('the right one plays, and the page says what is odd about the other', async ({ app, panel }) => {
   const page = app.page;
   await app.open('The Tin Meridian');
-  await expect(page.getByRole('main').getByText('2 min', { exact: true })).toBeVisible();
-  const compare = page.getByRole('main').getByRole('button', { name: /compare 2 copies/i });
+  await expect(page.getByRole('main').getByText('2 minutes', { exact: true })).toBeVisible();
+  const compare = page.getByRole('main').getByRole('button', { name: /2 versions/i });
   await compare.click();
-  const sheet = page.getByRole('dialog', { name: 'Copies' });
+  const sheet = page.getByRole('dialog', { name: 'Versions' });
   await expect(sheet.getByText(SAYS)).toBeVisible();
-  await expect(sheet.getByText(/plays now\. another version runs far longer/i)).toBeVisible();
+  await expect(sheet.getByText(/selected by default\. another version runs far longer/i)).toBeVisible();
   await page.keyboard.press('Escape');
 
   await playOnPage(app);

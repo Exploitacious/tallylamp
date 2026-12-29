@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuideWindow } from '../api/types';
 import { writeNow } from '../api/persist';
 import { clock } from '../clock.svelte';
@@ -39,6 +39,9 @@ vi.mock('../api/client', async (real) => {
   };
 });
 const { GuideSource, BLOCK, ROWS } = await import('./source.svelte');
+/** Put to rest after its test: a guide that is watched goes on asking, also into the next one. */
+const made: InstanceType<typeof GuideSource>[] = [];
+const guide = () => (made.push(new GuideSource('x')), made.at(-1)!);
 const settle = () => new Promise((done) => setTimeout(done));
 
 const TOTAL = 9000;
@@ -69,6 +72,7 @@ const t0 = homeAt(clock.now());
 const view = { row0: 0, row1: 14, t0, t1: t0 + 3 * HOUR, dx: 0, dy: 0 };
 const open = () => asked.filter((a) => !a.signal.aborted);
 
+afterEach(() => made.splice(0).forEach((s) => s.rest()));
 beforeEach(() => {
   asked.length = 0;
   names = 'c';
@@ -77,7 +81,7 @@ beforeEach(() => {
 
 describe('asking for the guide', () => {
   it('begins with one question for what is in sight', async () => {
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     expect(asked).toHaveLength(1);
@@ -92,7 +96,7 @@ describe('asking for the guide', () => {
   });
 
   it('looks ahead the way people go, never at more than three at once, and calls back what they passed', async () => {
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     await asked[0]!.answer();
@@ -109,7 +113,7 @@ describe('asking for the guide', () => {
   });
 
   it('asks nothing for what is here, and nothing while rows fly past', async () => {
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     await asked[0]!.answer();
@@ -123,7 +127,7 @@ describe('asking for the guide', () => {
   });
 
   it('keeps what is on screen while it asks again, and takes the new list as it comes', async () => {
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     await asked[0]!.answer();
@@ -140,7 +144,7 @@ describe('asking for the guide', () => {
 
   it('says why when nobody answers, and asks again only after a rest or a press', async () => {
     const clock = vi.spyOn(performance, 'now').mockReturnValue(50_000); // a busy machine is no rest
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     await asked[0]!.fail();
@@ -150,7 +154,6 @@ describe('asking for the guide', () => {
     expect(asked).toHaveLength(2);
     await asked[1]!.answer();
     expect(s.problem).toBeUndefined();
-    s.rest();
     clock.mockRestore();
   });
 
@@ -162,7 +165,7 @@ describe('asking for the guide', () => {
       channels: [],
       rows: [],
     });
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     expect([s.total, s.confirmed]).toEqual([0, false]);
@@ -176,7 +179,7 @@ describe('asking for the guide', () => {
   });
 
   it('draws a channel without listings as one box, and one that is not here yet as none', async () => {
-    const s = new GuideSource('x');
+    const s = guide();
     s.watched = true;
     s.look(view);
     await asked[0]!.answer({ rows: Array.from({ length: ROWS }, () => []) });
