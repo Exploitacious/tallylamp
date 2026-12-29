@@ -34,11 +34,12 @@
   });
 
   const now = $derived(clock.minute);
+  // The chosen day stays on offer once it is yesterday: a span that runs past midnight may still be on.
   const days = $derived(
-    Array.from({ length: 8 }, (_, i) => daysOn(midnight(now), i)).map((t) => ({
-      value: String(t),
-      label: dayName(t, now),
-    })),
+    [
+      ...(day && Number(day) < midnight(now) ? [Number(day)] : []),
+      ...Array.from({ length: 8 }, (_, i) => daysOn(midnight(now), i)),
+    ].map((t) => ({ value: String(t), label: dayName(t, now) })),
   );
   const at = (time: string, on: number) => {
     const m = /^(\d\d):(\d\d)/.exec(time);
@@ -77,7 +78,8 @@
     e.preventDefault();
     if (wrong || busy) return;
     busy = true;
-    const name = title.trim() || `${on.name}, ${clockTime(start, h24)}`;
+    // Without a name it is called after its channel, and no hour: every screen says the hours beside it.
+    const name = title.trim() || on.name;
     const done = await pending.track(programs().record(on, { s: start, e: stop, t: name }));
     busy = false;
     if (done) open = false; // else the day, the times and the name stay as they were typed

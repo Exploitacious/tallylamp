@@ -165,12 +165,11 @@
   // ---- what it would do ----
   /** The time in the field, by this person's clock: the browser writes its field by its own language. */
   const chosen = $derived(at ? clockTime(timeOfDay(at), h24) : '');
-  /** What the recordings are called when nobody says. */
-  const usual = $derived(channel && at ? `${channel.title} at ${chosen}` : 'Optional');
   const rule = $derived<SeriesRule | undefined>(
     channel && (clocked ? at : title.trim())
       ? {
-          title: title.trim() || usual,
+          // By the clock and without a name it is called after its channel.
+          title: title.trim() || channel.title,
           channel: channel.key,
           nights,
           at,
@@ -308,7 +307,7 @@
     <Field
       label={clocked ? 'Name' : 'Show title'}
       bind:value={title}
-      placeholder={clocked ? usual : 'Show title'}
+      placeholder={clocked ? (channel?.title ?? 'Optional') : 'Show title'}
       maxlength={200}
       autocomplete="off"
       clear

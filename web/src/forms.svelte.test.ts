@@ -798,6 +798,37 @@ describe('a recording by hand', () => {
     vi.useRealTimers();
     expect(new Date(got.start * 1000).getDate()).toBe(5);
   });
+  it('still names the day once it is yesterday and its span runs on', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 4, 4, 23, 0));
+    await open(RecordByTime, { open: true, on: { key: 'c:a', name: 'Lumen' } });
+    await type('Start time', '23:30');
+    await type('End time', '02:00');
+    vi.setSystemTime(new Date(2026, 4, 5, 0, 10));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(chosen('Day')()).toBe('Yesterday');
+    const got = await record();
+    vi.useRealTimers();
+    expect([new Date(got.start * 1000).getDate(), got.title]).toEqual([4, 'Lumen']);
+  });
+});
+
+describe('a weekly schedule without a name', () => {
+  it('is called after its channel, without an hour', async () => {
+    const rule = { channel: 'c:a', title: 'Old name', nights: [3], at: '18:00', minutes: 30 } as SeriesRule;
+    server = {
+      'GET series': () => [{ id: 7, rule, card: { key: 'c:a' } }],
+      'POST series/try': (tried) => ({ rule: tried, say: '', coming: [], leftOut: [] }),
+      'PUT series/7': (body) => ({ id: 7, rule: body, coming: [] }),
+    };
+    const seed = { series: { id: 7, rule, card: { key: 'c:a', kind: 'channel', title: 'Lumen' } } };
+    await open(SeriesSheet, { seed: seed as never, onclose: () => undefined });
+    await type('Name', '');
+    expect(field('Name').placeholder).toBe('Lumen');
+    await press('Save');
+    expect(sent).toEqual([['PUT series/7', expect.objectContaining({ title: 'Lumen' })]]);
+  });
 });
 
 describe('what was not changed is not written', () => {
