@@ -59,6 +59,18 @@
   .end:empty {
     display: none;
   }
+  /* Across the room a name and its end are too long beside each other, and the name was lost: the end stands under it. */
+  :global(:root[data-tv]) .lamp:has(> .end:not(:empty)) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    height: auto;
+    text-align: left;
+  }
+  :global(:root[data-tv]) .lamp > .end {
+    grid-column: 2;
+    margin-left: 0;
+  }
   .small {
     padding: 0;
   }

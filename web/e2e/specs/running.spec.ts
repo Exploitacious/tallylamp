@@ -31,6 +31,10 @@ test('the lamp, Home and Activity name it by its booking and say its end whole',
     return inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
   };
   expect(await fits()).toBe(true);
+  // And the end does not take the name's room: it stands under it, and the name has most of the button.
+  const [called, under] = [(await lamp.getByText(title).boundingBox())!, (await end.boundingBox())!];
+  expect(under.y).toBeGreaterThan(called.y + called.height / 2);
+  expect(called.width).toBeGreaterThan(400);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByText(`Until ${until}`, { exact: true })).toBeVisible();
 
