@@ -81,12 +81,16 @@ data class OwnTime(
 
     /**
      * What to send for a recording that is there: only what is another than the form began with ([was]), so that nothing somebody else set meanwhile goes back. An hour of 0 and minutes that are left out stay as
-     * they are. Whether it must be had is taken for "no" when it is left out, so it is always said: as the house has it by [now], unless it was changed here.
+     * they are. Whether it must be had is taken for "no" when it is left out, so it is always said: as the house has it by [now], unless it was changed here. So is the end where only one of the start and the
+     * duration was changed here: the other one is as the house has it by [now], which may not be what the form opened with.
      */
     fun write(says: Say, was: OwnTime, now: Recording?): RecordWrite {
         val moved = day != was.day || from != was.from
+        val longer = minutes != was.minutes
+        val begins = if (moved) start(says.zone) else now?.start ?: start(says.zone)
+        val lasts = if (longer) minutes * 60L else now?.let { it.stop - it.start } ?: (minutes * 60L)
         return RecordWrite(
-            channel!!.key, if (moved) start(says.zone) else 0, if (moved || minutes != was.minutes) stop(says.zone) else 0, title(says), before.takeIf { it != was.before }, after.takeIf { it != was.after },
+            channel!!.key, if (moved) begins else 0, if (moved || longer) begins + lasts else 0, title(says), before.takeIf { it != was.before }, after.takeIf { it != was.after },
             if (must != was.must) must else now?.must ?: must,
         )
     }

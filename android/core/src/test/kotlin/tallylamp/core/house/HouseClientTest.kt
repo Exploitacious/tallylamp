@@ -250,6 +250,67 @@ class HouseClientTest {
     }
 
     @Test
+    fun `a version that somebody has put back is theirs, and an older menu does not delete what was done since`() = test {
+        val it = Stamps()
+        reply = it::answers
+        house.keepRecording(7, true) // a to b
+        it.at = "a" // a phone takes that off again
+        house.recordings() // and this screen reads it
+        it.at = "b" // and the phone puts it on once more, after the menu here was drawn
+        assertEquals("It was changed meanwhile.", (house.removeRecording(7, "a") as Failed).say)
+        assertEquals(listOf("a"), deletions())
+    }
+
+    @Test
+    fun `a reading that passes a write on its way takes nothing for somebody else's`() = test {
+        val it = Stamps()
+        reply = it::answers
+        house.keepRecording(7, true) // a to b
+        it.slow = CountDownLatch(1)
+        it.left = "c"
+        val write = launch(kotlinx.coroutines.Dispatchers.IO) { house.recordingGoes(7, 3) }
+        while (seen.count { s -> s.method == "PUT" } < 2) delay(5)
+        it.at = "c" // the house has it, and the answer is not here yet
+        house.recordings()
+        it.slow.countDown()
+        write.join()
+        assertTrue(house.removeRecording(7, "a") is Good)
+        assertEquals(listOf("c"), deletions())
+    }
+
+    @Test
+    fun `a press does not wait for a write of another thing`() = test {
+        val it = Stamps().apply { slow = CountDownLatch(1) }
+        reply = it::answers
+        val write = launch(kotlinx.coroutines.Dispatchers.IO) { house.keepRecording(8, true) }
+        while (seen.none { s -> s.method == "PUT" }) delay(5)
+        val answer = kotlinx.coroutines.withTimeoutOrNull(2.seconds) { house.removeRecording(7, "a") }
+        it.slow.countDown()
+        write.join()
+        assertNotNull("the deletion was answered while the other write was on its way", answer)
+    }
+
+    @Test
+    fun `another screen's change made during a write is not taken for this screen's`() = test {
+        var mine = "a"
+        var theirs = "x"
+        reply = { s ->
+            when (s.method) {
+                "GET" -> Reply(200, """[{"id":"list:1","name":"A","kind":"personal","count":0,"stamp":"$mine"},{"id":"list:9","name":"B","kind":"personal","count":0,"stamp":"$theirs"}]""")
+                "POST" -> {
+                    mine = "b"
+                    theirs = "y" // renamed elsewhere while the write was on its way
+                    Reply(200, """{"count":1}""")
+                }
+                else -> if (s.path.endsWith("stamp=$theirs")) Reply(204, "") else Reply(409, """{"error":{"code":"changed","message":"It was changed meanwhile."}}""")
+            }
+        }
+        house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange(), into = listOf("list:1")))
+        assertTrue(house.removeList("list:9", "x") is Failed)
+        assertEquals(listOf("x"), deletions())
+    }
+
+    @Test
     fun `every change says where it comes from and is JSON, also when it says nothing`() = test {
         reply = { Reply(204, "") }
         house.favorite("c:us:harbor-news", true)

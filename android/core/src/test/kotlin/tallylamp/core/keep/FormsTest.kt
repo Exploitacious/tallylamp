@@ -56,6 +56,9 @@ class FormsTest {
             val after = theirs.takes(form.write(says, first, theirs))
             if (mix.none { it.first in listOf("the day", "the start") }) assertEquals("$what: their start", theirs.start, after.start)
             if (mix.none { it.first in listOf("the day", "the start", "the duration") }) assertEquals("$what: their end", theirs.stop, after.stop)
+            // The duration that was chosen holds from whenever it begins by now; one that was left alone stays theirs when it is moved here.
+            val lasts = if (mix.any { it.first == "the duration" }) form.minutes * 60L else theirs.stop - theirs.start
+            assertEquals("$what: how long it is", lasts, after.stop - after.start)
             if (mix.none { it.first == "starting early" }) assertEquals("$what: their minutes early", 10, after.padStart)
             if (mix.none { it.first == "ending late" }) assertEquals("$what: their minutes late", 15, after.padStop)
             assertEquals("$what: whether it must be had", true, after.must)
