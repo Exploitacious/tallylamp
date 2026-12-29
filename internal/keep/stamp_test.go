@@ -1,6 +1,7 @@
 package keep
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -151,6 +152,62 @@ func TestEndingASeriesNamesItsRule(t *testing.T) {
 		}
 		if err := d.k.RemoveRule(d.t.Context(), sam, s.ID, now.Stamp); err != nil {
 			t.Errorf("with the stamp of now: %v", err)
+		}
+	})
+}
+
+// What a screen's own named writes made of a thing is not held against a deletion that names them. A write it does not
+// name, such as somebody else's or one sent after the press, still keeps the thing.
+func TestADeletionFollowsItsOwnWrites(t *testing.T) {
+	inDen(t, func(d *den) {
+		ctx := d.t.Context()
+		as := func(name string) context.Context { return model.Pressed(ctx, name, "") }
+		after := func(names string) context.Context { return model.Pressed(ctx, "", names) }
+		booked := func() (int64, string) {
+			id := d.in("c:abc", time.Minute, time.Hour)
+			time.Sleep(2 * time.Minute)
+			return id, d.expect(id, Recording, "").Stamp
+		}
+
+		id, was := booked()
+		if _, err := d.k.Hold(as("a1"), sam, id, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.k.Update(as("a2"), sam, id, api.RecordRequest{Must: true}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.k.Stop(as("a3"), sam, id); err != nil {
+			t.Fatal(err)
+		}
+		refused(t, d.k.Remove(after("a1.a2"), sam, id, was), "Jeopardy was changed meanwhile, so it was not deleted.")
+		if err := d.k.Remove(after("a1.a2.a3"), sam, id, was); err != nil {
+			t.Errorf("after its own three writes: %v", err)
+		}
+
+		// Somebody else first, then oneself: what was pressed on is not what one's own write changed.
+		id, was = booked()
+		if _, err := d.k.Hold(ctx, sam, id, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.k.GoAfter(as("b1"), sam, id, 7); err != nil {
+			t.Fatal(err)
+		}
+		refused(t, d.k.Remove(after("b1"), sam, id, was), "Jeopardy was changed meanwhile, so it was not deleted.")
+
+		// The deletion may get there before the write that it names, as from a page that is left.
+		id, was = booked()
+		if err := d.k.Remove(after("c1"), sam, id, was); err != nil {
+			t.Errorf("before its write has arrived: %v", err)
+		}
+
+		q := api.SeriesRule{Channel: "c:abc", Title: "The Show"}
+		s := d.wish(q)
+		q.Nights = []int{1}
+		if _, err := d.k.EditSeries(as("d1"), sam, s.ID, q, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.k.RemoveRule(after("d1"), sam, s.ID, s.Stamp); err != nil {
+			t.Errorf("ending a rule after its own change: %v", err)
 		}
 	})
 }

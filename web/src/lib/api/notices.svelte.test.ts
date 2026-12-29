@@ -301,7 +301,7 @@ describe('a removal that waits', () => {
     expect(sent).not.toHaveBeenCalled();
     await endSeries(all[0]!);
     await marks.flush();
-    expect(sent).toHaveBeenCalledWith(7, 'rule-2', { keepalive: true });
+    expect(sent).toHaveBeenCalledWith(7, 'rule-2', { keepalive: true, after: [] });
   });
   it('of a list goes the same way, an empty one of the guide too', async () => {
     // The guide's rail names no channels: the stamp is all there is to go by.
@@ -319,22 +319,49 @@ describe('a removal that waits', () => {
     expect(sent).not.toHaveBeenCalled();
     removeList(lists[0]!);
     await marks.flush();
-    expect(sent).toHaveBeenCalledWith('list:1', 'one', { keepalive: true });
+    expect(sent).toHaveBeenCalledWith('list:1', 'one', { keepalive: true, after: [] });
   });
 });
 
-/** What this screen changed itself is not somebody else's change, however long it takes to read it again. */
-describe('a deletion pressed just after a change made here', () => {
+/** What this screen changed itself is not somebody else's change, whether or not it has been answered. */
+describe('a deletion pressed after a change made here', () => {
   const never = () => new Promise<never>(() => undefined);
-  /** The server answers the write when told to, and nothing that is read after it arrives. */
-  const writes = (answer: () => unknown) => {
+  /**
+   * The server as far as stamps go (internal/model/stamp.go): it answers writes when told to, keeps what each named one
+   * made of the thing, and a DELETE that names it goes by that. `thing`: what it has now; `write` changes it.
+   */
+  const server = (thing: () => { stamp?: string | undefined }, write: () => unknown) => {
     let go!: () => void;
     const held = new Promise<void>((done) => (go = done));
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    const made = new Map<string, [string, string]>();
+    const deleted: number[] = [];
+    const asked: URL[] = [];
+    vi.mocked(later.removeRecording).mockRestore(); // the real ones, through to here
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (address, init) => {
+      const to = new URL(String(address), 'http://here');
+      asked.push(to);
+      if (init?.method === 'DELETE') {
+        let was = to.searchParams.get('stamp');
+        for (const n of to.searchParams.get('after')?.split('.') ?? [])
+          if (made.get(n)?.[0] === was) was = made.get(n)![1];
+        const ok = was === thing().stamp || to.searchParams.get('stamp') === thing().stamp;
+        deleted.push(ok ? 204 : 409);
+        if (ok) return new Response(null, { status: 204 });
+        const error = { code: 'changed', message: 'It was changed meanwhile, so it was not deleted.' };
+        return new Response(JSON.stringify({ error }), { status: 409 });
+      }
+      if (!init?.method || init.method === 'GET') return new Response(JSON.stringify([thing()]));
       await held;
-      return new Response(JSON.stringify(answer()));
+      const before = thing().stamp!;
+      const answer = write();
+      made.set(to.searchParams.get('press') ?? '', [before, thing().stamp!]);
+      return new Response(JSON.stringify(answer));
     });
-    return go;
+    return { go, deleted, asked };
+  };
+  const goes = async () => {
+    await marks.flush();
+    await settle();
   };
 
   let there: T.Scope;
@@ -344,114 +371,165 @@ describe('a deletion pressed just after a change made here', () => {
     data.library().put({ lists: [structuredClone(there)] } as unknown as T.Library);
     vi.mocked(api.library).mockImplementation(never);
     vi.spyOn(api, 'lists').mockImplementation(async () => structuredClone([there]));
-    const sent = vi.spyOn(later, 'removeList').mockResolvedValue(undefined);
-    const release = writes(() => (there = { ...there, keys: ['c:a'], count: 1, stamp: 'one' }));
+    const s = server(
+      () => there,
+      () => (there = { ...there, keys: ['c:a'], count: 1, stamp: 'one' }),
+    );
     const takeOff = () => void editList(shown(), ({ keys = [] }) => ({ keys: keys.filter((k) => k !== 'c:b') }));
-    return { sent, release, takeOff };
-  };
-  const goes = async () => {
-    await marks.flush();
-    await settle();
+    return { ...s, takeOff };
   };
 
-  it('of a list carries the stamp the write was answered with', async () => {
-    const { sent, release, takeOff } = list();
-    takeOff();
-    release();
-    await settle();
-    removeList(shown());
-    await goes();
-    expect(sent.mock.calls[0]!.slice(0, 2)).toEqual(['list:1', 'one']);
-  });
-  it('of a list carries it also where the write is answered only after the press', async () => {
-    const { sent, release, takeOff } = list();
-    takeOff();
-    await settle();
-    removeList(shown());
-    release();
-    await settle();
-    expect(said(), 'the Undo stays').toEqual(['Deleting the list Evenings.']);
-    await goes();
-    expect(sent.mock.calls[0]!.slice(0, 2)).toEqual(['list:1', 'one']);
-  });
-  it('of a list that somebody else changed before that write keeps the stamp it was pressed on', async () => {
-    const { sent, release, takeOff } = list();
+  for (const when of ['before', 'after'] as const)
+    it(`of a list goes through where the write is answered ${when} the press`, async () => {
+      const { go, deleted, takeOff } = list();
+      takeOff();
+      if (when === 'before') go();
+      await settle();
+      removeList(shown());
+      go();
+      await settle();
+      expect(said(), 'the Undo stays').toEqual(['Deleting the list Evenings.']);
+      await goes();
+      expect(deleted).toEqual([204]);
+    });
+  it('of a list is refused where somebody else changed it before that write', async () => {
+    const { go, deleted, takeOff } = list();
     there = { ...there, keys: ['c:a', 'c:b', 'c:x'], count: 3, stamp: 'theirs' }; // nobody has said so here
     takeOff();
     await settle();
     removeList(shown());
-    release();
+    go();
     await settle();
     await goes();
-    expect(sent.mock.calls[0]!.slice(0, 2), 'which the server refuses').toEqual(['list:1', 'two']);
+    expect(deleted).toEqual([409]);
   });
-  it('of a list is not moved along by a write made after the press, which keeps the list', async () => {
-    const { sent, release, takeOff } = list();
+  it('of a list is refused after a write made after the press, which keeps the list', async () => {
+    const { go, deleted, takeOff } = list();
     removeList(shown());
     takeOff();
-    release();
+    go();
     await settle();
     await goes();
-    expect(said()).toEqual(['Evenings was changed meanwhile, so it was not deleted.']);
-    expect(sent).not.toHaveBeenCalled();
+    expect(deleted).toEqual([409]);
+  });
+  it('names the write also where the page is left while both wait', async () => {
+    const { asked, takeOff, go } = list();
+    takeOff();
+    await settle();
+    removeList(shown());
+    dispatchEvent(new Event('pagehide'));
+    await settle();
+    dispatchEvent(new Event('pageshow'));
+    const sent = asked.map((u) => u.searchParams);
+    const press = sent.find((q) => q.has('press'))!.get('press');
+    expect(sent.find((q) => q.has('stamp'))!.get('after')).toBe(press);
+    go();
   });
 
+  let kept: T.Recording;
   const recording = () => {
-    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' }, { state: 'done' });
-    booked = [made];
-    data.recordings().put(structuredClone(booked));
+    kept = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' }, { state: 'done' });
+    data.recordings().put([structuredClone(kept)]);
     vi.mocked(api.recordings).mockImplementation(never);
-    writes(() => (booked = [{ ...made, stamp: 'changed here' }])[0])();
+    return server(
+      () => kept,
+      () => (kept = { ...kept, stamp: 'changed here' }),
+    );
   };
   for (const [what, write] of [
     ['protected it', () => ask.keep(1, true)],
     ['gave it a time to go', () => later.goAfter(1, 7)],
     ['gave it priority', () => later.saveRecording(1, {} as T.RecordRequest)],
     ['stopped and kept it', () => later.stopRecording(1)],
-  ] as const)
-    it(`of a recording goes through, once this screen has ${what}`, async () => {
-      recording();
-      await write();
+  ] as const) {
+    it(`of a recording goes through, pressed before the answer where this screen ${what}`, async () => {
+      const { go, deleted } = recording();
+      const written = write();
       await remove(data.recordings().data![0]!);
+      go();
+      await written;
+      await settle();
+      expect(said(), 'the Undo stays').toEqual(['Deleting the recording of Mirror.']);
       await goes();
-      expect(removed).toEqual([1]);
-      expect(stamps).toEqual(['changed here']);
+      expect(deleted).toEqual([204]);
     });
+    it(`of a recording goes through from a menu opened before this screen ${what}`, async () => {
+      const { go, deleted } = recording();
+      const line = recordingMenu(data.recordings().data![0]!).find((i) => i && i.label === 'Delete');
+      go();
+      await write();
+      (line as { run: () => void }).run();
+      await settle();
+      await goes();
+      expect(deleted).toEqual([204]);
+    });
+  }
 
-  it('of a recording goes through from a row of the library, and from a showing of its series', async () => {
+  it('of a recording shows as it was saved here, in a row of the library and in its series', async () => {
     const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' });
     data.library().put({ recordings: [made], lists: [] } as unknown as T.Library);
     laterData.series().put([{ id: 7, coming: [made] } as unknown as T.Series]);
     vi.mocked(api.library).mockImplementation(never);
-    writes(() => ({ ...made, stamp: 'changed here' }))();
+    server(
+      () => made,
+      () => ({ ...made, stamp: 'changed here' }),
+    ).go();
     await ask.keep(made.id, true);
     expect(data.library().data!.recordings[0]!.stamp).toBe('changed here');
     expect(laterData.series().data![0]!.coming[0]!.stamp).toBe('changed here');
   });
 
-  it('of a series carries the stamp of the rule as it was saved here, and of its showings', async () => {
-    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' });
-    data.recordings().put([made]);
-    const series = {
-      id: 7,
-      title: 'Mirror',
-      card: {},
-      rule: {},
-      coming: [made],
-      stamp: 'rule-1',
-    } as unknown as T.Series;
-    laterData.series().put([series]);
-    writes(() => ({ ...series, stamp: 'rule-2', coming: [{ ...made, stamp: 'moved along' }] }))();
-    await ask.add(series.rule);
-    expect(laterData.series().data![0]!.stamp).toBe('rule-2');
-    expect(data.recordings().data![0]!.stamp).toBe('moved along');
+  const rule = (coming: T.Recording[]) =>
+    ({ id: 7, title: 'Mirror', card: {}, rule: {}, coming, stamp: 'rule-1' }) as unknown as T.Series;
+
+  it('of a series goes through while its rule is being saved', async () => {
+    let now = rule([]);
+    laterData.series().put([structuredClone(now)]);
+    const { go, deleted } = server(
+      () => now,
+      () => (now = { ...now, stamp: 'rule-2' }),
+    );
+    const saved = ask.change(7, { nights: [1] } as T.SeriesRule, {} as T.SeriesRule);
+    await endSeries(laterData.series().data![0]!);
+    await settle();
+    go();
+    await saved;
+    await settle();
+    expect(said().join(), 'the Undo stays').toContain('won\'t be recorded anymore.');
+    await goes();
+    expect(deleted).toEqual([204]);
   });
 
-  it('of a group carries the stamp of the name it was given here', async () => {
-    const group = { id: 'house:1', name: 'Den', kind: 'house', count: 1, stamp: 'den' } as T.Group;
-    laterData.groups().put({ groups: [group], rules: { by: 'ours' } });
-    writes(() => ({ ...group, name: 'Kitchen', stamp: 'kitchen' }))();
-    await later.changeGroup(group.id, { name: 'Kitchen' });
+  it('of a showing goes through while the rule that moves it is being saved', async () => {
+    let showing = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' }, { series: 7 });
+    const was = showing.stamp;
+    const { go, deleted } = server(
+      () => showing,
+      () => rule([(showing = { ...showing, stamp: 'moved along' })]),
+    );
+    const saved = ask.add({} as T.SeriesRule);
+    const changed = ask.change(7, { nights: [1] } as T.SeriesRule, {} as T.SeriesRule).catch(() => undefined);
+    const gone = later.removeRecording(showing.id, was);
+    await settle();
+    go();
+    await gone;
+    await Promise.all([saved, changed]);
+    expect(deleted).toEqual([204]);
+  });
+
+  it('of a group goes through while its new name is being saved', async () => {
+    let group = { id: 'house:1', name: 'Den', kind: 'house', count: 1, stamp: 'den' } as T.Group;
+    laterData.groups().put({ groups: [structuredClone(group)], rules: { by: 'ours' } });
+    const { go, deleted } = server(
+      () => group,
+      () => (group = { ...group, name: 'Kitchen', stamp: 'kitchen' }),
+    );
+    const saved = later.changeGroup(group.id, { name: 'Kitchen' });
+    const gone = later.dropGroup(group.id, group.stamp);
+    go();
+    await saved;
+    await gone;
+    expect(deleted).toEqual([204]);
     expect(laterData.groups().data!.groups[0]!.stamp).toBe('kitchen');
   });
 });

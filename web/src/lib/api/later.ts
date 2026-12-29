@@ -2,7 +2,7 @@ import { resource } from './cache.svelte';
 import { api, ApiError, BASE, call, del, get, post, put, type CallOptions } from './client';
 import { data } from './resources';
 import './tabs'; // what is written from here, the other tabs hear
-import { inTurn, queue } from './turns';
+import { followed, inTurn, queue } from './turns';
 import type * as T from './types';
 
 /**
@@ -16,8 +16,16 @@ import type * as T from './types';
 const id = (s: string | number) => encodeURIComponent(s);
 /** Keys have slashes that are part of the path. */
 const key = (s: string) => s.split('/').map(encodeURIComponent).join('/');
-/** A DELETE of the thing as it was pressed on: the server keeps one that was changed since (409 `changed`). */
-const pressed = (path: string, stamp: string | undefined) => (stamp ? `${path}?stamp=${id(stamp)}` : path);
+/** `?press=`: the name a write of a thing with a stamp goes out under, for a deletion that is pressed after it. */
+export const by = (path: string, press: string) => `${path}?press=${press}`;
+/** `after`: the writes that had been sent by the press, where that was a while ago (`Removal.send`). */
+type Deleting = CallOptions & { after?: string[] };
+/**
+ * A DELETE of the thing as it was pressed on: the server keeps one that was changed since (409 `changed`) by anything but
+ * the writes of this tab that it names.
+ */
+const pressed = (path: string, stamp: string | undefined, thing: string, o?: Deleting) =>
+  stamp ? `${path}?stamp=${id(stamp)}&after=${(o?.after ?? followed(thing)).join('.')}` : path;
 
 /*
  * The answer to a write is the thing as it is now, its stamp with it. It takes its place at once in what was read, so that
@@ -35,22 +43,6 @@ export function held(now: T.Recording): T.Recording {
 function grouped(now: T.Group): T.Group {
   laterData.groups().patch((all) => ({ ...all, groups: into(all.groups, now) }));
   return now;
-}
-
-/** Lists that wait to be deleted, as they were pressed on (acts.ts): a write sent before the press moves them along. */
-export const pressedOn = new Map<string, Pick<T.Scope, 'id' | 'stamp'>>();
-/**
- * This screen has written the list that was `was`: wherever that version is held, it goes by the new stamp. A version that
- * lacks somebody else's change keeps its own, and a deletion of it is refused.
- */
-function restamp(list: string, was: string | undefined, now: string | undefined, waited: object | undefined): void {
-  if (!was || !now) return;
-  const moved = (l: T.Scope) => (l.id === list && l.stamp === was ? { ...l, stamp: now } : l);
-  const waits = pressedOn.get(list);
-  if (waits && waits !== waited && waits.stamp === was) waits.stamp = now;
-  data.library().patch((all) => ({ ...all, lists: all.lists.map(moved) }));
-  data.lists().patch((all) => all.map(moved));
-  data.scopes().patch((all) => all.map(moved));
 }
 
 export const later = {
@@ -88,7 +80,7 @@ export const later = {
   emptyList: (kind: ListKind) => inTurn('listed', () => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`)),
   restoreList: (kind: ListKind) => inTurn('listed', () => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`)),
   goAfter: (rid: number, days: number) =>
-    inTurn(`recording/${rid}`, () => put<T.Recording>(`recordings/${rid}/goes`, { days }).then(held)),
+    inTurn(`recording/${rid}`, (n) => put<T.Recording>(by(`recordings/${rid}/goes`, n), { days }).then(held)),
   searchPage: (q: string, all: boolean, kind: string, offset: number) =>
     get<T.Results>('search', { q, all: all || undefined, kind, offset }),
   logs: (o?: CallOptions) => get<T.ScreenLog[]>('logs', undefined, o),
@@ -123,13 +115,17 @@ export const later = {
   addToken: (name: string, scope: string, o?: CallOptions) => post<T.AccessToken>('tokens', { name, scope }, o),
   removeToken: (tid: string, o?: CallOptions) => del<void>(`tokens/${id(tid)}`, o),
   saveRecording: (rid: number, r: T.RecordRequest, o?: CallOptions) =>
-    inTurn(`recording/${rid}`, () => put<T.Recording>(`recordings/${rid}`, r, o).then(held)),
+    inTurn(`recording/${rid}`, (n) => put<T.Recording>(by(`recordings/${rid}`, n), r, o).then(held)),
   stopRecording: (rid: number, o?: CallOptions) =>
-    inTurn(`recording/${rid}`, () => post<T.Recording>(`recordings/${rid}/stop`, undefined, o).then(held)),
-  removeRecording: (rid: number, stamp?: string, o?: CallOptions) =>
-    inTurn(`recording/${rid}`, () => del<void>(pressed(`recordings/${rid}`, stamp), o)),
-  endSeries: (sid: number, stamp?: string, o?: CallOptions) =>
-    inTurn(`series/${sid}`, () => del<void>(pressed(`series/${sid}`, stamp), o)),
+    inTurn(`recording/${rid}`, (n) => post<T.Recording>(by(`recordings/${rid}/stop`, n), undefined, o).then(held)),
+  removeRecording: (rid: number, stamp?: string, o?: Deleting) => {
+    const path = pressed(`recordings/${rid}`, stamp, `recording/${rid}`, o);
+    return inTurn(`recording/${rid}`, () => del<void>(path, o));
+  },
+  endSeries: (sid: number, stamp?: string, o?: Deleting) => {
+    const path = pressed(`series/${sid}`, stamp, `series/${sid}`, o);
+    return inTurn(`series/${sid}`, () => del<void>(path, o));
+  },
   giveBack: (holder?: string, o?: CallOptions) => post<T.LineBack>('line/back', { holder: holder ?? '' }, o),
   nameDevice: (addr: string, name: string, o?: CallOptions) => post<void>('house/device', { addr, name }, o),
   changePassword: (c: T.PasswordChange, o?: CallOptions) => post<T.PasswordChanged>('house/password', c, o),
@@ -165,16 +161,18 @@ export const later = {
     inTurn(`channel/${k}`, () => put<T.ChannelsChanged>(`channels/${key(k)}`, c, { deadline: 30_000 })),
   restoreChannel: (k: string) => inTurn(`channel/${k}`, () => del<T.ChannelsChanged>(`channels/${key(k)}`)),
   changeChannels: (c: T.ChannelsChange) =>
-    inTurn('channel', () => post<T.ChannelsChanged>('channels/edit', c, { deadline: 60_000 })),
+    inTurn('channel', (n) => post<T.ChannelsChanged>(by('channels/edit', n), c, { deadline: 60_000 })),
   channelEdits: () => get<T.ChannelEdits>('channels/edits'),
   groups: () => get<T.Groups>('groups'),
   setGroupRules: (r: T.GroupRules) => inTurn('groups', () => put<T.Groups>('groups', r)),
   previewGroups: (r: T.GroupRules) => post<T.GroupName[]>('groups/preview', r),
   addGroup: (g: T.GroupChange) => post<T.Group>('groups', g),
   changeGroup: (g: string, c: T.GroupChange) =>
-    inTurn(`group/${g}`, () => put<T.Group>(`groups/${key(g)}`, c).then(grouped)),
-  dropGroup: (g: string, stamp?: string, o?: CallOptions) =>
-    inTurn(`group/${g}`, () => del<void>(pressed(`groups/${key(g)}`, stamp), o)),
+    inTurn(`group/${g}`, (n) => put<T.Group>(by(`groups/${key(g)}`, n), c).then(grouped)),
+  dropGroup: (g: string, stamp?: string, o?: Deleting) => {
+    const path = pressed(`groups/${key(g)}`, stamp, `group/${g}`, o);
+    return inTurn(`group/${g}`, () => del<void>(path, o));
+  },
   chooseScope: (s: string, c: T.ScopeChoice) => inTurn(`scope/${s}`, () => put<void>(`scopes/${key(s)}`, c)),
   hideMany: (keys: string[], hidden: boolean) =>
     inTurn(
@@ -226,27 +224,25 @@ export const later = {
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   unfollow: (team: string) => del<T.Undoable>(`follows/${key(team)}?undo=1`),
   hide: (k: string) => put<T.Undoable>(`hidden/${key(k)}?undo=1`, undefined, { twice: false }),
-  removeList: (list: string, stamp?: string, o?: CallOptions) =>
-    inTurn(`list/${list}`, () => del<void>(pressed(`lists/${id(list)}`, stamp), o)),
+  removeList: (list: string, stamp?: string, o?: Deleting) => {
+    const path = pressed(`lists/${id(list)}`, stamp, `list/${list}`, o);
+    return inTurn(`list/${list}`, () => del<void>(path, o));
+  },
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
   /**
    * Changes what the list is by now, not what a screen last saw of it: read and saved in one turn, so that another press's or
    * another device's channels and name stay. `speaks`: whose notices a press takes away; a new name or order takes none.
    */
-  editList: (list: string, edit: ListEdit, speaks: string[] = []) => {
-    const waited = pressedOn.get(list); // a deletion that was pressed already: this write is no part of what it was pressed on
-    return queue(
+  editList: (list: string, edit: ListEdit, speaks: string[] = []) =>
+    queue(
       `list/${list}`,
-      async () => {
+      async (n) => {
         const now = (await api.lists()).find((l) => l.id === list);
         if (!now) throw new ApiError(404, 'not_found', 'That list no longer exists.');
-        const made = await put<T.Scope>(`lists/${id(list)}`, { name: now.name, keys: now.keys ?? [], ...edit(now) });
-        restamp(list, now.stamp, made.stamp, waited);
-        return made;
+        return put<T.Scope>(by(`lists/${id(list)}`, n), { name: now.name, keys: now.keys ?? [], ...edit(now) });
       },
       { speaks },
-    ).done;
-  },
+    ).done,
   /** Its name alone. The channels on it are asked for in the same turn: one that is just being added is among them. */
   renameList: (list: string, name: string) => later.editList(list, () => ({ name })),
   /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */

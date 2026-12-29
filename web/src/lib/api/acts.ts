@@ -1,7 +1,7 @@
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
-import { later, pressedOn, type ListEdit } from './later';
+import { later, type ListEdit } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
@@ -113,14 +113,12 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
 }
 export function removeList(list: T.Scope): void {
   const changed = () => `${list.name} was changed meanwhile, so it was not deleted.`;
-  const was = { ...list }; // a copy, whose stamp a write of this screen's own may still move along (later.ts)
-  pressedOn.set(list.id, was);
   remove({
     id: `list/${list.id}`,
     say: `Deleting the list ${list.name}.`,
-    send: (o) => later.removeList(list.id, was.stamp, o),
+    send: (o) => later.removeList(list.id, list.stamp, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
-    moved: since(data.library(), (all) => all.lists, [was], changed),
+    moved: since(data.library(), (all) => all.lists, [list], changed),
   });
 }
 

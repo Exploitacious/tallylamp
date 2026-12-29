@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
@@ -424,10 +425,17 @@ func (s *Store) putGroupEdit(ctx context.Context, tx *sql.Tx, e GroupEdit) error
 
 // EditGroup changes one of them. What is nil stays; an empty name is its own again.
 func (s *Store) EditGroup(ctx context.Context, key string, name *string, locked *bool) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	return s.tx(ctx, func(tx *sql.Tx) (err error) {
 		e, err := groupEdit(ctx, tx, key)
 		if err != nil {
 			return err
+		}
+		if id, own := IsHouseGroup(key); own {
+			_, was, err := groupNow(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			defer func() { err = cmp.Or(err, groupWrote(ctx, tx, id, was)) }()
 		}
 		set(&e.Name, name)
 		set(&e.Locked, locked)
@@ -475,17 +483,16 @@ type HouseGroupChange struct {
 // SaveHouseGroup makes a group (id 0) or changes one, and returns its id.
 func (s *Store) SaveHouseGroup(ctx context.Context, id int64, c HouseGroupChange) (int64, error) {
 	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		var was string
 		if id == 0 {
 			id, err = newHouseGroup(ctx, tx, *cmp.Or(c.Name, new(string)), s.now().Unix())
 			if err != nil {
 				return err
 			}
-		} else if err := tx.QueryRowContext(ctx, "SELECT id FROM house_groups WHERE id = ?", id).Scan(&id); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrNotFound
-			}
-			return fmt.Errorf("store: a group: %w", err)
+		} else if _, was, err = groupNow(ctx, tx, id); err != nil {
+			return err
 		}
+		defer func() { err = cmp.Or(err, groupWrote(ctx, tx, id, was)) }()
 		if c.Name != nil {
 			if _, err := tx.ExecContext(ctx, "UPDATE house_groups SET name = ? WHERE id = ?", *c.Name, id); err != nil {
 				return fmt.Errorf("store: a group's name: %w", err)
@@ -540,17 +547,13 @@ func (s *Store) addItems(ctx context.Context, tx *sql.Tx, table, owner string, i
 // DeleteHouseGroup removes a group. Its channels stay where else they are. A stamp is compared as in DeleteList.
 func (s *Store) DeleteHouseGroup(ctx context.Context, id int64, stamp string) (name string, err error) {
 	return name, s.tx(ctx, func(tx *sql.Tx) error {
-		key := fmt.Sprintf("house:%d", id)
+		key := houseGroup(id)
 		if stamp != "" {
-			l, err := listNow(ctx, tx, "SELECT l.name, i.key FROM house_groups l LEFT JOIN house_group_items i ON i.grp = l.id WHERE l.id = ? ORDER BY i.pos, i.key", id)
+			had, now, err := groupNow(ctx, tx, id)
 			if err != nil {
 				return err
 			}
-			e, err := groupEdit(ctx, tx, key)
-			if err != nil {
-				return err
-			}
-			if name = l.Name; l.Stamp(e.Locked) != stamp {
+			if name = had; model.Changed(ctx, "group/"+key, stamp, now) {
 				return ErrStale
 			}
 		}
@@ -568,6 +571,31 @@ func (s *Store) DeleteHouseGroup(ctx context.Context, id int64, stamp string) (n
 	})
 }
 
+func houseGroup(id int64) string { return "house:" + strconv.FormatInt(id, 10) }
+
+// groupNow reads a household group's name and stamp inside a transaction.
+func groupNow(ctx context.Context, tx *sql.Tx, id int64) (name, stamp string, err error) {
+	l, err := listNow(ctx, tx, "SELECT l.name, i.key FROM house_groups l LEFT JOIN house_group_items i ON i.grp = l.id WHERE l.id = ? ORDER BY i.pos, i.key", id)
+	if err != nil {
+		return "", "", err
+	}
+	e, err := groupEdit(ctx, tx, houseGroup(id))
+	return l.Name, l.Stamp(e.Locked), err
+}
+
+// groupWrote remembers what a write made of a household group, for a deletion that follows (model.Wrote). A new one
+// (was "") has nothing to follow.
+func groupWrote(ctx context.Context, tx *sql.Tx, id int64, was string) error {
+	if was == "" {
+		return nil
+	}
+	_, now, err := groupNow(ctx, tx, id)
+	if err == nil {
+		model.Wrote(ctx, "group/"+houseGroup(id), was, now)
+	}
+	return err
+}
+
 // ---- one person's own lists, many channels at once ----
 
 // AddToList puts channels behind those a person's list has, and takes some out.
@@ -579,12 +607,14 @@ func (s *Store) AddToList(ctx context.Context, profile string, id int64, add []I
 			}
 			return fmt.Errorf("store: a list: %w", err)
 		}
-		for _, key := range drop {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM list_items WHERE list = ? AND key = ?", id, s.Resolve(key)); err != nil {
-				return fmt.Errorf("store: a list's channels: %w", err)
+		return noting(ctx, tx, profile, id, func() error {
+			for _, key := range drop {
+				if _, err := tx.ExecContext(ctx, "DELETE FROM list_items WHERE list = ? AND key = ?", id, s.Resolve(key)); err != nil {
+					return fmt.Errorf("store: a list's channels: %w", err)
+				}
 			}
-		}
-		return s.addItems(ctx, tx, "list_items", "list", id, add)
+			return s.addItems(ctx, tx, "list_items", "list", id, add)
+		})
 	}))
 }
 

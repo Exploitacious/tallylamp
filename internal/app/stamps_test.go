@@ -97,3 +97,65 @@ func TestADeletionOfAGroupNamesWhatItDeletes(t *testing.T) {
 	}
 	h.want(204, "DELETE", "/api/groups/"+g.ID+"?stamp="+stamp(), "sam", "{}", nil)
 }
+
+// One's own change does not stand in the way of one's own deletion: the writes go out under a name, the deletion says which
+// it was pressed after, also when it is sent before they are answered. Anybody else's write in between still counts.
+func TestADeletionFollowsTheWritesItNames(t *testing.T) {
+	h := newKidsHouse(t)
+	var l api.Scope
+	var g api.Group
+	listed := func() (of api.Scope) {
+		t.Helper()
+		var all []api.Scope
+		h.want(200, "GET", "/api/lists", "sam", "", &all)
+		for _, x := range all {
+			if x.ID == l.ID {
+				of = x
+			}
+		}
+		return of
+	}
+	grouped := func() (of api.Group) {
+		t.Helper()
+		var all api.Groups
+		h.want(200, "GET", "/api/groups", "sam", "", &all)
+		for _, x := range all.Groups {
+			if x.ID == g.ID {
+				of = x
+			}
+		}
+		return of
+	}
+	gone := func(code int, path, was, after string) {
+		t.Helper()
+		h.want(code, "DELETE", path+"?stamp="+was+"&after="+after, "sam", "{}", nil)
+	}
+	put := func(path, press, body string) {
+		t.Helper()
+		h.want(200, "PUT", path+"?press="+press, "sam", body, nil)
+	}
+	many := func(press, id string) {
+		t.Helper()
+		h.want(200, "POST", "/api/channels/edit?press="+press, "sam", fmt.Sprintf(`{"keys":[%q],"into":[%q]}`, news, id), nil)
+	}
+
+	h.want(200, "POST", "/api/lists", "sam", `{"name":"Evenings","keys":[]}`, &l)
+	was := listed().Stamp
+	put("/api/lists/"+l.ID, "l1", `{"name":"Late","keys":[]}`)
+	many("l2", l.ID)
+	gone(409, "/api/lists/"+l.ID, was, "l1")
+	gone(204, "/api/lists/"+l.ID, was, "l1.l2")
+
+	h.want(200, "POST", "/api/lists", "sam", `{"name":"Evenings","keys":[]}`, &l)
+	was = listed().Stamp
+	h.want(200, "PUT", "/api/lists/"+l.ID, "sam", `{"name":"Theirs","keys":[]}`, nil)
+	put("/api/lists/"+l.ID, "l3", `{"name":"Mine","keys":[]}`)
+	gone(409, "/api/lists/"+l.ID, was, "l3")
+
+	h.want(200, "POST", "/api/groups", "sam", fmt.Sprintf(`{"name":"Kitchen","keys":[%q]}`, toons), &g)
+	was = grouped().Stamp
+	put("/api/groups/"+g.ID, "g1", `{"name":"Den"}`)
+	many("g2", g.ID)
+	gone(409, "/api/groups/"+g.ID, was, "g1")
+	gone(204, "/api/groups/"+g.ID, was, "g1.g2")
+}

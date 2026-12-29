@@ -252,12 +252,14 @@ func (k *Keeper) changeRule(ctx context.Context, id int64, fn func(*Rule)) (Rule
 	if !ok {
 		return r, errNoSeries
 	}
+	was := r.stamp()
 	fn(&r)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
 	defer cancel()
 	if _, err := k.d.Store.SaveRule(ctx, r); err != nil {
 		return r, fmt.Errorf("keep: saving a series: %w", err)
 	}
+	model.Wrote(ctx, thing("series", id), was, r.stamp())
 	k.mu.Lock()
 	k.rules[id] = r
 	k.mu.Unlock()
@@ -310,7 +312,7 @@ func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64, sta
 	if err := k.mayTouchRule(who, rule); err != nil {
 		return err
 	}
-	if stamp != "" && stamp != rule.stamp() {
+	if model.Changed(ctx, thing("series", id), stamp, rule.stamp()) {
 		name := rule.Title
 		if k.unnamed(who, rule.Channel) {
 			name = "a show on a locked channel"

@@ -299,8 +299,15 @@ func (k *Keeper) change(ctx context.Context, id int64, fn func(*Rec)) (Rec, erro
 	if fn(&r); r == was {
 		return r, nil
 	}
-	return k.store(ctx, r)
+	r, err := k.store(ctx, r)
+	if err == nil {
+		model.Wrote(ctx, thing("recording", id), was.stamp(), r.stamp())
+	}
+	return r, err
 }
+
+// thing is what a recording or a series rule goes by where a write is remembered for a deletion (model.Wrote).
+func thing(kind string, id int64) string { return kind + "/" + strconv.FormatInt(id, 10) }
 
 // mark is change for the recorder itself, which goes on whatever the store says.
 func (k *Keeper) mark(ctx context.Context, id int64, fn func(*Rec)) {
@@ -691,7 +698,7 @@ func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64, stamp s
 	if err := k.mayTouch(who, r); err != nil {
 		return err
 	}
-	if stamp != "" && stamp != r.stamp() {
+	if model.Changed(ctx, thing("recording", id), stamp, r.stamp()) {
 		name := r.Title
 		if k.unnamed(who, r.Channel) {
 			name = "Something on " + k.channelName(r)
