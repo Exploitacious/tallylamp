@@ -61,13 +61,22 @@ describe('"Stop stream", asked and then answered', () => {
     return stop;
   };
 
-  it('stops the holder it was asked about while its words are still so', async () => {
+  it('stops the holder it was asked about while the holder and the words stay', async () => {
     const stop = await ask();
-    house.line = { ...line('h2', 'Stops Kitchen iPad; their place is kept'), say: 'Kitchen iPad is paused.' };
+    house.line = { ...line('h1', 'Stops Kitchen iPad; their place is kept'), say: 'Kitchen iPad is paused.' };
     await settle();
     button('Stop stream').click();
     await settle();
-    expect(stop).toHaveBeenCalledWith('h1'); // which the server refuses once another has it
+    expect(stop).toHaveBeenCalledWith('h1');
+  });
+
+  it('closes and says so once that device is on something else, also in the same words', async () => {
+    const stop = await ask();
+    house.line = line('h2', 'Stops Kitchen iPad; their place is kept');
+    await settle();
+    expect(button('Cancel')).toBeUndefined();
+    expect(notices.items.map((n) => n.say)).toEqual(['What would be stopped has changed.']);
+    expect(stop).not.toHaveBeenCalled();
   });
 
   it('closes and says so once it would stop more than it named', async () => {

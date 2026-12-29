@@ -46,8 +46,9 @@
   let sure = $state.raw<Line>();
   $effect(() => {
     if (!open) return void (sure = undefined);
-    // Who has the line can stay while somebody joins, or a recording starts on it: the press would take those too.
-    if (!sure || line.stops === sure.stops) return;
+    // Who has the line can stay while somebody joins, or a recording starts on it: the press would take those too. And
+    // the words can stay while the holder is another one, as after that device changed channels.
+    if (!sure || (line.holder === sure.holder && line.stops === sure.stops)) return;
     sure = undefined;
     untrack(() => notices.say('What would be stopped has changed.'));
   });
