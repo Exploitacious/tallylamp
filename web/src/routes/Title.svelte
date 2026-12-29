@@ -92,7 +92,8 @@
     if (!t) return;
     setSeen(t.title.key, !seen, t.card.title);
   }
-  const copyWords = $derived(t?.line || copy?.label || '');
+  // Of a version of another length the page's line may be the sentence about it, which stands below already.
+  const copyWords = $derived((copy?.odd ? copy.line : t?.line) || copy?.label || '');
   async function other(source: string) {
     if (!t) return;
     try {
@@ -170,7 +171,9 @@
         </Button>
       {/if}
       {#if t.speech}<p class="told spoken t-small ink-2">{t.speech}.</p>{/if}
-      {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
+      {#if copy?.way === 'changed' || copy?.way === 'no' || copy?.odd}<p class="told t-small ink-2">
+          {copy.here}.
+        </p>{/if}
       {#if t.note}<p class="told t-small ink-2">
           {t.note.say}
           <button type="button" class="link" onclick={() => void other(t.note!.source)}>Play it anyway</button>

@@ -60,6 +60,9 @@ type world struct {
 	sam model.Viewer
 }
 
+// cuts is the table of film lengths of this world, in minutes: nothing but what a test about lengths lists.
+var cuts = map[string]int{"Copper Meridian": 83, "Tin Harbor": 48}
+
 // newWorld is a small house; more adds to what its provider lists.
 func newWorld(t *testing.T, more ...func(e *catalogtest.Engine)) *world {
 	t.Helper()
@@ -104,7 +107,7 @@ func newWorld(t *testing.T, more ...func(e *catalogtest.Engine)) *world {
 	}
 	cat, err := catalog.Open(ctx, catalog.Config{Store: st, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return evening }, Settings: func(context.Context) (catalog.Settings, error) {
 		return catalog.Settings{Languages: []string{"en"}, Countries: []string{"US"}, Market: "Portland OR", Zone: zone}, nil
-	}})
+	}, Minutes: func(_ model.TitleKind, _ int, names ...string) (int, int) { return cuts[names[0]], cuts[names[0]] }})
 	if err != nil {
 		t.Fatal(err)
 	}

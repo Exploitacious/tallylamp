@@ -1,7 +1,8 @@
-// Command origins makes the table of internal/origin: in which language films and shows were
-// made, by name and year, from Wikidata, whose data is in the public domain (CC0). It asks the
-// public query service one question at a time and waits between them; a whole run is a few
-// hundred questions and takes about half an hour. `make origins` runs it.
+// Command origins makes the tables of internal/origin: in which language films and shows were
+// made, and with -lengths how long films run, by name and year, from Wikidata, whose data is in
+// the public domain (CC0). It asks the public query service one question at a time and waits
+// between them: some hundreds of questions and about half an hour for the languages, about a quarter
+// of an hour for the lengths. `make origins` makes both.
 package main
 
 import (
@@ -83,19 +84,24 @@ var within = map[string]string{"arz": "ar", "ary": "ar", "aeb": "ar", "arq": "ar
 var gone = map[string]string{"Q15180": "ru", "Q713750": "de", "Q16957": "de", "Q43287": "de", "Q41304": "de", "Q7318": "de"}
 
 func main() {
-	out := flag.String("o", "internal/origin/origins.bin", "the file to write")
+	out := flag.String("o", "", "the file to write (default the table's own, in internal/origin)")
+	lengths := flag.Bool("lengths", false, "make the table of how long films run instead")
 	keep := flag.String("keep", "", "a folder that keeps the answers: a run that broke off goes on where it was")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := run(ctx, *out, *keep); err != nil {
+	s := &source{client: &http.Client{Timeout: 90 * time.Second}, keep: *keep}
+	table, build := "origins.bin", run
+	if *lengths {
+		table, build = "lengths.bin", runLengths
+	}
+	if err := build(ctx, s, cmp.Or(*out, "internal/origin/"+table)); err != nil {
 		fmt.Fprintln(os.Stderr, "origins:", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, out, keep string) error {
-	s := &source{client: &http.Client{Timeout: 90 * time.Second}, keep: keep}
+func run(ctx context.Context, s *source, out string) error {
 	rows, err := s.ask(ctx, "codes", codes)
 	if err != nil {
 		return err
@@ -366,19 +372,25 @@ func (p places) works(kind model.TitleKind, rows [][]string) []work {
 		if l := mended[strings.TrimPrefix(id, entity)]; l != "" {
 			w.Langs = []string{l}
 		}
-		if len(w.Years) == 0 {
-			w.Years = f.began
-		}
-		// It came out when it was first shown, and in other countries soon after. What is later is a new print.
-		if len(w.Years) > 0 {
-			first := slices.Min(w.Years)
-			w.Years = slices.DeleteFunc(w.Years, func(y int) bool { return y > first+2 })
-		}
+		w.Years = premiere(w.Years, f.began)
 		if len(w.Names) > 0 && (len(w.Langs) > 0 || slices.Contains(home, "en") || slices.Contains(home, maybe)) {
 			out = append(out, work{w, strings.TrimPrefix(id, entity), home})
 		}
 	}
 	return out
+}
+
+// premiere are the years a work came out in: when it was first shown, and in other countries soon after. What is
+// later is a new print. began stands in when nobody says when it was shown.
+func premiere(years, began []int) []int {
+	if len(years) == 0 {
+		years = began
+	}
+	if len(years) > 0 {
+		first := slices.Min(years)
+		years = slices.DeleteFunc(years, func(y int) bool { return y > first+2 })
+	}
+	return years
 }
 
 func at(home []string, lang string) int {

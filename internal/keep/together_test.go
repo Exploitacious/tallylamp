@@ -207,7 +207,8 @@ func (houseCatalog) InHouse(profile string, limit int) []api.Card { return nil }
 
 type houseStore struct{}
 
-func (houseStore) Picked(context.Context, string, string) (model.SourceID, error) { return "", nil }
+func (houseStore) Picked(context.Context, string, string) (model.SourceID, error)   { return "", nil }
+func (houseStore) SavePicked(context.Context, string, string, model.SourceID) error { return nil }
 func (houseStore) Tracks(context.Context, string, string) (api.TracksChoice, error) {
 	return api.TracksChoice{}, nil
 }
@@ -219,8 +220,9 @@ func (houseStore) SaveScreenChannel(context.Context, string, string, time.Time) 
 func (houseStore) Place(context.Context, string, string) (play.Place, bool, error) {
 	return play.Place{}, false, nil
 }
-func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error) { return false, nil }
-func (houseStore) Leave(context.Context, string, string, play.Spot) error      { return nil }
+func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error)    { return false, nil }
+func (houseStore) KeptApart(context.Context, string, string) ([]play.Spot, error) { return nil, nil }
+func (houseStore) Leave(context.Context, string, string, play.Spot) error         { return nil }
 func (houseStore) Before(context.Context, string, string) (play.Spot, bool, error) {
 	return play.Spot{}, false, nil
 }

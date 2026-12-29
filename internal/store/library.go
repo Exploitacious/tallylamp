@@ -369,11 +369,22 @@ func (s *Store) SaveProgress(ctx context.Context, profile string, p Progress) (S
 			AND (?12 OR NOT (excluded.pos < ?13 AND progress.pos >= ?13 AND progress.finished = 0))`
 	args := []any{profile, p.Key, string(p.Source), p.Pos, p.Dur, p.Finished, p.Updated.UnixMilli(), p.Screen, p.Place, snap, millis(p.Acted), p.Meant, PlaceFloor}
 	moving := (p.Fresh || p.Left != nil) && hasSpots(p.Key)
+	other, err := s.otherVersion(ctx, profile, p) // apart.go
+	if err != nil {
+		return Saved{}, err
+	}
 	var n int64
-	if p.Finished || moving {
+	if p.Finished || moving || other {
 		err = s.tx(ctx, func(tx *sql.Tx) error {
 			if moving {
 				if err := s.leave(ctx, tx, profile, p); err != nil {
+					return err
+				}
+			}
+			var was *Spot // the place in another version, which this write replaces
+			if other {
+				var err error
+				if was, err = holding(ctx, tx, profile, p.Key); err != nil {
 					return err
 				}
 			}
@@ -381,8 +392,16 @@ func (s *Store) SaveProgress(ctx context.Context, profile string, p Progress) (S
 			if err != nil {
 				return fmt.Errorf("store: progress: %w", err)
 			}
-			if n, err = res.RowsAffected(); err != nil || n == 0 || !p.Finished {
+			if n, err = res.RowsAffected(); err != nil || n == 0 {
 				return err
+			}
+			if other {
+				if err := setApart(ctx, tx, profile, p.Key, was, p.Dur); err != nil {
+					return err
+				}
+			}
+			if !p.Finished {
+				return nil
 			}
 			if _, err := tx.ExecContext(ctx, putSeen, profile, p.Key, true, p.Updated.Unix(), snap); err != nil {
 				return fmt.Errorf("store: mark watched: %w", err)
@@ -444,10 +463,10 @@ func putSpot(ctx context.Context, tx *sql.Tx, profile, key string, at Spot, move
 		sql  string
 		args []any
 	}{
-		{"DELETE FROM places WHERE profile = ? AND key = ? AND abs(pos - ?) < ?", []any{profile, key, at.Pos, LongWay}},
+		{"DELETE FROM places WHERE profile = ? AND key = ? AND moved > 0 AND abs(pos - ?) < ?", []any{profile, key, at.Pos, LongWay}},
 		{"INSERT OR REPLACE INTO places (profile, key, pos, dur, place, at, moved) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			[]any{profile, key, at.Pos, at.Dur, at.Place, at.At.UnixMilli(), moved.UnixMilli()}},
-		{"DELETE FROM places WHERE profile = ?1 AND key = ?2 AND at NOT IN (SELECT at FROM places WHERE profile = ?1 AND key = ?2 ORDER BY moved DESC, at DESC LIMIT ?3)",
+		{"DELETE FROM places WHERE profile = ?1 AND key = ?2 AND moved > 0 AND at NOT IN (SELECT at FROM places WHERE profile = ?1 AND key = ?2 ORDER BY moved DESC, at DESC LIMIT ?3)",
 			[]any{profile, key, spotsKept}},
 	} {
 		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
@@ -622,6 +641,10 @@ func (s *Store) MarkSeen(ctx context.Context, profile, key string, seen bool, sn
 		}
 		if whole := strings.HasPrefix(key, "s:") && strings.Count(key, "/") < 2; !seen && !whole {
 			return nil
+		}
+		// A film that was marked starts over in every version of it (apart.go).
+		if _, err := tx.ExecContext(ctx, "DELETE FROM places WHERE profile = ? AND key = ? AND moved = 0", profile, key); err != nil {
+			return fmt.Errorf("store: mark watched: %w", err)
 		}
 		// Marked by accident, and the mark taken off again: the place is one press away.
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO places (profile, key, pos, dur, place, at, moved)

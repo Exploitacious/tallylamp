@@ -91,8 +91,13 @@ func Merge(old *model.Facts, now model.Facts) model.Facts {
 	if old == nil {
 		return now
 	}
-	if old.From == model.FromFile && now.From != model.FromFile || now.Video == "" && len(now.Audio) == 0 {
+	if old.From == model.FromFile && now.From != model.FromFile {
 		return *old
+	}
+	if now.Video == "" && len(now.Audio) == 0 { // a record that says at most how long the file runs
+		out := *old
+		out.Seconds = cmp.Or(now.Seconds, old.Seconds)
+		return out
 	}
 	if e := old.Ear; now.Ear == nil && e != nil && (now.Bytes == 0 || e.Bytes == 0 || now.Bytes == e.Bytes) {
 		now.Ear = e

@@ -96,7 +96,7 @@ Two ideas carry the design:
 | `internal/ear` | what a listen to a film and a look at its pictures say, and by which rules. Pure | do I/O |
 | `internal/recognize` | running `hear` (`hear/`, C++ on whisper.cpp) and tesseract over sound and pictures, with limits | touch the line or the disk |
 | `internal/child` | how a program the server runs is kept: its own group, ended with us, lowest priority | |
-| `internal/origin` | in which language a film or show was made: a table from Wikidata, made by `cmd/origins`, by hashes of names | ask the network |
+| `internal/origin` | in which language a film or show was made and how long a film runs: two tables from Wikidata, made by `cmd/origins`, by hashes of names | ask the network |
 | `internal/text` | one comparable form of a name, shared by keys, grouping and search | know about channels or titles |
 | `internal/catalog` | sync, the snapshot, its persistence, details on demand, how far each profile sees | block a reader |
 | `internal/guide` | XMLTV stream parser, per-channel programs, window queries, comparing and merging two sets of listings | |
@@ -264,6 +264,8 @@ nothing that was decided elsewhere since, whatever sessions have ended or server
 itself (coming back, a reload, the episode after a countdown) carries the date of the last act on that screen, so an episode somebody let run is theirs and one in an empty
 room is not. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
 and offered as a way back until ten minutes have been watched at the new one. The code is `internal/play/place.go` and `store.SaveProgress`.
+A movie has a place for each length it comes in: versions of very different lengths share no moments, so a write from one of them keeps the place it replaces
+apart (a row of `places` with `moved = 0`, `store/apart.go`), and it holds again when a version of its length plays.
 
 **When something is over.** The server alone decides from where a title counts as watched and from where the next one is offered (`seenFrom` and `guessCredits` in
 `internal/play/progress.go`), for any length, and the first is never after the second. The app shows the offer from `Session.credits` on and works nothing out itself. An episode
@@ -335,7 +337,7 @@ when a film has come in, corrects that and adds subtitles and further sound trac
 provider. A label is only shown as one, and only while nothing better is known.
 
 Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
-episodes with one answer. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
+episodes with one answer. How long the copies of a film run is asked for the same way (`catalog/lengths.go`): a page takes its turn in that queue, and only a press on Play asks at once and waits, 2 s at most. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
 
 `copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
 and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
@@ -358,6 +360,11 @@ clearly at three of four places with nothing written there, one sound track and 
 with English subtitles in the picture"). The best copy counts, and what was made in their language is never lost. Which copy plays goes by the same (`copies.Order`), and a later episode of a show by what
 was heard in the first of its row. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is left out is counted and one press away,
 and nothing that a person saved, watched or marked is ever left out.
+
+How long a film runs comes from a second table beside it (`origin.Minutes`, `lengths.bin`): name and year to the shortest and longest cut in minutes, from
+Wikidata's durations, for films only. Years count as they do for languages. Films that share a name and a year and differ by more than a cut does have none; a
+film under 40 minutes does not count beside a longer one of its name, and nothing under 20 minutes is in it at all. A film that nobody has timed keeps the
+one of its name from the year before or after from answering for its year. A damaged file says nothing.
 
 What is spoken on a channel (`model.Channel.Lang`) is data too: `internal/curate/rules/spoken.txt`, by name, code, group and country. Music and channels that change their language have none.
 

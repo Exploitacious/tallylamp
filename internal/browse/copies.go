@@ -39,8 +39,8 @@ func (v *view) formats(w *catalog.Wall) *catalog.Formats {
 }
 
 // rank puts copies in the order they would be played in on a screen, by the same function
-// the player goes by.
-func (v *view) rank(list []model.Copy, picked model.SourceID, ask copies.Ask) []copies.Choice {
+// the player goes by. measure adds what is known besides about each, in the order of list.
+func (v *view) rank(list []model.Copy, picked model.SourceID, ask copies.Ask, measure ...func([]copies.Copy)) []copies.Choice {
 	in := make([]copies.Copy, len(list))
 	chosen := model.SourceID("")
 	for i := range list {
@@ -49,6 +49,9 @@ func (v *view) rank(list []model.Copy, picked model.SourceID, ask copies.Ask) []
 		if picked != "" && (x.Source == picked || x.Of == picked) {
 			chosen = x.Source
 		}
+	}
+	for _, m := range measure {
+		m(in)
 	}
 	away, speed := v.b.house.Limits()
 	ask.AwayKbps = away
@@ -62,6 +65,9 @@ func (v *view) copyLines(list []model.Copy, order []copies.Choice, picked model.
 		k := slices.IndexFunc(list, func(x model.Copy) bool { return x.Source == order[i].Source })
 		line := api.CopyOf(&order[i], v.p.wish)
 		line.RawName, line.Best, line.Picked = list[k].RawName, i == 0, picked != "" && list[k].Source == picked
+		if i == 0 && order[i].Run.Fit == copies.Far && !order[i].Picked {
+			line.Best, line.Why = false, "" // none plays by itself: it is asked first
+		}
 		out = append(out, line)
 	}
 	return out

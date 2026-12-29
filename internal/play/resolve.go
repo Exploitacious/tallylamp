@@ -124,6 +124,7 @@ type item struct {
 	prev     string
 	next     string
 	gap      string // what is missing between it and next, in words
+	lengths         // of a film's copies (length.go)
 	rec      api.Recording
 	lead     float64     // of a recording: seconds in front of its program
 	whole    float64     // and the length of all of it
@@ -138,6 +139,7 @@ type item struct {
 	had   bool      // and that is somewhere to go on from
 	acted time.Time // when somebody did something about the place, for the session (place.go)
 	meant bool      // and chose where to begin
+	kept  bool      // or the place was not named: then it is the one that was kept
 }
 
 // listens are the languages to hear a film in, best first.
@@ -239,6 +241,8 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 			return nil, errNotAllowed
 		}
 		it := &item{key: film.Key, kind: "film", way: wayFilm, title: film.Name, noun: "movie", dur: float64(film.RuntimeMin) * 60}
+		p.lengthsOf(it, film)
+		it.child = !who.Adult
 		return p.filmItem(ctx, who, it, film.Copies, t, v)
 	case kind == "s":
 		show, _, one := strings.Cut(t.Key, "/")
@@ -509,7 +513,7 @@ func (p *Player) filmItem(ctx context.Context, who model.Viewer, it *item, list 
 		p.log.Error("play: reading the chosen sound", "error", err) // their languages are known without it
 	}
 	it.wish, it.sound = prefs.Wish(), tracks.Audio
-	for _, c := range p.order(list, it.wish, picked, v) {
+	for _, c := range p.order(list, it.wish, picked, v, it.measure) {
 		x := list[slices.IndexFunc(list, func(x model.Copy) bool { return x.Source == c.Source })]
 		it.tries = append(it.tries, try{src: c.Source, row: cmp.Or(x.Of, x.Source), ext: c.Ext, rawName: x.RawName, choice: &c})
 	}
@@ -525,6 +529,8 @@ func (p *Player) filmItem(ctx context.Context, who model.Viewer, it *item, list 
 	} else {
 		it.staysWith(p.startedWith(who.Profile, it))
 	}
+	it.leaveOut()
+	it.kept = t.At == nil
 	return it, p.whereFrom(ctx, who.Profile, it, t.At)
 }
 
@@ -567,8 +573,9 @@ func (p *Player) Speed() int64 {
 	return p.bytesSec
 }
 
-// order puts the copies of a film or an episode in the order they are tried.
-func (p *Player) order(list []model.Copy, w copies.Wish, picked model.SourceID, v View) []copies.Choice {
+// order puts the copies of a film or an episode in the order they are tried. measure adds what is
+// known besides about each, in the order of list.
+func (p *Player) order(list []model.Copy, w copies.Wish, picked model.SourceID, v View, measure func([]copies.Copy)) []copies.Choice {
 	in := make([]copies.Copy, len(list))
 	chosen := model.SourceID("")
 	for i := range list {
@@ -579,6 +586,7 @@ func (p *Player) order(list []model.Copy, w copies.Wish, picked model.SourceID, 
 			chosen = x.Source
 		}
 	}
+	measure(in)
 	return copies.Order(in, w, p.asks(v), chosen, p.Speed())
 }
 

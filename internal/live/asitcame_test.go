@@ -531,15 +531,16 @@ func TestAnotherFormatUnderWay(t *testing.T) {
 // Whoever joins in the middle, also by a second browser on what a TV watches, begins with a whole picture.
 func TestJoiningWhatATelevisionWatches(t *testing.T) {
 	t.Parallel()
-	b := tstest.Make(t, tstest.Clip{Seconds: 20, Size: "720x576", FPS: "50", Filter: "interlace=lowpass=off",
+	b := tstest.Make(t, tstest.Clip{Seconds: 36, Size: "720x576", FPS: "50", Filter: "interlace=lowpass=off",
 		Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-bf", "2", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}})
-	p := &provider{serve: steady(stream{b: b, seconds: 20, burst: 15})}
+	p := &provider{serve: steady(stream{b: b, seconds: 36, burst: 29})}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
 	defer r.Close()
 	tv := openFor(t, r, p, television)
 	defer tv.Close()
-	eventually(t, "the segments", 40*time.Second, func() bool { return length(playlist(t, tv)) > 14 })
+	// So long that nothing got ready near the edge is within reach of the beginning, where they go below.
+	eventually(t, "the segments", 40*time.Second, func() bool { return length(playlist(t, tv)) > 28 })
 	if n := len(pids()); n != 0 {
 		t.Errorf("ffmpeg ran %d times for a TV", n)
 	}
@@ -1066,8 +1067,11 @@ func TestBeginningWithAnyPiece(t *testing.T) {
 		if _, lost := d.Damage(); lost != 0 {
 			t.Errorf("%s: %d holes in continuity counters", name, lost)
 		}
-		if !slices.Equal(shown(t, out), shown(t, l.read(t, tv))) {
-			t.Errorf("%s shows other pictures", name)
+		// The clip may still have been coming in when the TV was asked: as many pieces of both.
+		all := playlist(t, tv)
+		n := min(len(one.names), len(all.names))
+		if n < 5 || !slices.Equal(shown(t, listing{names: one.names[:n]}.read(t, rd)), shown(t, listing{names: all.names[:n]}.read(t, tv))) {
+			t.Errorf("%s shows other pictures in %d pieces", name, n)
 		}
 		if rd.Path() != "as is" {
 			t.Errorf("%s: path %q", name, rd.Path())

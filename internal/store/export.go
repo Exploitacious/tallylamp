@@ -367,7 +367,7 @@ func (s *Store) Trim(ctx context.Context) error {
 	}
 	month := now.AddDate(0, 0, -30).UnixMilli()
 	for _, q := range []string{
-		"DELETE FROM places WHERE moved < ?",
+		"DELETE FROM places WHERE moved > 0 AND moved < ?",                    // not the places of other versions (apart.go)
 		"DELETE FROM progress WHERE pos = 0 AND finished = 0 AND updated < ?", // places that were taken away
 	} {
 		if _, err := s.exec(ctx, q, month); err != nil {

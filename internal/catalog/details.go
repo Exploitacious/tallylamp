@@ -118,6 +118,7 @@ type details struct {
 	resting   map[string]time.Time    // failed: not before then
 	looking   map[model.SourceID]bool // copies being asked about right now
 	lookingAt map[string]int          // and how many, by title
+	timed     map[model.SourceID]bool // answered when asked how long they run (lengths.go)
 	unknown   map[string]bool         // not in the store either
 	slots     []time.Time             // when the last few engine calls went out
 	calls     atomic.Int64            // questions put to the engine since the start
@@ -127,6 +128,7 @@ func (d *details) init(c *Catalog) {
 	d.c, d.order, d.mem = c, list.New(), map[string]*list.Element{}
 	d.source = map[model.SourceID]string{}
 	d.looking, d.lookingAt = map[model.SourceID]bool{}, map[string]int{}
+	d.timed = map[model.SourceID]bool{}
 	d.flights, d.resting, d.unknown = map[string]*flight{}, map[string]time.Time{}, map[string]bool{}
 }
 
@@ -364,6 +366,8 @@ func (d *details) pump() {
 		x := d.later[n]
 		d.later = d.later[:n]
 		d.running++
+		d.looking[x.src] = true // from here on: whoever asks next must find it on its way
+		d.lookingAt[x.key]++
 		go d.look(x)
 	}
 }
@@ -404,10 +408,6 @@ func (c *Catalog) Looking(key string) bool {
 func (d *details) look(x look) {
 	ctx, cancel := context.WithTimeout(context.Background(), detailLimit)
 	defer cancel()
-	d.mu.Lock()
-	d.looking[x.src] = true
-	d.lookingAt[x.key]++
-	d.mu.Unlock()
 	err := d.lookOnce(ctx, x.src)
 	d.mu.Lock()
 	d.running--
@@ -445,7 +445,10 @@ func (d *details) lookOnce(ctx context.Context, src model.SourceID) error {
 	if err != nil {
 		return err
 	}
-	d.learn(ctx, src, info.Facts)
+	d.learn(ctx, src, measured(info))
+	d.mu.Lock()
+	d.timed[src] = true // whoever answered is not asked again for its length: a record that says none will say none tomorrow
+	d.mu.Unlock()
 	return nil
 }
 
@@ -621,7 +624,7 @@ func (d *details) ask(ctx context.Context, key string) (*Detail, error) {
 		}
 		answered = true
 		numbers = append(numbers, info.TMDB)
-		d.learn(ctx, x.Source, info.Facts)
+		d.learn(ctx, x.Source, measured(info))
 		full = curate.Enrich(full, info)
 		out.Trailer = cmp.Or(out.Trailer, trailer(info.Trailer))
 		if full.Plot != "" && full.BackdropRef != "" {

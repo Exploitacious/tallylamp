@@ -218,11 +218,12 @@ func (v *view) goings(ctx context.Context) ([]going, error) {
 			}
 		case !p.Holds():
 		default:
+			at, here := v.placeHere(ctx, root, p)
 			c, ok := v.card(ctx, root)
-			if !ok {
+			if !ok || !here {
 				continue
 			}
-			c.Progress = place(p)
+			c.Progress = place(at)
 			if t, ok := v.s.Title(root); ok && c.Wide == "" {
 				if d, ok := v.b.cat.Detail(ctx, root); ok {
 					full := d.Over(*t)
@@ -406,7 +407,7 @@ func (v *view) houseCards(ctx context.Context, limit int) []api.Card {
 			continue
 		}
 		key, ok := v.keyOf(f.Source)
-		if !ok || have[key] || v.forAdults(key) {
+		if !ok || have[key] || v.forAdults(key) || v.notTheFilm(ctx, f.Source, key) {
 			continue
 		}
 		have[key] = true

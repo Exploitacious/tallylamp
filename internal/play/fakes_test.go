@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/line"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -249,6 +251,9 @@ type fakeCatalog struct {
 	kept     map[model.SourceID]model.SourceID // rows with another number
 	house    []api.Card                        // what InHouse lists, when set
 	grownUps map[string][]model.Stretch        // by channel: when what is on is not for a child
+	cuts     map[string]int                    // by title: the minutes the table of lengths has
+	answers  map[model.SourceID]int            // seconds: what asking about lengths finds out
+	asked    []string                          // the titles whose lengths were asked about
 }
 
 func (c *fakeCatalog) Kept(src model.SourceID) model.SourceID {
@@ -384,6 +389,7 @@ type fakeStore struct {
 	tracks   map[string]api.TracksChoice
 	settings map[string]string
 	picked   model.SourceID // for everything
+	apart    []Spot         // the places of other versions, as the real store keeps them
 	screens  []string       // "screen channel", as they were kept
 }
 
@@ -416,6 +422,13 @@ func (s *fakeStore) Picked(context.Context, string, string) (model.SourceID, err
 	return s.picked, nil
 }
 
+func (s *fakeStore) SavePicked(_ context.Context, _, _ string, src model.SourceID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.picked = src
+	return nil
+}
+
 func (s *fakeStore) Tracks(_ context.Context, profile, key string) (api.TracksChoice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -445,9 +458,18 @@ func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, 
 func (s *fakeStore) SavePlace(_ context.Context, profile string, p Place) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if old, ok := s.places[profile+p.Key]; ok && !old.Done && copies.OtherLength(old.Dur, p.Dur) {
+		s.apart = append(slices.DeleteFunc(s.apart, func(x Spot) bool { return !copies.OtherLength(x.Dur, p.Dur) }),
+			Spot{Pos: old.Pos, Dur: old.Dur, Where: old.Where, At: old.Updated})
+	}
 	s.places[profile+p.Key] = p
 	s.saves++
 	return false, nil
+}
+func (s *fakeStore) KeptApart(context.Context, string, string) ([]Spot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.apart), nil
 }
 func (s *fakeStore) Leave(context.Context, string, string, Spot) error { return nil }
 func (s *fakeStore) Before(context.Context, string, string) (Spot, bool, error) {
@@ -810,11 +832,13 @@ type fakeFilms struct {
 	status  map[model.SourceID]model.FilmStatus
 	ahead   map[model.SourceID]float64
 	fetched []model.SourceID
+	called  []model.SourceID // back, before they came
 	opened  []model.SourceID
 	bad     map[model.SourceID]error
 	speak   map[model.SourceID][]string // what their headers say; English when nothing is set
 	credits float64
 	remade  map[model.SourceID]bool // their picture has to be converted
+	long    map[model.SourceID]int  // minutes their headers say; 100 when nothing is set
 	wg      sync.WaitGroup
 }
 
@@ -847,7 +871,12 @@ func (f *fakeFilms) Fetch(_ context.Context, src model.SourceID, _ string) error
 	return nil
 }
 
-func (f *fakeFilms) Unfetch(model.SourceID) error { return nil }
+func (f *fakeFilms) Unfetch(src model.SourceID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.called = append(f.called, src)
+	return nil
+}
 
 func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	f.mu.Lock()
@@ -856,7 +885,7 @@ func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	if err := f.bad[ask.Source]; err != nil {
 		return nil, err
 	}
-	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source]}
+	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source], minutes: cmp.Or(f.long[ask.Source], 100)}
 	if l, ok := f.speak[ask.Source]; ok {
 		film.speaks = l
 	}
@@ -901,10 +930,11 @@ type fakeFilm struct {
 	from    float64
 	speaks  []string
 	remade  bool
+	minutes int
 }
 
 func (f *fakeFilm) Info() model.FilmInfo {
-	i := model.FilmInfo{Container: "mp4", Seconds: 6000, Tracks: []model.Track{{ID: 1, Kind: "video"}}}
+	i := model.FilmInfo{Container: "mp4", Seconds: float64(f.minutes) * 60, Tracks: []model.Track{{ID: 1, Kind: "video"}}}
 	for n, l := range f.speaks {
 		i.Tracks = append(i.Tracks, model.Track{ID: 2 + n, Kind: "audio", Lang: l})
 	}
