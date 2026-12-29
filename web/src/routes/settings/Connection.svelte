@@ -1,6 +1,6 @@
 <script lang="ts">
   import { many } from '../../lib/format/words';
-  import { ApiError, notices, session, type SourceSettings } from '../../lib/api';
+  import { ApiError, api, notices, session, type SourceSettings } from '../../lib/api';
   import { fullDate } from '../../lib/format/time';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
@@ -25,13 +25,13 @@
     edit = { ...edit, [k]: e.currentTarget.value };
     result = undefined;
   };
-  const whole = (): SourceSettings => ({
-    url: (v.url ?? '').trim(),
-    username: (v.username ?? '').trim(),
+  const whole = (s: Partial<SourceSettings> = v): SourceSettings => ({
+    url: (s.url ?? '').trim(),
+    username: (s.username ?? '').trim(),
     ...(edit.password ? { password: edit.password } : {}),
-    ...(v.adminUrl ? { adminUrl: v.adminUrl.trim() } : {}),
+    ...(s.adminUrl ? { adminUrl: s.adminUrl.trim() } : {}),
     ...(edit.adminKey ? { adminKey: edit.adminKey.trim() } : {}),
-    ...(v.tvUsername !== undefined ? { tvUsername: v.tvUsername.trim() } : {}),
+    ...(s.tvUsername !== undefined ? { tvUsername: s.tvUsername.trim() } : {}),
     ...(edit.tvPassword ? { tvPassword: edit.tvPassword } : {}),
   });
   async function test() {
@@ -57,9 +57,15 @@
   async function save() {
     if (!(await test())) return;
     busy = 'save';
-    if (await house.set({ source: whole() })) {
-      edit = {};
-      notices.say('Saved. Refreshing channels and movies from there.', { kind: 'good' });
+    try {
+      // The connection is saved whole: only what was typed goes over what it is by now, set on whichever screen.
+      const now = (await api.house()).source;
+      if (await house.set({ source: whole({ ...now, ...edit }) })) {
+        edit = {};
+        notices.say('Saved. Refreshing channels and movies from there.', { kind: 'good' });
+      }
+    } catch (err) {
+      notices.fail(err);
     }
     busy = undefined;
   }

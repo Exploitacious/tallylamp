@@ -7,6 +7,7 @@
       "c:us:harbor-news"
     ],
     "kind": "personal",
-    "name": "Evenings"
+    "name": "Evenings",
+    "stamp": "some-stamp"
   }
 ]

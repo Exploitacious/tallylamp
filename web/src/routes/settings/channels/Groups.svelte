@@ -1,11 +1,11 @@
 <script lang="ts">
   import { ApiError, marks, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
-  import { remove, tell } from '../../../lib/api/turns';
+  import { remove, since, tell } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { read, standsWhile } from '../../../lib/holds.svelte';
-  import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
+  import { Button, Field, Icon, menu, Select, Skeleton, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
   import Unread from '../Unread.svelte';
 
@@ -53,26 +53,24 @@
    * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
    * one asks for the PIN, which belongs to the press: it goes at once, and Undo makes it again.
    */
-  /** What somebody can change of a group: a removal that waits is not carried out over that. */
-  const asMade = (g: Group) => JSON.stringify([g.name, g.keys ?? [], !!g.locked]);
   async function drop(g: Group) {
     if (!g.locked) {
       return remove({
         id: `group/${g.id}`,
         say: `Deleting ${g.name}.`,
-        send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
-        stale: [],
-        anew: () => page.refresh(),
-        moved: () =>
-          read(page, (all) => {
-            const now = all.groups.find((x) => x.id === g.id);
-            if (!now) return '';
-            return asMade(now) === asMade(g) ? undefined : `${g.name} was changed meanwhile, so it was not deleted.`;
-          }),
+        send: (o) => later.dropGroup(g.id, g.stamp, o).then(channelsChanged),
+        stale: ['scopes'],
+        moved: since(
+          page,
+          (all) => all.groups,
+          [g],
+          () => `${g.name} was changed meanwhile, so it was not deleted.`,
+        ),
       });
     }
     const had = new Set(page.data?.groups.map((x) => x.id));
-    if (!(await run(() => later.dropGroup(g.id)))) return;
+    // Refused when it is another by now than the one here: that one is read and shown.
+    if (!(await run(() => later.dropGroup(g.id, g.stamp)))) return void page.refresh();
     const note = tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
     // Made again elsewhere: the Undo would make a second one. Only a household group that is new here is that; the
     // provider has groups of such names too.
@@ -135,10 +133,15 @@
       .map((s) => s.trim())
       .filter(Boolean),
   );
+  /** Only what somebody changed here: the server keeps the rest as it is by now. */
+  const changed = $derived<GroupRules>({
+    ...(clean !== undefined && { clean }),
+    ...(strip !== undefined && { strip: words }),
+  });
   let preview = $state.raw<GroupName[]>();
   $effect(() => {
     if (clean === undefined && strip === undefined) return void (preview = undefined);
-    const ask = { clean: cleanNow, strip: words };
+    const ask = changed;
     let on = true;
     const wait = setTimeout(async () => {
       try {
@@ -151,13 +154,10 @@
     return () => ((on = false), clearTimeout(wait));
   });
   async function keep() {
-    if (await setRules({ clean: cleanNow, strip: words })) clean = strip = undefined;
+    if (await setRules(changed)) clean = strip = undefined;
   }
 </script>
 
-{#if !page.data && page.error}
-  <Unread title="Couldn't load the groups" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
-{/if}
 {#snippet line(g: Group)}
   <li>
     {#if renaming === g.id}
@@ -181,87 +181,100 @@
   </li>
 {/snippet}
 
-<Item id="groups-own" title="Household groups" note="Everyone sees these, each profile only the channels it may watch.">
-  {#if own.length}<ul data-nav="list">
-      {#each own as g (g.id)}{@render line(g)}{/each}
-    </ul>{/if}
-  <form onsubmit={(e) => (e.preventDefault(), void add())}>
-    <Field bind:value={made} label="New group" quiet placeholder="Kitchen, Sunday sports" maxlength={60} />
-    <Button type="submit" icon="plus" disabled={!made.trim()}>Create group</Button>
-  </form>
-</Item>
-{#if lost.length}
+<!-- No form before what it changes is known: it would offer defaults of its own, and write them back. -->
+{#if !page.data}
+  {#if page.error}
+    <Unread title="Couldn't load the groups" why={page.error.message} busy={page.busy} again={() => page.refresh()} />
+  {:else}
+    {#each [0, 1, 2, 3] as i (i)}<Skeleton kind="cell" h="3.25rem" />{/each}
+  {/if}
+{:else}
   <Item
-    id="groups-lost"
-    title="Unavailable groups"
-    note="The provider no longer has these. Your changes are kept in case they return, until you remove them."
+    id="groups-own"
+    title="Household groups"
+    note="Everyone sees these, each profile only the channels it may watch."
   >
-    <ul data-nav="list">
-      {#each lost as g (g.id)}
-        <li>
-          <span class="words">
-            <span class="name">
-              <span class="t-label cut">{g.name}</span>
-              {#if g.locked}<Icon name="lock" size={0.875} />{/if}
+    {#if own.length}<ul data-nav="list">
+        {#each own as g (g.id)}{@render line(g)}{/each}
+      </ul>{/if}
+    <form onsubmit={(e) => (e.preventDefault(), void add())}>
+      <Field bind:value={made} label="New group" quiet placeholder="Kitchen, Sunday sports" maxlength={60} />
+      <Button type="submit" icon="plus" disabled={!made.trim()}>Create group</Button>
+    </form>
+  </Item>
+  {#if lost.length}
+    <Item
+      id="groups-lost"
+      title="Unavailable groups"
+      note="The provider no longer has these. Your changes are kept in case they return, until you remove them."
+    >
+      <ul data-nav="list">
+        {#each lost as g (g.id)}
+          <li>
+            <span class="words">
+              <span class="name">
+                <span class="t-label cut">{g.name}</span>
+                {#if g.locked}<Icon name="lock" size={0.875} />{/if}
+              </span>
+              <span class="t-small ink-2">{holds(g)}</span>
             </span>
-            <span class="t-small ink-2">{holds(g)}</span>
-          </span>
-          <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `Removed ${g.name}.`)}>
-            {g.locked ? 'Unlock' : 'Remove'}
-          </Button>
-        </li>
-      {/each}
+            <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `Removed ${g.name}.`)}>
+              {g.locked ? 'Unlock' : 'Remove'}
+            </Button>
+          </li>
+        {/each}
+      </ul>
+    </Item>
+  {/if}
+  <Item id="groups-order">
+    <Select
+      label="Channel group order"
+      value={rules?.by ?? 'ours'}
+      options={[
+        { value: 'ours', label: 'Default order' },
+        { value: 'name', label: 'Alphabetical' },
+        { value: 'provider', label: 'Provider order' },
+        { value: 'hand', label: 'Custom order', note: "Use Move up and Move down in a group's menu." },
+      ]}
+      onchange={(by) => void setRules({ by })}
+    />
+  </Item>
+  <Item id="groups-names" title="Provider group names">
+    <Switch
+      checked={cleanNow}
+      label="Remove country codes and symbols"
+      note="USA | SPORTS HD becomes Sports HD."
+      onchange={(on) => (clean = on)}
+    />
+    <Field
+      value={stripNow}
+      oninput={(e) => (strip = e.currentTarget.value)}
+      label="Other prefixes to remove"
+      hint="Separate prefixes with commas."
+    />
+    {#if preview}
+      <div class="preview" role="status">
+        {#each preview.slice(0, 12) as n (n.id)}
+          <p class="t-small"><span class="ink-3">{n.was}</span> {n.name}</p>
+        {:else}<p class="t-small ink-2">No group names will change.</p>{/each}
+        {#if preview.length > 12}<p class="t-small ink-2">and {preview.length - 12} more</p>{/if}
+      </div>
+      <div class="do">
+        <Button kind="primary" onclick={() => void keep()}>Apply names</Button>
+        <Button kind="quiet" onclick={() => (clean = strip = undefined)}>Cancel</Button>
+      </div>
+    {/if}
+  </Item>
+  <Item id="groups-all" title="Other channel groups">
+    <ul data-nav="list">
+      {#each all ? others : others.slice(0, 12) as g (g.id)}{@render line(g)}{/each}
     </ul>
+    {#if others.length > 12 && !all}
+      <!-- In a box of its own, or it takes the whole width of the row. -->
+      <div><Button onclick={() => (all = true)}>Show all {others.length}</Button></div>
+    {/if}
   </Item>
 {/if}
-<Item id="groups-order">
-  <Select
-    label="Channel group order"
-    value={rules?.by ?? 'ours'}
-    options={[
-      { value: 'ours', label: 'Default order' },
-      { value: 'name', label: 'Alphabetical' },
-      { value: 'provider', label: 'Provider order' },
-      { value: 'hand', label: 'Custom order', note: "Use Move up and Move down in a group's menu." },
-    ]}
-    onchange={(by) => void setRules({ by })}
-  />
-</Item>
-<Item id="groups-names" title="Provider group names">
-  <Switch
-    checked={cleanNow}
-    label="Remove country codes and symbols"
-    note="USA | SPORTS HD becomes Sports HD."
-    onchange={(on) => (clean = on)}
-  />
-  <Field
-    value={stripNow}
-    oninput={(e) => (strip = e.currentTarget.value)}
-    label="Other prefixes to remove"
-    hint="Separate prefixes with commas."
-  />
-  {#if preview}
-    <div class="preview" role="status">
-      {#each preview.slice(0, 12) as n (n.id)}
-        <p class="t-small"><span class="ink-3">{n.was}</span> {n.name}</p>
-      {:else}<p class="t-small ink-2">No group names will change.</p>{/each}
-      {#if preview.length > 12}<p class="t-small ink-2">and {preview.length - 12} more</p>{/if}
-    </div>
-    <div class="do">
-      <Button kind="primary" onclick={() => void keep()}>Apply names</Button>
-      <Button kind="quiet" onclick={() => (clean = strip = undefined)}>Cancel</Button>
-    </div>
-  {/if}
-</Item>
-<Item id="groups-all" title="Other channel groups">
-  <ul data-nav="list">
-    {#each all ? others : others.slice(0, 12) as g (g.id)}{@render line(g)}{/each}
-  </ul>
-  {#if others.length > 12 && !all}
-    <!-- In a box of its own, or it takes the whole width of the row. -->
-    <div><Button onclick={() => (all = true)}>Show all {others.length}</Button></div>
-  {/if}
-</Item>
 
 <style>
   ul {

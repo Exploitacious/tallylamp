@@ -35,11 +35,13 @@ import tallylamp.core.keep.canceledSaid
 import tallylamp.core.keep.covers
 import tallylamp.core.keep.isOpen
 import tallylamp.core.keep.keepingAll
+import tallylamp.core.keep.keptSay
 import tallylamp.core.keep.movedOf
 import tallylamp.core.keep.stillBooked
 import tallylamp.core.locks.shut
 import tallylamp.core.keep.partsOf
 import tallylamp.core.keep.isAhead
+import tallylamp.core.keep.notDeleted
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.shelve
 import tallylamp.core.keep.ends
@@ -483,9 +485,9 @@ class Keeping(private val tv: Tv) {
 
     private fun RecordWrite.must(yes: Boolean) = copy(must = yes)
     private fun change(of: Recording, how: (RecordWrite) -> RecordWrite) = does { hub ->
-        // Over what it is now: a menu that was drawn earlier must not write back hours that somebody has changed since.
         val r = all?.firstOrNull { it.id == of.id } ?: of
-        hub.client.saveRecording(r.id, how(RecordWrite(r.channel, r.start, r.stop, r.card.title, must = r.must))).or { knows(it) }
+        // No hours, which keeps those it has: a menu that was drawn earlier must not write back what somebody has changed since.
+        hub.client.saveRecording(r.id, how(RecordWrite(r.channel, 0, 0, r.card.title, must = r.must))).or { knows(it) }
     }
 
     /** What is told to the house only when nobody has taken it back asks for a PIN at the press, and not six seconds later over something else. The channel's opens all of its recordings. */
@@ -510,12 +512,8 @@ class Keeping(private val tv: Tv) {
             r.state == "missed" -> "Removing ${r.card.title} from the list."
             else -> "Deleting the recording of ${r.card.title}."
         }
-        val changed = when {
-            r != null -> changedSaid(r)
-            which.distinctBy { it.card.title }.size == 1 -> "An episode of ${which[0].card.title} was changed meanwhile, so none of them was deleted."
-            else -> "A recording was changed meanwhile, so none of them was deleted."
-        }
-        val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { movedOf(which, it, changed) } }
+        val show = which[0].card.title.takeIf { r == null && which.all { x -> x.card.title == it && x.card.lock != LockShut } }
+        val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { now -> movedOf(which, now) { n -> if (r != null) changedSaid(r) else keptSay(n, show) } } }
         // Somebody else changed them or was quicker: they are shown as they are, and nothing of them is deleted.
         fun back() {
             gone -= ids.toSet()
@@ -527,34 +525,19 @@ class Keeping(private val tv: Tv) {
         }
         tv.notices.undo(say, back = ::back, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
             does { hub ->
-                hub.client.inOneGo {
-                    // What is there now is what counts, not what was there at the press. Where that cannot be read, nothing is deleted.
-                    val there = hub.client.recordings()
-                    if (there !is Good) {
-                        leaves("")
-                        warns(there as Failed)
-                        return@inOneGo
-                    }
-                    movedOf(which, there.value, changed)?.let { why ->
-                        all = there.value.map { it.here() }
-                        leaves(why)
-                        return@inOneGo
-                    }
-                    val no = ids.mapNotNull { id -> (hub.client.removeRecording(id) as? Failed)?.takeUnless { (it as? Failed.Refused)?.status == 404 }?.let { id to it } }
-                    // What was refused is back, alone: the others are gone.
-                    val kept = no.map { it.first }.toSet()
-                    all = all?.filter { it.id !in ids || it.id in kept }
-                    gone -= ids.toSet()
-                    no.firstOrNull()?.let { warns(it.second) }
-                }
+                // Each goes with the stamp of what was pressed on: the house keeps those that were changed since, and the others are gone.
+                val no = hub.client.inOneGo { which.mapNotNull { r -> (hub.client.removeRecording(r.id, r.stamp) as? Failed)?.let { r to it } } }.filter { (it.second as? Failed.Refused)?.status != 404 }
+                val kept = no.map { it.first.id }
+                all = all?.filter { it.id !in ids || it.id in kept }
+                gone -= ids.toSet()
+                notDeleted(which, no, show)?.let { tv.notices.say(it, Notices.Kind.WARN) }
             }
         })
     }
 
     fun end(s: Series) {
         ended += s.id
-        val changed = "The rule of ${s.title} was changed meanwhile, so it was not ended."
-        fun since(now: List<Series>): String? = now.firstOrNull { it.id == s.id }.let { if (it == null) "" else if (it.rule == s.rule) null else changed }
+        fun since(now: List<Series>): String? = now.firstOrNull { it.id == s.id }.let { if (it == null) "" else if (it.stamp == s.stamp) null else "The rule of ${s.title} was changed meanwhile, so it was not ended." }
         fun leaves(why: String) {
             ended -= s.id
             if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
@@ -564,23 +547,10 @@ class Keeping(private val tv: Tv) {
             moved = { (hub?.client?.series() as? Good)?.value?.let(::since) },
             gone = {
                 does { hub ->
-                    hub.client.inOneGo {
-                        val there = hub.client.series()
-                        if (there !is Good) {
-                            leaves("")
-                            warns(there as Failed)
-                            return@inOneGo
-                        }
-                        since(there.value)?.let {
-                            series = there.value.map { x -> x.here() }
-                            leaves(it)
-                            return@inOneGo
-                        }
-                        val no = hub.client.endSeries(s.id) as? Failed
-                        if (no == null) series = series.filter { it.id != s.id }
-                        ended -= s.id
-                        no?.let(::warns)
-                    }
+                    val no = hub.client.endSeries(s.id, s.stamp) as? Failed
+                    if (no == null) series = series.filter { it.id != s.id }
+                    ended -= s.id
+                    no?.let(::warns)
                 }
             },
         )

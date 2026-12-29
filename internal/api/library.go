@@ -457,7 +457,7 @@ func listScope(l store.List) Scope {
 	for i, it := range l.Items {
 		keys[i] = it.Key
 	}
-	return Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: keys}
+	return Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: keys, Stamp: l.Stamp(false)}
 }
 
 // listID takes "4" or the scope id "list:4".
@@ -529,7 +529,9 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request, who Who) err
 	if err != nil {
 		return err
 	}
-	if err := s.st.DeleteList(r.Context(), who.Profile.ID, id); err != nil {
+	if name, err := s.st.DeleteList(r.Context(), who.Profile.ID, id, r.URL.Query().Get("stamp")); errors.Is(err, store.ErrStale) {
+		return NotDeleted(name)
+	} else if err != nil {
 		return err
 	}
 	return s.done(w, who, "lists", "list:"+strconv.FormatInt(id, 10))

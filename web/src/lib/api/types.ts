@@ -224,8 +224,8 @@ export interface Prefs {
  * ProfileRequest is the body of POST and PUT /api/profiles.
  */
 export interface ProfileRequest {
-  name: string;
-  kind: string; // "adult", "kid"
+  name?: string; // empty keeps it, as with kind; a new profile needs both
+  kind?: string; // "adult", "kid"
   color?: string; // a model.Hue name; empty keeps or picks one
   pin?: string; // 4 to 8 digits; absent keeps it, "" removes it
   sees?: string; // as on Profile; empty keeps it, or "kids" on a new kid
@@ -478,6 +478,10 @@ export interface Scope {
   sort?: string; // how this person sorts it, when they said so (ScopeChoice)
   was?: string; // its name in the lists, when it goes by another here
   place?: number /* int */; // of a provider's group in their own order, from 1
+  /**
+   * Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ.
+   */
+  stamp?: string;
 }
 /**
  * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
@@ -609,6 +613,10 @@ export interface Group {
    */
   gone?: boolean;
   keys?: string[]; // of a group of the house: its channels in order, those that are away too
+  /**
+   * Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp).
+   */
+  stamp?: string;
 }
 /**
  * GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
@@ -1256,6 +1264,11 @@ export interface Recording {
    * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
    */
   ofProgram?: boolean;
+  /**
+   * Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
+   * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
+   */
+  stamp?: string;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1401,6 +1414,10 @@ export interface Series {
    */
   warnTimed?: string;
   waitTimed?: string;
+  /**
+   * Stamp is the rule in short, for the DELETE (as Recording.Stamp).
+   */
+  stamp?: string;
 }
 export interface RecordRequest {
   channel: string;
@@ -2402,7 +2419,7 @@ export interface TraktHouse {
  * TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
  */
 export interface TraktHouseEdit {
-  clientId: string;
+  clientId?: string; // left out with a secret: the app there is
   clientSecret?: string; // left out: kept
 }
 /**

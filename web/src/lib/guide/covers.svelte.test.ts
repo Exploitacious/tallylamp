@@ -10,6 +10,7 @@ import ProgramSheet from '../../guide/ProgramSheet.svelte';
 import Reader from '../../guide/Reader.svelte';
 import Schedule from '../../guide/Schedule.svelte';
 import { clearCache } from '../api/cache.svelte';
+import { ApiError } from '../api/client';
 import { later } from '../api/later';
 import { data } from '../api/resources';
 import { notices } from '../api/stores.svelte';
@@ -65,7 +66,7 @@ const press = (label: string) =>
     .find((a) => a.label === label)!
     .run();
 
-let removed: ReturnType<typeof vi.fn<(id: number) => Promise<void>>>;
+let removed: ReturnType<typeof vi.fn<(id: number, stamp?: string) => Promise<void>>>;
 beforeEach(() => {
   vi.stubGlobal('fetch', () => new Promise(() => {}));
   removed = vi.fn(async () => undefined);
@@ -150,7 +151,7 @@ describe('a stretch of a program booked by hand', () => {
     has(part);
     press('Cancel “Last fifteen minutes”');
     await settle();
-    expect(removed.mock.calls).toEqual([[part.id]]);
+    expect(removed.mock.calls).toEqual([[part.id, undefined]]);
     expect(notices.items.map((n) => n.say)).toEqual(['Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.']);
   });
 
@@ -166,7 +167,7 @@ describe('a stretch of a program booked by hand', () => {
     expect(labels()).toEqual(['Cancel recording']);
     press('Cancel recording');
     await settle();
-    expect(removed.mock.calls).toEqual([[whole.id]]);
+    expect(removed.mock.calls).toEqual([[whole.id, undefined]]);
   });
 
   it('in a booking of more than the program, names that one', async () => {
@@ -208,7 +209,42 @@ describe('a button drawn before somebody else booked it again', () => {
       has(booked(p.t, p.s, p.e)); // canceled and booked again elsewhere
       button.run();
       await settle();
-      expect(removed.mock.calls).toEqual([[mine.id]]);
+      expect(removed.mock.calls).toEqual([[mine.id, undefined]]);
+    });
+});
+
+describe('a menu left open while the recording was stopped and kept elsewhere', () => {
+  const game = {
+    key: 'e:ramblers-foxes',
+    title: 'Ramblers vs Foxes',
+    feeds: [{ channel: on.key, source: 'live:1', label: 'Lumen' }],
+    hue: 'sport',
+    begins: at(3),
+    ends: at(5),
+    state: 'soon',
+  } as T.EventCard;
+  const no = 'A Cellar in Dunmore Heights was changed meanwhile, so it was not deleted.';
+
+  for (const [where, mine, drawn] of [
+    ['a program', p, () => menuOf(on, p, p.s).find((i) => i && i.label === 'Stop and delete recording')],
+    [
+      'a game',
+      { s: game.begins, e: game.ends, t: game.title },
+      () => gameMenu(game, [game], () => {}).find((i) => i && i.label.startsWith('Stop and delete')),
+    ],
+  ] as const)
+    it(`of ${where} deletes only what it offered to: the server is told which that was, and says no`, async () => {
+      const running = booked(mine.t, mine.s, mine.e, { state: 'recording', since: mine.s, stamp: 'running' });
+      has(running);
+      const button = drawn() as { run: () => void };
+      has({ ...running, state: 'done', stamp: 'kept' });
+      removed.mockRejectedValue(new ApiError(409, 'changed', no));
+      const read = vi.spyOn(data.recordings(), 'expire');
+      button.run();
+      await settle();
+      expect(removed.mock.calls).toEqual([[running.id, 'running']]);
+      expect(notices.items.map((n) => n.say)).toEqual([no]);
+      expect(read).toHaveBeenCalled();
     });
 });
 
@@ -239,7 +275,7 @@ describe('a stretch of a game', () => {
     ]);
     menu.find((i) => i.label === 'Cancel “Last fifteen minutes”')!.run!();
     await settle();
-    expect(removed.mock.calls).toEqual([[part.id]]);
+    expect(removed.mock.calls).toEqual([[part.id, undefined]]);
     expect(notices.items.map((n) => n.say)).toEqual(['Canceled “Last fifteen minutes”, 4:45 to 5:00 AM.']);
   });
 

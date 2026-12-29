@@ -887,9 +887,65 @@ func (s *Store) SaveList(ctx context.Context, profile string, id int64, name str
 	return id, s.touched(profile, err)
 }
 
-// DeleteList removes a list the profile owns.
-func (s *Store) DeleteList(ctx context.Context, profile string, id int64) error {
-	return s.touched(profile, s.execOne(ctx, "DELETE FROM lists WHERE id = ? AND profile = ?", id, profile))
+// Stamp is what a person can change of the list: its name, its channels and their order, and a group's lock.
+func (l List) Stamp(locked bool) string {
+	keys := make([]string, len(l.Items))
+	for i, it := range l.Items {
+		keys[i] = it.Key
+	}
+	return model.Stamp(l.Name, strings.Join(keys, "\n"), locked)
+}
+
+// DeleteList removes a list the profile owns. With a stamp (List.Stamp) it is compared in the same transaction: one that
+// differs keeps the list and answers ErrStale, with the name it has by now.
+func (s *Store) DeleteList(ctx context.Context, profile string, id int64, stamp string) (name string, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		if stamp != "" {
+			l, err := listNow(ctx, tx, "SELECT l.name, i.key FROM lists l LEFT JOIN list_items i ON i.list = l.id WHERE l.id = ? AND l.profile = ? ORDER BY i.pos, i.key", id, profile)
+			if err != nil {
+				return err
+			}
+			if name = l.Name; l.Stamp(false) != stamp {
+				return ErrStale
+			}
+		}
+		res, err := tx.ExecContext(ctx, "DELETE FROM lists WHERE id = ? AND profile = ?", id, profile)
+		if err != nil {
+			return fmt.Errorf("store: a list: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(ErrNotFound, err)
+		}
+		return nil
+	})
+	return name, s.touched(profile, err)
+}
+
+// listNow reads one list's name and keys inside a transaction. q selects them, a row for each channel, the key NULL for none.
+func listNow(ctx context.Context, tx *sql.Tx, q string, args ...any) (List, error) {
+	var l List
+	rows, err := tx.QueryContext(ctx, q, args...)
+	if err != nil {
+		return l, fmt.Errorf("store: a list: %w", err)
+	}
+	defer rows.Close()
+	found := false
+	for rows.Next() {
+		var key sql.NullString
+		if err := rows.Scan(&l.Name, &key); err != nil {
+			return l, fmt.Errorf("store: a list: %w", err)
+		}
+		if found = true; key.Valid {
+			l.Items = append(l.Items, Item{Key: key.String})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return l, fmt.Errorf("store: a list: %w", err)
+	}
+	if !found {
+		return l, ErrNotFound
+	}
+	return l, nil
 }
 
 // ---- reminders ----

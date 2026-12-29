@@ -176,10 +176,11 @@ function check(x: Extra, list: Profile[]): void {
 }
 function person(c: Call, pid: string): unknown {
   const x = extra(c.room);
-  const e = c.body as unknown as ProfileRequest;
+  const was = x.profiles.find((p) => p.id === pid);
+  // As on the server, a name or kind left out stays.
+  const e = { name: was?.name, kind: was?.kind, ...c.body } as ProfileRequest & { name: string; kind: string };
   if (!e.name?.trim()) throw new Refuse(400, 'name_needed', 'Give the profile a name.');
   if (e.pin && !/^\d{4,8}$/.test(e.pin)) throw new Refuse(400, 'bad_pin', 'A PIN is 4 to 8 digits.');
-  const was = x.profiles.find((p) => p.id === pid);
   if (pid && !was) throw new Refuse(404, 'no_such_profile', "That profile isn't here anymore.");
   const p: Profile = {
     id: was?.id ?? id('p'),

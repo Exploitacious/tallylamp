@@ -177,7 +177,7 @@ func TestGroupsOfTheHouse(t *testing.T) {
 	ok(t, s.EditGroup(ctx, "house:1", nil, ptr(true)))
 	ok(t, s.EditGroup(ctx, "group:USA | NEWS", ptr("News"), nil))
 	must(t, got(s.AsksPIN(ctx))(t), "a locked group is a lock")
-	ok(t, s.DeleteHouseGroup(ctx, id))
+	got(s.DeleteHouseGroup(ctx, id, ""))(t)
 	must(t, !got(s.AsksPIN(ctx))(t), "the lock of a deleted group stayed")
 	ok(t, s.EditGroup(ctx, "group:USA | NEWS", ptr(""), nil))
 	must(t, len(got(s.GroupEdits(ctx))(t)) == 0, "a group as the lists have it still has a row")

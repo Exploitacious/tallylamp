@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.house.Failed
 import tallylamp.core.house.WireJson
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Card
@@ -29,6 +30,22 @@ private fun rec(id: Long, start: Long, title: String = "The Late Lamp", state: S
 private fun series(id: Long, title: String) = Series(id, title, "c:a", "A", Card("c:a", "channel", "A"), kept = 0, rule = SeriesRule("c:a", title), say = "")
 
 class ShelfTest {
+    @Test
+    fun `of several that were not deleted it says how many, and why`() {
+        val changed = Failed.Refused(409, "changed", "The Late Lamp was changed meanwhile, so it was not deleted.")
+        val away = Failed.Unreachable(Failed.GONE, "Can't reach the server.")
+        val episodes = listOf(rec(1, 10), rec(2, 20), rec(3, 30))
+        val show = "The Late Lamp"
+        assertNull(notDeleted(episodes, emptyList(), show))
+        assertEquals("1 episode of The Late Lamp was changed meanwhile, so it was not deleted.", notDeleted(episodes, listOf(episodes[1] to changed), show))
+        assertEquals("2 episodes of The Late Lamp were changed meanwhile, so they were not deleted.", notDeleted(episodes, episodes.drop(1).map { it to changed }, show))
+        assertEquals("also where only one was watched", "1 episode of The Late Lamp was changed meanwhile, so it was not deleted.", notDeleted(episodes.take(1), listOf(episodes[0] to changed), show))
+        val mixed = listOf(rec(1, 10), rec(2, 20, "Quiz"))
+        assertEquals("2 recordings were changed meanwhile, so they were not deleted.", notDeleted(mixed, mixed.map { it to changed }))
+        assertEquals("of one, the house's own sentence", changed.say, notDeleted(mixed.take(1), listOf(mixed[0] to changed)))
+        assertEquals("what else went wrong says more", away.say, notDeleted(episodes, listOf(episodes[0] to changed, episodes[1] to away), show))
+    }
+
     @Test
     fun `a series stands together, the unwatched before the watched and the newest first`() {
         val k = shelve(
@@ -123,12 +140,19 @@ class ShelfTest {
     @Test
     fun `a removal that waits is not carried out over what somebody else changed meanwhile`() {
         val was = listOf(rec(1, 10, state = "scheduled"), rec(2, 20, state = "scheduled"))
-        assertNull("the echo of one's own press reads the same", movedOf(was, was, "changed"))
-        assertNull("one of two is gone: the other one still waits", movedOf(was, was.drop(1), "changed"))
-        assertEquals("", movedOf(was, listOf(rec(3, 90)), "changed"))
-        for (other in listOf(was[0].copy(stop = was[0].stop + 600), was[0].copy(must = true), was[0].copy(keep = true), was[0].copy(goAfter = 3)))
-            assertEquals("changed", movedOf(was, listOf(other, was[1]), "changed"))
-        assertNull("watched meanwhile is no change of it", movedOf(was, listOf(was[0].copy(card = was[0].card.copy(seen = true)), was[1]), "changed"))
+        fun moved(was: List<Recording>, now: List<Recording>) = movedOf(was, now) { "$it changed" }
+        assertNull("the echo of one's own press reads the same", moved(was, was))
+        assertNull("one of two is gone: the other one still waits", moved(was, was.drop(1)))
+        assertEquals("", moved(was, listOf(rec(3, 90))))
+        for (other in listOf(was[0].copy(stop = was[0].stop + 600), was[0].copy(must = true), was[0].copy(keep = true), was[0].copy(goAfter = 3))) {
+            assertEquals("1 changed", moved(was.take(1), listOf(other, was[1])))
+            assertNull("the other one is as it was, and still goes", moved(was, listOf(other, was[1])))
+        }
+        assertNull("watched meanwhile is no change of it", moved(was, listOf(was[0].copy(card = was[0].card.copy(seen = true)), was[1])))
+        // Where the house gives a stamp, that alone counts: it knows of changes that are not seen here, and what only time changes is none.
+        val stamped = was.map { it.copy(stamp = "a${it.id}") }
+        assertNull(moved(stamped, stamped.map { it.copy(stop = it.stop + 60, state = "recording") }))
+        assertEquals("2 changed", moved(stamped, stamped.map { it.copy(stamp = "b") }))
     }
 
     @Test

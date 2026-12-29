@@ -123,8 +123,8 @@ func TestThePINForWhatWasPressed(t *testing.T) {
 			name string
 			do   func(who model.Viewer) error
 		}{
-			{"a recording", func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id) }},
-			{"a series", func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID) }},
+			{"a recording", func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id, "") }},
+			{"a series", func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID, "") }},
 		} {
 			if !errors.Is(c.do(room), play.ErrShut) {
 				t.Errorf("deleting %s without the PIN", c.name)
@@ -199,7 +199,7 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 				if len(s.Coming) == 0 {
 					t.Fatal("the series has nothing on the way")
 				}
-				if err := d.k.RemoveRule(d.t.Context(), who, s.ID); err != nil {
+				if err := d.k.RemoveRule(d.t.Context(), who, s.ID, ""); err != nil {
 					t.Fatal(err)
 				}
 			}

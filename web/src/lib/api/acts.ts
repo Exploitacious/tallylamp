@@ -1,12 +1,11 @@
-import { read } from '../holds.svelte';
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
-import { later, type ListEdit } from './later';
+import { later, pressedOn, type ListEdit } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
-import { remove, said, takeBack, tell, written } from './turns';
+import { remove, said, since, takeBack, tell, written } from './turns';
 import type * as T from './types';
 
 /**
@@ -80,19 +79,11 @@ export function removeProgress(key: string, name: string): void {
 
 // ---- lists (the sheets ask about them: lists.svelte.ts) ----
 
-/** Shows the change at once; when the server does not take it, the truth comes back with a sentence. */
-export function saveList(list: T.Scope, keys: string[]): Promise<boolean> {
-  return sendList(
-    list,
-    () => ({ keys }),
-    () => later.saveList(list.id, list.name, keys, list.keys ?? []),
-  );
-}
-/** The same for a change of what the list is by now (`later.editList`): a name, or channels taken off or put back. */
-export function editList(list: T.Scope, edit: ListEdit, speaks?: string[]): Promise<boolean> {
-  return sendList(list, edit, () => later.editList(list.id, edit, speaks));
-}
-async function sendList(list: T.Scope, edit: ListEdit, send: () => Promise<unknown>): Promise<boolean> {
+/**
+ * A change of what the list is by now (`later.editList`): a name, its order, or channels taken off or put back. It shows at
+ * once; when the server does not take it, the truth comes back with a sentence.
+ */
+export async function editList(list: T.Scope, edit: ListEdit, speaks?: string[]): Promise<boolean> {
   const put = (l: T.Scope): T.Scope => {
     if (l.id !== list.id) return l;
     const to = { ...l, ...edit(l) };
@@ -100,7 +91,7 @@ async function sendList(list: T.Scope, edit: ListEdit, send: () => Promise<unkno
   };
   data.library().patch((l: T.Library) => ({ ...l, lists: l.lists.map(put) }));
   try {
-    await send();
+    await later.editList(list.id, edit, speaks);
     invalidate('library', 'lists', 'scopes', 'guide');
     return true;
   } catch (err) {
@@ -121,19 +112,15 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
   }
 }
 export function removeList(list: T.Scope): void {
+  const changed = () => `${list.name} was changed meanwhile, so it was not deleted.`;
+  const was = { ...list }; // a copy, whose stamp a write of this screen's own may still move along (later.ts)
+  pressedOn.set(list.id, was);
   remove({
     id: `list/${list.id}`,
     say: `Deleting the list ${list.name}.`,
-    send: (o) => later.removeList(list.id, o),
+    send: (o) => later.removeList(list.id, was.stamp, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
-    anew: () => data.library().refresh(),
-    moved: () =>
-      read(data.library(), (all) => {
-        const now = all.lists.find((l) => l.id === list.id);
-        if (!now) return '';
-        const same = now.name === list.name && (!list.keys || `${now.keys}` === `${list.keys}`);
-        return same ? undefined : `${list.name} was changed meanwhile, so it was not deleted.`;
-      }),
+    moved: since(data.library(), (all) => all.lists, [was], changed),
   });
 }
 

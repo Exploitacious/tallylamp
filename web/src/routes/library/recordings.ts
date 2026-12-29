@@ -19,8 +19,7 @@ import { begun } from '../../lib/record';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later, laterData } from '../../lib/api/later';
-import { read } from '../../lib/holds.svelte';
-import { remove as takeAway } from '../../lib/api/turns';
+import { remove as takeAway, since } from '../../lib/api/turns';
 
 export { idOf, isGone } from './batches.svelte';
 
@@ -38,20 +37,6 @@ export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
  * What is deleted is sent when the chance to undo it has passed, and nobody expects the pad then, or is there any more: for a locked
  * one it comes at the press. The PIN is for the channel, which is good for all that was recorded on it.
  */
-/** What a person can change of a recording: a removal that waits is not carried out over that. */
-const asChosen = (r: Recording) => [r.start, r.stop, !!r.must, !!r.keep, r.goAfter ?? 0].join();
-/** The list that says so, which the page itself need not have read: the library brings its rows along. */
-const anew = () => data.recordings().refresh();
-/** While a removal of these waits (`Removal.moved`): `gone` they are, or one was changed, and then `left` is said. */
-function movedOf(list: Recording[], left: string): () => string | undefined {
-  return () =>
-    read(data.recordings(), (all) => {
-      const now = list.map((r) => all.find((x) => x.id === r.id));
-      if (now.some((x, i) => x && asChosen(x) !== asChosen(list[i]!))) return left;
-      return now.every((x) => !x) ? '' : undefined;
-    });
-}
-
 const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
   of.card.lock !== 'shut' || asked({ code: 'locked', message: '', key: of.channel }, 'DELETE', undefined);
 
@@ -65,19 +50,22 @@ const unbegun = (r: Recording) => ['scheduled', 'waiting', 'recording'].includes
 export async function remove(r: Recording): Promise<void> {
   if (!(await opened(r))) return;
   const what = named(r);
+  const What = `${what.charAt(0).toUpperCase()}${what.slice(1)}`; // "Something on …" starts the sentence
   takeAway({
     id: idOf(r),
     say: unbegun(r)
-      ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
+      ? `${What} won't be recorded.`
       : r.state === 'missed'
         ? `Removing ${what}.`
         : `Deleting the recording of ${what}.`,
-    send: (o) => later.removeRecording(r.id, o),
+    send: (o) => later.removeRecording(r.id, r.stamp, o),
     stale: STALE,
-    anew,
-    moved: movedOf(
+    // The list the page itself need not have read: the library brings its rows along.
+    moved: since(
+      data.recordings(),
+      (all) => all,
       [r],
-      `${what.charAt(0).toUpperCase()}${what.slice(1)} was changed meanwhile, so it was not deleted.`,
+      () => `${What} was changed meanwhile, so it was not deleted.`,
     ),
   });
 }
@@ -87,19 +75,33 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
   if (shut && !(await opened(shut))) return;
   const id = list.map(idOf).join(' ');
   batches.add(id);
+  const episodes = (n: number) => (n === 1 ? '1 episode' : `${n} episodes`);
+  const kept = (n: number) =>
+    `${episodes(n)} of ${what} ${n === 1 ? 'was' : 'were'} changed meanwhile, so ${n === 1 ? 'it was' : 'they were'} not deleted.`;
   takeAway({
     id,
-    say: `Deleting ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
+    say: `Deleting ${episodes(list.length)} of ${what}.`,
     send: async (o) => {
-      for (const r of list)
-        await later.removeRecording(r.id, o).catch((err: unknown) => {
-          // Somebody else was quicker with this one: the others are still to go.
-          if (!(err instanceof ApiError && err.status === 404)) throw err;
-        });
+      let changed = 0;
+      let failed: unknown;
+      // All at once: a page that is being left has no time to wait for one before the next.
+      await Promise.all(
+        list.map((r) =>
+          later.removeRecording(r.id, r.stamp, o).then(
+            () => void marks.taken.set(idOf(r), true),
+            (err: unknown) => {
+              if (err instanceof ApiError && err.code === 'changed') changed++;
+              // Somebody else was quicker with one that is gone.
+              else if (!(err instanceof ApiError && err.status === 404)) failed = err;
+            },
+          ),
+        ),
+      );
+      if (failed) throw failed;
+      if (changed) throw new ApiError(409, 'changed', kept(changed));
     },
     stale: STALE,
-    anew,
-    moved: movedOf(list, `An episode of ${what} was changed meanwhile, so none of them was deleted.`),
+    moved: since(data.recordings(), (all) => all, list, kept),
   });
 }
 async function hold(r: Recording, yes: boolean): Promise<void> {
@@ -114,19 +116,13 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
 /** Whether it was ended: a locked one needs the PIN. */
 export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
+  const changed = () => `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
   takeAway({
     id: `series/${s.id}`,
     say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
-    send: (o) => later.endSeries(s.id, o),
+    send: (o) => later.endSeries(s.id, s.stamp, o),
     stale: STALE,
-    anew: () => laterData.series().refresh(),
-    moved: () =>
-      read(laterData.series(), (all) => {
-        const now = all.find((x) => x.id === s.id);
-        if (!now) return '';
-        const same = JSON.stringify(now.rule) === JSON.stringify(s.rule);
-        return same ? undefined : `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
-      }),
+    moved: since(laterData.series(), (all) => all, [s], changed),
   });
   return true;
 }
@@ -135,8 +131,8 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
   try {
     const now = await later.saveRecording(r.id, {
       channel: r.channel,
-      start: r.start,
-      stop: r.stop,
+      start: 0, // 0 keeps what it has: its hours may have been changed elsewhere since this screen read them
+      stop: 0,
       title: r.card.title,
       fromReel: false,
       must: r.must ?? false,

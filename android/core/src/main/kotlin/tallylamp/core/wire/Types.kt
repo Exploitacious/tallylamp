@@ -240,9 +240,10 @@ data class Prefs(
 /** ProfileRequest is the body of POST and PUT /api/profiles. */
 @Serializable
 data class ProfileRequest(
-    val name: String,
+    /** empty keeps it, as with kind; a new profile needs both */
+    val name: String = "",
     /** "adult", "kid" */
-    val kind: String,
+    val kind: String = "",
     /** a model.Hue name; empty keeps or picks one */
     val color: String = "",
     /** 4 to 8 digits; absent keeps it, "" removes it */
@@ -554,6 +555,8 @@ data class Scope(
     val was: String = "",
     /** of a provider's group in their own order, from 1 */
     val place: Int = 0,
+    /** Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ. */
+    val stamp: String = "",
 )
 
 /**
@@ -719,6 +722,8 @@ data class Group(
     val gone: Boolean = false,
     /** of a group of the house: its channels in order, those that are away too */
     val keys: List<String> = emptyList(),
+    /** Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp). */
+    val stamp: String = "",
 )
 
 /** GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview. */
@@ -1548,6 +1553,11 @@ data class Recording(
      * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
      */
     val ofProgram: Boolean = false,
+    /**
+     * Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
+     * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
+     */
+    val stamp: String = "",
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -1710,6 +1720,8 @@ data class Series(
     /** WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment. */
     val warnTimed: String = "",
     val waitTimed: String = "",
+    /** Stamp is the rule in short, for the DELETE (as Recording.Stamp). */
+    val stamp: String = "",
 )
 
 @Serializable
@@ -2892,7 +2904,8 @@ data class TraktHouse(
 /** TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out. */
 @Serializable
 data class TraktHouseEdit(
-    val clientId: String,
+    /** left out with a secret: the app there is */
+    val clientId: String = "",
     /** left out: kept */
     val clientSecret: String? = null,
 )

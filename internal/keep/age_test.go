@@ -249,7 +249,7 @@ func TestByTheClock(t *testing.T) {
 		if got := d.story(); !slices.Equal(got, []string{"3 18:00 scheduled", "5 18:00 scheduled"}) {
 			t.Fatalf("%v", got)
 		}
-		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		wish.At = "19:30"

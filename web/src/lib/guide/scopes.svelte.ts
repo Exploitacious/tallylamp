@@ -27,7 +27,8 @@ const changed = () => invalidate('lists', 'scopes', 'library', 'guide');
 /** Puts a channel in a list or takes it out: at once here, and back again when the server refuses (false). */
 export async function setInList(list: Scope, key: string, on: boolean): Promise<boolean> {
   const before = list.keys ?? [];
-  const keys = on ? [...before.filter((k) => k !== key), key] : before.filter((k) => k !== key);
+  const put = (had: string[]) => [...had.filter((k) => k !== key), ...(on ? [key] : [])];
+  const keys = put(before);
   const show = (k: string[], from?: string[]) =>
     data
       .lists()
@@ -36,7 +37,8 @@ export async function setInList(list: Scope, key: string, on: boolean): Promise<
       );
   show(keys);
   try {
-    await later.saveList(list.id, list.name, keys, before);
+    // Of the list as it is by then, not as this sheet read it: what somebody else put on it stays, and its name.
+    await later.editList(list.id, (now) => ({ keys: put(now.keys ?? []) }), [`list/${list.id}/${key}`]);
     changed();
     return true;
   } catch (err) {

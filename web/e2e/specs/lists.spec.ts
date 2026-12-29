@@ -348,3 +348,34 @@ test('Undo on a channel list puts back the channels its press took off, and noth
   await expect.poll(async () => (await now()).keys).toEqual([one.key, two.key, three.key]);
   expect((await now()).name).toBe('Weekend');
 });
+
+test('a new order of a channel list keeps what another screen put on it, and leaves off what it took off', async ({
+  app,
+}) => {
+  const { page } = app;
+  const { channels } = await app.api<Window>('GET', 'guide?scope=mine&limit=4');
+  const [one, two, three] = channels as [Window['channels'][0], Window['channels'][0], Window['channels'][0]];
+  const list = await app.api<{ id: string }>('POST', 'lists', { name: 'Kitchen', keys: [one.key, two.key] });
+  const keys = async () =>
+    (await app.api<{ id: string; keys: string[] }[]>('GET', 'lists')).find((l) => l.id === list.id)!.keys;
+  await page.goto(`${app.url}/library/favorites?list=${encodeURIComponent(list.id)}`);
+  const channel = (name: string) => page.getByRole('main').getByRole('link').filter({ hasText: name }).first();
+  const move = async (name: string, how: string) => {
+    await channel(name).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: how, exact: true }).click();
+  };
+  await expect(channel(two.name)).toBeVisible();
+  // From here on the page shows what it has read, the list and its cards: a slow connection.
+  await page.route(/\/api\/(library$|guide\?.*scope=list)/, () => undefined);
+
+  await app.api('PUT', `lists/${list.id}`, { name: 'Kitchen', keys: [one.key, two.key, three.key] });
+  await move(two.name, 'Move up');
+  await expect.poll(keys).toEqual([two.key, one.key, three.key]);
+
+  await app.api('PUT', `lists/${list.id}`, { name: 'Kitchen', keys: [two.key, three.key] });
+  const saved = page.waitForResponse((r) => r.url().includes('/api/lists/') && r.request().method() === 'PUT');
+  await move(one.name, 'Move up');
+  await saved;
+  expect(await keys()).toEqual([two.key, three.key]);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});

@@ -153,6 +153,8 @@ func (k *Keeper) ruleFrom(r Rec, here bool, now time.Time) Rule {
 func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q api.SeriesRule, h24 bool) (api.Series, error) {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	// An app from before rules by the clock leaves their length out. Such a rule stays one: its name is no show to look for.
 	if o, ok := k.rule(id); ok && o.Span > 0 && q.Minutes == 0 {
 		q.Minutes = int(o.Span / time.Minute)
@@ -292,10 +294,13 @@ func (k *Keeper) all() []Rec {
 	return out
 }
 
-// RemoveRule ends a series. What was recorded stays; what was only scheduled goes.
-func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) error {
+// RemoveRule ends a series. What was recorded stays; what was only scheduled goes. With a stamp, only a rule that
+// nobody has changed since.
+func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64, stamp string) error {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	k.following.Lock()
 	defer k.following.Unlock()
 	rule, ok := k.rule(id)
@@ -304,6 +309,13 @@ func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) err
 	}
 	if err := k.mayTouchRule(who, rule); err != nil {
 		return err
+	}
+	if stamp != "" && stamp != rule.stamp() {
+		name := rule.Title
+		if k.unnamed(who, rule.Channel) {
+			name = "a show on a locked channel"
+		}
+		return problem(http.StatusConflict, "changed", "The rule of "+name+" was changed meanwhile, so it was not ended.")
 	}
 	if err := k.d.Store.DeleteRule(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("keep: ending a series: %w", err)
@@ -759,6 +771,13 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 
 // ---- for the API ----
 
+// stamp is the rule as a person can change it. When it was made goes in, so that the stamp of a locked one does not
+// give away what show it is to somebody who tries names.
+func (r *Rule) stamp() string {
+	return model.Stamp(r.Created.Unix(), r.Channel, r.Title, r.Nights, r.At, r.New, r.Span, strings.Join(r.Names, "\n"), r.Either,
+		r.PadStart, r.PadStop, r.Must, string(r.Keep), r.KeepN)
+}
+
 func (r *Rule) wire() api.SeriesRule {
 	before, after := int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
 	out := api.SeriesRule{Channel: r.Channel, Title: r.Title, Every: !r.New, Names: r.Names, Either: r.Either, PadStart: &before, PadStop: &after,
@@ -800,7 +819,7 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 		name, archive = ch.Name, ch.Catchup > 0
 	}
 	s := api.Series{ID: r.ID, Title: r.Title, Channel: r.Channel, Name: name, Must: r.Must, Rule: r.wire(), Say: r.Say(name, h24) + ".", Archive: archive,
-		Coming: []api.Recording{}, LeftOut: []api.SeriesShowing{}}
+		Coming: []api.Recording{}, LeftOut: []api.SeriesShowing{}, Stamp: r.stamp()}
 	for _, x := range k.List(who) {
 		switch {
 		case x.Series != r.ID:

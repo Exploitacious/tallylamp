@@ -186,8 +186,8 @@ type Prefs struct {
 
 // ProfileRequest is the body of POST and PUT /api/profiles.
 type ProfileRequest struct {
-	Name  string  `json:"name"`
-	Kind  string  `json:"kind"`            // "adult", "kid"
+	Name  string  `json:"name,omitempty"`  // empty keeps it, as with kind; a new profile needs both
+	Kind  string  `json:"kind,omitempty"`  // "adult", "kid"
 	Color string  `json:"color,omitempty"` // a model.Hue name; empty keeps or picks one
 	PIN   *string `json:"pin,omitempty"`   // 4 to 8 digits; absent keeps it, "" removes it
 	Sees  string  `json:"sees,omitempty"`  // as on Profile; empty keeps it, or "kids" on a new kid
@@ -418,6 +418,8 @@ type Scope struct {
 	Sort  string    `json:"sort,omitempty"`  // how this person sorts it, when they said so (ScopeChoice)
 	Was   string    `json:"was,omitempty"`   // its name in the lists, when it goes by another here
 	Place int       `json:"place,omitempty"` // of a provider's group in their own order, from 1
+	// Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ.
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
@@ -535,6 +537,8 @@ type Group struct {
 	// its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
 	Gone bool     `json:"gone,omitempty"`
 	Keys []string `json:"keys,omitempty"` // of a group of the house: its channels in order, those that are away too
+	// Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp).
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
@@ -1106,6 +1110,10 @@ type Recording struct {
 	// OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
 	// program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
 	OfProgram bool `json:"ofProgram,omitempty"`
+
+	// Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
+	// DELETE that carries it is refused once one of them differs; what only time changes is not in it.
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1221,6 +1229,8 @@ type Series struct {
 	// WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment.
 	WarnTimed string `json:"warnTimed,omitempty"`
 	WaitTimed string `json:"waitTimed,omitempty"`
+	// Stamp is the rule in short, for the DELETE (as Recording.Stamp).
+	Stamp string `json:"stamp,omitempty"`
 }
 
 type RecordRequest struct {
@@ -2087,7 +2097,7 @@ type TraktHouse struct {
 
 // TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
 type TraktHouseEdit struct {
-	ClientID     string  `json:"clientId"`
+	ClientID     string  `json:"clientId,omitempty"`     // left out with a secret: the app there is
 	ClientSecret *string `json:"clientSecret,omitempty"` // left out: kept
 }
 

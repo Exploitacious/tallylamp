@@ -222,7 +222,7 @@ class HouseClient(
     suspend fun saveGroup(id: String, how: GroupChange): Answer<Group> = change(Group.serializer(), "PUT", body(GroupChange.serializer(), how), "groups", id)
 
     /** A group of the house is gone after this; any other has its own name again, and no lock. */
-    suspend fun removeGroup(id: String): Answer<Unit> = past { tell("DELETE", null, "groups", id) }
+    suspend fun removeGroup(id: String, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "groups", id, query = mapOf("stamp" to stamp)) }
 
     /** How this person sorts a list, on every screen, and the order they made by hand. */
     suspend fun sortScope(id: String, how: ScopeChoice): Answer<Unit> = tell("PUT", body(ScopeChoice.serializer(), how), "scopes", id)
@@ -329,7 +329,8 @@ class HouseClient(
         is Failed -> all
     }
 
-    suspend fun removeList(id: String): Answer<Unit> = tell("DELETE", null, "lists", id)
+    /** A deletion carries the [stamp] of what was pressed on: the house keeps what was changed since, and says so. */
+    suspend fun removeList(id: String, stamp: String = ""): Answer<Unit> = tell("DELETE", null, "lists", id, query = mapOf("stamp" to stamp))
 
     // ---- recordings ----
 
@@ -343,12 +344,12 @@ class HouseClient(
 
     /** After how many days a single one goes by itself: 0 as the house has it, -1 never. */
     suspend fun recordingGoes(id: Long, days: Int): Answer<Recording> = change(Recording.serializer(), "PUT", body(GoesRequest.serializer(), GoesRequest(days)), "recordings", id.toString(), "goes")
-    suspend fun removeRecording(id: Long): Answer<Unit> = past { tell("DELETE", null, "recordings", id.toString()) }
+    suspend fun removeRecording(id: Long, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "recordings", id.toString(), query = mapOf("stamp" to stamp)) }
     suspend fun series(): Answer<List<Series>> = get(ListSerializer(Series.serializer()), "series")
     suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = change(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
     suspend fun addSeries(rule: SeriesRule): Answer<Series> = change(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
     suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = change(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
-    suspend fun endSeries(id: Long): Answer<Unit> = past { tell("DELETE", null, "series", id.toString()) }
+    suspend fun endSeries(id: Long, stamp: String = ""): Answer<Unit> = past { tell("DELETE", null, "series", id.toString(), query = mapOf("stamp" to stamp)) }
     suspend fun findSeries(words: String): Answer<SeriesFind> = get(SeriesFind.serializer(), "series", "find", query = mapOf("q" to words))
 
     /** One that the rule leaves out, all the same. */

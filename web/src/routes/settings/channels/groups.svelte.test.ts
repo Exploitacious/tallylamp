@@ -4,13 +4,14 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '../../../lib/api/cache.svelte';
 import { later, laterData } from '../../../lib/api/later';
-import { notices, type Group, type GroupRules, type Groups as Page } from '../../../lib/api';
+import { ApiError, notices, type Group, type GroupRules, type Groups as Page } from '../../../lib/api';
 import { menu } from '../../../lib/ui';
 import Groups from './Groups.svelte';
 
 let close: () => void = () => undefined;
-afterEach(() => {
+afterEach(async () => {
   close();
+  await settle(); // the page lets go of what it read, and the next one asks anew
   notices.items = [];
   clearCache();
   document.body.innerHTML = '';
@@ -88,5 +89,39 @@ describe('a locked household group that was deleted', () => {
     laterData.groups().put({ groups: [theirs, { ...mine, id: 'house:2' }], rules: { by: 'ours' } });
     await settle();
     expect(notices.items).toEqual([]);
+  });
+});
+
+describe('the rules for the provider’s group names', () => {
+  const rules = { by: 'name', clean: false, strip: ['ADL', 'APL'] };
+  const main = () => document.body.textContent!;
+  const press = async (name: string) => {
+    [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!.click();
+    await settle();
+  };
+  it('are not offered before they have been read, and only what was changed is sent', async () => {
+    let fail = true;
+    vi.spyOn(later, 'groups').mockImplementation(async () => {
+      if (fail) throw new ApiError(503, 'http_503', 'Try again in a moment.');
+      return { groups: [], rules };
+    });
+    const preview = vi.spyOn(later, 'previewGroups').mockResolvedValue([]);
+    const set = vi.spyOn(later, 'setGroupRules').mockResolvedValue({ groups: [], rules: { ...rules, clean: true } });
+    const made = mount(Groups, { target: document.body });
+    close = () => void unmount(made);
+    await settle();
+    expect(main()).toContain("Couldn't load the groups");
+    // No switch, field or order of the form's own: each would read as the household's, and could be written back.
+    expect(document.querySelector('input, [role=switch]'), main()).toBeNull();
+    expect(main()).not.toContain('Default order');
+    fail = false;
+    await press('Try again');
+    expect(main()).toContain('Alphabetical');
+    document.querySelector<HTMLElement>('[role=switch]')!.click();
+    await new Promise((done) => setTimeout(done, 300)); // the preview waits for the typing to end
+    await settle();
+    await press('Apply names');
+    expect(preview.mock.calls).toEqual([[{ clean: true }]]);
+    expect(set.mock.calls).toEqual([[{ clean: true }]]);
   });
 });

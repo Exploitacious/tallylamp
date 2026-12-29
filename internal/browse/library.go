@@ -343,7 +343,7 @@ func (b *Browse) Library(ctx context.Context, who model.Viewer) (*api.Library, e
 		}
 	}
 	for _, l := range v.p.lists {
-		sc := api.Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: []string{}}
+		sc := api.Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Count: len(l.Items), Keys: []string{}, Stamp: l.Stamp(false)}
 		for _, it := range l.Items {
 			sc.Keys = append(sc.Keys, it.Key)
 		}

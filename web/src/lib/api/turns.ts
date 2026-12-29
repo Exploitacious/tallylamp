@@ -1,4 +1,4 @@
-import { holds } from '../holds.svelte';
+import { holds, read } from '../holds.svelte';
 import { invalidate } from './cache.svelte';
 import { api, ApiError, page } from './client';
 import { events } from './events.svelte';
@@ -355,44 +355,46 @@ export interface Removal {
   id: string;
   /** The sentence beside Undo. */
   say: string;
+  /** Of what somebody else can change while this waits, with the stamp it was pressed on: the server keeps one that differs. */
   send: (o: { keepalive: boolean }) => Promise<void>;
   /** What is old once it is gone. */
   stale: string[];
   /**
-   * Of what somebody else can change while this waits: '' once it is gone, a sentence once it was changed, and then it is
-   * left as it is. Undefined while it is as it was, and while nobody can tell.
+   * What is heard of it meanwhile, so that the Undo does not stand beside what is no longer so: '' once it is gone, a
+   * sentence once it was changed, and then it is left as it is. Undefined while it is as it was, and while nobody can tell.
    */
   moved?: () => string | undefined;
-  /** Reads again what `moved` goes by. Done right before it is sent: the news of a change may not have come yet. */
-  anew?: () => Promise<unknown>;
+}
+
+/**
+ * For `Removal.moved`, of things that go by a stamp: '' once all of them are gone, `say` of as many as are left once none
+ * is as it was pressed on. While one is, the Undo still speaks of it.
+ */
+export function since<D, X extends { id: unknown; stamp?: string }>(
+  list: { confirmed: boolean; data: D | undefined },
+  all: (now: D) => X[],
+  was: X[],
+  say: (left: number) => string,
+): () => string | undefined {
+  return () =>
+    read(list, (data) => {
+      const now = was.map((w) => all(data).find((x) => x.id === w.id));
+      if (now.some((x, i) => x && x.stamp === was[i]!.stamp)) return undefined;
+      const left = now.filter(Boolean).length;
+      return left ? say(left) : '';
+    });
 }
 
 /** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
 export function remove(removal: Removal): void {
-  const { id } = removal;
+  const { id, moved } = removal;
   const who = session.profile?.id;
   marks.keep(id); // one that was waiting already starts over
   marks.taken.set(id, true);
   const action = { label: 'Undo', run: () => marks.keep(id) };
   const note = notices.say(removal.say, { stay: 6000, about: [id], action });
-  const { moved, anew } = removal;
-  // This removal, and not one that was asked for again since.
-  const waits = () => marks.taken.has(id) && marks.unsent.get(id)?.timer === timer;
-  const leave = (why: string) => {
-    marks.keep(id);
-    if (why) notices.say(why);
-  };
   const send = async (leaving: boolean) => {
     clearTimeout(timer);
-    // A page that is left has no time to ask.
-    if (!leaving && anew) {
-      // Not reached, what is sent next says so. A slow answer is not waited for longer than somebody would.
-      const enough = new Promise((done) => setTimeout(done, 3000));
-      await Promise.race([anew().catch(() => undefined), enough]);
-      if (!waits()) return;
-      const why = moved?.();
-      if (why !== undefined) return leave(why);
-    }
     marks.unsent.delete(id);
     // A notice that was being read is still there: its Undo could take nothing back from here on.
     notices.close(note);
@@ -405,16 +407,22 @@ export function remove(removal: Removal): void {
     } catch (err) {
       marks.taken.delete(id);
       notices.fail(err);
+      // It was kept: what it is now is read, so that the next press speaks of that.
+      if (err instanceof ApiError && err.code === 'changed') invalidate(...removal.stale);
     }
   };
   const timer = setTimeout(() => void send(false), 6200);
   marks.unsent.set(id, { timer, send });
   if (!moved) return;
+  // This removal, and not one that was asked for again since.
+  const waits = () => marks.taken.has(id) && marks.unsent.get(id)?.timer === timer;
   holds(
     () => waits() && moved() === undefined,
     () => {
       const why = waits() ? moved() : undefined;
-      if (why !== undefined) leave(why);
+      if (why === undefined) return;
+      marks.keep(id);
+      if (why) notices.say(why);
     },
   );
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, data, house, notices, type Screen } from '../../lib/api';
+  import { ApiError, api, data, house, notices, type Screen } from '../../lib/api';
   import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
@@ -79,8 +79,15 @@
   let typed = $state.raw<Record<string, string>>({});
   const apps = $derived((houseSettings.now?.names ?? []).map((d) => ({ ...d, name: typed[d.addr] ?? d.name })));
   const changed = $derived(Object.keys(typed).length > 0);
+  /** The list is saved whole: so over what it is by now, or a name given on another screen since would go. */
   async function saveNames() {
-    if (await houseSettings.set({ names: apps.map((d) => ({ ...d, name: d.name.trim() })) })) typed = {};
+    try {
+      const names = (await api.house()).names ?? [];
+      if (await houseSettings.set({ names: names.map((d) => ({ ...d, name: (typed[d.addr] ?? d.name).trim() })) }))
+        typed = {};
+    } catch (err) {
+      notices.fail(err);
+    }
   }
 </script>
 

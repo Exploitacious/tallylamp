@@ -110,6 +110,17 @@ class HouseClientTest {
     fun stop() = server.stop(0)
 
     @Test
+    fun `a deletion carries the stamp of what was pressed on, and says the house's sentence`() = test {
+        reply = { Reply(409, """{"error":{"code":"changed","message":"Evenings was changed meanwhile, so it was not deleted."}}""") }
+        val no = house.removeList("list:1", "4e03") as Failed
+        house.removeRecording(7, "a9cd")
+        house.endSeries(2, "d047")
+        house.removeRecording(7)
+        assertEquals("Evenings was changed meanwhile, so it was not deleted.", no.say)
+        assertEquals(listOf("/api/lists/list:1?stamp=4e03", "/api/recordings/7?stamp=a9cd", "/api/series/2?stamp=d047", "/api/recordings/7"), seen.map { it.path })
+    }
+
+    @Test
     fun `every change says where it comes from and is JSON, also when it says nothing`() = test {
         reply = { Reply(204, "") }
         house.favorite("c:us:harbor-news", true)

@@ -21,7 +21,8 @@
     "count": 2,
     "id": "list:1",
     "kind": "personal",
-    "name": "Evenings"
+    "name": "Evenings",
+    "stamp": "some-stamp"
   },
   {
     "count": 1,

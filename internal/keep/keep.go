@@ -61,6 +61,7 @@ type Keeper struct {
 	started time.Time // wall and monotonic time together, for age.go
 
 	world     sync.RWMutex // held for reading by whatever changes the schedule, and alone while a file replaces it; taken first
+	chosen    sync.Mutex   // held while a person changes or deletes what is there, so that a deletion is compared and done in one step; taken next
 	saving    sync.Mutex   // held while a recording or a rule is changed and stored
 	following sync.Mutex   // held while a series is laid over the guide; taken before saving
 
@@ -571,6 +572,8 @@ func (k *Keeper) pin(ctx context.Context, r Rec) error {
 func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.RecordRequest) (api.Recording, error) {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -618,6 +621,8 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Recording, error) {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -673,10 +678,12 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 }
 
 // Remove answers DELETE /api/recordings/{id}: it cancels what has not been
-// recorded and deletes what has.
-func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
+// recorded and deletes what has. With a stamp, only what a person has not changed since.
+func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64, stamp string) error {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return err
@@ -684,7 +691,21 @@ func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
 	if err := k.mayTouch(who, r); err != nil {
 		return err
 	}
+	if stamp != "" && stamp != r.stamp() {
+		name := r.Title
+		if k.unnamed(who, r.Channel) {
+			name = "Something on " + k.channelName(r)
+		}
+		no := api.NotDeleted(name)
+		return problem(no.Status, no.Code, no.Message)
+	}
 	return k.remove(ctx, r)
+}
+
+// stamp is what a person can change of a recording, the series it was made part of among it. Its state, size and channel
+// are not: time and the guide move those.
+func (r *Rec) stamp() string {
+	return model.Stamp(r.Start.Unix(), r.Stop.Unix(), int(r.PadStart/time.Minute), int(r.PadStop/time.Minute), r.Must, r.Held, r.GoDays, r.Series)
 }
 
 func (k *Keeper) remove(ctx context.Context, r Rec) error {
@@ -813,6 +834,12 @@ func (k *Keeper) shut(who model.Viewer, channel string) bool {
 	return ok && who.Shut && w.Shut(who, channel)
 }
 
+// unnamed: what is on this channel is not to be put on that screen in words, also where a PIN has just let one press
+// through.
+func (k *Keeper) unnamed(who model.Viewer, channel string) bool {
+	return k.shut(model.Viewer{Shut: who.Shut}, channel)
+}
+
 // closed reports whether a recording is of a locked channel, and closed on this viewer's screen. On one that asks every
 // time a PIN opens what somebody pressed: the channel, but also the recording itself, or the game it is of.
 func (k *Keeper) closed(who model.Viewer, r Rec) bool {
@@ -899,7 +926,7 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	out := api.Recording{
 		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, OfProgram: r.OfProgram, Start: r.Start.Unix(), Stop: r.Stop.Unix(),
 		State: string(r.State), Note: note,
-		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed,
+		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed, Stamp: r.stamp(),
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}
 	if r.Sub != "" {

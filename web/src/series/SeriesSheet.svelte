@@ -164,6 +164,8 @@
         }
       : undefined,
   );
+  /** The rule as the form began with it: saving sends what differs from this. */
+  const first = untrack(() => rule);
   let tried = $state.raw<SeriesTry>();
   let wrong = $state('');
   later<SeriesTry>(
@@ -192,7 +194,7 @@
     busy = true;
     let taken = false;
     try {
-      const s = editing ? await ask.change(editing, rule) : await ask.add(rule);
+      const s = editing ? await ask.change(editing, rule, first!) : await ask.add(rule);
       laterData.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
       invalidate('recordings', 'series', 'library', 'program');
       open = false;
@@ -349,24 +351,27 @@
 
       {#if more}
         {#if !named && !clocked}{@render who()}{/if}
-        <Stepper
-          label="Start early"
-          value={before ?? tried?.rule.padStart ?? 1}
-          min={0}
-          max={30}
-          words={(n) => (n ? duration(n) : 'None')}
-          onchange={(n) => (before = n)}
-        />
-        <Stepper
-          label="End late"
-          note="Late-night programs often run long."
-          value={after ?? tried?.rule.padStop ?? 5}
-          min={0}
-          max={90}
-          step={5}
-          words={(n) => (n ? duration(n) : 'None')}
-          onchange={(n) => (after = n)}
-        />
+        <!-- The household's times, once the server has said them: a number of the form's own would be saved by one press. -->
+        {#if before !== undefined || tried}
+          <Stepper
+            label="Start early"
+            value={before ?? tried?.rule.padStart ?? 0}
+            min={0}
+            max={30}
+            words={(n) => (n ? duration(n) : 'None')}
+            onchange={(n) => (before = n)}
+          />
+          <Stepper
+            label="End late"
+            note="Late-night programs often run long."
+            value={after ?? tried?.rule.padStop ?? 0}
+            min={0}
+            max={90}
+            step={5}
+            words={(n) => (n ? duration(n) : 'None')}
+            onchange={(n) => (after = n)}
+          />
+        {/if}
         <Switch bind:checked={must} label="Record even if someone is watching" note={mustSays} />
       {:else}
         <button type="button" class="more t-label" onclick={() => (more = true)}>

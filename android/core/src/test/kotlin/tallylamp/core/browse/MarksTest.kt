@@ -61,10 +61,9 @@ class MarksTest {
 
     @Test
     fun aListThatWaitsToBeDeletedIsLeftWhenItWasChangedMeanwhile() {
-        val was = tallylamp.core.wire.Scope("list:7", "Mornings", "personal", 2, keys = listOf("c:a", "c:b"))
-        org.junit.Assert.assertNull(listMoved(was, was, "Mornings"))
-        org.junit.Assert.assertEquals("", listMoved(was, null, "Mornings"))
-        for (other in listOf(was.copy(name = "Early"), was.copy(keys = listOf("c:a"), count = 1)))
-            org.junit.Assert.assertEquals("Mornings was changed meanwhile, so it was not deleted.", listMoved(was, other, "Mornings"))
+        val was = tallylamp.core.wire.Scope("list:7", "Mornings", "personal", 2, keys = listOf("c:a", "c:b"), stamp = "4e03")
+        org.junit.Assert.assertNull(listMoved("4e03", was, "Mornings"))
+        org.junit.Assert.assertEquals("", listMoved("4e03", null, "Mornings"))
+        org.junit.Assert.assertEquals("Mornings was changed meanwhile, so it was not deleted.", listMoved("4e03", was.copy(name = "Early", stamp = "51aa"), "Mornings"))
     }
 }

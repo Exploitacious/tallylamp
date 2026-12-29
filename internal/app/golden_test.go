@@ -185,6 +185,9 @@ func (g *golden) same(field string, v any) any {
 			return sameDate
 		}
 		v = secretPath.ReplaceAllString(v, "/m/token/")
+		if field == "stamp" && madeUp.MatchString(v) { // made of hours, and of when a rule was made
+			return "some-stamp"
+		}
 		if g.flat {
 			v = dayWords.ReplaceAllString(clockWords.ReplaceAllString(v, "8:00 PM"), "Monday")
 			v = movieRow.ReplaceAllString(v, "movie:1001") // the demo makes other movies every year

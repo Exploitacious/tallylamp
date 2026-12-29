@@ -175,7 +175,8 @@ class Programs {
 
   /**
    * `made`: what the button that was pressed spoke of, so that a press on an old sheet or menu takes nothing that was
-   * booked since. `undo`: the Undo of the press that made it, which says nothing more.
+   * booked since, and nothing that was changed since either. `undo`: the Undo of the press that made it, which says
+   * nothing more.
    */
   async unrecord(on: On, p: Program, made?: Recording, undo = false): Promise<void> {
     // It is shown as not recorded only where nothing else keeps all of it.
@@ -195,7 +196,8 @@ class Programs {
       const { id } = r;
       // By what it is now: once it has gone it is in no list.
       other = canceledSaid(r, p, session.prefs.clock24);
-      await later.removeRecording(id);
+      // Only as the button knew it: a menu that stayed open may offer to delete what has been stopped and kept meanwhile.
+      await later.removeRecording(id, made?.stamp);
       data.recordings().patch((all) => all.filter((x) => x.id !== id));
     });
     try {
@@ -207,6 +209,7 @@ class Programs {
     } catch (err) {
       giveWay();
       notices.fail(err);
+      void invalidate('recordings'); // one that was kept: the next press speaks of it as it is
     }
   }
   remind(on: On, p: Program, yes: boolean): void {

@@ -375,7 +375,7 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         until("another list") { desk.groups.any { it.name.equals("Weekend", true) } }
         val list = desk.groups.first { it.name.equals("Weekend", true) }
-        Hands.onMain { desk.deeds.removeList(list.id, list.name) }
+        Hands.onMain { desk.deeds.removeList(list.id, list.name, list.stamp) }
         until("away at once") { desk.groups.none { it.name.equals("Weekend", true) } }
         until("and gone for good when nobody took it back", 15_000) { runBlocking { e.ok(e.phone.lists()) }.none { it.name.equals("Weekend", true) } }
     }

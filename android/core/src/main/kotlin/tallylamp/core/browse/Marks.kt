@@ -65,12 +65,10 @@ data class Marked(private val said: Map<Pair<Of, String>, String> = emptyMap()) 
     }
 }
 
-/**
- * Of a list of somebody's own that waits to be deleted, by what the house has [now]: null while it is as it [was], "" once it is gone, and else what is said of it, because it was changed since the press.
- */
-fun listMoved(was: Scope?, now: Scope?, name: String): String? = when {
+/** Of a list of somebody's own that waits to be deleted, by what the house has [now]: null while it has the [stamp] it was pressed on, "" once it is gone, and else what is said of it. */
+fun listMoved(stamp: String, now: Scope?, name: String): String? = when {
     now == null -> ""
-    was == null || now.name == was.name && now.keys == was.keys && now.count == was.count -> null
+    now.stamp == stamp -> null
     else -> "$name was changed meanwhile, so it was not deleted."
 }
 

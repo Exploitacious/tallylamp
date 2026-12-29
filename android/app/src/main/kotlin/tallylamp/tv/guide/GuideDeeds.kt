@@ -126,14 +126,13 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     }
 
     /** Taken out of the groups at once, and really gone when nobody took it back. */
-    fun removeList(id: String, name: String) {
+    fun removeList(id: String, name: String, stamp: String = "") {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
-        // As it was at the press: it may be renamed or filled by another device while this waits.
-        val was = tv.scope.async { hub.client.lists().orNull()?.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) } }
+        // It may be renamed or filled by another device while this waits: then the Undo goes at once. The house has the last word, by the stamp of what was pressed on.
         val moved: suspend () -> String? = {
-            hub.client.lists().orNull()?.let { all -> listMoved(was.await(), all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }, name) }
+            hub.client.lists().orNull()?.let { all -> listMoved(stamp, all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }, name) }
         }
         fun leaves(why: String) {
             back()
@@ -142,7 +141,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         }
         // The house is told when Undo has passed, and nothing is deleted before: the sentence says what is about to happen.
         tv.notices.undo("Deleting the list $name.", back = back, about = listOf("lists/$id"), moved = moved, lost = ::leaves, gone = {
-            tv.scope.launch { hub.client.inOneGo { moved()?.let(::leaves) ?: ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } } }
+            ask({ hub.client.removeList(id, stamp) }, { back() }, "lists") { back() }
         })
     }
 

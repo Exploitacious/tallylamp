@@ -382,13 +382,16 @@ func (s *services) putTraktApp(w http.ResponseWriter, r *http.Request, _ api.Who
 		return err
 	}
 	ctx := r.Context()
-	id, ok := entered(in.ClientID, 200)
-	if !ok || id == "" || strings.ContainsAny(id, " \t") {
-		return bad("Paste your Trakt app's client ID.")
-	}
 	var v store.TraktApp
 	if _, err := s.st.Setting(ctx, store.TraktSetting, &v); err != nil {
 		return err
+	}
+	id, ok := entered(in.ClientID, 200)
+	if id == "" && in.ClientSecret != nil {
+		id = v.ClientID // a new secret for the app there is
+	}
+	if !ok || id == "" || strings.ContainsAny(id, " \t") {
+		return bad("Paste your Trakt app's client ID.")
 	}
 	replace := v.ClientID != "" && v.ClientID != id
 	if replace {

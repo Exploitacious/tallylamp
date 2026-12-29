@@ -6,7 +6,7 @@ import { renameList, setInList } from '../guide/scopes.svelte';
 import { houseSettings } from '../house/settings.svelte';
 import { toldRecording } from '../record';
 import { setTaste } from '../taste/say';
-import { removeProgress, saveList, setFollow, setHidden, setPrefs, setSeen } from './acts';
+import { editList, removeProgress, setFollow, setHidden, setPrefs, setSeen } from './acts';
 import { clearCache, invalidate, resource } from './cache.svelte';
 import { api, ApiError } from './client';
 import { later } from './later';
@@ -308,8 +308,9 @@ describe('what was pressed here gives way to what another device did since', () 
     await listen();
     let server: T.Scope[] = [{ id: 'list:1', name: 'Kitchen', kind: 'personal', count: 0, keys: [] }];
     vi.spyOn(api, 'lists').mockImplementation(async () => structuredClone(server));
-    vi.spyOn(later, 'saveList').mockImplementation(async (_, name, keys) => {
-      server = [{ id: 'list:1', name, kind: 'personal', count: keys.length, keys }];
+    vi.spyOn(later, 'editList').mockImplementation(async (_, edit) => {
+      const keys = edit(server[0]!).keys!;
+      server = [{ ...server[0]!, count: keys.length, keys }];
       return server[0]!;
     });
     watch(() => data.lists().data);
@@ -460,10 +461,11 @@ describe('a newer press on a thing', () => {
     const removed = 'Removed Alpha from Kitchen.';
     notices.say(removed, { about: ['list/list:1/c:a'], action: { label: 'Undo', run: () => undefined } });
 
-    void saveList(list, ['c:b', 'c:c']); // another channel is added
+    const to = (keys: string[], speaks?: string[]) => void editList(list, () => ({ keys }), speaks);
+    to(['c:b', 'c:c'], ['list/list:1/c:c']); // another channel is added
     await arrive();
     expect(said(), 'another channel added').toContain(removed);
-    void saveList({ ...list, keys: ['c:b', 'c:c'] }, ['c:c', 'c:b']);
+    to(['c:c', 'c:b']);
     await arrive();
     expect(said(), 'a new order').toContain(removed);
     void renameList(list.id, 'Den');

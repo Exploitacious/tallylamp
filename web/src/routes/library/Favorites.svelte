@@ -7,7 +7,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
-  import { editList, removeList, saveList } from '../../lib/api/acts';
+  import { editList, removeList } from '../../lib/api/acts';
   import { takeBack, tell, unmark } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
@@ -70,7 +70,14 @@
 
   async function order(seen: string[]) {
     if (list) {
-      await saveList(list, around(list.keys ?? seen, seen));
+      // Only the order was changed: it is laid over the list as it is by then, so that what another screen added stays,
+      // and what one took off is not put back.
+      await editList(list, ({ keys = [] }) => ({
+        keys: around(
+          keys,
+          seen.filter((k) => keys.includes(k)),
+        ),
+      }));
       return;
     }
     const all = around(

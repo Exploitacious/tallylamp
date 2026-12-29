@@ -663,11 +663,17 @@ func (a *App) deleteGroup(w http.ResponseWriter, r *http.Request, who api.Who) e
 			return err
 		}
 	}
-	var err error
+	var (
+		err  error
+		name string
+	)
 	if n, own := store.IsHouseGroup(id); own {
-		err = a.cfg.Store.DeleteHouseGroup(ctx, n)
+		name, err = a.cfg.Store.DeleteHouseGroup(ctx, n, r.URL.Query().Get("stamp"))
 	} else {
 		err = a.cfg.Store.EditGroup(ctx, id, new(""), new(false))
+	}
+	if errors.Is(err, store.ErrStale) {
+		return api.NotDeleted(name)
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		return isGone("That group")

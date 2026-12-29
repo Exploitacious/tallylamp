@@ -74,7 +74,7 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("POST /api/recordings", p.record)
 	s.Handle("PUT /api/recordings/{id}", p.editRecording)
 	s.Handle("POST /api/recordings/{id}/stop", p.stopRecording)
-	s.Handle("DELETE /api/recordings/{id}", p.byID(p.keep.Remove))
+	s.Handle("DELETE /api/recordings/{id}", p.deletes(p.keep.Remove))
 	s.Handle("PUT /api/recordings/{id}/goes", p.goAfter)
 	p.seriesRoutes(s)
 
@@ -296,13 +296,14 @@ func number(r *http.Request) (int64, error) {
 	return id, nil
 }
 
-func (p *Playback) byID(do func(context.Context, model.Viewer, int64) error) api.Handler {
+// deletes is a DELETE by number. ?stamp= is that of the thing as it was pressed on: another one by now keeps it.
+func (p *Playback) deletes(do func(context.Context, model.Viewer, int64, string) error) api.Handler {
 	return func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		id, err := number(r)
 		if err != nil {
 			return err
 		}
-		if err := do(r.Context(), who.Viewer(), id); err != nil {
+		if err := do(r.Context(), who.Viewer(), id, r.URL.Query().Get("stamp")); err != nil {
 			return said(err)
 		}
 		api.NoContent(w)

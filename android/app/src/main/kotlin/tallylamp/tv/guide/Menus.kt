@@ -232,7 +232,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
         val locked = g.lock.isNotEmpty()
         if (!own) add(Doing("lock", if (locked) "Remove group lock for everyone" else "Lock this group", if (locked) Icon.UNLOCK else Icon.LOCK, if (locked) "" else Menus.LOCK_HOLDS) { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
     }
-    if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
+    if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name, g.stamp) } })
     else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g) } })
     if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "For your profile on all devices" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })

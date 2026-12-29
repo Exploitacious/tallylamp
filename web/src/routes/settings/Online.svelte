@@ -57,17 +57,22 @@
     void doing('online', () =>
       later.saveOpenSubtitles({
         ...(key.trim() ? { key: key.trim() } : {}),
-        ...(user ? { username: user } : s?.subtitles.username ? { signOut: true } : {}),
+        // Only what was changed here: the login may have been changed on another screen since this page read it.
+        ...(user === (s?.subtitles.username ?? '') ? {} : user ? { username: user } : { signOut: true }),
         ...(password ? { password } : {}),
       }),
     );
   }
   function saveTrakt(e: SubmitEvent) {
     e.preventDefault();
+    const id = clientId.trim();
     void doing(
       'trakt',
       () =>
-        later.saveTraktApp({ clientId: clientId.trim(), ...(secret.trim() ? { clientSecret: secret.trim() } : {}) }),
+        later.saveTraktApp({
+          ...(id === (s?.trakt.clientId ?? '') ? {} : { clientId: id }),
+          ...(secret.trim() ? { clientSecret: secret.trim() } : {}),
+        }),
       'Saved. Each adult connects their own account in Settings under Trakt.',
     );
   }

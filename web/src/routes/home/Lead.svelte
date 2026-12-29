@@ -474,5 +474,18 @@
     .pair > :global(.plate) {
       max-width: 42vw;
     }
+    /* Such text is often on a short phone too: the picture takes no more than leaves the name in sight. */
+    :global(:root:not([data-tv])) .lead {
+      min-height: 0;
+    }
+    :global(:root:not([data-tv])) .scene {
+      height: min(14.5rem, 30vh);
+    }
+    :global(:root:not([data-tv])) .tall {
+      width: min(7.5rem, 17vh);
+    }
+    .stand > :global(.plate) {
+      max-width: 34vh;
+    }
   }
 </style>

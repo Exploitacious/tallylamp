@@ -133,7 +133,7 @@ describe('a planned recording', () => {
 
     await games.record(g, false);
     await settle();
-    expect(removed).toHaveBeenCalledWith(9);
+    expect(removed).toHaveBeenCalledWith(9, undefined);
     expect(said(sheet)).toEqual([]);
   });
 

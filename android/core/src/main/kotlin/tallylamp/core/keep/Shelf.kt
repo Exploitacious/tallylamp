@@ -1,5 +1,6 @@
 package tallylamp.core.keep
 
+import tallylamp.core.house.Failed
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.RecordRequest
@@ -139,16 +140,33 @@ fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boole
     )
 }
 
-/** What a person can change of a recording: a removal that waits is not carried out over that. */
-private fun Recording.asChosen() = listOf(start, stop, must, keep, goAfter)
+/** What a person can change of a recording, in short as the house gives it, or as far as it can be seen where an older house gives nothing. */
+private fun Recording.asChosen(): Any = stamp.ifEmpty { listOf(start, stop, must, keep, goAfter) }
 
 /**
- * Of recordings that wait to be deleted, by what the house has [now]: null while they are as they were, "" once all are gone, and else [changed], because somebody else changed one since the press.
+ * Of recordings that wait to be deleted, by what the house has [now]: null while one is as it was at the press, "" once all are gone, and else what is said because somebody else changed those that are
+ * left. The house keeps each one that was changed, whatever is heard of it here.
  */
-fun movedOf(was: List<Recording>, now: List<Recording>, changed: String): String? {
+fun movedOf(was: List<Recording>, now: List<Recording>, changed: (left: Int) -> String): String? {
     val there = was.map { w -> now.firstOrNull { it.id == w.id } }
-    if (was.indices.any { i -> there[i]?.let { it.asChosen() != was[i].asChosen() } == true }) return changed
-    return if (there.all { it == null }) "" else null
+    if (was.indices.any { i -> there[i]?.asChosen() == was[i].asChosen() }) return null
+    return there.count { it != null }.let { if (it == 0) "" else changed(it) }
+}
+
+/** Of several that somebody else changed: episodes of a [show], or recordings of any kind. */
+fun keptSay(n: Int, show: String? = null): String {
+    val what = if (show != null) "${Say.many(n, "episode")} of $show" else Say.many(n, "recording")
+    return if (n == 1) "$what was changed meanwhile, so it was not deleted." else "$what were changed meanwhile, so they were not deleted."
+}
+
+/**
+ * What is said when the house did not delete all of those [asked] for, or null when it did. [show]: they are episodes of it. Those changed meanwhile are counted, in the web app's words; of one recording,
+ * and of anything else that went wrong, the house's own sentence says more.
+ */
+fun notDeleted(asked: List<Recording>, refused: List<Pair<Recording, Failed>>, show: String? = null): String? {
+    val first = refused.firstOrNull()?.second ?: return null
+    val other = refused.firstOrNull { it.second.code != "changed" }?.second
+    return if (other != null || show == null && asked.size == 1) (other ?: first).say else keptSay(refused.size, show)
 }
 
 /** What a press does on a line that takes a booking away, by what the house has at that moment. */
