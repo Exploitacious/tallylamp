@@ -189,7 +189,7 @@ func pick(files []model.File, r *fileRow) (stream int, sure bool) {
 func (c *Catalog) elsewhere(ctx context.Context, l Filer, r *fileRow, not model.SourceID) (w model.Which, sure, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, fileWait)
 	defer cancel()
-	try := func(at, show model.SourceID) bool {
+	try := func(at, show model.SourceID, another bool) bool {
 		if at == not || ctx.Err() != nil {
 			return false
 		}
@@ -198,16 +198,16 @@ func (c *Catalog) elsewhere(ctx context.Context, l Filer, r *fileRow, not model.
 			return false
 		}
 		stream, s := pick(files, r)
-		// Episodes of one slot can be named alike, "Pilot" and the like. By name alone one is only taken from
-		// an entry that holds more than its own.
-		if stream == 0 || r.episode && r.stream == 0 && len(files) < 2 {
+		// Another row's entry of one file has that row's own, which can be named like this one: episodes are,
+		// "Pilot" and the like. There a name alone says nothing, nor where the row's number is known.
+		if stream == 0 || another && len(files) < 2 && stream != r.stream && (r.episode || r.stream > 0) {
 			return false
 		}
 		w, sure = model.Which{At: at, Stream: stream}, s
 		return true
 	}
 	for _, x := range r.others[:min(len(r.others), fileLooks)] {
-		if try(c.Now(x.Source), c.Now(x.Of)) {
+		if try(c.Now(x.Source), c.Now(x.Of), true) {
 			return w, sure, true
 		}
 	}
@@ -221,7 +221,7 @@ func (c *Catalog) elsewhere(ctx context.Context, l Filer, r *fileRow, not model.
 	}
 	for _, x := range rows {
 		// A name alone is taken only with the same year, as in find.
-		if (r.stream > 0 || curate.PlausibleYear(x.Year, c.now()) == r.year) && try(model.SourceID("movie:"+strconv.Itoa(x.ID)), "") {
+		if (r.stream > 0 || curate.PlausibleYear(x.Year, c.now()) == r.year) && try(model.SourceID("movie:"+strconv.Itoa(x.ID)), "", false) {
 			return w, sure, true
 		}
 	}

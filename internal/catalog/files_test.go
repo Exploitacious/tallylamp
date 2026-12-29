@@ -191,6 +191,18 @@ func TestAnEntryWithoutTheRowsFile(t *testing.T) {
 	}
 }
 
+// With the number known, another row's own file of the same name is not this one.
+func TestAnotherRowsFileOfTheSameNameIsNotThisOne(t *testing.T) {
+	w := newTwo(t)
+	w.is(w.uhd, w.uhd, 502)
+	w.later()
+	w.e.Edit(func() {
+		delete(w.e.Held, w.uhd)
+		w.e.Held[w.plain] = []model.File{{Stream: 501, Name: w.uhdFile.Name}}
+	})
+	w.is(w.uhd, w.uhd, 502) // the opening says it is not there
+}
+
 // After a refresh of the engine's library the files are under new numbers, which the lists here do not have yet.
 func TestAFileUnderANewNumberIsFoundByItsName(t *testing.T) {
 	w := newTwo(t)
