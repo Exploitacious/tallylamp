@@ -702,6 +702,25 @@ class RecordingsOnTvTest {
         assertTrue(Hands.words, "Stop recording this series" !in Hands.words)
     }
 
+    /** The rules are read where the recordings are looked at. Away from there, a menu reads them for itself. */
+    @Test
+    fun aSeriesThatEndedWhileNobodyLookedIsNotOfferedToStop() {
+        val (channel, title) = house { h.phone.guide(scope = "mine", limit = 20, hours = 2.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.firstOrNull { it.s <= now && it.e > now + 600 }?.let { g.channels[i].key to it.t } } }
+        val series = house { h.phone.addSeries(SeriesRule(channel, title, every = true)) }
+        Hands.eventually("what is on is being recorded", 60_000) { all.any { it.series == series.id && it.state == "recording" && it.since > 0 } }
+        open()
+        Hands.until("this TV knows the rule") { tv.keeping.series.any { it.id == series.id } && tv.keeping.all?.any { it.series == series.id } == true }
+        Hands.onMain { tv.only(Page.Home) }
+        Thread.sleep(1500)
+        house { h.phone.endSeries(series.id) }
+        val left = all.single { it.series == series.id }
+        Thread.sleep(2000)
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(left, null) } }
+        Hands.sees("Stop and keep")
+        Thread.sleep(2000)
+        assertTrue(Hands.words, "Stop recording this series" !in Hands.words)
+    }
+
     @Test
     fun aBookingThatHasSinceBegunIsNotCanceledByAMenuThatOfferedNothingMore() {
         val c = h.channels[0]

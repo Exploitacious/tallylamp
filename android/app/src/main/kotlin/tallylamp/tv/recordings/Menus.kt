@@ -39,6 +39,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.Unavailable
 
@@ -105,10 +106,10 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
-    // The rule of its series as it is when the menu opens: "Stop recording this series" ends that version or is refused. What a page read earlier may be old by now.
-    val rule by produceState(tv.keeping.series.firstOrNull { it.id == r.series }) {
-        if (r.series > 0) (tv.hub.value?.client?.series() as? Good)?.value?.firstOrNull { it.id == r.series }?.let { value = it }
-    }
+    // The rule of its series as it is when the menu opens: "Stop recording this series" ends that version or is refused. What a page read earlier may be old by now, and stands only until this is here.
+    val rules = rememberRead(r.id) { if (r.series > 0) tv.hub.value?.client?.series() else null }
+    val had = remember { tv.keeping.series }
+    val rule = (rules.value ?: had).firstOrNull { it.id == r.series }
     // Deleted elsewhere while this stood: nothing in it offers anything any more.
     if (tv.keeping.all?.none { it.id == r.id } == true) LaunchedEffect(Unit) {
         tv.sheets.close("recording")
@@ -116,8 +117,12 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     }
     SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
         // A show that is not recorded anymore keeps its episodes, and there is nothing of it left to stop.
-        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || !tv.keeping.ruled }
-        for ((i, d) in lines.withIndex()) ListRow(
+        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || rules.value == null }
+        for ((i, d) in lines.withIndex()) if (d == Does.END_SERIES && rule == null) {
+            // Without the rule there is nothing for the line to end: in its place stands that it is on its way, or why it did not come.
+            val no = rules.no
+            if (no == null) Waiting("Loading the series rule") else ListRow("Try again", rules.again, Modifier.focusName("does/rule"), "The series rule didn't load. ${no.say}", icon = Icon.REFRESH, subLines = 9)
+        } else ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r, rule)

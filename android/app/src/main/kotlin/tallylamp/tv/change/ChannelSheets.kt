@@ -242,21 +242,23 @@ private fun Choice(name: String, says: String, begins: Boolean = false, onFocus:
 
 /**
  * Listings that come too early or too late. Left and Right move them by half hours, and what would be on now then stands there: whoever has the channel on beside it sees at once when it is right. [name]:
- * what is moved. [schedule]: of the channel that is looked at for that. [many]: they may each be moved by something else than [had], which is that channel's: going back is offered all the same.
+ * what is moved. [schedule]: of the channel that is looked at for that. [many]: they may each be moved by something else than [had], which is that channel's: going back is offered all the same, and what
+ * the dial shows is given to all of them, unless it was left at "No change" untouched.
  */
 @Composable
 internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<Program>?, times: tallylamp.core.words.Say, now: Long, many: Boolean = false, onDone: (Int) -> Unit) {
-    var to by draft("shift") { had }
+    var turned by draft<Int?>("shift") { null }
+    val to = turned ?: had
     val tv = LocalTv.current
     SideSheet(Menus.SHIFT_TIMES, if (had == 0) name else "$name, now ${Shift.say(had)}") {
         Pressable(
-            { if (to == had) tv.sheets.close() else onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
+            { if (if (many) turned == null && had == 0 else to == had) tv.sheets.close() else onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
                 val by = when (e.nativeKeyEvent.keyCode) {
                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
                     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                     else -> return@onPreviewKeyEvent false
                 }
-                if (e.type == KeyEventType.KeyDown) to = Shift.step(to, by)
+                if (e.type == KeyEventType.KeyDown) turned = Shift.step(turned ?: had, by)
                 true
             }, says = "Listing times: ${Shift.say(to)}",
         ) {

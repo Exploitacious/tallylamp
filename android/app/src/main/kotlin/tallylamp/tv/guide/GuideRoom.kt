@@ -104,6 +104,7 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         stores.clear()
         details.clear()
         all = emptyList()
+        noGroups = null
         was = null
         groupsFile = fileOfGroups()
         begin()
@@ -128,6 +129,15 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
 
     private var reading: Job? = null
 
+    /** Why there is no column of groups at all, where none were read now or before: said in its place. */
+    var noGroups by mutableStateOf<Failed?>(null)
+        private set
+
+    fun asksGroups() {
+        noGroups = null
+        readsGroups()
+    }
+
     /** The ones from last time stay while nobody answers, and it is asked again: with none from last time there would be no column of groups at all. */
     private fun readsGroups() {
         reading?.cancel()
@@ -136,10 +146,15 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
                 when (val it = hub.client.scopes()) {
                     is Good -> {
                         all = it.value
+                        noGroups = null
                         groupsFile.write(it.value)
                         break
                     }
-                    is Failed -> if (it !is Failed.Unreachable) break // the next word of the house asks again
+                    is Failed -> {
+                        noGroups = it.takeIf { all.isEmpty() }
+                        // Over those from last time the next word of the house asks again; with none it is asked until they are here.
+                        if (all.isNotEmpty() && it !is Failed.Unreachable) break
+                    }
                 }
                 delay(AGAIN)
             }

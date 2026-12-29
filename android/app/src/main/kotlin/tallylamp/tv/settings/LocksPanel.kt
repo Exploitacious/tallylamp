@@ -146,38 +146,50 @@ private fun LockedThings() {
     val hub = tv.hub.value ?: return
     var all by remember { mutableStateOf<List<Locked>?>(null) }
     var off by remember { mutableStateOf(emptySet<String>()) }
+    /** Turned here, and not answered yet. */
+    val writing = remember { mutableListOf<String>() }
     var why by remember { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(again) {
         why = ""
+        var turned = off - writing
         val groups = hub.client.past { hub.client.groups() }
         val channels = if ((groups as? Failed)?.code == Failed.LEFT) null else hub.client.past { hub.client.changedChannels() }
         val no = groups as? Failed ?: channels as? Failed
         if (no?.code == Failed.LEFT) return@LaunchedEffect Unit.also { tv.sheets.close("locked") }
         if (no != null) why = no.say
-        fun locked(groups: List<HouseGroup>, channels: List<EditedChannel>) =
-            groups.filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
+        // What was unlocked here before the question went out, and is locked in the answer, somebody has locked again since.
+        fun came(groups: List<HouseGroup>, channels: List<EditedChannel>) {
+            val locked = groups.filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
                 channels.filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
-        all = readAnew(all.orEmpty(), locked((groups as? Good)?.value?.groups.orEmpty(), (channels as? Good)?.value.orEmpty()), off) { it.key }
+            off = off - locked.map { it.key }.filter { it in turned }.toSet()
+            all = readAnew(all.orEmpty(), locked, off) { it.key }
+        }
+        came((groups as? Good)?.value?.groups.orEmpty(), (channels as? Good)?.value.orEmpty())
+        // Nothing to show of what did not all come: that nothing is locked is not known, also while it is asked again.
+        if (no != null && all.orEmpty().isEmpty()) all = null
         // Read anew as another device locks or unlocks, without a pad over whoever only looks. What was turned here keeps its line.
         hub.changed.collect { what ->
             if (what != "all") return@collect
+            turned = off - writing
             val g = hub.client.groups()
             val c = hub.client.changedChannels()
             // What stands here may be old where either did not come, and that is said over it.
             why = ((g as? Failed) ?: (c as? Failed))?.say.orEmpty()
-            if (g is Good && c is Good) all = readAnew(all.orEmpty(), locked(g.value.groups, c.value), off) { it.key }
+            if (g is Good && c is Good) came(g.value.groups, c.value)
         }
     }
     SideSheet(LOCKED_THINGS, "OK removes the lock for everyone. Press OK again to put it back.") {
-        val it = all ?: return@SideSheet SheetWaiting { tv.sheets.close() }
+        val it = all ?: return@SideSheet if (why.isEmpty()) SheetWaiting { tv.sheets.close() } else Unavailable(why, { tv.sheets.close() }) { again++ }
         if (why.isNotEmpty()) Unavailable(why, { tv.sheets.close() }) { again++ }
         else if (it.isEmpty()) NothingHere("Nothing is locked. Long press OK on a channel or a group and choose Lock.") { tv.sheets.close() }
         fun turn(x: Locked) {
             val on = x.key in off
             off = if (on) off - x.key else off + x.key
+            writing += x.key
             tv.scope.launch {
                 val no = (if (x.group) hub.client.saveGroup(x.key, tallylamp.core.wire.GroupChange(locked = on)) else hub.client.changeChannel(x.key, tallylamp.core.wire.ChannelChange(locked = on))) as? Failed
+                writing -= x.key
                 if (no != null) {
                     off = if (on) off + x.key else off - x.key
                     tv.notices.say(no.say, Notices.Kind.WARN)

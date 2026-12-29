@@ -83,7 +83,8 @@ private fun Minutes(title: String, of: List<Int?>, chosen: Int?, says: (Int?, Ho
     val house = rememberRead { if (null in of) tv.hub.value?.client?.houseSettings() else null }
     Pick(title, of, chosen, ::early, { says(it, house.value) }, {
         if (null in of && house.value == null) house.no.let { no ->
-            if (no == null) Waiting("Loading the shared setting") else Unavailable(no.say, begins = false, again = house.again)
+            // Behind the settings' PIN nothing asks for one only to say what "Default" comes to, and asking again would be refused again.
+            if (no == null) Waiting("Loading the shared setting") else if ((no as? Failed.Refused)?.code != Failed.SETTINGS_LOCKED) Unavailable(no.say, begins = false, again = house.again)
         }
     }, onChoose)
 }
@@ -294,7 +295,7 @@ internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, t
 fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    var words by remember { mutableStateOf("") }
+    var words by draft("words") { "" }
     var found by remember { mutableStateOf<List<Card>?>(null) }
     val lineup by hub.lineup.collectAsState() // it may still be on its way, and is asked for until it is here
     val all = remember(lineup) { lineup?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).toList() }.orEmpty() }
@@ -335,7 +336,7 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
 internal fun FindShow() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    var words by remember { mutableStateOf("") }
+    var words by draft("words") { "" }
     var found by remember { mutableStateOf<SeriesFind?>(null) }
     var no by remember { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
@@ -382,8 +383,9 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val says = keeping.says
     // The rule is as the house keeps it, on the household's clock. What is shown and chosen is this screen's.
     var rule by draft("rule") { first }
-    var tried by remember { mutableStateOf<SeriesTry?>(null) }
-    var wrong by remember { mutableStateOf("") }
+    // A preview belongs to the choice it was made for: with another one it goes at once.
+    var tried by remember(rule) { mutableStateOf<SeriesTry?>(null) }
+    var wrong by remember(rule) { mutableStateOf("") }
     val now = System.currentTimeMillis() / 1000
     val home = keeping.home
     val shown = RuleClock.shown(rule, home, says.zone, now)

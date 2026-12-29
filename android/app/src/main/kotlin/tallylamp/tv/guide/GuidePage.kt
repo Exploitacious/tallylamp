@@ -224,7 +224,18 @@ internal fun Groups(desk: GuideDesk, texts: Texts, counts: Boolean, still: Boole
             .drawn(desk.column, { "Groups, " + desk.groups.getOrNull(desk.roll.index)?.let { "${it.name}, ${it.count} channels" }.orEmpty() }) { millis ->
                 with(painter) { paint(desk.groups, desk.roll, desk.group.id, desk.on == On.GROUPS, desk.carries, millis, still) }
             },
-    )
+    ) { if (desk.groups.isEmpty() && !desk.bare) NoGroups(desk, shape) }
+}
+
+/** In a column that has nothing to list: that the groups are on their way, or why they did not come. What OK presses then is lit, as a group would be. */
+@Composable
+private fun NoGroups(desk: GuideDesk, shape: RoundedCornerShape) {
+    val no = desk.room.noGroups
+    Column(Modifier.padding(look.space.s8), Arrangement.spacedBy(look.space.s8)) {
+        Words(no?.say ?: "Loading groups", Modifier.padding(horizontal = look.space.s8), look.type.small, look.tones.ink2, lines = 8)
+        val here = desk.on == On.GROUPS
+        if (no != null) Words("Try again", Modifier.fillMaxWidth().background(if (here) look.tones.focus else look.tones.glass3, shape).padding(look.space.s8), look.type.label, if (here) look.tones.onFocus else look.tones.ink1)
+    }
 }
 
 /**

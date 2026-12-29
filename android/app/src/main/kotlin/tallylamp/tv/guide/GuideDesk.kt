@@ -591,6 +591,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     }
 
     private fun inGroups(run: KeyOutcome.Run): Boolean {
+        // In a column that says why it is empty, OK is its "Try again".
+        if (run.action == Action.SELECT && room.noGroups != null) return true.also { room.asksGroups() }
         val around = s[All.Guide.wrap] && run.repeat == 0
         val here = groups.getOrNull(roll.index)
         if (carries != null && carry(run)) return true

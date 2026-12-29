@@ -1,13 +1,19 @@
 package tallylamp.tv
 
+import android.view.KeyEvent.KEYCODE_1
+import android.view.KeyEvent.KEYCODE_3
+import android.view.KeyEvent.KEYCODE_5
+import android.view.KeyEvent.KEYCODE_7
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
+import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,6 +27,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import tallylamp.core.house.Answer
+import tallylamp.core.house.Doorkeeper
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.keep.OwnTime
@@ -31,6 +38,7 @@ import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.ChannelEdit
+import tallylamp.core.wire.ProfileRequest
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.SeriesRule
 import tallylamp.tv.change.Changes
@@ -42,7 +50,9 @@ import tallylamp.tv.guide.GuidesSheet
 import tallylamp.tv.guide.ListingsSheet
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.guide.SortSheet
+import tallylamp.tv.recordings.ChannelPicker
 import tallylamp.tv.recordings.GoesAfter
+import tallylamp.tv.recordings.RecordingMenu
 import tallylamp.tv.settings.HIDDEN
 import tallylamp.tv.settings.LOCKED_THINGS
 
@@ -63,12 +73,30 @@ class FormsOnTvTest {
 
     private fun <T> phone(ask: suspend () -> Answer<T>): T = runBlocking { when (val a = ask()) { is Good -> a.value; is Failed -> error("${a.code}: ${a.say}") } }
 
-    /** As Sam, on a TV that knows the house by [address]: nothing of what it read elsewhere is with it. */
-    private fun letIn(address: String) {
+    /** The phone of these tests is a shared one: what a PIN stands before, it types Ada's. */
+    private fun <T> withPin(ask: suspend () -> Answer<T>): T {
+        h.phone.door = Doorkeeper { no -> runBlocking { h.phone.unlock("1357", if (no.key.isEmpty()) "settings" else "channels", no.key) } is Good }
+        try {
+            return phone(ask)
+        } finally {
+            h.phone.door = null
+            runBlocking { h.phone.lockAgain() }
+        }
+    }
+
+    /** As [who], on a TV that knows the house by [address]: nothing of what it read elsewhere is with it. */
+    private fun letIn(address: String, who: String = "Sam") {
         runBlocking(Dispatchers.Main) {
             val hub = tv.belongsTo(address.toHttpUrl())
-            if (!tv.files.signedIn) hub.came((hub.client.signIn("evening-lamp", "Living room TV", "tv") as Good).value) else hub.came((hub.client.boot() as Good).value)
-            assertNull(hub.choose(hub.boot.value!!.profiles.first { it.name == "Sam" }.id, ""))
+            var no: Failed? = null
+            // The pairing page can be up meanwhile and ask for a code of its own, which takes the place of the sign-in just made: then both are made again.
+            for (n in 0 until 5) {
+                hub.came(((if (tv.files.signedIn && no == null) hub.client.boot() else hub.client.signIn("evening-lamp", "Living room TV", "tv")) as Good).value)
+                no = hub.choose(hub.boot.value!!.profiles.first { it.name == who }.id, "")
+                if (no == null) break
+                delay(500)
+            }
+            assertNull(no)
         }
         Thread.sleep(4000) // the app comes up on the house anew, and what knew the other address is gone after three seconds
     }
@@ -348,6 +376,196 @@ class FormsOnTvTest {
             for (g in phone { h.phone.guides() }.sources) phone { h.phone.removeGuide(g.id) }
         }
     }
+
+    /** The dial of a group shows one channel's shift: OK gives that to all of them. */
+    @Test
+    fun theListingTimesThatAGroupsDialShowsAreGivenToAllOfIt() {
+        comesIn()
+        val (one, two) = h.channels
+        phone { h.phone.changeChannel(one.key, ChannelChange(shift = 60)) }
+        phone { h.phone.changeChannel(two.key, ChannelChange(shift = 0)) }
+        val g = phone { h.phone.addGroup("Porch shift", listOf(one.key, two.key)) }
+        try {
+            val a = at
+            Hands.onMain { a.sheet("shift") { ShiftGroupSheet(a, Scope(g.id, g.name, "house", 2)) } }
+            Hands.sees("1 hour later")
+            Thread.sleep(500)
+            h.ok()
+            Hands.eventually("the second one too") { phone { h.phone.channel(two.key) }.edit?.shift == 60 }
+        } finally {
+            phone { h.phone.removeGroup(g.id) }
+            for (c in listOf(one, two)) phone { h.phone.changeChannel(c.key, ChannelChange(shift = 0)) }
+        }
+    }
+
+    /** What is on, recorded as a series: its rule and the booking of the episode that runs. */
+    private fun episode(): Pair<Long, Long> {
+        val (channel, title) = phone { h.phone.guide("mine", limit = 20, hours = 2.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.firstOrNull { it.s <= now && it.e > now + 600 }?.let { g.channels[i].key to it.t } } }
+        val series = phone { h.phone.addSeries(SeriesRule(channel, title, every = true)) }.id
+        Hands.eventually("what is on is being recorded", 60_000) { phone { h.phone.recordings() }.any { it.series == series && it.state == "recording" && it.since > 0 } }
+        return series to phone { h.phone.recordings() }.first { it.series == series }.id
+    }
+
+    @Test
+    fun aSeriesThatCouldNotBeReadOffersNoStopThatWouldDoNothing() {
+        val (_, id) = episode()
+        comesIn("GET /api/series")
+        Hands.onMain { h.hub.did("recordings") }
+        Hands.until("this TV knows of it") { tv.keeping.all?.any { it.id == id } == true }
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(tv.keeping.all!!.first { it.id == id }, null) } }
+        says("The series rule didn't load", "Stop recording this series", "series-rule")
+        refuses("")
+        h.goTo("Try again")
+        h.ok()
+        says("Stop recording this series", "didn't load", "series-rule-back")
+    }
+
+    @Test
+    fun anOlderMenuDoesNotDeleteWhatAPhoneHasSetAgain() {
+        comesIn()
+        val r = recorded()
+        fun mine() = tv.keeping.all?.firstOrNull { it.id == r.id }
+        fun sets(must: Boolean) = phone { h.phone.saveRecording(r.id, RecordWrite(r.channel, 0, 0, "Kept Hour", must = must)) }
+        Hands.onMain { h.hub.did("recordings") }
+        Hands.until("this TV knows of it") { mine() != null }
+        // This TV's own change, which a phone takes back.
+        runBlocking { h.hub.client.saveRecording(r.id, RecordWrite(r.channel, 0, 0, "Kept Hour", must = true)) }
+        sets(false)
+        Hands.onMain { h.hub.did("recordings") }
+        Hands.until("this TV has read that", 30_000) { mine()?.let { !it.must && it.stamp == r.stamp } == true }
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(mine()!!, null) } }
+        h.goTo("Cancel recording")
+        // What the phone does next does not reach this menu before the press.
+        refuses("GET /api/recordings")
+        sets(true)
+        h.ok()
+        Hands.sees("was changed meanwhile", 30_000)
+        assertEquals("the booking stands", listOf(r.id), phone { h.phone.recordings() }.map { it.id })
+    }
+
+    /** What was turned on an open list and is set again elsewhere says so without a press: [turned] is what the line says after OK, [back] after the other device. */
+    private fun setAgain(group: Group, line: String, turned: String, back: String, set: suspend () -> Answer<*>) {
+        withPin { set() }
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.only(Page.Settings(group.name)) }
+        Hands.sees(line)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.goTo(line)
+        h.ok()
+        Hands.sees(channel.title)
+        h.goTo(channel.title)
+        h.ok()
+        Thread.sleep(1500)
+        if (Hands.onMain { tv.locks.asks != null }) Hands.press(KEYCODE_1, KEYCODE_3, KEYCODE_5, KEYCODE_7, KEYCODE_DPAD_CENTER)
+        Hands.until("turned") { turned in Hands.focused }
+        Thread.sleep(2000) // it is answered, and read anew
+        withPin { set() }
+        Hands.until("$back again, and not \"${Hands.focused}\"", 30_000) { Regex("(^| )$back( |$)").containsMatchIn(Hands.focused) }
+        h.shot("forms-set-again-$back")
+    }
+
+    @Test
+    fun whatIsHiddenAgainElsewhereSaysSoOnItsOpenList() {
+        comesIn()
+        try {
+            setAgain(Group.CHANNELS, HIDDEN, "Shown", "Hidden") { h.phone.hidden(channel.key, true) }
+        } finally {
+            withPin { h.phone.hidden(channel.key, false) }
+        }
+    }
+
+    @Test
+    fun whatIsLockedAgainElsewhereSaysSoOnItsOpenList() {
+        comesIn()
+        try {
+            setAgain(Group.PEOPLE, LOCKED_THINGS, "Unlocked", "Locked") { h.phone.changeChannel(channel.key, ChannelChange(locked = true)) }
+        } finally {
+            withPin { h.phone.changeChannel(channel.key, ChannelChange(locked = false)) }
+        }
+    }
+
+    @Test
+    fun nothingIsSaidOfTheLocksWhileTheyAreAskedForAgain() {
+        comesIn()
+        withPin { h.phone.changeChannel(channel.key, ChannelChange(locked = true)) }
+        try {
+            refuses("GET /api/groups|GET /api/channels/edits")
+            Hands.onMain { tv.only(Page.Settings(Group.PEOPLE.name)) }
+            Hands.sees(LOCKED_THINGS)
+            Hands.press(KEYCODE_DPAD_RIGHT)
+            h.goTo(LOCKED_THINGS)
+            h.ok()
+            says("The door says no", "Nothing is locked", "locks-unread")
+            door.slow = 8000
+            h.goTo("Try again")
+            h.ok()
+            Thread.sleep(2000)
+            assertTrue(Hands.words, "Nothing is locked" !in Hands.words)
+        } finally {
+            refuses("")
+            withPin { h.phone.changeChannel(channel.key, ChannelChange(locked = false)) }
+        }
+    }
+
+    @Test
+    fun thePreviewOfAnotherChoiceGoesAtOnce() {
+        comesIn()
+        Hands.onMain { tv.keeping.show(rule = SeriesRule(channel.key, "Quiz Night")) }
+        Hands.sees("keeps all episodes")
+        refuses("POST /api/series/try")
+        door.slow = 15_000
+        h.goTo("Keep episodes")
+        h.ok()
+        Hands.sees("Latest 3")
+        h.goTo("Latest 3")
+        h.ok()
+        Thread.sleep(1500)
+        h.shot("forms-preview-anew")
+        assertTrue(Hands.words, "keeps all episodes" !in Hands.words)
+    }
+
+    /** With no groups from before, the column says why it has none, and OK asks again. */
+    @Test
+    fun aColumnOfGroupsThatNeverCameSaysWhy() {
+        withPin { h.phone.addPerson(ProfileRequest("Nia", "adult")) } // nobody this TV has read anything for
+        refuses("GET /api/scopes")
+        letIn(doorAt, "Nia")
+        Hands.onMain { h.hub.tuner.stop(); tv.only(Page.Guide) }
+        Thread.sleep(4000)
+        Hands.press(KEYCODE_DPAD_LEFT)
+        says("The door says no", shot = "groups-unread")
+        says("Try again", shot = "groups-unread")
+        refuses("")
+        h.ok()
+        Hands.sees("Favorites", 30_000)
+        assertTrue(Hands.words, "The door says no" !in Hands.words)
+    }
+
+    /** Words are typed with a remote into the line of [hint] on the sheet that [opens]: a long time away does not lose them. */
+    private fun typedStays(hint: String, opens: () -> Unit) {
+        comesIn()
+        Hands.onMain { tv.settings.change { it.with(All.ThisTv.asLeft, 0) }; tv.only(Page.MyList) }
+        Hands.sees("Watchlist")
+        Hands.onMain(opens)
+        Hands.until("open") { tv.sheets.any }
+        Thread.sleep(1000)
+        h.goTo(hint, KEYCODE_DPAD_UP)
+        h.ok()
+        Thread.sleep(1000) // the keyboard
+        InstrumentationRegistry.getInstrumentation().sendStringSync("Porch")
+        Hands.sees("Porch")
+        h.home()
+        Thread.sleep(1500)
+        h.open()
+        Thread.sleep(1500)
+        assertTrue("$hint: the sheet is gone", Hands.onMain { tv.sheets.any })
+        Hands.sees("Porch")
+    }
+
+    @Test
+    fun aShowTitleTypedIsThereAfterALongTimeAway() = typedStays("Show title") { tv.keeping.show() }
+
+    @Test
+    fun aSearchForAChannelTypedIsThereAfterALongTimeAway() = typedStays("Search channels") { tv.sheets.show("channel") { ChannelPicker("") {} } }
 
     /** What stands on a list may be old where it could not be read anew, and then the list says so. */
     @Test

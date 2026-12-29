@@ -178,20 +178,33 @@ internal class Changes(private val at: Where) {
         ask({ client.addGroup(name, keys) }, null, done, form) { "Created $name for the household." }
     }
 
+    /** A group of the house as a menu opened on it: its stamp, or where the server does not give that without the settings' PIN, the channels that were in it. */
+    class Opened(val stamp: String?, val keys: Set<String>?)
+
+    suspend fun opened(g: Scope): Opened {
+        client.ownStamp(Stamped.GROUP, g.id, "") // read after what this TV is still writing to it
+        val stamp = client.groups().orNull()?.groups?.firstOrNull { it.id == g.id }?.stamp
+        // The guide says what is in it and asks for no PIN.
+        return Opened(stamp, if (stamp == null) keysOf(g.id).orNull() else null)
+    }
+
     /**
-     * Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. [opened]: its stamp as the menu was
-     * opened on it, or nothing where that could not be read; then it goes by the name and the lock the menu said. The guide's count is this person's own and says nothing of the group's.
+     * Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. [opening]: it as the menu was
+     * opened on it. The guide's count is this person's own and says nothing of the group's.
      */
-    fun removeGroup(g: Scope, opened: Deferred<String?>? = null) = does {
-        val seen = opened?.await()
+    fun removeGroup(g: Scope, opening: Deferred<Opened>? = null) = does {
+        val seen = opening?.await()
         // First what this TV is still writing to it, so that the group is read with that.
-        val mine = seen?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
+        val mine = seen?.stamp?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
         had({ client.groups() }) { all ->
             val was = all.groups.firstOrNull { it.id == g.id } ?: return@had at.tv.notices.say("${g.name} was already deleted.")
-            val changed = if (seen != null) was.stamp != seen && was.stamp != mine else was.name != g.name || was.locked != g.lock.isNotEmpty()
-            if (changed) return@had at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
+            fun changed() = at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
             // Somebody who has made one of that name meanwhile has it.
-            ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
+            fun delete() = ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
+            if (if (seen?.stamp != null) was.stamp != seen.stamp && was.stamp != mine else was.name != g.name || was.locked != g.lock.isNotEmpty()) return@had changed()
+            if (seen == null || seen.stamp != null) return@had delete()
+            if (seen.keys == null) return@had at.tv.notices.say("Your server didn't say what was in ${g.name}, so it was not deleted.", Notices.Kind.WARN)
+            had({ keysOf(g.id) }) { now -> if (now == seen.keys) delete() else changed() }
         }
     }
 

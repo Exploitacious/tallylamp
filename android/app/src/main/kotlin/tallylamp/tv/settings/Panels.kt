@@ -466,10 +466,16 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var shown by remember { mutableStateOf(emptySet<String>()) }
+    /** Turned here, and not answered yet. */
+    val writing = remember { mutableListOf<String>() }
     // Read anew when another device hides or shows something, as the line behind this sheet counts it. What was turned here keeps its line.
     var news by remember { mutableIntStateOf(0) }
     LaunchedEffect(hub) { hub.changed.collect { if (it == "hidden" || it == "all") news++ } }
-    val found = rememberRead(anew = news) { hub.client.hiddenThings() }
+    val found = rememberRead(anew = news) {
+        // What was shown again here before the question went out, and is hidden in the answer, somebody has hidden again since.
+        val turned = shown - writing
+        hub.client.hiddenThings().also { a -> if (a is Good) shown = shown - (a.value.groups.map { it.key } + a.value.channels.map { it.key }).filter { it in turned }.toSet() }
+    }
     val had = remember { mutableListOf<Triple<String, String, String>>() }
     val rows = remember(found.value) {
         val now = found.value?.let { f -> f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") } }
@@ -483,8 +489,10 @@ private fun HiddenThings() {
         fun turn(key: String, name: String) {
             val hide = key in shown
             shown = if (hide) shown - key else shown + key
+            writing += key
             tv.scope.launch {
                 val no = hub.client.hidden(key, hide) as? Failed
+                writing -= key
                 if (no != null) {
                     // This one alone: what was pressed since stays as it is.
                     shown = if (hide) shown + key else shown - key

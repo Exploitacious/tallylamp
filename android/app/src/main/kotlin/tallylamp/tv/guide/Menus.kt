@@ -219,7 +219,7 @@ private fun Doings(all: List<Doing>, first: Boolean = false) = all.forEachIndexe
  * What can be changed about the list somebody is in. [here]: from the column of groups. First what it is called and how it is sorted, then what is locked and hidden, then the groups themselves, and last what goes
  * through many of its channels.
  */
-private fun groupEntries(at: Where, g: Scope, here: Boolean, opened: Deferred<String?>): List<Doing> = buildList {
+private fun groupEntries(at: Where, g: Scope, here: Boolean, opened: Deferred<Changes.Opened>?): List<Doing> = buildList {
     val desk = at as? GuideDesk
     val grown = at.room.grownUp
     val own = g.id.startsWith(OWN_LIST)
@@ -263,7 +263,7 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val booked = at.asOpened(c, p)
     // The group as it was when the menu was opened: its lines name it, and delete or lock that one.
     val group = remember { at.group }
-    val opened = stampOf(at, group)
+    val opened = openedAs(at, group)
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No program information") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
         val star = Menus.star(at.nowOf(c, m).favorite, if (p != null) c.name else "")
@@ -296,16 +296,16 @@ private fun ChangeSheet(at: Where, c: ChannelRow) {
     SideSheet(Menus.EDIT_CHANNEL, "${c.name}, ${Menus.FOR_HOUSEHOLD}") { Entries(remember { Menus.changes(at.nowOf(c, m)) }, begins = true) { at.does(it, c, null) } }
 }
 
-/** The stamp of a group of the house as the menu opens on it: the guide's own entry has none to delete it by. */
+/** A group of the house as the menu opens on it, for "Delete this group": the guide's own entry has no stamp to delete it by. */
 @Composable
-private fun stampOf(at: Where, g: Scope?): Deferred<String?> = remember {
-    at.room.scope.async { g?.takeIf { it.kind == "house" && at.room.grownUp }?.let { at.room.hub.client.groups().orNull()?.groups?.firstOrNull { x -> x.id == it.id }?.stamp } }
+private fun openedAs(at: Where, g: Scope?): Deferred<Changes.Opened>? = remember {
+    g?.takeIf { it.kind == "house" && at.room.grownUp }?.let { at.room.scope.async { Changes(at).opened(it) } }
 }
 
 /** The same for a group, from the column of groups. */
 @Composable
 fun GroupMenu(at: Where, g: Scope) {
-    val opened = stampOf(at, g)
+    val opened = openedAs(at, g)
     SideSheet(g.name, Say.many(g.count, "channel")) { Doings(groupEntries(at, g, here = true, opened), first = true) }
 }
 

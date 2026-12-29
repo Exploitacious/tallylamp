@@ -317,7 +317,7 @@ object Hands {
             if (tv.sheets.any || tv.locks.asks != null || tv.corner.entered || tv.pages.top != Page.Guide && tv.watch.list == null) return false
             return when (desk.on) {
                 On.GRID -> desk.grid.channel != null
-                On.GROUPS -> desk.groups.isNotEmpty()
+                On.GROUPS -> desk.groups.isNotEmpty() || desk.room.noGroups != null // or the lit "Try again" where there are none
                 On.PROGRAMS -> desk.programs.days?.all?.isNotEmpty() == true
                 else -> false
             }
