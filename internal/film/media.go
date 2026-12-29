@@ -340,7 +340,7 @@ func (r *Reader) probe(ctx context.Context, h how, at time.Duration) (*media, er
 		return nil, err
 	}
 	f.media.m, f.media.stop = m, stop
-	if f.s.opt.OnInfo != nil {
+	if f.s.opt.OnInfo != nil && f.of != model.UnsureFile {
 		go f.s.opt.OnInfo(f.src, m.info)
 	}
 	return m, nil

@@ -162,6 +162,9 @@ func TestMerge(t *testing.T) {
 			t.Errorf("the length was not taken: %+v", got)
 		}
 	}
+	if got := Merge(&file, length); got.Seconds != 4800 || got.Video != file.Video {
+		t.Errorf("a length the header did not say was not taken: %+v", got)
+	}
 	file.Seconds = 5000
 	if got := Merge(&file, length); got.Seconds != 5000 {
 		t.Errorf("the record won over the header: %+v", got)

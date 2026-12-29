@@ -246,6 +246,7 @@ type provider struct {
 	fail   func(n int, from int64) error
 	grow   int64 // pretend the file is this much longer
 	broken int64 // cut connections after this many bytes
+	of     int   // which file it says it hands out (model.Range.File)
 
 	served atomic.Int64 // bytes handed out
 }
@@ -265,7 +266,7 @@ func (p *provider) OpenFilm(ctx context.Context, _ model.SourceID, _ string, fro
 		p.over++
 	}
 	p.opens = append(p.opens, from)
-	n, fail, grow, broken := len(p.opens), p.fail, p.grow, p.broken
+	n, fail, grow, broken, of := len(p.opens), p.fail, p.grow, p.broken, p.of
 	p.mu.Unlock()
 	release := sync.OnceFunc(func() { p.mu.Lock(); p.open--; p.mu.Unlock() })
 	select {
@@ -294,7 +295,7 @@ func (p *provider) OpenFilm(ctx context.Context, _ model.SourceID, _ string, fro
 		release()
 		return nil, err
 	}
-	return &model.Range{Start: from, Total: st.Size() + grow, Type: "video/x-matroska",
+	return &model.Range{Start: from, Total: st.Size() + grow, Type: "video/x-matroska", File: of,
 		Body: &slow{ctx: ctx, f: f, rate: p.rate, start: time.Now(), done: release, cut: broken, served: &p.served}}, nil
 }
 

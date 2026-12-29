@@ -197,15 +197,27 @@ func (p Playable) Find(src model.SourceID) (key string, ok bool) {
 	return p.c.Current().KeyOf(src)
 }
 
-// Now is the number a row goes by today.
-func (p Playable) Now(src model.SourceID) model.SourceID { return p.c.Catalog.Now(src) }
-
 // Kept is the number that what is kept about a row goes by.
 func (p Playable) Kept(src model.SourceID) model.SourceID { return p.c.Catalog.Kept(src) }
 
-// Again looks for a row that the engine no longer knows under the number it was asked for with.
-func (p Playable) Again(ctx context.Context, src, tried model.SourceID) (model.SourceID, bool) {
-	return p.c.Catalog.Again(ctx, src, tried)
+// File says how to open the file a row means.
+func (p Playable) File(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return p.c.Catalog.File(ctx, src)
+}
+
+// AboutFile is File before a question about the file.
+func (p Playable) AboutFile(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return p.c.Catalog.AboutFile(ctx, src)
+}
+
+// HeldFile says which file a copy in the house has to be of.
+func (p Playable) HeldFile(ctx context.Context, src model.SourceID, here int) int {
+	return p.c.Catalog.HeldFile(ctx, src, here)
+}
+
+// FileAgain is for a file that the engine did not have where File said.
+func (p Playable) FileAgain(ctx context.Context, src model.SourceID, tried model.Which) (model.Which, bool) {
+	return p.c.Catalog.FileAgain(ctx, src, tried)
 }
 
 // Facts is what is known about a copy of a film or an episode.

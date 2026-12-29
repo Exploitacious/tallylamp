@@ -69,13 +69,13 @@ type session struct {
 var errDone = errors.New("the stream is over")
 
 // take opens a connection for a media request, or answers why not.
-func (p *Panel) take(w http.ResponseWriter, r *http.Request, kind, source, account string) (*session, bool) {
+func (p *Panel) take(w http.ResponseWriter, r *http.Request, kind, source, account string, file int) (*session, bool) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	addr, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		addr = r.RemoteAddr
 	}
-	c := &Conn{ID: p.nextID("conn"), Kind: kind, Source: source, Account: account, Client: r.UserAgent(), Addr: addr, cancel: cancel}
+	c := &Conn{ID: p.nextID("conn"), Kind: kind, Source: source, File: file, Account: account, Client: r.UserAgent(), Addr: addr, cancel: cancel}
 	t := p.times()
 	if err := p.line.open(ctx, c, t.Grace, t.BusyWait, p.cfg.ShareLive); err != nil {
 		cancel(nil)
@@ -249,7 +249,7 @@ func (p *Panel) live(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	s, ok := p.take(w, r, KindLive, source, account)
+	s, ok := p.take(w, r, KindLive, source, account, 0)
 	if !ok {
 		return
 	}
@@ -358,7 +358,8 @@ func (p *Panel) movie(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such stream", http.StatusNotFound)
 		return
 	}
-	p.file(w, r, KindMovie, fmt.Sprintf("movie:%d", id), account, p.MovieReel(m))
+	file := named(p.files(m.ID), r)
+	p.file(w, r, KindMovie, fmt.Sprintf("movie:%d", id), account, file, p.MovieReel(p.cat.Movie(file)))
 }
 
 func (p *Panel) episode(w http.ResponseWriter, r *http.Request) {
@@ -377,12 +378,12 @@ func (p *Panel) episode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such stream", http.StatusNotFound)
 		return
 	}
-	p.file(w, r, KindSeries, fmt.Sprintf("episode:%d", id), account, p.EpisodeReel(series, *ep))
+	p.file(w, r, KindSeries, fmt.Sprintf("episode:%d", id), account, 0, p.EpisodeReel(series, *ep))
 }
 
 var mimeByExt = map[string]string{"mp4": "video/mp4", "mkv": "video/x-matroska", "avi": "video/x-msvideo"}
 
-func (p *Panel) file(w http.ResponseWriter, r *http.Request, kind, source, account string, reel media.Reel) {
+func (p *Panel) file(w http.ResponseWriter, r *http.Request, kind, source, account string, file int, reel media.Reel) {
 	arrived := time.Now()
 	fault := p.fault(source)
 	if refuse(w, fault) {
@@ -416,7 +417,7 @@ func (p *Panel) file(w http.ResponseWriter, r *http.Request, kind, source, accou
 		h.Set("Content-Length", strconv.FormatInt(info.Size(), 10))
 		return
 	}
-	s, ok := p.take(w, r, kind, source, account)
+	s, ok := p.take(w, r, kind, source, account, file)
 	if !ok {
 		return
 	}
@@ -496,7 +497,7 @@ func (p *Panel) archive(w http.ResponseWriter, r *http.Request, account, file, s
 	if r.Method == http.MethodHead {
 		return
 	}
-	s, ok := p.take(w, r, KindTimeshift, source, account)
+	s, ok := p.take(w, r, KindTimeshift, source, account, 0)
 	if !ok {
 		return
 	}

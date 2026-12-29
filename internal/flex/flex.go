@@ -9,6 +9,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Options is what every decoder of this loose JSON needs: duplicate names and
@@ -149,4 +151,46 @@ func (o *Object[T]) UnmarshalJSONFrom(d *jsontext.Decoder) error {
 	}
 	o.OK = true
 	return json.UnmarshalDecode(d, &o.V)
+}
+
+// MaxName is how long a name of a provider's is kept, in bytes.
+const MaxName = 300
+
+// Clean trims a provider string, drops control characters and cuts it at max
+// bytes without splitting a rune. What is left does not hold on to what was cut.
+func Clean(s String, max int) string {
+	out := strings.TrimSpace(string(s))
+	if mayHoldControl(out) {
+		out = strings.TrimSpace(strings.Map(func(r rune) rune {
+			switch {
+			case r == '\n' || r == '\t' || r == '\r':
+				return ' '
+			case unicode.IsControl(r):
+				return -1
+			}
+			return r
+		}, out))
+	}
+	if len(out) > max {
+		cut := max
+		for cut > 0 && !utf8.RuneStart(out[cut]) {
+			cut--
+		}
+		out = out[:cut]
+	}
+	if len(out) < len(s) {
+		out = strings.Clone(out)
+	}
+	return out
+}
+
+// mayHoldControl says whether a control character can be in s: one of the lower
+// ones, or the first byte of the C1 block. It spares most strings a second pass.
+func mayHoldControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x20 || c == 0x7f || c == 0xc2 {
+			return true
+		}
+	}
+	return false
 }

@@ -198,6 +198,9 @@ func (c *Catalog) Connect(l model.Lister) {
 		r.fails, r.problem, r.short = 0, "", 0
 	}
 	c.mu.Unlock()
+	c.numbers.mu.Lock()
+	clear(c.numbers.said) // another engine, other files
+	c.numbers.mu.Unlock()
 	c.nudge()
 }
 
