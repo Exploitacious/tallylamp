@@ -142,6 +142,16 @@ func TestPackLengths(t *testing.T) {
 		{[]string{"Small Kite"}, []int{2015}, 25, 25},
 		{[]string{"Very Long Night"}, []int{1999}, 270, 300},
 		{[]string{"No Length"}, []int{1999}, 0, 0},
+		{[]string{"Grey Mill"}, []int{1980}, 80, 80}, // and another film of the next year that nobody has timed
+		{[]string{"Grey Mill"}, []int{1981}, 0, 0},
+		{[]string{"Tall Mill"}, []int{1980}, 80, 80}, // one that nobody has timed, of the same year
+		{[]string{"Tall Mill"}, []int{1980}, 0, 0},
+		{[]string{"Tall Mill"}, []int{1981}, 80, 80},
+		{[]string{"Low Mill"}, []int{1982}, 0, 0}, // of the year before a timed one
+		{[]string{"Low Mill"}, []int{1983}, 80, 80},
+		{[]string{"Far Mill"}, []int{1980}, 80, 80},
+		{[]string{"Far Mill"}, []int{1982}, 0, 0},
+		{[]string{"Far Mill"}, []int{1983}, 0, 0},
 	}
 	for i := range 4000 { // enough for steps of all sizes
 		films = append(films, Timed{[]string{fmt.Sprint("Number ", i*i)}, []int{1900 + i%100}, 60 + i%200, 60 + i%200})
@@ -193,6 +203,16 @@ func TestPackLengths(t *testing.T) {
 		{"Small Kite", 2015, 25, 25},
 		{"Very Long Night", 1999, 270, 300},
 		{"No Length", 1999, 0, 0},
+		{"Grey Mill", 1980, 80, 80},
+		{"Grey Mill", 1981, 0, 0}, // its own film, not the one of the year before
+		{"Grey Mill", 1979, 80, 80},
+		{"Tall Mill", 1980, 80, 80},
+		{"Tall Mill", 1981, 80, 80},
+		{"Low Mill", 1982, 0, 0},
+		{"Low Mill", 1983, 80, 80},
+		{"Far Mill", 1981, 80, 80},
+		{"Far Mill", 1982, 0, 0},
+		{"Far Mill", 1983, 0, 0},
 		{"Number 15992001", 1999, 259, 259},
 	} {
 		if least, most, _ := tab.of(key(model.Film, c.name), c.year); least != c.least || most != c.most {

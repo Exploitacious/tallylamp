@@ -25,7 +25,7 @@ func TestTimedFilms(t *testing.T) {
 		name("d", "Old Reel"), length("d", "300", "Q7727"), length("d", "301", "Q7727"),
 		length("e", "90", "Q7727"), // no name
 		name("f", "Long Winter"), length("f", "soon", "Q7727"), length("f", "NaN", "Q7727"), length("f", "1e300", "Q25235"),
-	})
+	}, true)
 	want := []origin.Timed{
 		{Names: []string{"Le Port", "The Harbor"}, Years: []int{1990, 1991}, Least: 90, Most: 105},
 		{Names: []string{"Night Bus"}, Years: []int{2001}, Least: 20, Most: 20},
@@ -35,5 +35,10 @@ func TestTimedFilms(t *testing.T) {
 		return slices.Equal(a.Names, b.Names) && slices.Equal(a.Years, b.Years) && a.Least == b.Least && a.Most == b.Most
 	}) {
 		t.Errorf("read %+v, want %+v", got, want)
+	}
+	// A film without a length is told by its names and years alone.
+	got = timedFilms([][]string{name("g", "Wet Summer"), year("g", "y", "1991"), year("h", "y", "1992")}, false)
+	if len(got) != 1 || !slices.Equal(got[0].Names, []string{"Wet Summer"}) || !slices.Equal(got[0].Years, []int{1991}) || got[0].Least != 0 || got[0].Most != 0 {
+		t.Errorf("read %+v of a film that nobody has timed", got)
 	}
 }

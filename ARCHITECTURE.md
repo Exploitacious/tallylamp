@@ -361,7 +361,8 @@ and nothing that a person saved, watched or marked is ever left out.
 
 How long a film runs comes from a second table beside it (`origin.Minutes`, `lengths.bin`): name and year to the shortest and longest cut in minutes, from
 Wikidata's durations, for films only. Years count as they do for languages. Films that share a name and a year and differ by more than a cut does have none; a
-film under 40 minutes does not count beside a longer one of its name, and nothing under 20 minutes is in it at all. A damaged file says nothing.
+film under 40 minutes does not count beside a longer one of its name, and nothing under 20 minutes is in it at all. A film that nobody has timed keeps the
+one of its name from the year before or after from answering for its year. A damaged file says nothing.
 
 What is spoken on a channel (`model.Channel.Lang`) is data too: `internal/curate/rules/spoken.txt`, by name, code, group and country. Music and channels that change their language have none.
 

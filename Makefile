@@ -111,7 +111,7 @@ notices: $(WEB_DEPS) ## regenerate THIRD_PARTY_NOTICES.md from the dependency tr
 	node scripts/notices.mjs
 
 .PHONY: origins
-origins: ## ask Wikidata again for the languages of films and shows and the lengths of films (about 40 minutes)
+origins: ## ask Wikidata again for the languages of films and shows and the lengths of films (about 45 minutes)
 	go run ./cmd/origins
 	go run ./cmd/origins -lengths
 

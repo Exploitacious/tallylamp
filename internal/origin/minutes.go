@@ -16,8 +16,10 @@ import (
 var lengthsFile string
 
 // timetable is sorted like table: by hash, then by year. One name and year is one row: films that
-// share it and differ by more than a cut does are the row of zeros. A short film beside a longer one
-// of its name does not count: nobody means it, and it would leave the well-known one without a length.
+// share it and differ by more than a cut does are the row of zeros. So is the year of a film that nobody
+// has timed, where one of its name from the year before or after has a length that is not to be borrowed.
+// A short film beside a longer one of its name does not count: nobody means it, and it would leave the
+// well-known one without a length.
 type timetable struct {
 	hash        []uint32
 	year        []uint8  // years since firstYear; 0: nobody says when

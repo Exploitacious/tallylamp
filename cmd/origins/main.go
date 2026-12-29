@@ -1,8 +1,8 @@
 // Command origins makes the tables of internal/origin: in which language films and shows were
 // made, and with -lengths how long films run, by name and year, from Wikidata, whose data is in
 // the public domain (CC0). It asks the public query service one question at a time and waits
-// between them: some hundreds of questions and about half an hour for the languages, about ten
-// minutes for the lengths. `make origins` makes both.
+// between them: some hundreds of questions and about half an hour for the languages, about a quarter
+// of an hour for the lengths. `make origins` makes both.
 package main
 
 import (

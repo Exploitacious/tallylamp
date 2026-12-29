@@ -24,7 +24,8 @@ const lengthsMagic = "tallylamp lengths 1\n"
 
 var errDamagedLengths = errors.New("origin: the table of lengths is damaged")
 
-// Timed is a film with every name it goes by, the years it came out in, and its shortest and longest cut in minutes.
+// Timed is a film with every name it goes by, the years it came out in, and its shortest and longest cut in minutes,
+// both 0 when nobody has said how long it runs.
 type Timed struct {
 	Names       []string
 	Years       []int // none: nobody says when
@@ -34,8 +35,9 @@ type Timed struct {
 // PackLengths makes the file of a table: the same films, in any order, give the same bytes.
 func PackLengths(films []Timed) ([]byte, error) {
 	said := map[row]*ends{}
+	untimed := map[row]bool{}
 	for _, f := range films {
-		if f.Least <= 0 || f.Most < f.Least || f.Most > 1<<15 {
+		if f.Least < 0 || f.Most < f.Least || f.Most > 1<<15 || f.Least == 0 && f.Most > 0 {
 			continue
 		}
 		years := []uint8{}
@@ -56,12 +58,27 @@ func PackLengths(films []Timed) ([]byte, error) {
 			seen[h] = true
 			for _, y := range years {
 				r := row{h, y}
+				if f.Most == 0 {
+					untimed[r] = true
+					continue
+				}
 				if said[r] == nil {
 					said[r] = &ends{}
 				}
 				said[r].add(f.Least, f.Most)
 			}
 		}
+	}
+	// A film that nobody has timed is not to be given the length of a namesake of the year before or after,
+	// which is another film: a row of zeros for its own year says so. Anywhere else such a row would change nothing.
+	var doubts []row
+	for r := range untimed {
+		if r.year > 0 && said[r] == nil && (said[row{r.hash, r.year - 1}] != nil || said[row{r.hash, r.year + 1}] != nil) {
+			doubts = append(doubts, r)
+		}
+	}
+	for _, r := range doubts {
+		said[r] = &ends{differ: true}
 	}
 	rows := make([]row, 0, len(said))
 	for r := range said {
