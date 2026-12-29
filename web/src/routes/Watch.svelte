@@ -104,7 +104,7 @@
 
   /** Opened by its address: a reload, a bookmark, a link from another screen. Anything pressed in the app has started already. */
   function begin() {
-    if (!key || player.target?.key === key || starting.key === key) return;
+    if (leaving || !key || player.target?.key === key || starting.key === key) return;
     const left = takeLeft();
     if (left && left.target.key === key) return player.restore(left);
     void player.play({ key }, { again: byItself(key) });
@@ -120,12 +120,14 @@
     const e = page?.seasons?.flatMap((s) => s.episodes).find((x) => x.key === k);
     return page && (e ? { ...page.card, key: k, kind: 'episode', ...(e.name ? { sub: e.name } : {}) } : page.card);
   }
-  // Surfing and the next episode change what this page is about. A closed question may send it back instead.
-  let turned = player.turned;
+  // Surfing and the next episode change what this page is about. A closed question may send it back instead, also one
+  // that was closed while this page was still on its way.
+  let leaving = false;
   $effect(() => {
     const on = player.target?.key;
-    if (player.turned !== turned) {
-      turned = player.turned;
+    if (player.back) {
+      player.back = false;
+      leaving = true;
       untrack(() => router.back());
     } else if (on && untrack(() => on !== key && router.match?.name === 'watch'))
       router.go(router.href('watch', { key: on }), { replace: true });

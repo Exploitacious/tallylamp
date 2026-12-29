@@ -773,16 +773,15 @@ describe('a question closed without an answer', () => {
 
   it('sends the player page back where the question was asked from', async () => {
     await watching();
-    const before = player.turned;
     h.play.mockRejectedValueOnce(movie());
     void player.play({ key: card.key }, { card }); // from a title's page: the player page comes up over it
     player.atPlayer = true;
     await settle();
     await dismiss();
-    expect(player.turned).toBe(before + 1);
+    expect(player.back).toBe(true);
     await asked(); // asked on the player page: it stays
     await dismiss();
-    expect(player.turned).toBe(before + 1);
+    expect(player.back).toBe(false);
     player.atPlayer = false;
   });
 

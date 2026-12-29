@@ -298,8 +298,8 @@ class Player {
   elsewhere = $derived(
     (this.status === 'tuning' || this.status === 'conflict') && this.session?.key !== this.target?.key,
   );
-  /** Counts up when a closed question sends the player page back to where it was asked from. */
-  turned = $state(0);
+  /** A closed question sends the player page back to where it was asked from, also one that is not up yet. */
+  back = $state(false);
   next = $derived(this.session?.next);
   prev = $derived(this.session?.prev);
   /** Time to offer the next episode, or the program that followed the one that is replayed. The server says from when. */
@@ -364,6 +364,7 @@ class Player {
   /** Plays something. The tuning card is up before this returns. */
   async play(target: Target, opts: PlayOptions = {}): Promise<void> {
     if (this.#isOn(target, opts)) return this.resume();
+    this.back = false;
     // An answer to a question keeps what was under it: the question may be asked again, or end in a PIN.
     const before = this.#before && (this.status === 'conflict' || opts.choice) ? this.#before : this.#stood();
     this.#opening = before;
@@ -583,7 +584,7 @@ class Player {
     this.previous = was.previous;
     this.changedAt = -Infinity;
     this.setRate(was.rate);
-    if (!was.full && this.atPlayer) this.turned++;
+    if (!was.full && this.atPlayer) this.back = true;
   }
   #restand(was: Before): void {
     this.card = was.card;

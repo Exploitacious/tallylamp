@@ -85,3 +85,29 @@ test('that question, closed without an answer, leaves the paused movie paused in
   await page.waitForTimeout(1500);
   expect(await picture()).toEqual([true, at]);
 });
+
+// Right after a reload the player page is not loaded yet when the answer comes: they stay on the page all the same.
+test('a child who presses Play on a movie for an adult stays on its page, and what played goes on', async ({ app }) => {
+  const page = app.page;
+  await app.addPerson('Mila', 'kid', 'family');
+  await page.goto('about:blank'); // the page that is up would load itself anew for another person
+  const { profiles } = await app.api<{ profiles: { id: string; name: string }[] }>('GET', 'boot');
+  await app.api('POST', 'profile', { id: profiles.find((p) => p.name === 'Mila')!.id });
+  const heading = (name: string) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.goto(app.url); // for another person the app starts at Home
+  await heading('Home');
+  await app.open('The Tin Meridian');
+  await playOnPage(app);
+  await waitForPicture(page);
+  await page.goBack();
+  const corner = page.getByRole('region', { name: 'Mini player' });
+  await expect(corner).toBeVisible();
+
+  await page.goto(`${app.url}/title/m%3Asmall-hours-in-vell-2019`);
+  await heading('Small Hours in Vell');
+  await expect(corner).toBeVisible();
+  await playOnPage(app);
+  await expect(page.getByRole('status').getByText('This may be another movie. An adult can play it.')).toBeVisible();
+  await expect(page).toHaveURL(/\/title\/m%3Asmall-hours-in-vell-2019$/);
+  await expect(corner).toContainText('The Tin Meridian');
+});
