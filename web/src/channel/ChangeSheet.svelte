@@ -155,11 +155,13 @@
     if (of && (await run(() => change(of, { logo: v })))) logo = '';
   };
 
+  /** Chosen already by the logo it has now, which may not be what the menu ticked: nothing is written. */
+  const wear = (to: string) => void ((c?.edit?.logo ?? '') !== to && setLogo(to));
   const logoLines = (had: string): MenuItems => [
-    { label: 'Original logo', checked: !had, run: () => void (had && setLogo('')) },
+    { label: 'Original logo', checked: !had, run: () => wear('') },
     { label: 'Use another channel’s logo', run: () => (logo = 'channel') },
     { label: 'Use image URL', run: () => (logo = 'address') },
-    { label: 'None', checked: had === 'none', run: () => void (had !== 'none' && setLogo('none')) },
+    { label: 'None', checked: had === 'none', run: () => wear('none') },
   ];
   const logos = (at: Element) => menu.open(logoLines(c?.edit?.logo ?? ''), { at, title: 'Logo' });
   /** The chips say one press at a time: on a chosen group it takes the channel out, on another it puts it in. */

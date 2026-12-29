@@ -15,7 +15,7 @@
   import { openSeries } from '../../series/open';
   import Coming from './Coming.svelte';
   import Head from './Head.svelte';
-  import { endSeries, isGone, recordingMenu, removeAll, lengthOf } from './recordings';
+  import { ended, endSeries, isGone, recordingMenu, removeAll, lengthOf } from './recordings';
 
   /** One show that was recorded: its episodes, what comes next, what is left out and why, and the rule to change. */
   let { group, seen }: { group: Group; seen: (r: Recording) => boolean } = $props();
@@ -90,6 +90,7 @@
       label: rule.rule.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
       note: 'Recorded episodes are kept',
       icon: 'stop',
+      moved: ended(rule),
       run: () => {
         void endSeries(rule).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
       },

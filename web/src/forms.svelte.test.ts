@@ -9,7 +9,7 @@ import ChangeSheet from './channel/ChangeSheet.svelte';
 import RecordByTime from './channel/RecordByTime.svelte';
 import Variants from './channel/Variants.svelte';
 import ListSheet from './guide/ListSheet.svelte';
-import { DEFAULT_PREFS, session, type Boot, type Scope, type SeriesRule } from './lib/api';
+import { data, DEFAULT_PREFS, house, session, type Boot, type Scope, type SeriesRule } from './lib/api';
 import { setPrefs } from './lib/api/acts';
 import { clearCache } from './lib/api/cache.svelte';
 import { scopeMenu } from './lib/channels/scopeMenu';
@@ -926,6 +926,43 @@ describe('typed back, or chosen again', () => {
     menu.now!.items.find((i) => i?.checked)!.run!();
     await settle();
     expect(sent).toEqual([]);
+  });
+});
+
+describe('chosen where the tick is of before', () => {
+  it('writes the order of a list, who uses a device and a logo', async () => {
+    const list = { id: 'genre:news', kind: 'genre', name: 'News', count: 1, sort: 'name' } as Scope;
+    const lines = scopeMenu(list).filter(Boolean) as MenuItem[];
+    data.scopes().put([{ ...list, sort: '' }]); // another device has put it back since
+    server = { 'PUT scopes/genre:news': () => ({}) };
+    lines.find((i) => i.label === 'By name')!.run!();
+    await settle();
+
+    const tv = { id: 's1', name: 'Den TV', kind: 'tv', trust: 'shared' };
+    server = {
+      'GET screens': () => [tv],
+      'PUT screens/s1': () => [tv],
+      'GET house': () => ({ names: [], source: {} }),
+      'GET logs': () => [],
+    };
+    await open(Screens);
+    await press('More for Den TV');
+    house.screens = [{ ...tv, trust: 'personal' }] as never;
+    await item('Shared');
+    await shut();
+
+    const card = { card: { key: 'c:a', kind: 'channel', title: 'Lumen' }, channel: { variants: [] } };
+    server = { 'GET channels/c:a': () => card, 'PUT channels/c:a': () => ({ count: 1 }) };
+    await open(ChangeSheet, { open: true, of: 'c:a' });
+    await press('Choose logo');
+    data.channel('c:a').put({ ...card, edit: { logo: 'own' } } as never);
+    await item('Original logo');
+
+    expect(sent).toEqual([
+      ['PUT scopes/genre:news', { sort: 'name' }],
+      ['PUT screens/s1', { trust: 'shared' }],
+      ['PUT channels/c:a', { logo: '' }],
+    ]);
   });
 });
 

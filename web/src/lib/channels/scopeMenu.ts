@@ -36,7 +36,15 @@ export function scopeMenu(s: Scope): MenuItems {
       : SORTS.map((o) => ({
           label: o.label,
           checked: (s.sort ?? '') === o.value,
-          run: () => void ((s.sort ?? '') !== o.value && choose(() => later.chooseScope(s.id, { sort: o.value }))),
+          // Chosen already by how it is sorted now, which may not be what the menu ticked: nothing is written.
+          run: () => {
+            const now =
+              data
+                .scopes()
+                .peek()
+                ?.find((x) => x.id === s.id) ?? s;
+            if ((now.sort ?? '') !== o.value) void choose(() => later.chooseScope(s.id, { sort: o.value }));
+          },
         }))),
     !own && null,
     s.id !== 'hidden' && {

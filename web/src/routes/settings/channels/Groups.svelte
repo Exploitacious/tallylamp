@@ -5,7 +5,7 @@
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { read, standsWhile } from '../../../lib/holds.svelte';
-  import { Button, Field, Icon, menu, Select, Skeleton, Switch } from '../../../lib/ui';
+  import { Button, Field, Icon, menu, Select, Skeleton, Switch, type MenuItems } from '../../../lib/ui';
   import Item from '../Item.svelte';
   import Unread from '../../../lib/ui/Unread.svelte';
 
@@ -92,36 +92,39 @@
     if (ids.join() !== groups.map((x) => x.id).join()) await setRules({ by: 'hand', keys: ids });
   }
   function more(g: Group, at: Element) {
+    const moved = () =>
+      read(page, (all) => (all.groups.some((x) => x.id === g.id) ? undefined : `${g.name} was deleted meanwhile.`));
+    const lines: MenuItems = [
+      { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = was = g.name)) },
+      g.named && {
+        label: `Restore name “${g.was}”`,
+        run: () => void run(() => later.changeGroup(g.id, { name: '' })),
+      },
+      {
+        label: g.locked ? 'Unlock' : 'Lock',
+        icon: 'lock',
+        note: g.locked ? undefined : 'Asks for an adult PIN on shared devices.',
+        run: () => void run(() => later.changeGroup(g.id, { locked: !g.locked })),
+      },
+      {
+        label: g.hidden ? 'Show for my profile' : 'Hide for my profile',
+        icon: 'close',
+        run: () => void run(() => later.chooseScope(g.id, { hidden: !g.hidden })),
+      },
+      null,
+      { label: 'Move to top', run: () => void move(g, -2) },
+      { label: 'Move up', run: () => void move(g, -1) },
+      { label: 'Move down', run: () => void move(g, 1) },
+      g.kind === 'house' && null,
+      g.kind === 'house' && {
+        label: 'Delete this group',
+        icon: 'trash',
+        note: 'Its channels stay in their other groups.',
+        run: () => void drop(g),
+      },
+    ];
     menu.open(
-      [
-        { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = was = g.name)) },
-        g.named && {
-          label: `Restore name “${g.was}”`,
-          run: () => void run(() => later.changeGroup(g.id, { name: '' })),
-        },
-        {
-          label: g.locked ? 'Unlock' : 'Lock',
-          icon: 'lock',
-          note: g.locked ? undefined : 'Asks for an adult PIN on shared devices.',
-          run: () => void run(() => later.changeGroup(g.id, { locked: !g.locked })),
-        },
-        {
-          label: g.hidden ? 'Show for my profile' : 'Hide for my profile',
-          icon: 'close',
-          run: () => void run(() => later.chooseScope(g.id, { hidden: !g.hidden })),
-        },
-        null,
-        { label: 'Move to top', run: () => void move(g, -2) },
-        { label: 'Move up', run: () => void move(g, -1) },
-        { label: 'Move down', run: () => void move(g, 1) },
-        g.kind === 'house' && null,
-        g.kind === 'house' && {
-          label: 'Delete this group',
-          icon: 'trash',
-          note: 'Its channels stay in their other groups.',
-          run: () => void drop(g),
-        },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at, title: g.name },
     );
   }

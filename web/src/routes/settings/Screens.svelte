@@ -4,7 +4,17 @@
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
-  import { Button, EmptyState, Field, Icon, IconButton, menu, Skeleton, type IconName } from '../../lib/ui';
+  import {
+    Button,
+    EmptyState,
+    Field,
+    Icon,
+    IconButton,
+    menu,
+    Skeleton,
+    type IconName,
+    type MenuItems,
+  } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
   import Logs from './Logs.svelte';
@@ -43,30 +53,37 @@
       return false;
     }
   }
+  /** Chosen already by who uses it now, which may not be what the menu ticked: nothing is written. */
+  function use(id: string, trust: string) {
+    if ((house.screens.find((x) => x.id === id)?.trust ?? 'shared') !== trust)
+      void run(() => later.saveScreen(id, { trust }));
+  }
   function more(s: Screen, at: Element) {
+    const moved = () => (house.screens.some((x) => x.id === s.id) ? undefined : `${s.name} was signed out meanwhile.`);
+    const lines: MenuItems = [
+      ...trustOptions.map((o) => ({
+        label: o.label,
+        note: o.note,
+        checked: (s.trust ?? 'shared') === o.value,
+        run: () => use(s.id, o.value),
+      })),
+      null,
+      s.trust !== 'kid' && {
+        ...first,
+        checked: !!s.first,
+        run: () => void run(() => later.saveScreen(s.id, { first: !s.first })),
+      },
+      {
+        label: 'Rename',
+        run: () => {
+          renaming = s.id;
+          name = was = s.name;
+        },
+      },
+      { label: s.this ? 'Sign out of this device' : 'Sign out', run: () => (out = s.id) },
+    ];
     menu.open(
-      [
-        ...trustOptions.map((o) => ({
-          label: o.label,
-          note: o.note,
-          checked: (s.trust ?? 'shared') === o.value,
-          run: () => void ((s.trust ?? 'shared') !== o.value && run(() => later.saveScreen(s.id, { trust: o.value }))),
-        })),
-        null,
-        s.trust !== 'kid' && {
-          ...first,
-          checked: !!s.first,
-          run: () => void run(() => later.saveScreen(s.id, { first: !s.first })),
-        },
-        {
-          label: 'Rename',
-          run: () => {
-            renaming = s.id;
-            name = was = s.name;
-          },
-        },
-        { label: s.this ? 'Sign out of this device' : 'Sign out', run: () => (out = s.id) },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at, title: s.name },
     );
   }

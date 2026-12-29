@@ -179,10 +179,14 @@
     ];
   }
   const href = (id?: string) => router.href('library', { tab: 'favorites' }, { list: id });
-  const listMenu = (l: Scope): MenuItems => [
-    { label: 'Rename', icon: 'edit', run: () => (lists.naming = l) },
-    { label: 'Delete list', icon: 'trash', run: () => (removeList(l), router.go(href(), { replace: true })) },
-  ];
+  const listMenu = (l: Scope): MenuItems => {
+    // Deleted elsewhere, the page shows Favorites again, and neither line has anything left to do.
+    const moved = () => (list?.id === l.id ? undefined : `${l.name} was deleted meanwhile.`);
+    return [
+      { label: 'Rename', icon: 'edit', moved, run: () => (lists.naming = l) },
+      { label: 'Delete list', icon: 'trash', moved, run: () => (removeList(l), router.go(href(), { replace: true })) },
+    ];
+  };
 </script>
 
 <Head title="Favorites">

@@ -12,6 +12,7 @@ import {
   type Series,
 } from '../../lib/api';
 import { span } from '../../lib/format/time';
+import { read } from '../../lib/holds.svelte';
 import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
 import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
@@ -42,6 +43,26 @@ const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
 
 /** What it is called in a sentence: one of a locked channel goes by that. */
 const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channelOf(r)}` : r.card.title);
+/** The same where it starts a sentence. */
+const Named = (r: Recording) => named(r).replace(/^./, (first) => first.toUpperCase());
+/** The recording as the library on screen has it: a menu was made of it a while ago. */
+const nowOf = (r: Recording) =>
+  data
+    .library()
+    .peek()
+    ?.recordings?.find((x) => x.id === r.id);
+/** Gone, begun or over since its menu was made: the lines are of what it was. */
+const outdated = (r: Recording) => () =>
+  read(data.library(), ({ recordings }) => {
+    const now = recordings.find((x) => x.id === r.id);
+    if (!now) return `${Named(r)} was removed meanwhile.`;
+    return now.state !== r.state || begun(now) !== begun(r) ? `${Named(r)} was changed meanwhile.` : undefined;
+  });
+/** Ended elsewhere, a line that would end it has nothing left to end. */
+export const ended = (s: Series) => () =>
+  read(laterData.series(), (all) =>
+    all.some((x) => x.id === s.id) ? undefined : `The rule of ${s.title} was ended meanwhile.`,
+  );
 
 /** Set, and nothing of it is here: it is canceled, not deleted. */
 const unbegun = (r: Recording) => ['scheduled', 'waiting', 'recording'].includes(r.state) && !begun(r);
@@ -50,7 +71,7 @@ const unbegun = (r: Recording) => ['scheduled', 'waiting', 'recording'].includes
 export async function remove(r: Recording): Promise<void> {
   if (!(await opened(r))) return;
   const what = named(r);
-  const What = `${what.charAt(0).toUpperCase()}${what.slice(1)}`; // "Something on …" starts the sentence
+  const What = Named(r);
   takeAway({
     id: idOf(r),
     say: unbegun(r)
@@ -164,12 +185,15 @@ function chooseAge(r: Recording): void {
     keepFor(r.goAfter ?? 0, true).map((o) => ({
       label: o.label,
       checked: (r.goAfter ?? 0) === o.value,
-      run: () => void ((r.goAfter ?? 0) !== o.value && setAge(r, o.value)),
+      moved: outdated(r),
+      run: () => void setAge(r, o.value),
     })),
     { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Auto-delete' },
   );
 }
 async function setAge(r: Recording, days: number): Promise<void> {
+  // Chosen already by what stands now, which may not be what the menu ticked.
+  if (((nowOf(r) ?? r).goAfter ?? 0) === days) return;
   try {
     const now = await later.goAfter(r.id, days);
     invalidate(...STALE);
@@ -185,7 +209,8 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
   const own = r.state === 'done' || r.state === 'partial';
   const part = c.progress;
   const seen = marks.seen(c);
-  return [
+  const moved = outdated(r);
+  const lines: MenuItems = [
     r.state === 'recording' && { label: 'Watch live', icon: 'tv', run: () => play({ key: r.channel }) },
     r.state === 'recording' && { label: 'Watch from beginning', icon: 'play', run: () => startOver(c) },
     own && { label: part ? 'Resume' : 'Play', icon: 'play', run: () => playCard(c) },
@@ -220,7 +245,13 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
         run: () => void change(r, { must: !r.must }, r.must ? 'Anyone watching then keeps their stream.' : mustSays),
       },
     grown && r.state === 'recording' && begun(r) && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
-    grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => void endSeries(series) },
+    grown &&
+      series && {
+        label: 'Stop recording this series',
+        icon: 'loop',
+        moved: ended(series),
+        run: () => void endSeries(series),
+      },
     grown && {
       label: unbegun(r)
         ? 'Cancel recording'
@@ -233,4 +264,5 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
       run: () => void remove(r),
     },
   ];
+  return lines.map((line) => line && { ...line, moved: line.moved ?? moved });
 }
