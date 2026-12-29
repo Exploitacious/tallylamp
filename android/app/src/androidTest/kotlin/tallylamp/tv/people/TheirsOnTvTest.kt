@@ -46,4 +46,27 @@ class TheirsOnTvTest {
             Evening.becomes(people.first { it.name == "Sam" }.id)
         }
     }
+
+    @Test
+    fun aNameThatWasPressedIsNotThereForTheNextOne() {
+        val people = (runBlocking { Evening.phone.boot() } as Good).value.profiles
+        val name = "Percy Ashby"
+        Hands.onMain {
+            tv.only(Page.Home)
+            tv.open(Page.Search(name)) // as a press on a name under a movie opens it
+        }
+        Hands.sees(name)
+        try {
+            Hands.onMain { tv.open(Page.People) }
+            Hands.sees("Who's watching?")
+            Evening.becomes(people.first { it.name == "Ada" }.id, "1357")
+            Hands.onMain { tv.answeredWho() }
+            Hands.until("back on the search") { tv.pages.top is Page.Search }
+            Hands.sees("Search")
+            Hands.picture("t02-nor-a-name-that-was-pressed")
+            assertFalse("what somebody else searched for: ${Hands.words}", name in Hands.words)
+        } finally {
+            Evening.becomes(people.first { it.name == "Sam" }.id)
+        }
+    }
 }

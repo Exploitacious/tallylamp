@@ -14,7 +14,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text. The one that was heard and the large one are so again.
 - Fixed in the TV app: the last Multiview is kept for each profile, and checked before it is named: what is locked, gone or not for you is left out. A set that was kept for the whole TV is dropped.
 - Fixed in the TV app: a sentence on the Multiview page stands at the top and no longer lies on the buttons, such as the names under "Same as last time".
-- Fixed in the TV app: words typed into Search are not there for the next profile.
+- Fixed in the TV app: words typed into Search, or a name that was pressed to search for it, are not there for the next profile.
 - Fixed in the TV app: with "Default player" set to another app and no such app installed, Settings says that videos play on this TV, also after an app is installed or removed.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.

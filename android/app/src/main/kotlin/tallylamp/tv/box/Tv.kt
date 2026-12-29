@@ -188,6 +188,8 @@ class Tv(val app: Application) {
 
     fun knows(it: Known) {
         if (it == known) return
+        // A name that somebody pressed to search for is theirs, as typed words are: for another person that search begins empty.
+        if (known.person.isNotEmpty() && it.person != known.person) pages = pages.copy(all = pages.all.map { p -> if (p is Page.Search) Page.Search(titles = p.titles) else p })
         val who = Triple(known.address, known.person, known.closed)
         known = it
         files.known.write(it)
