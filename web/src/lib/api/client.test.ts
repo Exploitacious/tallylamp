@@ -41,7 +41,10 @@ describe('the client', () => {
       );
     });
     const stop = new AbortController();
-    const playing = api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' }, { signal: stop.signal });
+    const playing = api.play(
+      { target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' },
+      { signal: stop.signal },
+    );
     await vi.waitFor(() => expect(ask).toMatch(/^\w{6,}$/));
     stop.abort();
     await expect(playing).rejects.toMatchObject({ name: 'AbortError' });
