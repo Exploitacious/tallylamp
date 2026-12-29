@@ -671,7 +671,7 @@ class RecordingsOnTvTest {
     @Test
     fun theRuleAMenuEndsIsTheOneItWasOpenedOn() {
         val (channel, title) = house { h.phone.guide(scope = "mine", limit = 20, hours = 12.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.filter { it.s > now + 1200 }.firstOrNull()?.let { g.channels[i].key to it.t } } }
-        val rule = SeriesRule(channel, title)
+        val rule = SeriesRule(channel, title, every = true)
         val series = house { h.phone.addSeries(rule) }
         Hands.until("an episode is booked") { tv.keeping.all?.any { it.series == series.id && it.state == "scheduled" } == true }
         val episode = tv.keeping.all!!.filter { it.series == series.id && it.state == "scheduled" }.minBy { it.start }
