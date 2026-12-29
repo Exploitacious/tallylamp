@@ -46,6 +46,7 @@ internal fun KindsSheet(shelf: String) {
     fun set(keys: List<String>, on: Boolean) {
         // Only what this press turns: a refusal puts those back and leaves what was pressed since.
         val turned = all.orEmpty().filter { it.first in keys && it.third != on }.map { it.first }
+        if (turned.isEmpty()) return // "Show all" where all are shown: nothing to write
         fun show(to: Boolean) { all = all?.map { if (it.first in turned) it.copy(third = to) else it } }
         show(on)
         tv.scope.launch {

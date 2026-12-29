@@ -47,4 +47,20 @@ class SavedTest {
         val film = later.copy(savable = true, title = Card("m:quiz", "film", "Quiz"))
         assertEquals("two lists would be a riddle", listOf(Menus.LIST, "Add the movie to watchlist"), Menus.program(film, Marked(), now, May()).filter { it.does == Do.SAVE || it.does == Do.LIST }.map { it.label })
     }
+
+    @Test
+    fun `a watchlist that has more of a kind than the question named is not emptied of it`() {
+        val film = Card("m:one", "film", "One")
+        val show = Card("s:two", "show", "Two")
+        val program = one("coming", now + 600)
+        val list = tallylamp.core.wire.Library(watchlist = listOf(film, show), programs = listOf(program))
+        assertFalse(Saved.holdsMore(list, "films", setOf("m:one")))
+        assertFalse("what is gone is no more", Saved.holdsMore(tallylamp.core.wire.Library(), "all", setOf("m:one")))
+        assertFalse("another kind came", Saved.holdsMore(list.copy(watchlist = list.watchlist + Card("s:new", "show", "New")), "films", setOf("m:one")))
+        assertTrue(Saved.holdsMore(list.copy(watchlist = list.watchlist + Card("m:new", "film", "New")), "films", setOf("m:one")))
+        assertTrue(Saved.holdsMore(list, "programs", emptySet()))
+        assertTrue(Saved.holdsMore(list, "shows", emptySet()))
+        assertTrue("everything is every kind", Saved.holdsMore(list, "all", setOf("m:one", "s:two")))
+        assertFalse(Saved.holdsMore(list, "all", setOf("m:one", "s:two", program.key)))
+    }
 }

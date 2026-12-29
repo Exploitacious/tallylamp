@@ -14,6 +14,7 @@ import tallylamp.core.guide.RECENT
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.Stamped
 import tallylamp.core.house.orNull
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
@@ -132,7 +133,12 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
         // It may be renamed or filled by another device while this waits: then the Undo goes at once. The house has the last word, by the stamp of what was pressed on.
         val moved: suspend () -> String? = {
-            hub.client.lists().orNull()?.let { all -> listMoved(stamp, all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }, name) }
+            hub.client.lists().orNull()?.let { all ->
+                val now = all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }
+                // What this TV itself was still writing to it when "Delete" was pressed is no change.
+                val mine = hub.client.ownStamp(Stamped.LIST, id, stamp)
+                listMoved(if (now?.stamp == mine) mine else stamp, now, name)
+            }
         }
         fun leaves(why: String) {
             back()

@@ -3,6 +3,7 @@ package tallylamp.tv.guide
 import tallylamp.tv.kit.rememberSending
 import tallylamp.tv.kit.Sending
 import android.view.KeyEvent.*
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -467,5 +468,51 @@ class ListsOnTvTest {
         }
         Hands.onMain { desk.goToRow(long) }
         Hands.picture("list-25-all-and-two-lines")
+    }
+
+    /** A menu does what its words said when it was opened: the star as it was offered, and the list as it was then. What this TV itself is still writing to it is no change. */
+    @Test
+    fun aMenuTakesTheStarAndTheListAsItWasOpened() {
+        e.begin()
+        runBlocking { for (l in e.ok(e.phone.lists())) e.phone.removeList(l.id) }
+        e.guide()
+        val (a, b, c) = listOf(row(1), row(2), row(3))
+        runBlocking { e.ok(e.phone.favorite(a.key, false)) }
+        val list = runBlocking { e.ok(e.phone.addList("Quiet evenings", listOf(a.key))) }
+        fun listed() = runBlocking { e.ok(e.phone.lists()) }.firstOrNull { it.id.removePrefix("list:") == list.id.removePrefix("list:") }
+        fun here() = desk.groups.firstOrNull { it.kind == "personal" && it.id.removePrefix("list:") == list.id.removePrefix("list:") }
+        until("the list is in the groups") { here() != null }
+        Hands.onMain { desk.choose(here()!!) }
+        until("in it") { desk.group.name == "Quiet evenings" && desk.grid.channel?.key == a.key }
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Add to favorites")
+        runBlocking { e.ok(e.phone.favorite(a.key, true)) }
+        until("this TV knows of the star") { tv.hub.value!!.isFavorite(a.card()) }
+        Hands.walkTo("Add to favorites")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Added ${a.name} to favorites.")
+        Thread.sleep(2000)
+        assertTrue("it has its star", runBlocking { e.ok(e.phone.library()) }.favorites.any { it.key == a.key })
+        runBlocking { e.ok(e.phone.favorite(a.key, false)) }
+
+        // Another device puts a channel on the list while the menu that would delete it stands.
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Add to favorites")
+        Thread.sleep(700) // the lines about the list come a frame later, below what is in sight
+        runBlocking { e.ok(e.phone.editList(list.id) { it + b.key }) }
+        until("this TV knows of it") { here()?.count == 2 }
+        Hands.walkTo("Delete this list")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Quiet evenings was changed meanwhile, so it was not deleted.")
+        Thread.sleep(8000)
+        assertEquals("with both", listOf(a.key, b.key), listed()?.keys)
+
+        // This TV's own change, still on its way as "Delete" is pressed.
+        val was = here()!!
+        Hands.onMain {
+            tv.scope.launch { tv.hub.value!!.client.editList(was.id) { it + c.key } }
+            desk.deeds.removeList(was.id, was.name, was.stamp)
+        }
+        Hands.eventually("deleted with what was added here", 25_000) { listed() == null }
     }
 }

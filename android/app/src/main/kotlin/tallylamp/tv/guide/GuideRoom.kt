@@ -55,6 +55,7 @@ import tallylamp.tv.box.SmallFile
 import tallylamp.tv.box.Standing
 import tallylamp.tv.box.TAG
 import tallylamp.tv.box.Tv
+import tallylamp.tv.kit.AGAIN
 
 /** Where somebody was in the guide, for whoever comes back within a minute. */
 class WasIn(val group: String, val channel: String, val moment: Long?, val playing: String?, val at: Long)
@@ -116,7 +117,7 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     }
 
     private fun refresh() {
-        scope.launch { readGroups() }
+        readsGroups()
         copies()
     }
 
@@ -125,13 +126,23 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     private fun clean(s: String) = s.map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").take(40)
     private fun fileOfGroups() = SmallFile(File(dir, "groups-${clean(person)}.json"), ListSerializer(Scope.serializer()), tv.scope)
 
-    private suspend fun readGroups() {
-        when (val it = hub.client.scopes()) {
-            is Good -> {
-                all = it.value
-                groupsFile.write(it.value)
+    private var reading: Job? = null
+
+    /** The ones from last time stay while nobody answers, and it is asked again: with none from last time there would be no column of groups at all. */
+    private fun readsGroups() {
+        reading?.cancel()
+        reading = scope.launch {
+            while (true) {
+                when (val it = hub.client.scopes()) {
+                    is Good -> {
+                        all = it.value
+                        groupsFile.write(it.value)
+                        break
+                    }
+                    is Failed -> if (it !is Failed.Unreachable) break // the next word of the house asks again
+                }
+                delay(AGAIN)
             }
-            is Failed -> Unit // the ones from last time stay, and the next word of the house asks again
         }
     }
 

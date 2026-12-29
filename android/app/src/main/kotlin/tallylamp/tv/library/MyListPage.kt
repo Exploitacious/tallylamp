@@ -139,11 +139,15 @@ private fun TheList() {
             )
         }
     }
-    val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
+    // The reminders are a read of their own: while they are not here it is not known that there are none.
+    val unread = if (tv.keeping.toldRead) emptyList() else listOf(StackRow("unread", "unread/again") {
+        tv.keeping.noTold?.let { ListRow("Reminders didn't load", { hub.did("reminders") }, Modifier.padding(horizontal = space.gutterX - space.s12).focusName("unread/again"), it.say, end = "Try again") } ?: Waiting("Loading reminders")
+    })
+    val none = if (rows.isEmpty() && tv.keeping.toldRead) listOf(StackRow("none", "empty") {
         // Its button is no card: the head names the page again, and not what was taken off last.
         Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8).onFocusChanged { if (it.hasFocus) head.rests() }, icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
-    Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
+    Stack(Page.MyList, listOf(doors) + shelves + unread + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()
 }
 
@@ -185,7 +189,13 @@ private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empt
             val keys = of.flatMap { r -> r.cards.map { if (r.id == PROGRAMS) it.id else it.key } }
             keys.forEach { marks.show(Of.LISTED, it, Marked.NO) }
             fun back() = keys.forEach { marks.show(Of.LISTED, it, null) }
-            acts.ask({ acts.hub.client.emptyWatchlist(kind) }, ::back) { _ ->
+            acts.ask({
+                // The house empties a whole kind: where something has come to it since the question was put, that would take more than it said.
+                when (val now = acts.hub.client.library()) {
+                    is Good -> if (Saved.holdsMore(now.value, kind, keys.toSet())) Failed.Refused(409, "changed", "Your watchlist was changed meanwhile, so nothing was removed.") else acts.hub.client.emptyWatchlist(kind)
+                    is Failed -> now
+                }
+            }, ::back) { _ ->
                 acts.hub.did("watchlist")
                 acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
                     back()

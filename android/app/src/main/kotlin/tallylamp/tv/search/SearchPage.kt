@@ -192,6 +192,8 @@ private fun TheSearch(page: Page.Search) {
                 if (listening.can) Mic(listening, begins = voiceFirst)
                 Column(Modifier.weight(1f)) {
                     Field(words, { set(it) }, listening)
+                    // What was found before stands, with why the newest letters did not get their answer.
+                    if (found.no != null && found.answers != null && !found.slow && !listening.on) Button("Try again", { finder.again() }, Modifier.focusName("search/again"), icon = Icon.REFRESH)
                     Words(
                         when {
                             listening.on -> if (listening.ready) "Speak now" else "One moment"
@@ -321,6 +323,10 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
         }
         each(list.take(6), { "was/$it" }) { _, w ->
             ListRow(w, { ask(w) }, Modifier.focusName(if (w == list[0]) "first" else "was/$w"), icon = Icon.CLOCK, onHold = { acts.tv.sheets.show("was") { Forget(w) { acts.tv.sheets.close("was") } } })
+        }
+        // What can be found comes with Home: without it there are no suggestions, and that is said.
+        if (home == null) item("home") {
+            acts.catalogue.home.why()?.let { ListRow("Try again", { acts.catalogue.home.stale() }, Modifier.focusName("home/again"), it.say, icon = Icon.REFRESH) } ?: Waiting("Loading suggestions")
         }
         if (tries.isNotEmpty()) item("tries") { Words("Try searching for", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
         each(tries, { "try/${it.first}" }) { _, (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }

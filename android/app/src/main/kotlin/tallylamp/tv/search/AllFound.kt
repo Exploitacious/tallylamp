@@ -38,6 +38,8 @@ import tallylamp.tv.cards.Form
 import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.PosterTile
 import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -50,6 +52,10 @@ internal class AllOfAKind(private val client: HouseClient, private val scope: Co
     private val list = LongList<Card, Unit>(PAGE, 6) { version++ }
     private val jobs = HashMap<Int, Job>()
     private var seen = 0..0
+
+    /** Why a page of them did not come; its places are empty until it has. */
+    val no get() = list.no
+    fun again() = sees(seen.first, seen.last)
 
     /** What the search has shown of them is there in the first frame, and so is how many there are. */
     private val known = first
@@ -88,6 +94,7 @@ internal fun AllFound(kind: String, words: String, all: Boolean, first: List<Car
     LaunchedEffect(list) { if (memory?.last == "$kind/$MORE") memory.goSoon("$kind/${first[0].id}") }
     val space = look.space
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 5.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
+        list.no?.let { item("no") { ListRow("Try again", list::again, Modifier.focusName("$kind/again"), it.say, icon = Icon.REFRESH) } }
         // A line is known by its place: the same card may come twice from the house, and none of them is asked to move.
         items((list.total + across - 1) / across) { n ->
             Row(Modifier.padding(start = space.s12), Arrangement.spacedBy(space.s12)) {

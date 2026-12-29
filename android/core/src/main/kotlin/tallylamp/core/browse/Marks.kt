@@ -73,6 +73,16 @@ fun listMoved(stamp: String, now: Scope?, name: String): String? = when {
 }
 
 /**
+ * A list that is read anew while somebody works down it: what they have [turned] here keeps its place also where the house no longer names it, so that it can be turned back; the rest is as the house has it
+ * now, and what is new stands behind.
+ */
+fun <T> readAnew(was: List<T>, now: List<T>, turned: Set<String>, key: (T) -> String): List<T> {
+    val fresh = now.associateBy(key)
+    val had = was.map(key).toSet()
+    return was.mapNotNull { fresh[key(it)] ?: it.takeIf { x -> key(x) in turned } } + now.filter { key(it) !in had }
+}
+
+/**
  * Marks as they are made: shown at once, told to the house, and taken back with its words when it says no. Two presses on the same thing are told one after the other, so the last one holds.
  */
 class Marks(private val scope: CoroutineScope, private val no: (Failed) -> Unit, private val told: (Of) -> Unit) {

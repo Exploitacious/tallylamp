@@ -94,7 +94,7 @@ internal fun house(desk: Desk): List<Line> {
             ) { tv.sheets.show("line") { WhoHadIt() } },
         )
         val house = shared.house
-        if (house == null && shared.known.why.isNotEmpty()) add(shared.missing("house/missing", "Household settings"))
+        if (house == null) add(if (shared.known.why.isNotEmpty()) shared.missing("house/missing", "Household settings") else Line.Says("house/waiting", "Loading household settings\u2026"))
         house?.expires?.takeIf { it > 0 }?.let { end ->
             val days = says.days(now, end) // by the calendar, as the house says it in its notice
             add(Line.Does("house/ends", "Subscription expires", says.full(end), sub = if (end < now) "Expired" else if (days > 14) "" else when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> "In $days days" }, about = "The date your provider reports.", phone = "settings/connection", onPress = phone("Connection", "settings/connection")))
@@ -133,7 +133,10 @@ internal fun house(desk: Desk): List<Line> {
                 )
                 if (of.sources.isEmpty()) add(Line.Does("guide/add", "Add a program guide", sub = "For listings further ahead", about = "Free guides cover many countries. Scan the code to choose one.", phone = "settings/guides", holds = Holds.EVERYONE, onPress = phone("Program guides", "settings/guides")))
             }
-            null -> Unit
+            null -> {
+                add(Line.Head("Program guides"))
+                add(Line.Says("guide/waiting", "Loading program guides\u2026"))
+            }
         }
         house?.disk?.let { d ->
             add(Line.Head("Storage"))
@@ -162,7 +165,7 @@ internal fun house(desk: Desk): List<Line> {
                     "Press OK to rename it or give it priority. Sign it out on a phone.", iconOf(it.kind), thing = true, phone = "settings/screens",
                 ) { tv.sheets.show("screen") { ScreenSheet(it) } },
             )
-            null -> Unit
+            null -> add(Line.Says("screen/waiting", "Loading devices\u2026"))
         }
         add(Line.Head("Backup"))
         add(Line.Does("house/backup", "Automatic backups", "Last 14", about = "Every night your server backs up favorites, lists, profiles, settings, recording rules and the list of recordings, not recorded video. Scan the code to export or restore.", phone = "settings/data", holds = Holds.EVERYONE, onPress = phone("Your data", "settings/data")))

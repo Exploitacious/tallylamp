@@ -533,4 +533,42 @@ class SettingsOnTvTest {
         Hands.until("the sheet is gone") { !tv.sheets.any }
     }
 
+    /** A sheet follows what another device changes, and one choice about a profile changes that and nothing else of it. */
+    @Test
+    fun whatAnotherDeviceChangesStandsAndIsFollowed() {
+        val (a, b) = h.channels
+        fun <T> ask(what: suspend () -> tallylamp.core.house.Answer<T>): T = kotlinx.coroutines.runBlocking { (what() as Good).value }
+        for (key in ask { h.phone.hiddenThings() }.channels.map { it.key }) ask { h.phone.hidden(key, false) }
+        ask { h.phone.hidden(a.key, true) }
+        try {
+            open(Group.CHANNELS)
+            into(tallylamp.tv.settings.HIDDEN)
+            h.ok()
+            Hands.sees(a.title)
+            ask { h.phone.hidden(b.key, true) }
+            Hands.sees(b.title)
+        } finally {
+            Hands.onMain { tv.sheets.clear() }
+            ask { h.phone.hidden(listOf(a.key, b.key), false) }
+        }
+
+        val who = h.hub.boot.value!!.profiles.first { it.name != h.hub.boot.value!!.profile!!.name }
+        try {
+            open(Group.PEOPLE)
+            into(who.name)
+            h.ok()
+            h.goTo("Color")
+            h.ok()
+            ask { h.phone.savePerson(who.id, tallylamp.core.wire.ProfileRequest(name = "Robin")) }
+            val (color, to) = if (who.color == "news") "Green" to "sport" else "Blue" to "news"
+            h.goTo(color, if (color == "Blue") KEYCODE_DPAD_UP else KEYCODE_DPAD_DOWN)
+            h.ok()
+            fun now() = ask { h.phone.boot() }.profiles.first { it.id == who.id }
+            Hands.eventually("the color is saved") { now().color == to }
+            assertEquals("Robin" to to, now().let { it.name to it.color })
+        } finally {
+            Hands.onMain { tv.sheets.clear() }
+            ask { h.phone.savePerson(who.id, tallylamp.core.wire.ProfileRequest(name = who.name, color = who.color)) }
+        }
+    }
 }

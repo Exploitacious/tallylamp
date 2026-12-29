@@ -155,7 +155,8 @@ private fun TheHistory(page: Page.History) {
             }
             val no = list.no
             when {
-                !list.asked && no != null -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { list.again() }), Modifier.padding(start = space.gutterX, top = space.s32), "The history didn't load")
+                // Nothing to show of what did not all come: that there is nothing is not known.
+                no != null && (!list.asked || shown.isEmpty()) -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { list.retry() }), Modifier.padding(start = space.gutterX, top = space.s32), "The history didn't load")
                 !list.asked -> {
                     Holder()
                     Waiting(modifier = Modifier.padding(start = space.s8))
@@ -194,6 +195,7 @@ private fun TheHistory(page: Page.History) {
                             }
                         }
                     }
+                    no?.let { item("no") { ListRow("Try again", list::retry, Modifier.focusName("h/again"), it.say, icon = Icon.REFRESH) } }
                 }
             }
         }

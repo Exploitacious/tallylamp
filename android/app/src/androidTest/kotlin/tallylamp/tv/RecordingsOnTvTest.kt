@@ -10,7 +10,10 @@ import org.junit.Test
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.guide.Marks
+import tallylamp.core.keep.Does
 import tallylamp.core.keep.OwnTime
+import tallylamp.core.keep.RecordWrite
+import tallylamp.core.keep.Show
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
@@ -27,6 +30,8 @@ import tallylamp.core.keys.Press
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.guide.GuideDesk
 import tallylamp.tv.recordings.LATE_ABOUT
+import tallylamp.tv.recordings.RecordingMenu
+import tallylamp.tv.recordings.ShowMenu
 
 /** Recordings with the keys of a remote, against the real house, which records what the pretend provider sends (app/evening.sh tallylamp.tv.RecordingsOnTvTest). */
 class RecordingsOnTvTest {
@@ -160,7 +165,7 @@ class RecordingsOnTvTest {
         Hands.until("it is here") { tv.keeping.all?.size == 1 }
         Hands.onMain { tv.keeping.remove(tv.keeping.all!!) }
         Hands.sees("Canceling the recording of The Harbor Game")
-        house { h.phone.saveRecording(r.id, tallylamp.core.keep.RecordWrite(c.key, soon, soon + 5400, "The Harbor Game")) }
+        house { h.phone.saveRecording(r.id, RecordWrite(c.key, soon, soon + 5400, "The Harbor Game")) }
         Hands.sees("The Harbor Game was changed meanwhile, so it was not deleted.")
         h.shot("r-40-changed-meanwhile")
         Thread.sleep(8000)
@@ -612,6 +617,142 @@ class RecordingsOnTvTest {
         house { h.phone.stopRecording(r.id) }
         Hands.until("$title is on its shelf", 60_000) { tv.keeping.all.orEmpty().any { it.id == r.id && it.state != "recording" } }
         return tv.keeping.all!!.first { it.id == r.id }
+    }
+
+    /** A booking of this very program, drawn in an open menu, and this TV's own change to it under that menu. */
+    @Test
+    fun whatThisTvChangedItselfAMomentAgoIsNoReasonToKeepIt() {
+        val c = h.channels[1]
+        val p = later(c.key)
+        booksElsewhere(c.key, p.s, p.e, p.t)
+        guideAt(c.key, p.s)
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Cancel recording")
+        Hands.onMain { tv.keeping.run(Does.COMES_FIRST, tv.keeping.all!!.single()) }
+        Hands.until("this TV has priority on it") { tv.keeping.all?.single()?.must == true }
+        h.ok()
+        Hands.eventually("canceled by the line of the menu", 25_000) { all.isEmpty() }
+
+        // The change still on its way, and the app left before the chance to undo has passed.
+        booksElsewhere(c.key, p.s, p.e, p.t)
+        Hands.onMain {
+            val was = tv.keeping.all!!.single()
+            tv.keeping.run(Does.COMES_FIRST, was)
+            tv.keeping.remove(listOf(was))
+        }
+        h.home()
+        Hands.eventually("canceled after its own change", 25_000) { all.isEmpty() }
+        h.open()
+    }
+
+    @Test
+    fun severalGoAsTheyWereTickedAndOneThatWasChangedSinceIsKept() {
+        val c = h.channels[0]
+        val soon = now / 3600 * 3600 + 5 * 3600
+        val (a, b) = listOf("Zebra Hour", "Apple Hour").mapIndexed { i, name -> house { h.phone.record(RecordRequest(c.key, soon + i * 7200, soon + i * 7200 + 1800, name, fromReel = false)) } }
+        open()
+        h.goTo("Zebra Hour")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Select multiple")
+        h.ok()
+        h.goTo("Apple Hour")
+        h.ok()
+        Hands.sees("2 selected")
+        house { h.phone.saveRecording(b.id, RecordWrite(c.key, 0, 0, "Apple Hour", must = true)) }
+        Hands.until("this TV knows") { tv.keeping.all?.first { it.id == b.id }?.must == true }
+        h.goTo("Delete ", KEYCODE_DPAD_RIGHT, 3)
+        h.ok()
+        Hands.sees("1 recording was changed meanwhile, so it was not deleted.")
+        Hands.eventually("the other one goes", 25_000) { all.map { it.id } == listOf(b.id) }
+        assertTrue(a.id != b.id)
+    }
+
+    /** "Stop recording this series" ends the rule as it was when the menu opened, and no newer one. */
+    @Test
+    fun theRuleAMenuEndsIsTheOneItWasOpenedOn() {
+        val (channel, title) = house { h.phone.guide(scope = "mine", limit = 20, hours = 12.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.filter { it.s > now + 1200 }.firstOrNull()?.let { g.channels[i].key to it.t } } }
+        val rule = SeriesRule(channel, title, every = true)
+        val series = house { h.phone.addSeries(rule) }
+        Hands.until("an episode is booked") { tv.keeping.all?.any { it.series == series.id && it.state == "scheduled" } == true }
+        val episode = tv.keeping.all!!.filter { it.series == series.id && it.state == "scheduled" }.minBy { it.start }
+        open()
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(episode, null) } }
+        h.goTo("Stop recording this series")
+        house { h.phone.saveSeries(series.id, rule.copy(keep = "last", keepN = 3)) }
+        Hands.until("this TV has read the new rule") { tv.keeping.series.singleOrNull()?.rule?.keepN == 3 }
+        h.ok()
+        Hands.sees("was changed meanwhile, so it was not ended.")
+        Thread.sleep(8000)
+        assertEquals("the rule stands", listOf(series.id), house { h.phone.series() }.map { it.id })
+    }
+
+    /** What a show that is not recorded anymore has left behind offers nothing to stop. */
+    @Test
+    fun anEpisodeOfAnEndedSeriesOffersNoStopOfIt() {
+        val (channel, title) = house { h.phone.guide(scope = "mine", limit = 20, hours = 2.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.firstOrNull { it.s <= now && it.e > now + 600 }?.let { g.channels[i].key to it.t } } }
+        val series = house { h.phone.addSeries(SeriesRule(channel, title, every = true)) }
+        Hands.eventually("what is on is being recorded", 60_000) { all.any { it.series == series.id && it.state == "recording" && it.since > 0 } }
+        house { h.phone.endSeries(series.id) }
+        val left = all.single { it.series == series.id }
+        open()
+        Hands.until("this TV knows that the series has ended") { tv.keeping.ruled && tv.keeping.series.isEmpty() && tv.keeping.all?.any { it.id == left.id } == true }
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(left, null) } }
+        Hands.sees("Stop and keep")
+        Thread.sleep(1000)
+        assertTrue(Hands.words, "Stop recording this series" !in Hands.words)
+    }
+
+    @Test
+    fun aBookingThatHasSinceBegunIsNotCanceledByAMenuThatOfferedNothingMore() {
+        val c = h.channels[0]
+        val r = house { h.phone.record(RecordRequest(c.key, now + 30, now + 1800, "The Harbor Game", fromReel = false, padStart = 0)) }
+        Hands.until("this TV knows of it") { tv.keeping.all?.any { it.id == r.id } == true }
+        val drawn = tv.keeping.all!!.single()
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(drawn, null) } }
+        h.goTo("Cancel recording")
+        Hands.until("it has a picture", 90_000) { tv.keeping.all?.single()?.since?.let { it > 0 } == true }
+        h.ok()
+        Hands.sees("The Harbor Game was changed meanwhile, so it was not deleted.")
+        Thread.sleep(8000)
+        assertEquals("what was recorded stays", listOf(r.id), all.map { it.id })
+    }
+
+    @Test
+    fun aMenuOrAQuestionAboutWhatIsGoneCloses() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        val booked = booksElsewhere(c.key, p.s, p.e, "The Harbor Game")
+        val drawn = tv.keeping.all!!.single()
+        Hands.onMain { tv.sheets.show("recording") { RecordingMenu(drawn, null) } }
+        h.goTo("Cancel recording")
+        house { h.phone.removeRecording(booked.id) }
+        Hands.sees("The Harbor Game was removed meanwhile.")
+        Hands.until("the menu is gone") { !tv.sheets.any }
+
+        val runs = house { h.phone.record(RecordRequest(c.key, 0, now + 900, "The Late Lamp", fromReel = true)) }
+        Hands.until("it runs", 60_000) { tv.keeping.all?.any { it.id == runs.id && it.state == "recording" && it.since > 0 } == true }
+        val running = tv.keeping.all!!.first { it.id == runs.id }
+        Hands.onMain { tv.keeping.stops(running) }
+        Hands.sees("Stop and keep")
+        house { h.phone.stopRecording(runs.id) }
+        Hands.sees("The Late Lamp is not being recorded anymore.")
+        Hands.until("the question is gone") { !tv.sheets.any }
+    }
+
+    @Test
+    fun deletingTheWatchedTakesOnlyWhatIsStillWatched() {
+        val c = h.channels[0]
+        val (a, b) = listOf(c to "The Late Lamp", h.channels[1] to "The Early Lamp").map { (on, name) -> kept(on.key, name) }
+        for (r in listOf(a, b)) house { h.phone.seen(r.card.key, true) }
+        Hands.until("both are watched") { tv.keeping.all?.count { it.card.seen } == 2 }
+        val show = Show("lamps", "The Lamps", c.title, null, tv.keeping.all!!.filter { it.id in setOf(a.id, b.id) })
+        Hands.onMain { tv.sheets.show("show") { ShowMenu(show) } }
+        h.goTo("Delete 2 watched episodes")
+        house { h.phone.seen(a.card.key, false) }
+        Hands.until("this TV knows") { tv.keeping.all?.first { it.id == a.id }?.card?.seen == false }
+        h.ok()
+        Hands.sees("Deleting 1 episode of The Lamps. 1 episode of The Lamps was changed meanwhile, so it was not deleted.")
+        Hands.eventually("the watched one goes", 25_000) { all.map { it.id } == listOf(a.id) }
     }
 
     /** With nothing on, nothing else draws the page anew: another order has to do that by itself. */

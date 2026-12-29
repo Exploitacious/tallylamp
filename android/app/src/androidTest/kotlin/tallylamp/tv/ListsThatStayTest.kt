@@ -241,4 +241,35 @@ class ListsThatStayTest {
         h.shot("l18-groups")
         Hands.press(KEYCODE_BACK)
     }
+
+    @Test
+    fun f_clearTakesWhatTheQuestionNamedAndALineKeepsItsWord() {
+        phone { h.phone.emptyWatchlist("all") }
+        val films = phone { h.phone.browse("films") }.cards
+        fun on() = phone { h.phone.library() }.watchlist.map { it.key }.toSet()
+        phone { h.phone.watchlist(films[0].key, true) }
+        Hands.onMain { tv.open(Page.MyList) }
+        Hands.sees(films[0].title)
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Clear")
+        h.ok()
+        Hands.sees("You can undo this")
+        phone { h.phone.watchlist(films[1].key, true) }
+        h.goTo("Movies")
+        h.ok()
+        Hands.sees("Your watchlist was changed meanwhile, so nothing was removed.")
+        assertEquals("both stay", setOf(films[0].key, films[1].key), on())
+
+        // A line that said "Remove" adds nothing, also when another device has removed it meanwhile and this TV has heard.
+        val other = films[2]
+        Hands.onMain { tv.only(Page.Home); Acts(tv, h.hub).save(other.key, other.title, true) }
+        Hands.eventually("on the list") { other.key in on() }
+        Hands.onMain { Acts(tv, h.hub).menu(other) }
+        h.goTo(Menus.UNLIST)
+        phone { h.phone.watchlist(other.key, false) }
+        Thread.sleep(2000)
+        h.ok()
+        Thread.sleep(3000)
+        assertTrue("it stays off the list", other.key !in on())
+    }
 }

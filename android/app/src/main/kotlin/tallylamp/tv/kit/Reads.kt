@@ -17,33 +17,36 @@ import tallylamp.core.house.Good
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.look.look
 
-/** What a sheet asks the house as it opens. Until [value] is here [NotYet] stands in its place; [no] is why it is not, for as long as that is so. */
+/** What a sheet asks the house as it opens. Until [value] is here [NotYet] stands in its place; [no] is why the last asking brought nothing, for as long as that is so. */
 @Stable
 class Read<T : Any>(val value: T?, val no: Failed?, val asks: Boolean, val again: () -> Unit)
 
 /**
  * Asks once for each of [keys], and goes on asking by itself while nobody answers: a house that starts anew is back in half a minute, and whoever has the sheet open need not know that. What was answered stays.
- * [ask] gives null while there is nothing to ask for yet.
+ * [ask] gives null while there is nothing to ask for yet. [anew]: asked again when it moves on, with what is here standing until the new answer is.
  */
 @Composable
-fun <T : Any> rememberRead(vararg keys: Any?, ask: suspend () -> Said<T>?): Read<T> {
+fun <T : Any> rememberRead(vararg keys: Any?, anew: Int = 0, ask: suspend () -> Said<T>?): Read<T> {
     var pressed by remember(*keys) { mutableIntStateOf(0) }
     var asks by remember(*keys) { mutableStateOf(true) }
-    val said = remember(*keys) { mutableStateOf<Said<T>?>(null) }
-    produceState(Unit, *keys, pressed) {
+    var value by remember(*keys) { mutableStateOf<T?>(null) }
+    var no by remember(*keys) { mutableStateOf<Failed?>(null) }
+    produceState(Unit, *keys, pressed, anew) {
         while (true) {
             asks = true
-            said.value = ask()
+            val new = ask()
+            if (new is Good) value = new.value
+            no = new as? Failed
             asks = false
-            if (said.value !is Failed.Unreachable) break
+            if (no !is Failed.Unreachable) break
             delay(AGAIN)
         }
     }
-    val it = said.value
-    return Read((it as? Good)?.value, it as? Failed, asks) { pressed++ }
+    return Read(value, no, asks) { pressed++ }
 }
 
-private const val AGAIN = 4000L
+/** Milliseconds before the server is asked again for what it did not answer. */
+internal const val AGAIN = 4000L
 
 /**
  * In place of what a sheet is about, for as long as that is not here: a word while it is on its way, then the house's own sentence with a way to ask again where it says no or nothing. A way out stands

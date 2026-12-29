@@ -29,6 +29,7 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchMark
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -64,6 +65,15 @@ fun GuidesSheet(at: Where) {
     }
     fun really(those: List<GuideSource>) {
         at.room.scope.launch {
+            // The question said how many channels go back to the provider's guide. Where more follow one of these by now, or that cannot be read, nothing is removed.
+            val now = when (val said = client.past { client.guides() }) {
+                is Good -> said.value.sources
+                is Failed -> return@launch at.tv.notices.say(said.say, Notices.Kind.WARN) // no words where a PIN pad was left
+            }
+            those.firstOrNull { was -> now.any { it.id == was.id && it.channels > was.channels } }?.let {
+                at.tv.notices.say("${it.name} was changed meanwhile, so nothing was removed.", Notices.Kind.WARN)
+                return@launch read(client.guides())
+            }
             for (s in those) {
                 val no = client.removeGuide(s.id) as? Failed ?: continue
                 at.tv.notices.say(no.say, Notices.Kind.WARN)
@@ -110,6 +120,7 @@ fun GuidesSheet(at: Where) {
             Modifier.focusName("refresh", begins = true), icon = Icon.REFRESH,
         )
         val sources = all?.sources.orEmpty()
+        if (all == null && why.isEmpty()) Waiting("Loading program guides")
         if (why.isNotEmpty()) {
             Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
             ListRow("Try again", { why = ""; turn++ }, Modifier.focusName("again"), icon = Icon.REFRESH)

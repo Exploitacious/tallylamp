@@ -154,7 +154,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
             line(told, 0f, y, tones.ink2)
             y += lineHeight + 6.dp.toPx()
         } else y += 4.dp.toPx()
-        val about = desk.detailHere()?.desc.orEmpty()
+        val about = desk.detailHere()?.desc ?: desk.unreadHere()
         if (about.isEmpty()) return
         // Three lines, or as many as there is room for under a name that needed two itself.
         val lines = ((size.height + 2 - y) / plotLine).toInt().coerceAtMost(3)

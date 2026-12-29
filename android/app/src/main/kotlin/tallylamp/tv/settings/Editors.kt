@@ -58,6 +58,7 @@ import tallylamp.tv.kit.FocusMemory
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.draft
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Words
@@ -247,7 +248,7 @@ internal fun nameOf(tv: Tv, channel: String): String = if (channel.isEmpty()) "C
 
 /** A name to type, in a sheet of its own, which stays until the server has the name: [onDone] sends it ([Sending]) and closes "name" when it was taken. */
 internal fun typeName(tv: Tv, title: String, was: String, hint: String, onDone: (String, Sending) -> Unit) = tv.sheets.show("name") {
-    var text by remember { mutableStateOf(was) }
+    var text by draft("name") { was }
     val sending = rememberSending(tv)
     fun done(it: String) = when {
         it.isBlank() -> sending.no = "Type a name first."

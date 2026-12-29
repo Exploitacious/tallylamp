@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.browse.readAnew
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.house.Failed
@@ -128,7 +129,7 @@ internal fun lacking(id: String, what: String, why: String, locked: Boolean, pre
 internal fun rememberHouse(): HouseSettings {
     val tv = LocalTv.current
     val hub = LocalHub.current
-    val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
+    val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { was, next -> hub.client.saveHouse(next, was) }) }
     val known by edits.state.collectAsState()
     LaunchedEffect(edits, hub.settingsOpened) { followHousehold(hub.changed) { edits.asks() } }
     return HouseSettings(known, tv, edits) { hub.client.past { hub.client.houseSettings() } }
@@ -377,13 +378,19 @@ internal const val GOES = "Delete single recordings"
 private fun channels(s: Settings, desk: Desk): List<Line> {
     val tv = desk.tv
     val hub = LocalHub.current
-    var hidden by remember { mutableStateOf<Hidden?>(null) }
+    var hidden by remember { mutableStateOf<tallylamp.core.house.Answer<Hidden>?>(null) }
     LaunchedEffect(hub) {
-        suspend fun asks() = (hub.client.hiddenThings() as? Good)?.let { hidden = it.value }
+        // What was read once stays through a later failure.
+        suspend fun asks() = hub.client.hiddenThings().let { if (it is Good || hidden !is Good) hidden = it }
         asks()
         hub.changed.collect { if (it == "hidden" || it == "all") asks() }
     }
-    val n = hidden?.let { it.channels.size + it.groups.size }
+    // Why it did not come, and the way to ask again, are behind OK.
+    val count = when (val it = hidden) {
+        null -> "Loading\u2026"
+        is Failed -> "Unavailable"
+        is Good -> (it.value.channels.size + it.value.groups.size).let { n -> if (n == 0) "None" else "$n" }
+    }
     val room = remember(hub) { GuideRoom.of(tv, hub) }
     val groups = room.every
     val out = s[All.Channels.groupsOff].toSet()
@@ -397,7 +404,7 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
                 house.change { it.copy(numbers = if (it.numbers == "provider") "" else "provider") }
                 hub.stale()
             },
-        ) else if (house.known.why.isNotEmpty()) add(house.missing("house/missing", "Channel numbering"))
+        ) else add(if (house.known.why.isNotEmpty()) house.missing("house/missing", "Channel numbering") else Line.Says("house/waiting", "Loading channel numbering\u2026"))
         add(
             Line.Does("group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "Custom order" else s[All.Channels.groupsBy].label, about = All.Channels.groupsBy.about, holds = Holds.TV) {
                 tv.sheets.show("by") { GroupsBySheet(OnPage(tv, hub), null) }
@@ -411,7 +418,7 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
                 }
             },
         )
-        add(Line.Does("channel/hidden", HIDDEN, n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you hid from the guide and the lists. Press OK on one to show it again.", holds = Holds.PROFILE) { tv.sheets.show("hidden") { HiddenThings() } })
+        add(Line.Does("channel/hidden", HIDDEN, count, about = "What you hid from the guide and the lists. Press OK on one to show it again.", holds = Holds.PROFILE) { tv.sheets.show("hidden") { HiddenThings() } })
         add(
             // No note for whom it holds: names are the household's and hiding is the profile's, which the sentence says.
             Line.Does("channel/phone", "Edit multiple channels", about = "Scan to edit channels on a phone. Names, numbers and logos change for everyone. Hiding a channel affects your profile.", phone = phone) {
@@ -459,10 +466,20 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var shown by remember { mutableStateOf(emptySet<String>()) }
-    val found = rememberRead { hub.client.hiddenThings() }
+    // Read anew when another device hides or shows something, as the line behind this sheet counts it. What was turned here keeps its line.
+    var news by remember { mutableIntStateOf(0) }
+    LaunchedEffect(hub) { hub.changed.collect { if (it == "hidden" || it == "all") news++ } }
+    val found = rememberRead(anew = news) { hub.client.hiddenThings() }
+    val had = remember { mutableListOf<Triple<String, String, String>>() }
+    val rows = remember(found.value) {
+        val now = found.value?.let { f -> f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") } }
+        if (now == null) emptyList() else readAnew(had.toList(), now, shown) { it.first }.also { had.clear(); had += it }
+    }
     SideSheet(HIDDEN, "Press OK to show one again.") {
-        val f = found.value ?: return@SideSheet NotYet(found)
-        if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
+        if (found.value == null) return@SideSheet NotYet(found)
+        // What is here may be old where it could not be read anew, and that is said over it.
+        found.no?.let { Unavailable(it.say, begins = false, again = found.again) }
+        if (rows.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val hide = key in shown
             shown = if (hide) shown - key else shown + key
@@ -476,7 +493,6 @@ private fun HiddenThings() {
                 hub.did("hidden")
             }
         }
-        val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
         val rest = rows.map { it.first } - shown
         // One at a time is a long way for whoever has hidden a whole list. It can be had back as it was, too.
         if (rest.size > 1) ListRow("Show all", {
@@ -526,7 +542,7 @@ private fun about(s: Settings): List<Line> {
             tv.sheets.show("update") { UpdateSheet() }
         },
         if (health == null && healthNo.isNotEmpty()) lacking("about/house", "Server version", healthNo, locked = false) { healthAsked++ }
-        else Line.Does("about/house", "Server version", health.orEmpty(), about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
+        else Line.Does("about/house", "Server version", health ?: "Loading\u2026", about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
             tv.sheets.show("phone") { OnPhone("Your server on a phone", "settings/about") }
         },
     ) + linesOf(Group.ABOUT, s) + listOf(

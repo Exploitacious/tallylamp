@@ -2,6 +2,7 @@ package tallylamp.tv.change
 
 import tallylamp.core.guide.putBack
 import tallylamp.tv.kit.Sending
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
@@ -10,6 +11,7 @@ import tallylamp.core.guide.Shift
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.Stamped
 import tallylamp.core.house.orNull
 import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.ChannelEdit
@@ -57,7 +59,12 @@ internal class Changes(private val at: Where) {
             val moved: suspend () -> String? = { mine?.await()?.let { left -> looks()?.let { now -> if (now == left) null else "" } } }
             at.tv.notices.undo(say, back = {
                 does {
-                    if (moved() != null) return@does at.tv.notices.say("This has changed again since, so it was left as it is.", Notices.Kind.WARN)
+                    // Unread is not unchanged: an Undo that cannot see how it stands would write over whatever another screen has made of it.
+                    val left = mine?.await()
+                    val now = looks?.invoke()
+                    val no = if (looks != null && (left == null || now == null)) "Your server didn't say how this stands now, so nothing was undone."
+                        else if (left != now) "This has changed again since, so it was left as it is." else null
+                    if (no != null) return@does at.tv.notices.say(no, Notices.Kind.WARN)
                     (back() as? Failed)?.let(::warn)
                     hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
                 }
@@ -111,9 +118,13 @@ internal class Changes(private val at: Where) {
     /** On asks for a PIN that somebody has, off for the PIN. One that is locked with its group says so, because taking off its own lock would change nothing. */
     fun lock(c: ChannelRow, on: Boolean) = needsPin(at.tv, !on) {
         does {
-            val d = (client.channel(c.key) as? Good)?.value
-            val by = d?.lockedBy.orEmpty()
-            if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
+            // Without it a channel that its group locks would be said to be unlocked.
+            val d = when (val it = client.channel(c.key)) {
+                is Good -> it.value
+                is Failed -> return@does warn(it)
+            }
+            val by = d.lockedBy
+            if (!on && d.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
             ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }, looks = editOf(c.key)) {
                 if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked for everyone."
             }
@@ -134,19 +145,24 @@ internal class Changes(private val at: Where) {
     fun shiftGroup(g: Scope, minutes: Int) = does {
         val all = ChannelFilter(scope = g.id, all = true)
         had({ client.changedChannels() }) { was ->
-            val in_ = keysOf(g.id)
-            ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
-                val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
-                back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
-            }, looks = editsOf(in_)) { r -> moved(Say.many(r.count, "channel"), minutes) }
+            // Which are in it says what Undo gives back: with half of them it would take the rest away for good.
+            had({ keysOf(g.id) }) { in_ ->
+                ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
+                    val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
+                    back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
+                }, looks = editsOf(in_)) { r -> moved(Say.many(r.count, "channel"), minutes) }
+            }
         }
     }
 
-    private suspend fun keysOf(scope: String): Set<String> {
+    private suspend fun keysOf(scope: String): Answer<Set<String>> {
         val out = HashSet<String>()
         while (true) {
-            val part = (client.guide(scope, out.size, 100, hours = 0.5, all = true) as? Good)?.value ?: return out
-            if (part.channels.isEmpty() || !out.addAll(part.channels.map { it.key }) || out.size >= part.total) return out
+            val part = when (val it = client.guide(scope, out.size, 100, hours = 0.5, all = true)) {
+                is Good -> it.value
+                is Failed -> return it
+            }
+            if (part.channels.isEmpty() || !out.addAll(part.channels.map { it.key }) || out.size >= part.total) return Good(out)
         }
     }
 
@@ -162,10 +178,18 @@ internal class Changes(private val at: Where) {
         ask({ client.addGroup(name, keys) }, null, done, form) { "Created $name for the household." }
     }
 
-    /** Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. */
-    fun removeGroup(g: Scope) = does {
+    /**
+     * Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. [opened]: its stamp as the menu was
+     * opened on it, or nothing where that could not be read; then it goes by the name and the lock the menu said. The guide's count is this person's own and says nothing of the group's.
+     */
+    fun removeGroup(g: Scope, opened: Deferred<String?>? = null) = does {
+        val seen = opened?.await()
+        // First what this TV is still writing to it, so that the group is read with that.
+        val mine = seen?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
         had({ client.groups() }) { all ->
             val was = all.groups.firstOrNull { it.id == g.id } ?: return@had at.tv.notices.say("${g.name} was already deleted.")
+            val changed = if (seen != null) was.stamp != seen && was.stamp != mine else was.name != g.name || was.locked != g.lock.isNotEmpty()
+            if (changed) return@had at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
             // Somebody who has made one of that name meanwhile has it.
             ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
         }

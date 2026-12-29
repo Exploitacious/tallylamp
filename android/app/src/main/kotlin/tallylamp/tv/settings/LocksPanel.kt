@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.browse.readAnew
+import tallylamp.core.wire.EditedChannel
+import tallylamp.core.wire.Group as HouseGroup
 import tallylamp.core.locks.Door
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
@@ -51,9 +54,11 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
     val boot by hub.boot.collectAsState()
     val l = boot?.locks ?: return listOf(lacking("lock/wait", "Locks", "Your server hasn't said yet what is locked here.", locked = false) { hub.greet() })
     val rules = LockRules(l.minutes, l.start, l.settings)
-    // Choosing what is chosen already changes nothing, and so asks for no PIN.
-    fun save(next: LockRules, done: () -> Unit = {}) {
-        if (next != rules) saveLocks(tv, hub, l, next, done) else done()
+    // On what is locked by now: the choices may have stood for a while, and the rest of the rules is not this press's. Choosing what is chosen already changes nothing, and so asks for no PIN.
+    fun save(how: (LockRules) -> LockRules, done: () -> Unit = {}) {
+        val was = hub.boot.value?.locks ?: return
+        val now = LockRules(was.minutes, was.start, was.settings)
+        if (how(now) != now) saveLocks(tv, hub, was, how(now), done) else done()
     }
     return buildList {
         add(Line.Does("lock/things", LOCKED_THINGS, if (l.any) "" else "None", about = "Long press OK on a channel or a group and choose Lock. A locked one asks for an adult's PIN here before it plays or shows its schedule.", holds = Holds.EVERYONE) {
@@ -74,11 +79,11 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
             desk.inside("lock/open") {
                 val now by hub.boot.collectAsState()
                 // The choices stay until the server has answered, so that a PIN is asked over them. Closed first, the pad could come before the ring was back on its row, and then left it at the top of the page.
-                Choose(PIN_FOR, TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = true) { save(rules.copy(minutes = it), desk::close) }
+                Choose(PIN_FOR, TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = true) { save({ r -> r.copy(minutes = it) }, desk::close) }
             }
         })
-        add(Line.Does("lock/start", PIN_AT_START, on = l.start, about = "Nothing from your server shows before the PIN. It isn't asked again if you come back within the time under This TV, ${All.ThisTv.asLeft.label}.", holds = Holds.TV) { needsPin(tv, rules.start) { save(rules.copy(start = !l.start)) } })
-        add(Line.Does("lock/settings", PIN_FOR_SETTINGS, on = l.settings, about = "Also asked before an adult changes shared settings from this TV, such as channel names, numbers and locks.", holds = Holds.TV) { needsPin(tv, rules.settings) { save(rules.copy(settings = !l.settings)) } })
+        add(Line.Does("lock/start", PIN_AT_START, on = l.start, about = "Nothing from your server shows before the PIN. It isn't asked again if you come back within the time under This TV, ${All.ThisTv.asLeft.label}.", holds = Holds.TV) { needsPin(tv, rules.start) { save({ it.copy(start = !l.start) }) } })
+        add(Line.Does("lock/settings", PIN_FOR_SETTINGS, on = l.settings, about = "Also asked before an adult changes shared settings from this TV, such as channel names, numbers and locks.", holds = Holds.TV) { needsPin(tv, rules.settings) { save({ it.copy(settings = !l.settings) }) } })
         // Only where somebody else would find the settings open, because the PIN was given for a channel a moment ago.
         val again = linesOf(Group.PEOPLE, s, leaveOut = setOf(All.Locks.privateStays.id)) // it stands under "Watching privately"
         if (l.settings && l.minutes != 0) addAll(again.filter { it.id == All.Locks.channelsOnly.id })
@@ -98,7 +103,7 @@ private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules, done: () ->
     val screen = hub.boot.value?.screen?.id ?: return
     hub.unlocked(was.copy(minutes = next.minutes, start = next.start, settings = next.settings), "rules")
     tv.scope.launch {
-        (hub.client.saveLocks(screen, next) as? Failed)?.let {
+        (hub.client.saveLocks(screen, next, LockRules(was.minutes, was.start, was.settings)) as? Failed)?.let {
             hub.unlocked(was, "rules")
             tv.notices.say(it.say, Notices.Kind.WARN)
         }
@@ -151,8 +156,19 @@ private fun LockedThings() {
         val no = groups as? Failed ?: channels as? Failed
         if (no?.code == Failed.LEFT) return@LaunchedEffect Unit.also { tv.sheets.close("locked") }
         if (no != null) why = no.say
-        all = (groups as? Good)?.value?.groups.orEmpty().filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
-            (channels as? Good)?.value.orEmpty().filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
+        fun locked(groups: List<HouseGroup>, channels: List<EditedChannel>) =
+            groups.filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
+                channels.filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
+        all = readAnew(all.orEmpty(), locked((groups as? Good)?.value?.groups.orEmpty(), (channels as? Good)?.value.orEmpty()), off) { it.key }
+        // Read anew as another device locks or unlocks, without a pad over whoever only looks. What was turned here keeps its line.
+        hub.changed.collect { what ->
+            if (what != "all") return@collect
+            val g = hub.client.groups()
+            val c = hub.client.changedChannels()
+            // What stands here may be old where either did not come, and that is said over it.
+            why = ((g as? Failed) ?: (c as? Failed))?.say.orEmpty()
+            if (g is Good && c is Good) all = readAnew(all.orEmpty(), locked(g.value.groups, c.value), off) { it.key }
+        }
     }
     SideSheet(LOCKED_THINGS, "OK removes the lock for everyone. Press OK again to put it back.") {
         val it = all ?: return@SideSheet SheetWaiting { tv.sheets.close() }

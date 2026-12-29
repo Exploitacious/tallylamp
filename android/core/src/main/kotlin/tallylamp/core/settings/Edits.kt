@@ -19,7 +19,7 @@ data class Known<T : Any>(val value: T? = null, val why: String = "", val code: 
  * Something the house keeps that is changed from here, such as how long before a program recordings begin. A change is seen at once. They are saved one after the other, each on top of what the house
  * last answered, so that a second one does not take back the first, and one that the house refuses is taken back alone. It lives on one thread, as the pages do.
  */
-class Edits<T : Any>(private val ask: suspend () -> Answer<T>, private val save: suspend (T) -> Answer<T>) {
+class Edits<T : Any>(private val ask: suspend () -> Answer<T>, private val save: suspend (was: T, next: T) -> Answer<T>) {
     private val said = MutableStateFlow(Known<T>())
     val state: StateFlow<Known<T>> = said.asStateFlow()
 
@@ -53,8 +53,10 @@ class Edits<T : Any>(private val ask: suspend () -> Answer<T>, private val save:
         waiting.addLast(change)
         shows()
         return turns.withLock {
-            val next = waiting.first()
-            val answer = save(next(checkNotNull(there)))
+            val was = checkNotNull(there)
+            val next = waiting.first()(was)
+            // What is chosen already is not written: it may have been set otherwise on another screen meanwhile.
+            val answer = if (next == was) Good(was) else save(was, next)
             waiting.removeFirst()
             if (answer is Good) there = answer.value
             shows()

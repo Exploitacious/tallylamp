@@ -306,7 +306,7 @@ class Tv(val app: Application) {
         // From the app that played it for us they come back to where they were, whatever this one begins with otherwise. Only a PIN at the start goes before that: after hours nobody knows who comes back.
         val back = left.takeIf { lent && !slept && hub != null && !Start.asksFirst(settings.now, left, BoxClock.now, boots(), known.closed) }
         lent = false
-        val start = if (back != null) Start(back.pages, Start.Plays.AsItWas) else Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title, known.closed)
+        val start = if (back != null) Start(back.pages, Start.Plays.AsItWas) else Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title, known.closed, sheets.typed)
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
         // Somebody was reminded over another app and said yes, or this TV may do that by itself. Whoever has to say first who they are gets it after that.
         val on = came?.on
