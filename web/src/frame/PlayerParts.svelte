@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { part } from '../lib/part';
   import { onMount, untrack } from 'svelte';
   import { events, invalidate, session, type Command } from '../lib/api';
   import '../lib/api/tabs'; // a tab that only shows things hears of the others' writes too
@@ -120,4 +121,4 @@
 {#if player.view === 'slot' && !player.conflict && !player.docked}<MiniPlayer />{/if}
 <VideoHost />
 <Numbers />
-{#if asked}{#await conflict() then m}<m.default />{/await}{/if}
+{#if asked}{#await part(conflict, () => void (asked = false)) then m}<m.default />{/await}{/if}

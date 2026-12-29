@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, type Card } from '../lib/api';
-  import { Field, RowCard } from '../lib/ui';
+  import { Field, RowCard, Skeleton } from '../lib/ui';
+  import Unread from '../lib/ui/Unread.svelte';
 
   /** One channel out of all, by typing. */
   interface Props {
@@ -28,7 +29,13 @@
   {#each found as c (c.key)}
     <button type="button" onclick={() => onpick(c)}><RowCard card={c} href="" tabindex={-1} /></button>
   {:else}
-    {#if q && answer?.data}<p class="t-small ink-2">No matching channels</p>{/if}
+    {#if answer?.data}
+      <p class="t-small ink-2">No matching channels</p>
+    {:else if answer?.error}
+      <Unread title="Search failed" why={answer.error.message} busy={answer.busy} again={() => answer.refresh()} />
+    {:else if answer}
+      <Skeleton w="60%" />
+    {/if}
   {/each}
 </div>
 

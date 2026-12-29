@@ -1,8 +1,8 @@
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
-  import { again } from '../lib/again';
   import { keyboard } from '../lib/focus';
   import { look } from '../lib/look.svelte';
+  import { part } from '../lib/part';
   import { finder } from '../lib/search/finder.svelte';
   import { IconButton } from '../lib/ui';
   import { router } from '../router';
@@ -14,15 +14,8 @@
    */
   const panel = () => import('../routes/search/SearchPanel.svelte');
   const pad = () => import('../routes/search/LetterPad.svelte');
-  let { missed }: { missed: () => void } = $props();
   /** A part that does not come closes the search and says so: an empty sheet told nobody anything. */
-  const come = <M,>(load: () => Promise<M>): Promise<M> =>
-    again(load).catch((err: unknown) => {
-      console.warn('search', err);
-      finder.hide();
-      missed();
-      return new Promise<never>(() => {}); // its block is gone with the search
-    });
+  const come = <M,>(load: () => Promise<M>): Promise<M> => part(load, () => finder.hide());
 
   let box = $state<HTMLDialogElement>();
   let field = $state<HTMLInputElement>();

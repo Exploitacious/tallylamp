@@ -10,8 +10,11 @@
     current: boolean;
     tabindex: number;
     onpress: () => void;
+    /** Why it did not come, and the way to ask again. */
+    failed?: string | undefined;
+    again?: () => void;
   }
-  let { of, current, tabindex, onpress }: Props = $props();
+  let { of, current, tabindex, onpress, failed, again }: Props = $props();
   const now = $derived(clock.minute);
   const shows = $derived(of && onAt(of, now));
 </script>
@@ -37,6 +40,10 @@
       {#if shows.on}<span class="bar"><Progress value={through(shows.on.s, shows.on.e, now)} hue /></span>{/if}
     </span>
     {#if shows.on}<span class="t-small num left">{left(shows.on.e - now)}</span>{/if}
+  </button>
+{:else if failed}
+  <button type="button" class="row" {tabindex} data-item onclick={again}>
+    <span class="words"><span class="t-label cut">{failed}</span><span class="t-small">Try again</span></span>
   </button>
 {:else}
   <div class="row blank"><Skeleton kind="tube" w="3.5rem" h="2.1875rem" /><Skeleton w="10rem" /></div>
