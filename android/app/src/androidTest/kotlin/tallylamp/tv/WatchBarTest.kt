@@ -3,6 +3,7 @@ package tallylamp.tv
 import android.view.KeyEvent.*
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -239,6 +240,9 @@ class WatchBarTest {
 
     @Test
     fun g_recordingWhatIsOn() {
+        // Where an earlier test's recording keeps this program already, the sheet has nothing to say of the buffer.
+        runBlocking { (Evening.phone.recordings() as tallylamp.core.house.Good).value.forEach { Evening.phone.removeRecording(it.id) } }
+        Hands.until("the TV knows of no recording") { tv.keeping.all?.isEmpty() == true }
         opens("record", "Next 2 hours")
         Hands.sees("including what is in the live TV buffer")
         Hands.press(KEYCODE_DPAD_CENTER)

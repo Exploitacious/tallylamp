@@ -2626,15 +2626,9 @@ class AsAskedTest {
         }
     }
 
-    /** Settings at [g], with the ring on the row that says [row]: from the list of parts, where the ring comes to the first time, by Right. */
+    /** Settings at [g], with the ring on the row that says [row]. */
     private fun c_settings(g: Group, row: String) {
-        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Settings(g.name)) }
-        Hands.until("Settings", 40_000) { tv.pages.top is Page.Settings && Hands.ringOn.isNotEmpty() }
-        SystemClock.sleep(700)
-        if (Hands.ringOn.startsWith(g.label)) {
-            right()
-            Hands.until("the ring is in ${g.label}", 40_000) { !Hands.ringOn.startsWith(g.label) }
-        }
+        a_settings(g) // from a page that is new: a ring left over from the one before is not taken for this section's
         a_find(row) // by what the app says of its own screen: through the box a column of settings takes minutes on a busy machine
     }
 
@@ -2955,6 +2949,7 @@ class AsAskedTest {
             guideOn(p.title)
             press(KEYCODE_DPAD_RIGHT)
             SystemClock.sleep(600)
+            val booked = Hands.onMain { e.desk!!.grid.here.program!!.title }
             held()
             sees("Record")
             goTo("Record")
@@ -2970,10 +2965,10 @@ class AsAskedTest {
             val at = says?.let { Hands.where(it) } // before the picture: the words leave after a few seconds
             pic("footer-focused")
             if (at != null) clear("after recording", says, at) else note("the words of the recording had left before the ring reached the foot")
-            Hands.onMain { tv.notices.say("Recording saved: ${p.title}. You find it under Recordings.", tallylamp.tv.kit.Notices.Kind.GOOD) }
+            Hands.onMain { tv.notices.say("$booked will be recorded.", tallylamp.tv.kit.Notices.Kind.GOOD) } // the app's own words for what was just booked
             SystemClock.sleep(900)
             pic("saved-notice-over-foot")
-            clear("short notice", "Recording saved")
+            clear("short notice", "$booked will be recorded.")
         }
         part("long-failure") {
             val long = "Your server didn't answer in time, so nothing was saved. Check the connection to your server and try the same thing again in a moment."
@@ -3055,7 +3050,7 @@ class AsAskedTest {
                 held()
                 SystemClock.sleep(900)
                 pic("general-shape-held")
-                sees("1 change for single channels and titles")
+                sees("1 change made for single channels and titles")
                 sees("Reset Picture on this TV")
                 sees("changes for single channels and titles")
                 ok()
@@ -3291,12 +3286,12 @@ class AsAskedTest {
     }
 
     /**
-     * What lay over the picture, pictured while it fades: the box's animations run ten times as slow meanwhile, for a fade of a fifth of a second is over before a picture of it is taken. The words of
+     * What lay over the picture, pictured while it fades: the box's animations run sixty times as slow meanwhile, for a fade of a fifth of a second is over before a picture of it is taken. The words of
      * the subtitles stay clear of it all the while.
      */
     private fun c_fading(name: String, leaves: () -> Unit) {
         try {
-            Hands.shell("settings put global animator_duration_scale 10")
+            Hands.shell("settings put global animator_duration_scale 60") // on a busy machine a picture takes seconds
             SystemClock.sleep(800)
             leaves()
             c_until("$name: it is on its way out") { tv.watch.over.shows == Shows.NOTHING }
@@ -4307,12 +4302,10 @@ class AsAskedTest {
                 SystemClock.sleep(3000)
                 pic("events")
                 val all = phone { games("week") }.events
-                val undated = phone { games("undated") }.events
-                note("events this week: ${all.map { "${it.title} [${it.state}, ${it.feeds.size} feeds]" }.take(12)}; without a time: ${undated.map { it.title }.take(8)}")
-                if (undated.isNotEmpty()) {
-                    tab("No time")
-                    down()
-                } else down()
+                note("events this week: ${all.map { "${it.title} [${it.state}, ${it.feeds.size} feeds]" }.take(12)}")
+                // A game that is on, which OK plays: one without a time only offers to be recorded.
+                tab(tallylamp.core.browse.Board.When.NOW.label)
+                down()
                 SystemClock.sleep(800)
                 val event = Hands.ringOn
                 pic("event-selected")
@@ -4675,7 +4668,7 @@ class AsAskedTest {
     @Test
     fun i25_settingsAndSystemReturns() = walk("25") {
         val switches = (All.screen.filter { it.kind == tallylamp.core.settings.Kind.Switch }.map { it.label } +
-            listOf("Give this device priority", "Autoplay next episode", "Show video preview"))
+            listOf("Give this device priority", "Autoplay next episode", "Show video preview", "Use the provider's channel numbers", "24-hour clock"))
         // What would change who may do what, or do something that stays done, is not pressed here: each has its own walk.
         val notHere = listOf("Require", "Remember PIN", "Lock now", "Watch privately", "Always ask", "Refresh", "Forget", "Reset", "Sync", "Switch profile", "Add profile")
 
@@ -4994,7 +4987,7 @@ class AsAskedTest {
     }
 
     @Test
-    fun n01_largeCaptionsAboveTheBanner() = walk("L1") {
+    fun n01_largeCaptionsAboveTheBanner() = walk("L1", Settings().with(All.Banner.panel, 60).with(All.Banner.seconds, 15)) { // the pictures between two presses take a while
         part("captions-at-150") {
             val c = beacon()
             Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
@@ -6159,18 +6152,22 @@ class AsAskedTest {
             Hands.sees("Home")
             SystemClock.sleep(900)
             pic("home")
+            // The sentence stands for a few seconds, and a picture of a busy machine takes longer: it is asked for in the app, and the screen is taken at once and written down afterwards.
+            fun offers() = runCatching { Hands.until("the offer to leave", 3000) { Hands.stands("Press Back again to exit") != null } }.isSuccess
             back()
-            SystemClock.sleep(900)
-            pic("back-once")
-            if ("Press Back again to exit" !in Hands.words) {
+            if (!offers()) {
                 // The first Back of Home goes to the top of the page or to the menu.
                 note("first Back: ${Hands.ringOn}")
                 back()
-                SystemClock.sleep(900)
-                pic("back-once-more")
             }
-            sees("Press Back again to exit")
-            // The picture above takes longer than the two presses may lie apart: so twice now, without one between.
+            val offered = offers()
+            val screen = Hands.now()
+            val name = "%s-%02d-back-once".format(item, ++step)
+            Hands.keep(name, screen)
+            note("$name | ring: ${Hands.ringOn.take(160)}")
+            expect("sees \"Press Back again to exit\"", offered)
+            SystemClock.sleep(2500) // until it has gone: the first of the two presses below would leave the app by itself
+            // The two presses may not lie far apart, so there is no picture between them.
             Hands.press(KEYCODE_BACK, KEYCODE_BACK)
             c_until("the app is left", 30_000) { !tv.isShown }
             SystemClock.sleep(1500)
