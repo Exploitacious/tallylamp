@@ -247,7 +247,7 @@ test("one's own change, still on its way, does not keep a cancel from going, als
   await priority('Late Watch');
   await expect.poll(() => there).toBe(true);
   await cancel('Late Watch');
-  await app.page.reload();
+  await open(app); // the page is loaded anew
   await expect.poll(() => titles(app), { timeout: 20_000 }).toEqual([]);
   await app.page.unrouteAll({ behavior: 'ignoreErrors' });
 });
