@@ -40,6 +40,12 @@
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const others = $derived(house.screens.filter((s) => !s.this));
   const adult = $derived(session.profile?.kind !== 'kid');
+  /** This device's own video while its page is not up: a way back and a way to stop, whatever has the connection. */
+  const mine = $derived(player.on && !player.atPlayer ? player.card : undefined);
+  /** The connection is on it: then it is said above, once. */
+  const above = $derived(!!mine && !!line.mine && card?.key === mine.key);
+  const back = () => ((open = false), player.target && router.go(watchHref(player.target.key)));
+  const stop = () => ((open = false), void player.stop());
   /** Who watches, where the sentence about the connection has not said it. */
   const who = $derived(line.watching && !line.say.includes(line.watching) ? line.watching : '');
   /** What the question was asked about: its words stay, and somebody else by then is not stopped. */
@@ -128,18 +134,13 @@
           </p>
         </div>
       {/if}
-      {#if card && (line.join || (line.canStop && adult))}
+      {#if card && (above || line.join || (line.canStop && adult))}
         <div class="do">
           {#if line.join && !line.mine}<Button kind="primary" icon="play" onclick={() => ((open = false), joinLine())}>
               {live ? 'Join stream' : 'Watch on this device'}
             </Button>{/if}
-          {#if line.mine && player.on && !player.atPlayer}<Button
-              kind="primary"
-              icon="expand"
-              onclick={() => ((open = false), player.target && router.go(watchHref(player.target.key)))}
-            >
-              Return to player
-            </Button>{/if}
+          {#if above}<Button kind="primary" icon="expand" onclick={back}>Return to player</Button>{/if}
+          {#if above && !(line.canStop && adult)}<Button icon="stop" onclick={stop}>Stop</Button>{/if}
           {#if line.canStop && adult}
             {#if sure}
               <Button icon="stop" note={sure.stops} onclick={() => (void stopLine(sure!.holder), (sure = undefined))}>
@@ -151,6 +152,20 @@
         </div>
       {/if}
     </section>
+
+    {#if mine && !above}
+      <section class="row own">
+        <Icon name="play" size={1.375} />
+        <div class="what">
+          <p class="t-label cut-2">{calledOf(mine, session.prefs.clock24)}</p>
+          <p class="t-small ink-2">On this device</p>
+        </div>
+        <div class="do">
+          <Button size="s" kind="primary" icon="expand" onclick={back}>Return to player</Button>
+          <Button size="s" icon="stop" onclick={stop}>Stop</Button>
+        </div>
+      </section>
+    {/if}
 
     {#if line.taken}<Taken taken={line.taken} />{/if}
     {#if line.unnamed}<NameDevice device={line.unnamed} />{/if}
@@ -289,6 +304,12 @@
     align-items: center;
     gap: var(--s12);
     min-height: 3.25rem;
+  }
+  .own {
+    flex-wrap: wrap;
+  }
+  .own > .what {
+    flex-basis: 8rem;
   }
   .row > :global(svg),
   .row > span {

@@ -126,3 +126,28 @@ describe('the menu of a device that plays', () => {
     expect(notices.items.map((n) => n.say)).toEqual(['What plays on Den TV has changed.']);
   });
 });
+
+describe("this device's own video", () => {
+  it('can be gone back to and stopped also while nothing is streaming', async () => {
+    const stop = vi.spyOn(player, 'stop').mockResolvedValue(undefined);
+    house.line = { state: 'free', say: '' };
+    Object.assign(player, { status: 'paused', card: { key: 'm:a', kind: 'film', title: 'Dune' }, atPlayer: false });
+    made.push(mount(HouseSheet, { target: document.body, props: { open: true } }));
+    await settle();
+    expect(document.body.textContent).toContain('On this device');
+    expect(button('Return to player')).toBeDefined();
+    button('Stop').click();
+    expect(stop).toHaveBeenCalled();
+    Object.assign(player, { status: 'idle', card: undefined });
+  });
+
+  it('is said once when the connection is on it, with a way to stop also for a child', async () => {
+    house.line = { ...line('h1', ''), mine: true, canStop: false };
+    Object.assign(player, { status: 'playing', card, atPlayer: false });
+    made.push(mount(HouseSheet, { target: document.body, props: { open: true } }));
+    await settle();
+    expect(document.body.textContent).not.toContain('On this device');
+    expect([button('Return to player'), button('Stop')].map(Boolean)).toEqual([true, true]);
+    Object.assign(player, { status: 'idle', card: undefined });
+  });
+});

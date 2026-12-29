@@ -154,8 +154,12 @@ class Keys {
     const dir = DIRS[name];
     if (dir) {
       setRepeating(repeat);
-      // On a TV an arrow with nowhere to go does nothing; the page never scrolls away from under the focus.
-      return move(dir) || isRemote();
+      // On a TV an arrow with nowhere to go does nothing; the page never scrolls away from under the focus. In a sheet
+      // it goes on to the words past the last thing to press.
+      if (move(dir)) return true;
+      if (inLayer && isRemote() && (dir === 'up' || dir === 'down'))
+        topLayer().querySelector('.content')?.scrollBy(0, dir === 'up' ? -200 : 200);
+      return isRemote();
     }
     return false;
   }

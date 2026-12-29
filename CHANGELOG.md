@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app in TV mode: the small picture moves out of the way of what you are on, so it no longer hides a title or its time. "Return to player" and "Stop" are in Activity also when nothing uses your provider's connection, the player's "More" has "Stop", "Remote buttons" says your remote's keys first, and arrows now read to the end of a sheet or page that ends in words.
 - Fixed in the web app: the question before "Stop stream" closes, and says so, once another stream has the connection, also when its words stay the same, as after that device changed channels.
 - Fixed in the web app: a message with "Undo" no longer lies on the buttons of an open sheet or menu. It stands beside or above it, or at the top of the window where there is no room, and the sheet does not move.
 - Fixed in the web app: closing a question without an answer, such as "This may be another movie", who has the connection or the PIN pad, leaves everything as it was. What was paused stays paused at its speed, in the corner or in full, you are back on the page you asked from, and nothing of the other picture shows behind the question.
