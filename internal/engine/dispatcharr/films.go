@@ -95,8 +95,9 @@ func (e *Engine) Files(ctx context.Context, src, show model.SourceID) ([]model.F
 	for _, x := range list {
 		if x.Stream > 0 {
 			c := x.Custom.V
-			name := cmp.Or(c.Film.V.Name, c.Episode.V.Title, c.Episode.V.Name)
-			out = append(out, model.File{Stream: int(x.Stream), Name: string(name), Ext: strings.ToLower(string(x.Ext))})
+			// The row is as the provider sent it, and a listed name is cleaned: they are compared.
+			name := cmp.Or(clean(c.Film.V.Name), clean(c.Episode.V.Title), clean(c.Episode.V.Name))
+			out = append(out, model.File{Stream: int(x.Stream), Name: name, Ext: strings.ToLower(string(x.Ext))})
 		}
 	}
 	return out, nil
@@ -129,12 +130,15 @@ func (e *Engine) Find(ctx context.Context, show bool, listed string) ([]model.Li
 	}
 	var found []model.ListedRow
 	for _, x := range page.Results {
-		if asListed(string(x.Name), string(x.Language)) == listed {
+		if clean(flex.String(asListed(string(x.Name), string(x.Language)))) == listed {
 			found = append(found, model.ListedRow{ID: int(x.ID), Year: int(x.Year)})
 		}
 	}
 	return found, nil
 }
+
+// clean is what is done to a name of the lists (internal/upstream).
+func clean(name flex.String) string { return flex.Clean(name, flex.MaxName) }
 
 // asListed is the name the lists have, which ends in the language when one is known.
 func asListed(name, language string) string {

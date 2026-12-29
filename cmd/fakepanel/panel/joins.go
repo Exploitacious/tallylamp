@@ -263,7 +263,8 @@ func (p *Panel) copiesOf(w http.ResponseWriter, r *http.Request) {
 	out := []obj{}
 	for _, file := range p.files("movie", m.ID) {
 		x := p.cat.Movie(file)
-		out = append(out, relationOf(file, x.Ext, "basic_data", obj{"name": x.Name, "stream_id": file, "container_extension": x.Ext}))
+		// The row is as the provider sent it, blanks around the name and all; the lists are of names that were cleaned.
+		out = append(out, relationOf(file, x.Ext, "basic_data", obj{"name": x.Name + " ", "stream_id": file, "container_extension": x.Ext}))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

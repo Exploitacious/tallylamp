@@ -23,13 +23,14 @@ func TestFiles(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/api/vod/movies/7/providers/":
-			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"MP4",`+account+`,"custom_properties":{"basic_data":{"name":"EN - Kite Season"}}}]`)
+			// As the provider sent it: with blanks around it, a line break and what cannot be seen.
+			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"MP4",`+account+`,"custom_properties":{"basic_data":{"name":"\t EN - Kite\nSeason\u0007 "}}}]`)
 		case "/api/vod/movies/8/providers/": // two films that were joined, the older file first
 			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527,"m3u_account":2,"custom_properties":null},{"id":91,"stream_id":"81286","custom_properties":{"basic_data":false}},{"id":80,"stream_id":""}]`)
 		case "/api/vod/movies/11/providers/":
 			_, _ = io.WriteString(w, `[{"id":1,"stream_id":5},{"id":2,"stream_id":6,"m3u_account":{"priority":3}}]`)
 		case "/api/vod/series/30/episodes/":
-			_, _ = io.WriteString(w, `[{"id":4001,"providers":[{"id":60,"stream_id":"700","container_extension":"mkv","custom_properties":{"info":{"title":"Harbor Lights - S01E01"}}}]},{"id":4002,"providers":[]}]`)
+			_, _ = io.WriteString(w, `[{"id":4001,"providers":[{"id":60,"stream_id":"700","container_extension":"mkv","custom_properties":{"info":{"title":" ","name":"Harbor Lights - S01E01 "}}}]},{"id":4002,"providers":[]}]`)
 		case "/api/vod/movies/9/providers/":
 			_, _ = io.WriteString(w, `[]`)
 		default:
@@ -70,7 +71,7 @@ func TestFind(t *testing.T) {
 		case "/api/vod/movies/ EN - The Glass Harbor - 2025":
 			_, _ = io.WriteString(w, `{"count":3,"results":[{"id":7,"name":"EN - The Glass Harbor - 2025 [4K]","language":""},{"id":8,"name":"EN - The Glass Harbor - 2025","language":"en"},{"id":9,"name":"EN - The Glass Harbor - 2025","language":"de"}]}`)
 		case "/api/vod/movies/ EN - Twins":
-			_, _ = io.WriteString(w, `{"results":[{"id":1,"name":"EN - Twins","year":1988},{"id":2,"name":"EN - Twins","year":null}]}`)
+			_, _ = io.WriteString(w, `{"results":[{"id":1,"name":"EN - Twins","year":1988},{"id":2,"name":" EN - Twins ","year":null}]}`)
 		case "/api/vod/series/ EN - Harbor Lights":
 			_, _ = io.WriteString(w, `{"results":[{"id":30,"name":"EN - Harbor Lights","language":null,"year":"2020"}]}`)
 		default:
