@@ -69,8 +69,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     private fun play(target: Target, card: Card, full: Boolean) {
         if (tv.outside.takes(target, card)) return
-        hub.tuner.play(target, card)
-        if (full) tv.open(Page.Watching)
+        if (full) tv.full { it?.play(target, card) } else hub.tuner.play(target, card)
     }
 
     /** The app opens on this channel from now on. */

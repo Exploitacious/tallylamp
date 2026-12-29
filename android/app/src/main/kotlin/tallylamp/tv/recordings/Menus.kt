@@ -68,7 +68,8 @@ private fun Does.icon() = when (this) {
 }
 
 /** A rule by the clock records a time slot and no series. One rule has one name, in every menu of what it records. */
-internal fun stopsRule(s: Series?) = if (s != null && s.rule.minutes > 0) "Stop recording this time slot" else "Stop recording this series"
+internal fun byClock(s: Series?) = s != null && s.rule.minutes > 0
+internal fun stopsRule(s: Series?) = if (byClock(s)) "Stop recording this time slot" else "Stop recording this series"
 
 private fun Does.label(r: Recording, rule: Series?) = when (this) {
     Does.LIVE -> "Watch live"
