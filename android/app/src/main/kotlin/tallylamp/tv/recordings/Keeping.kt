@@ -21,6 +21,7 @@ import tallylamp.core.keep.Kept
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RecordWrite
 import tallylamp.core.keep.isAhead
+import tallylamp.core.keep.notDeleted
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
@@ -310,10 +311,12 @@ class Keeping(private val tv: Tv) {
         }
         tv.notices.undo(say, back = { gone -= ids.toSet() }, gone = {
             does { hub ->
-                val no = which.mapNotNull { hub.client.removeRecording(it.id, it.stamp) as? Failed }.filter { (it as? Failed.Refused)?.status != 404 }
-                all = all?.filter { it.id !in ids || no.isNotEmpty() }
+                val no = which.mapNotNull { r -> (hub.client.removeRecording(r.id, r.stamp) as? Failed)?.let { r to it } }.filter { (it.second as? Failed.Refused)?.status != 404 }
+                val kept = no.map { it.first.id }
+                all = all?.filter { it.id !in ids || it.id in kept }
                 gone -= ids.toSet()
-                no.firstOrNull()?.let { tv.notices.say(it.say, Notices.Kind.WARN) }
+                // With words of its own it was a show's episodes that went.
+                notDeleted(which, no, which.first().card.title.takeIf { words != null })?.let { tv.notices.say(it, Notices.Kind.WARN) }
             }
         })
     }

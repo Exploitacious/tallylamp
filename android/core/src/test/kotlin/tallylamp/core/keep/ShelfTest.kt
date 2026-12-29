@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.house.Failed
 import tallylamp.core.house.WireJson
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Card
@@ -27,6 +28,22 @@ private fun rec(id: Long, start: Long, title: String = "The Late Lamp", state: S
 private fun series(id: Long, title: String) = Series(id, title, "c:a", "A", Card("c:a", "channel", "A"), kept = 0, rule = SeriesRule("c:a", title), say = "")
 
 class ShelfTest {
+    @Test
+    fun `of several that were not deleted it says how many, and why`() {
+        val changed = Failed.Refused(409, "changed", "The Late Lamp was changed meanwhile, so it was not deleted.")
+        val away = Failed.Unreachable(Failed.GONE, "Can't reach the server.")
+        val episodes = listOf(rec(1, 10), rec(2, 20), rec(3, 30))
+        val show = "The Late Lamp"
+        assertNull(notDeleted(episodes, emptyList(), show))
+        assertEquals("1 episode of The Late Lamp was changed meanwhile, so it was not deleted.", notDeleted(episodes, listOf(episodes[1] to changed), show))
+        assertEquals("2 episodes of The Late Lamp were changed meanwhile, so they were not deleted.", notDeleted(episodes, episodes.drop(1).map { it to changed }, show))
+        assertEquals("also where only one was watched", "1 episode of The Late Lamp was changed meanwhile, so it was not deleted.", notDeleted(episodes.take(1), listOf(episodes[0] to changed), show))
+        val mixed = listOf(rec(1, 10), rec(2, 20, "Quiz"))
+        assertEquals("2 recordings were changed meanwhile, so they were not deleted.", notDeleted(mixed, mixed.map { it to changed }))
+        assertEquals("of one, the house's own sentence", changed.say, notDeleted(mixed.take(1), listOf(mixed[0] to changed)))
+        assertEquals("what else went wrong says more", away.say, notDeleted(episodes, listOf(episodes[0] to changed, episodes[1] to away), show))
+    }
+
     @Test
     fun `a series stands together, the unwatched before the watched and the newest first`() {
         val k = shelve(

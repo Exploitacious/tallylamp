@@ -1,5 +1,6 @@
 package tallylamp.core.keep
 
+import tallylamp.core.house.Failed
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.RecordRequest
@@ -126,6 +127,20 @@ fun does(r: Recording, grown: Boolean): List<Does> = buildList {
             else -> Does.DELETE
         },
     )
+}
+
+/**
+ * What is said when the house did not delete all of those [asked] for, or null when it did. [show]: they are episodes of it.
+ * Those changed meanwhile are counted, in the web app's words; of one recording, and of anything else that went wrong, the
+ * house's own sentence says more.
+ */
+fun notDeleted(asked: List<Recording>, refused: List<Pair<Recording, Failed>>, show: String? = null): String? {
+    val first = refused.firstOrNull()?.second ?: return null
+    val other = refused.firstOrNull { it.second.code != "changed" }?.second
+    if (other != null || show == null && asked.size == 1) return (other ?: first).say
+    val n = refused.size
+    val what = if (show != null) "${Say.many(n, "episode")} of $show" else Say.many(n, "recording")
+    return if (n == 1) "$what was changed meanwhile, so it was not deleted." else "$what were changed meanwhile, so they were not deleted."
 }
 
 /** How long it is, and of one that misses something how much is here: "18 min of 1 h". */
