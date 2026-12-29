@@ -337,10 +337,6 @@
     .phone .where.named {
       visibility: visible;
     }
-    /* A page with a bar of its own stuck up there keeps the room for it. */
-    :global(:root:has(main [data-sticks])) .phone .where {
-      display: none;
-    }
   }
   .phone .right {
     gap: 0;

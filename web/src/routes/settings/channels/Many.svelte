@@ -215,7 +215,7 @@
   />
   <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
-<div class="bar" data-sticks={choice.count ? '' : undefined}>
+<div class="bar">
   <span class="t-label" role="status">
     {#if choice.count}{said} selected
     {:else if load.known}{many(load.total, 'channel')}
@@ -301,9 +301,10 @@
     order: 1;
     margin: 0;
   }
-  /* Large text on a narrow phone: it takes a third of the window, so it stays only while there is a selection. */
+  /* Large text on a narrow phone: with its buttons under one another it takes the whole window, and stuck there it would
+     leave no channel to be seen or taken out. */
   @media (max-width: 19rem) {
-    .bar:not([data-sticks]) {
+    .bar {
       position: static;
     }
   }
