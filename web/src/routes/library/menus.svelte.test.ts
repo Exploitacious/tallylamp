@@ -4,7 +4,7 @@
  * those things and in that version, or it closes and says why.
  */
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { router } from '../../router';
 import { clearCache, invalidate } from '../../lib/api/cache.svelte';
 import { api } from '../../lib/api/client';
@@ -32,11 +32,15 @@ const made: object[] = [];
 beforeEach(() => {
   document.body.innerHTML = '<main></main>';
   vi.stubGlobal('fetch', () => new Promise(() => undefined));
+  // A press that leads to another page would get there under a later test, and close its menu.
+  vi.spyOn(router, 'go').mockImplementation(() => undefined);
   made.push(mount(MenuHost, { target: document.body }));
 });
 afterEach(async () => {
   menu.close();
   await Promise.all(made.splice(0).map((m) => unmount(m)));
+  // A closed menu steps back in the browser's history a moment later (router): not under the next test's menu.
+  await new Promise((done) => setTimeout(done, 100));
   await settle();
   notices.items = [];
   marks.unsent.forEach((u) => clearTimeout(u.timer));
@@ -46,8 +50,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-// A closed menu gives up its history entry a moment later: not after the test's page is gone.
-afterAll(() => new Promise((done) => setTimeout(done, 100)));
 const show = <P extends Record<string, unknown>>(page: Component<P>, props: P) => {
   made.push(mount(page, { target: document.querySelector('main')!, props }));
   flushSync();

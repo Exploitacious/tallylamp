@@ -37,7 +37,8 @@ beforeEach(() => {
   server = {};
   sent = [];
   vi.stubGlobal('fetch', async (url: string, o: RequestInit) => {
-    const at = `${o.method} ${url.replace(/^.*?api\//, '')}`;
+    // A write goes out under a name of its own (`?press=`), which is not what these are about.
+    const at = `${o.method} ${url.replace(/^.*?api\//, '').replace(/\?press=\w+$/, '')}`;
     if (o.method !== 'GET') sent.push([at, JSON.parse(o.body as string)]);
     const answer = server[at];
     return answer ? new Response(JSON.stringify(answer())) : new Promise(() => undefined);

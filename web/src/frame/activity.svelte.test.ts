@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** "Activity": the question before a stream is stopped, and a device's menu, are about what played when they opened. */
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from '../lib/api/cache.svelte';
 import { later } from '../lib/api/later';
 import { house, notices } from '../lib/api/stores.svelte';
@@ -38,6 +38,8 @@ beforeEach(() => {
 afterEach(async () => {
   menu.close();
   await Promise.all(made.splice(0).map((m) => unmount(m)));
+  // A closed menu steps back in the browser's history a moment later (router): not under the next test's menu.
+  await new Promise((done) => setTimeout(done, 100));
   await settle();
   document.body.innerHTML = '';
   notices.items = [];
@@ -45,7 +47,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe('"Stop stream", asked and then answered', () => {
   it('keeps the words of the question, and stops whom it named or nobody', async () => {

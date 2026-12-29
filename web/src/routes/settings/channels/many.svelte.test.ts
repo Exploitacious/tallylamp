@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** The menus over many channels change as many as their title says, or close. */
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearCache, invalidate } from '../../../lib/api/cache.svelte';
 import { api } from '../../../lib/api/client';
 import { notices } from '../../../lib/api/stores.svelte';
@@ -22,6 +22,8 @@ const made: object[] = [];
 afterEach(async () => {
   menu.close();
   await Promise.all(made.splice(0).map((m) => unmount(m)));
+  // A closed menu steps back in the browser's history a moment later (router): not under the next test's menu.
+  await new Promise((done) => setTimeout(done, 100));
   await settle();
   document.body.innerHTML = '';
   notices.items = [];
@@ -29,7 +31,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe('a menu over all channels of a list', () => {
   for (const [button, title] of [
