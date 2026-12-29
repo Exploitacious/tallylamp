@@ -370,7 +370,7 @@ func TestWithoutTheTVsLogin(t *testing.T) {
 		t.Error("it is still asked for after somebody thought better of it")
 	}
 	sam.do(http.MethodPost, "/api/titles/"+film.Key+"/fetch", struct{}{}, &st, http.StatusOK)
-	set.FetchFrom, set.FetchTo = hour, (hour+1)%24
+	set.FetchFrom, set.FetchTo = hour, (hour+2)%24 // the next hour may begin while it comes in
 	sam.do(http.MethodPut, "/api/house", set, nil, http.StatusOK)
 	h.until(40*time.Second, "the film to come in", func() bool { return h.p.FilmStatus(film.Copies[0].Source).Complete })
 	h.noTwo()
