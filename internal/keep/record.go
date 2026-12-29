@@ -216,7 +216,7 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 			Use: model.UseRecording, Source: src, Channel: channel, Key: channel, Title: name, Priority: model.PriRecording,
 			Take: take, Who: model.Viewer{Adult: agreed}, // a grown-up agreed to stop the TV
 			Recording: &model.LineRecording{Title: r.Title, Until: s.to, Must: r.Must},
-			Reason:    play.SayRecordingTookOver(k.called(r, r.Title, k.clockOf(stopped)), name),
+			Reason:    k.tookOver(r, name, k.clockOf(stopped)(s.to)),
 		})
 	}
 	reader, err := k.d.Reel.Join(ctx, src, channel, grant)
@@ -411,28 +411,38 @@ func (k *Keeper) setSource(j *job, src model.SourceID) {
 	k.mu.Unlock()
 }
 
-// onLine is a running recording as the line knows it. Two can share a channel, and one of them being a must
-// is enough.
+// tookOver is for the screen a must-have recording stops: the booking and when it ends, the channel said once.
+func (k *Keeper) tookOver(r Rec, channel, until string) string {
+	what := r.Title
+	if what != channel {
+		what += " on " + channel
+	}
+	return play.SayRecordingTookOver(what, k.partOf(model.Viewer{}, r) != "", until)
+}
+
+// onLine is a running recording as the line knows it. Two can share a channel: it goes by the one that goes on longest,
+// and one of them being a must is enough.
 func (k *Keeper) onLine(r Rec, src model.SourceID, until time.Time) *model.LineRecording {
+	title := r.Title
+	if lead, s, ok := k.leading(src, nil); ok {
+		title, until = lead.Title, s.to
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	must := r.Must
 	for id, j := range k.jobs {
 		must = must || j.src == src && k.recs[id].Must
 	}
-	return &model.LineRecording{Title: r.Title, Until: until, Must: must}
+	return &model.LineRecording{Title: title, Until: until, Must: must}
 }
 
 // stillOn describes another running recording on the same source, if there is one.
 func (k *Keeper) stillOn(src model.SourceID) *model.LineRecording {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	for id, j := range k.jobs {
-		if j.src == src {
-			return &model.LineRecording{Title: k.recs[id].Title, Until: k.recs[id].Stop, Must: k.recs[id].Must}
-		}
+	r, s, ok := k.leading(src, nil)
+	if !ok {
+		return nil
 	}
-	return nil
+	return k.onLine(r, src, s.to)
 }
 
 func (k *Keeper) takenSince(src model.SourceID, since time.Time) (model.LineEnd, bool) {

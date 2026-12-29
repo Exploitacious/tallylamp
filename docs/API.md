@@ -109,7 +109,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/play/{id}/beat` P | Beat | BeatReply; `stopped` says who ended a session that is over, and then it is not to be opened again unasked |
 | POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session; what a PIN opened goes on, also when its time is over |
 | DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon. The id can be the `ask` of the play or seek request, for a screen that never heard the answer | 204 |
-| GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
+| GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s. While something is recorded, `recording` is its booking as this person may hear of it: screens call it by `card.title`, say it ends at `until` (on their own clock), and `part` names the program it keeps only a part of |
 | GET `/api/play/{id}/beside` P | | Beside: what can stand next to what plays on this screen, in rows of cards, or `full` with why nothing more can |
 | PUT `/api/private` P | {on} this screen watches privately until it is turned off | 204; 403 `kid_screen`. On is for adults (403 `adult_needed`), off for whoever is on the screen |
 | POST `/api/line/stop` A | {holder} the Line's holder id | 204, or 409 when it changed |
@@ -290,6 +290,9 @@ Browsing, in detail:
 - A game with `record` has `recordState` too: `scheduled`, `recording`, `waiting` (nothing of it is being recorded yet) or `conflict` (it lost its time to another recording). A screen, the TV app too, marks the game from
   `recordState` and not from `record` alone, in the words "Will be recorded", "Recording", "Waiting to record" and "Recording conflict". A `Recording` is read the same way: `state` `waiting`, or `recording` without `since`, is
   waiting; else one with `clash` is a conflict.
+- A running `Recording` has `until`, when the recorder lets go of the channel: its extra minutes are in it, as far as another recording leaves them. A screen says that wherever a time stands beside the recording's name, never
+  the end of the program on the channel. `part` is that program's title while the recording keeps only a part of it: it is then said to be a part.
+- A place in a recording takes the recording's real length once it is over (also when it was stopped or broke off), and at every start of the server: what is past the end by then counts as watched.
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
 - `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what

@@ -222,7 +222,10 @@ func (houseStore) Place(context.Context, string, string) (play.Place, bool, erro
 }
 func (houseStore) SavePlace(context.Context, string, play.Place) (bool, error)    { return false, nil }
 func (houseStore) KeptApart(context.Context, string, string) ([]play.Spot, error) { return nil, nil }
-func (houseStore) Leave(context.Context, string, string, play.Spot) error         { return nil }
+func (houseStore) Measure(context.Context, string, float64, func(float64) bool) ([]string, error) {
+	return nil, nil
+}
+func (houseStore) Leave(context.Context, string, string, play.Spot) error { return nil }
 func (houseStore) Before(context.Context, string, string) (play.Spot, bool, error) {
 	return play.Spot{}, false, nil
 }

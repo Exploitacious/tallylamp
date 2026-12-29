@@ -1138,6 +1138,12 @@ type Recording struct {
 	// Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
 	// DELETE that carries it is refused once one of them differs; what only time changes is not in it.
 	Stamp string `json:"stamp,omitempty"`
+
+	// Until is when a running one ends, its extra minutes included. They give way where another recording needs the
+	// provider connection, so it is not always Stop and PadStop added up.
+	Until int64 `json:"until,omitempty"`
+	// Part is what the channel shows now, where a running one keeps only a part of it.
+	Part string `json:"part,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1629,6 +1635,9 @@ type Line struct {
 	Taken *LineTaken `json:"taken,omitempty"`
 	// Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
 	Unnamed *Unnamed `json:"unnamed,omitempty"`
+	// Recording is the booking being recorded on the line, for whoever may hear of it: every screen calls it by its title,
+	// and says it ends at its until.
+	Recording *Recording `json:"recording,omitempty"`
 }
 
 // LineTaken is the line while it is kept from the TV it was taken from. The words are final.

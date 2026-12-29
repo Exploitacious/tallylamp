@@ -135,6 +135,9 @@ type Store interface {
 	// then nothing is saved and later is true. One that is done counts as acted on when it
 	// was updated.
 	SavePlace(ctx context.Context, profile string, p Place) (later bool, err error)
+	// Measure gives everybody's place in a recording its real length, and tells whose changed. What seen says of a
+	// position counts as watched.
+	Measure(ctx context.Context, key string, dur float64, seen func(pos float64) bool) ([]string, error)
 	// Leave notes where a screen was that could not save its place.
 	Leave(ctx context.Context, profile, key string, at Spot) error
 	// Before is where they were before their place was last moved a long way.
@@ -246,8 +249,12 @@ type Recordings interface {
 	May(who model.Viewer, id int64) bool
 	// Open reads a recording from the disk, also while it is still growing.
 	Open(ctx context.Context, id int64) (model.LiveReader, error)
-	// Running is the recording being made now.
+	// Running is the recording being made now; of two at once, the one that goes on longest.
 	Running() (api.Recording, bool)
+	// Heard is the same among those this person may hear of, in their words.
+	Heard(who model.Viewer) (api.Recording, bool)
+	// Length is how long one that is over is to a player, in seconds; false while it is not over.
+	Length(ctx context.Context, id int64) (float64, bool)
 	// Upcoming is the next one on the schedule.
 	Upcoming() (api.Recording, bool)
 	// StopRunning ends it and keeps what it has. When it returns the line has been

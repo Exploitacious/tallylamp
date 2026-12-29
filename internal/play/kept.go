@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
+	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -35,17 +37,45 @@ func (p *Player) atProgram(s *session, it *item, r model.LiveReader) {
 	if start.IsZero() {
 		return
 	}
+	over, ended := p.d.Recordings.Length(p.ctx, it.rec.ID)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	it.lead = max(0, float64(it.rec.Start)-float64(start.UnixMilli())/1000)
 	it.whole = edge.Sub(start).Seconds()
 	it.dur = it.lead + float64(it.rec.Stop-it.rec.Start)
+	if ended {
+		// Over, it is as long as there is of it: one that broke off ends where it did, and a hole is no time in it.
+		it.whole = over + max(0, edge.Sub(time.Unix(it.rec.Stop, 0)).Seconds())
+		it.dur = min(it.dur, over)
+	}
 	s.run.dur = it.dur
 	if it.at == 0 {
 		it.at = it.lead
 	}
 	if it.next != "" && it.whole-it.dur >= worthNaming {
 		it.gap = sayRunsOn // nothing starts by itself while the program may still be on
+	}
+}
+
+// Measured is told how long a recording that is over turned out to be (keep.People). A place in one is a place in what is
+// there: the position stays, and what is past the end by then counts as watched, by the rule for everything.
+func (p *Player) Measured(ctx context.Context, id int64, secs float64) {
+	key := "r:" + strconv.FormatInt(id, 10)
+	seen := func(pos float64) bool { return pos >= seenFrom(secs, 0) }
+	p.mu.Lock()
+	for _, s := range p.sessions {
+		if s.item.key == key { // begun while it was still to grow
+			s.item.dur, s.run.dur = secs, secs
+			s.run.done = s.run.done || seen(s.run.pos)
+		}
+	}
+	p.mu.Unlock()
+	moved, err := p.d.Store.Measure(ctx, key, secs, seen)
+	if err != nil {
+		p.log.Error("play: giving places the length of a recording", "id", id, "error", err)
+	}
+	for _, profile := range moved {
+		p.changed(model.Viewer{Profile: profile}, "progress", key, true)
 	}
 }
 

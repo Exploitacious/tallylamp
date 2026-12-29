@@ -431,6 +431,57 @@ func (s *Store) SaveProgress(ctx context.Context, profile string, p Progress) (S
 	return Saved{Saved: true, Finished: p.Finished}, nil
 }
 
+// Measure gives everybody's place in a recording that is over its real length: the position stays, and what seen says is
+// past the end by then counts as watched. The answer is whose places changed.
+func (s *Store) Measure(ctx context.Context, key string, dur float64, seen func(pos float64) bool) ([]string, error) {
+	type place struct {
+		profile, snap string
+		pos           float64
+		finished      bool
+		updated       int64
+	}
+	var all []place
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var x place
+		err := r.Scan(&x.profile, &x.pos, &x.finished, &x.snap, &x.updated)
+		all = append(all, x)
+		return err
+	}, "SELECT profile, pos, finished, snap, updated FROM progress WHERE key = ? AND pos > 0 AND abs(dur - ?) >= 1", key, dur)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	var moved []string
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		for _, x := range all {
+			done := x.finished || seen(x.pos)
+			// Not where somebody has watched on since it was read: that write knows the length, or is measured next time.
+			res, err := tx.ExecContext(ctx, "UPDATE progress SET dur = ?, pos = min(pos, ?), finished = ? WHERE profile = ? AND key = ? AND updated = ?",
+				dur, dur, done, x.profile, key, x.updated)
+			if err != nil {
+				return fmt.Errorf("store: the length of a place: %w", err)
+			}
+			if n, err := res.RowsAffected(); err != nil || n == 0 {
+				continue
+			}
+			moved = append(moved, x.profile)
+			if done && !x.finished {
+				if _, err := tx.ExecContext(ctx, putSeen, x.profile, key, true, x.updated/1000, x.snap); err != nil {
+					return fmt.Errorf("store: mark watched: %w", err)
+				}
+			}
+		}
+		// Where somebody was before is offered again only as far as there is something.
+		if _, err := tx.ExecContext(ctx, "UPDATE places SET dur = ?, pos = min(pos, ?) WHERE key = ?", dur, dur, key); err != nil {
+			return fmt.Errorf("store: the length of a place: %w", err)
+		}
+		return nil
+	})
+	for _, profile := range moved {
+		s.touch(profile)
+	}
+	return moved, err
+}
+
 // leave notes the places a write takes somebody away from: where this screen was
 // before the act, and where another screen had left them. A write that is about to
 // be refused takes nobody anywhere.

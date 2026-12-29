@@ -232,7 +232,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			id := d.in("c:abc", 20*time.Minute, 30*time.Minute, must)
 			time.Sleep(21 * time.Minute)
 			d.expect(id, Recording, "")
-			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording Jeopardy on ABC now. Your place is saved." {
+			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording Jeopardy on ABC until 12:50 AM. Your place is saved." {
 				t.Errorf("Mila was told %+v", e)
 			}
 		})
@@ -243,7 +243,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			d.watch(mila, "c:espn")
 			d.in("c:abc", 20*time.Minute, 30*time.Minute, must, func(q *api.RecordRequest) { q.Title = "ABC" })
 			time.Sleep(21 * time.Minute)
-			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording ABC at 00:20 on ABC now. Your place is saved." {
+			if e := d.line.Status().Ended; len(e) != 1 || e[0].Reason != "Recording ABC until 00:50. Your place is saved." {
 				t.Errorf("Mila was told %+v", e)
 			}
 		})
@@ -975,6 +975,16 @@ type fakePeople struct {
 	asks    int
 	moved   []string
 	hold    chan struct{} // when set, the answer waits for it
+	lengths map[int64]float64
+}
+
+func (p *fakePeople) Measured(_ context.Context, id int64, secs float64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.lengths == nil {
+		p.lengths = map[int64]float64{}
+	}
+	p.lengths[id] = secs
 }
 
 func (p *fakePeople) set(v play.Verdict) {

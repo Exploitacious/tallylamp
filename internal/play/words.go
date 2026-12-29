@@ -186,8 +186,8 @@ func sayMayPause(who model.Viewer, use model.LineUse, noun string) string {
 }
 
 func sayStillThere(what string) string { return "Still watching? " + what + " stops in 1 minute." }
-func sayRecordingUntil(what, at string) string {
-	return "Recording " + what + " until " + at
+func sayRecordingUntil(what string, part bool, at string) string {
+	return SayRecording(what, part) + " until " + at
 }
 
 // sayHasToWait is under that: whoever pressed for another channel reads why it does not come.
@@ -414,14 +414,18 @@ func sayBringing(what string, left time.Duration) string {
 
 // ---- recordings ----
 
-// SayRecording is the lamp, and the start of the sheet.
-func SayRecording(what string) string {
-	return "Recording " + cmp.Or(strings.TrimSpace(what), something)
+// SayRecording is the lamp, and the start of the sheet. part: it keeps only a part of what the channel shows.
+func SayRecording(what string, part bool) string {
+	say := "Recording "
+	if part {
+		say += "part: "
+	}
+	return say + cmp.Or(strings.TrimSpace(what), something)
 }
 
 // SayRecordingTookOver is for the screen a must-have recording stops.
-func SayRecordingTookOver(what, channel string) string {
-	return "Recording " + what + " on " + channel + " now. " + sayPlaceHeld
+func SayRecordingTookOver(what string, part bool, until string) string {
+	return sayRecordingUntil(what, part, until) + ". " + sayPlaceHeld
 }
 
 func sayRecordingDue(what, at, channel, watching string) string {

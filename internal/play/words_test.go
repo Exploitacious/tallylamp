@@ -62,8 +62,8 @@ func TestWordsAreThoseOfTheDoc(t *testing.T) {
 		"record it":      sayRecordIt,
 		"stop it now":    confirmOf(sam, tv),
 		"skip":           saySkip,
-		"recording":      SayRecording("Jeopardy"),
-		"until":          sayRecordingUntil("Jeopardy", Clock(seven.Add(32*time.Minute), false)),
+		"recording":      SayRecording("Jeopardy", true),
+		"until":          sayRecordingUntil("Jeopardy", false, Clock(seven.Add(32*time.Minute), false)),
 		"has to wait":    sayHasToWait("CNN"),
 		"from the start": sayFromStart,
 		"live":           sayLive,
@@ -265,11 +265,13 @@ func TestSentencesReadAloud(t *testing.T) {
 		{sayNowFree("CNN", "the TV"), "The TV is done. CNN can start now."},
 
 		// Recordings.
-		{SayRecording("Jeopardy"), "Recording Jeopardy"},
+		{SayRecording("Jeopardy", false), "Recording Jeopardy"},
+		{SayRecording("Last fifteen minutes", true), "Recording part: Last fifteen minutes"},
 		{sayRecordingDueApp("Jeopardy", "7:00 PM", "The TV"), "Jeopardy records at 7:00 PM, but the TV is streaming."},
 		{sayRecordingDueApp("", "19:00", "The TV"), "A recording starts at 19:00, but the TV is streaming."},
 		{sayRecordingDueApp("Jeopardy", "7:00 PM", "Another app"), "Jeopardy records at 7:00 PM, but the other app is streaming."},
-		{SayRecordingTookOver("Jeopardy", "ABC"), "Recording Jeopardy on ABC now. Your place is saved."},
+		{SayRecordingTookOver("Jeopardy on ABC", false, "7:32 PM"), "Recording Jeopardy on ABC until 7:32 PM. Your place is saved."},
+		{SayRecordingTookOver("ABC", true, "7:32 PM"), "Recording part: ABC until 7:32 PM. Your place is saved."},
 
 		// The lamp, and times.
 		{sayLamp("The TV", "ESPN"), "The TV: ESPN"},
@@ -279,7 +281,7 @@ func TestSentencesReadAloud(t *testing.T) {
 		{sayBringing("Dune", 0), "Saving Dune to server"},
 		{sayBringing(" ", 10*time.Second), "Saving something to server, 1 minute left"}, // never "Saving  to server"
 		{sayLamp("", ""), "Another app: something"},
-		{SayRecording(""), "Recording something"},
+		{SayRecording("", false), "Recording something"},
 		{sayOtherCopies(1, []string{"French"}), "One other version, in French."},
 		{sayOtherCopies(12, []string{"French", "German", "Polish", "Dutch", "Czech"}), "12 other versions, in French, German, Polish and 2 other languages."},
 		{sayOtherCopies(2, []string{""}), "Two other versions."},

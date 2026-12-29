@@ -1299,6 +1299,15 @@ export interface Recording {
    * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
    */
   stamp?: string;
+  /**
+   * Until is when a running one ends, its extra minutes included. They give way where another recording needs the
+   * provider connection, so it is not always Stop and PadStop added up.
+   */
+  until?: number /* int64 */;
+  /**
+   * Part is what the channel shows now, where a running one keeps only a part of it.
+   */
+  part?: string;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1910,6 +1919,11 @@ export interface Line {
    * Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
    */
   unnamed?: Unnamed;
+  /**
+   * Recording is the booking being recorded on the line, for whoever may hear of it: every screen calls it by its title,
+   * and says it ends at its until.
+   */
+  recording?: Recording;
 }
 /**
  * LineTaken is the line while it is kept from the TV it was taken from. The words are final.

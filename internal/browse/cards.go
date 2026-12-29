@@ -1,6 +1,7 @@
 package browse
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -348,7 +349,7 @@ func (v *view) recording(r api.Recording) api.Card {
 		c.Plate = v.plate(c.Logo)
 	}
 	if r.State == "recording" {
-		c.On = &api.OnAir{Title: c.Title, Start: r.Start, Stop: r.Stop}
+		c.On = &api.OnAir{Title: c.Title, Start: r.Start, Stop: cmp.Or(r.Until, r.Stop)} // its extra minutes are on too
 	}
 	return c
 }

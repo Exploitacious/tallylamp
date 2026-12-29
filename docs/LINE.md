@@ -52,12 +52,13 @@ Names in *italics* are filled in.
 | Same, and the line brings in a movie | Nobody is asked: it gives way within minutes | none |
 | Same, by another app | Adults' screens are asked | "*Jeopardy* records at 7:00 PM, but *the living room TV* is streaming." **Start recording** ("Stops *the living room TV*") · **Skip**. A closed app gets the same as a notification |
 | Either of these, for something on a channel the house locked | The same screens. Where nobody typed the PIN, and in every notification, it has no name | "A recording starts at 7:00 PM, but *the living room TV* is streaming." "A recording starts at 7:00 PM. You're watching *ESPN*." |
-| A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* now. Your place is saved." |
+| A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* until 7:32 PM. Your place is saved." The channel is said once where the recording is called after it |
 | *Living room TV* takes the line from a recording, and the channel has catch-up | It goes on when the TV is done; what is missing is fetched later | On the recording: "*Living room TV* is streaming. The rest is saved from catch-up later." |
 | Same, without catch-up | It goes on when the TV is done, and the hole stays | On the recording: "Misses 12 minutes after 10 minutes. *Living room TV* was streaming." |
 | Two recordings want the line at once, and one channel has catch-up | The other one is recorded, that one is fetched later, whichever was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM, so it is saved from catch-up later." |
 | Same, and neither has | The must-have one, then the one that was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM. Only one can be recorded, and *Quiz Night* has priority." |
-| Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*" |
+| Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*", by the booking's name, and the app adds when it ends, its extra minutes included: "Recording *Jeopardy* until 7:32 PM". Of two bookings on the channel it goes by the one that goes on longest |
+| The same, and the booking keeps only a part of what the channel shows | It says that it is a part | "Recording part: *Jeopardy*" |
 | A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32 PM" / "*CNN* has to wait until then." **Watch from beginning** · **Watch live** · **Stop recording** (adults) · **Notify me when it ends** |
 | One thing of ours follows another (the next episode, another channel, a seek that opens again, stop and play) | The provider goes on counting the last one for a moment; see "Our own tail" | Card, at most: "Switching streams" |
 | The provider refuses although we thought it was free, and nothing of ours has just ended | One retry after 1 s, then a sheet | "The provider connection is busy. Tallylamp can't identify the other stream." **Try again** |
