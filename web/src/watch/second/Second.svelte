@@ -117,13 +117,20 @@
     if (hushed && player.muted) player.toggleMute();
   });
 
-  /** The small one takes the whole screen: it is played as any press, and this one goes. */
+  /**
+   * The small one takes the whole screen: it is played as any press, and this one goes once it is there. Not before: a
+   * question it runs into (a PIN) may be closed without an answer, and then this one is still here.
+   */
+  let taking = false;
   function swap() {
     if (!want) return;
-    const { card, target } = want;
-    second.close();
-    void player.play(target, { card });
+    taking = true;
+    void player.play(want.target, { card: want.card });
   }
+  $effect(() => {
+    const on = player.session?.key;
+    untrack(() => taking && on === want?.target.key && ((taking = false), second.close()));
+  });
 </script>
 
 {#if want}
