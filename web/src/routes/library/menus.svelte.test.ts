@@ -8,13 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { router } from '../../router';
 import { clearCache, invalidate } from '../../lib/api/cache.svelte';
 import { api } from '../../lib/api/client';
-import { later } from '../../lib/api/later';
+import { later, laterData } from '../../lib/api/later';
 import { data } from '../../lib/api/resources';
-import { marks, notices, STALE } from '../../lib/api/stores.svelte';
+import { house, marks, notices, STALE } from '../../lib/api/stores.svelte';
 import type * as T from '../../lib/api/types';
 import { menu } from '../../lib/ui';
+import { bindMenus } from '../../lib/ui/menu.svelte';
 import MenuHost from '../../lib/ui/MenuHost.svelte';
 import type { Group } from '../../lib/series/shelf';
+import Rail from '../../guide/Rail.svelte';
+import Groups from '../settings/channels/Groups.svelte';
+import Screens from '../settings/Screens.svelte';
 import Favorites from './Favorites.svelte';
 import OneSeries from './OneSeries.svelte';
 import { recordingMenu } from './recordings';
@@ -129,6 +133,15 @@ describe('the menu of a recorded show', () => {
     await settle();
     await choose('Stop recording this series');
     expect(ended.mock.calls[0]!.slice(0, 2)).toEqual([7, 'rule-2']);
+  });
+
+  it('closes and says so once the rule it would end is gone', async () => {
+    laterData.series().put([rule('rule-1')]);
+    await open([episode(1, false)]);
+    laterData.series().put([]);
+    await settle();
+    expect(menu.now).toBeNull();
+    expect(said()).toEqual(['The rule of Night train was ended meanwhile.']);
   });
 
   it('closes and says so once one that it counted is unwatched', async () => {
@@ -281,5 +294,125 @@ describe("a recording's menu", () => {
     marks.over.set('seen/r:1', true);
     (line as { run: () => void }).run();
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith('r:1', true));
+  });
+});
+
+describe('a menu whose thing is deleted on another device', () => {
+  const booked = {
+    id: 1,
+    state: 'scheduled',
+    start: 2_000_000_000,
+    stop: 2_000_001_000,
+    card: { key: 'r:1', kind: 'recording', title: 'Night train' },
+  } as T.Recording;
+  const library = (recordings: T.Recording[]) => data.library().put({ recordings, lists: [] } as unknown as T.Library);
+  const night = { id: 7, title: 'Night train', card: {}, rule: {}, coming: [], leftOut: [] } as unknown as T.Series;
+  const scope = { id: 'list:1', name: 'Evenings', kind: 'personal', count: 0, keys: [] } as T.Scope;
+  const kitchen = { id: 'g2', name: 'Kitchen', kind: 'house', count: 0 } as T.Group;
+  const context = async (words: string) => {
+    const on = [...document.querySelectorAll('button')].find((b) => b.textContent!.includes(words))!;
+    on.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 1, clientY: 1 }));
+    await settle();
+  };
+
+  const cases: [string, () => unknown, () => unknown, string][] = [
+    [
+      "a recording's",
+      () => (library([booked]), menu.open(recordingMenu(booked), { at: document.body })),
+      () => library([]),
+      'Night train was removed meanwhile.',
+    ],
+    [
+      'the one of a recording that has begun since',
+      () => (library([booked]), menu.open(recordingMenu(booked), { at: document.body })),
+      () => library([{ ...booked, state: 'recording', since: 2_000_000_000 }]),
+      'Night train was changed meanwhile.',
+    ],
+    [
+      "the line of a recording's that ends its series",
+      () => {
+        library([booked]);
+        laterData.series().put([night]);
+        menu.open(recordingMenu(booked, night), { at: document.body });
+      },
+      () => laterData.series().put([]),
+      'The rule of Night train was ended meanwhile.',
+    ],
+    [
+      "a list's in the guide",
+      async () => {
+        data.scopes().put([scope]);
+        unbind = bindMenus();
+        show(Rail, { value: 'mine', onpick: () => undefined, onlist: () => undefined, ondrop: () => undefined });
+        await context('Evenings');
+      },
+      () => data.scopes().put([]),
+      'Evenings was deleted meanwhile.',
+    ],
+    [
+      "a household group's",
+      async () => {
+        laterData.groups().put({ groups: [kitchen], rules: {} });
+        show(Groups, {});
+        await settle();
+        await press('Edit Kitchen');
+      },
+      () => laterData.groups().put({ groups: [], rules: {} }),
+      'Kitchen was deleted meanwhile.',
+    ],
+    [
+      "a device's",
+      async () => {
+        house.screens = [{ id: 's2', name: 'Den TV', kind: 'tv' }] as T.Screen[];
+        show(Screens, {});
+        await press('More for Den TV');
+      },
+      () => (house.screens = []),
+      'Den TV was signed out meanwhile.',
+    ],
+  ];
+  let unbind: () => void = () => undefined;
+  afterEach(() => {
+    unbind();
+    house.screens = [];
+  });
+
+  it.each(cases)('%s closes and says so', async (_name, open, gone, why) => {
+    await open();
+    await settle();
+    expect(menu.now).not.toBeNull();
+    gone();
+    await settle();
+    expect(menu.now).toBeNull();
+    expect(said()).toEqual([why]);
+  });
+
+  it('closes the menu of a list on its page', async () => {
+    router.match = {
+      name: 'library',
+      params: { tab: 'favorites' },
+      query: new URLSearchParams('list=list:1'),
+    } as unknown as typeof router.match;
+    const props = $state({ library: { favorites: [], lists: [scope] } as unknown as T.Library });
+    show(Favorites, props);
+    await press('More for the list Evenings');
+    expect(lines()).toEqual(['Rename', 'Delete list']);
+    props.library = { favorites: [], lists: [] } as unknown as T.Library;
+    await settle();
+    expect(menu.now).toBeNull();
+    expect(said()).toEqual(['Evenings was deleted meanwhile.']);
+  });
+
+  it('writes the age chosen, also where the tick is of before', async () => {
+    const age = vi.spyOn(later, 'goAfter').mockReturnValue(new Promise(() => undefined));
+    const done = { ...booked, state: 'done' } as T.Recording;
+    library([done]);
+    menu.open(recordingMenu(done), { at: document.body });
+    await settle();
+    await choose('Auto-delete');
+    await settle();
+    library([{ ...done, goAfter: 7 }]);
+    await choose(menu.now!.items.find((i) => i?.checked)!.label);
+    expect(age.mock.calls).toEqual([[1, 0]]);
   });
 });

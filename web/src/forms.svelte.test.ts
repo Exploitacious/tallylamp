@@ -9,7 +9,7 @@ import ChangeSheet from './channel/ChangeSheet.svelte';
 import RecordByTime from './channel/RecordByTime.svelte';
 import Variants from './channel/Variants.svelte';
 import ListSheet from './guide/ListSheet.svelte';
-import { DEFAULT_PREFS, session, type Boot, type Scope, type SeriesRule } from './lib/api';
+import { data, DEFAULT_PREFS, house, session, type Boot, type Scope, type SeriesRule } from './lib/api';
 import { setPrefs } from './lib/api/acts';
 import { clearCache } from './lib/api/cache.svelte';
 import { scopeMenu } from './lib/channels/scopeMenu';
@@ -798,6 +798,37 @@ describe('a recording by hand', () => {
     vi.useRealTimers();
     expect(new Date(got.start * 1000).getDate()).toBe(5);
   });
+  it('still names the day once it is yesterday and its span runs on', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 4, 4, 23, 0));
+    await open(RecordByTime, { open: true, on: { key: 'c:a', name: 'Lumen' } });
+    await type('Start time', '23:30');
+    await type('End time', '02:00');
+    vi.setSystemTime(new Date(2026, 4, 5, 0, 10));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(chosen('Day')()).toBe('Yesterday');
+    const got = await record();
+    vi.useRealTimers();
+    expect([new Date(got.start * 1000).getDate(), got.title]).toEqual([4, 'Lumen']);
+  });
+});
+
+describe('a weekly schedule without a name', () => {
+  it('is called after its channel, without an hour', async () => {
+    const rule = { channel: 'c:a', title: 'Old name', nights: [3], at: '18:00', minutes: 30 } as SeriesRule;
+    server = {
+      'GET series': () => [{ id: 7, rule, card: { key: 'c:a' } }],
+      'POST series/try': (tried) => ({ rule: tried, say: '', coming: [], leftOut: [] }),
+      'PUT series/7': (body) => ({ id: 7, rule: body, coming: [] }),
+    };
+    const seed = { series: { id: 7, rule, card: { key: 'c:a', kind: 'channel', title: 'Lumen' } } };
+    await open(SeriesSheet, { seed: seed as never, onclose: () => undefined });
+    await type('Name', '');
+    expect(field('Name').placeholder).toBe('Lumen');
+    await press('Save');
+    expect(sent).toEqual([['PUT series/7', expect.objectContaining({ title: 'Lumen' })]]);
+  });
 });
 
 describe('what was not changed is not written', () => {
@@ -873,6 +904,56 @@ describe('typed back, or chosen again', () => {
     await item('Shared');
     expect(sent).toEqual([]);
   });
+  it('follows another device again, in a field that says what it said', async () => {
+    const card = (title: string, number: number) => ({
+      card: { key: 'c:a', kind: 'channel', title, number },
+      channel: { variants: [] },
+    });
+    server = { 'GET channels/c:a': () => card('Lumen', 4) };
+    await open(ChangeSheet, { open: true, of: 'c:a' });
+    await type('Name', 'Lumenx');
+    await type('Name', 'Lumen');
+    await type('Number', '45');
+    await type('Number', '4');
+    data.channel('c:a').put(card('Sheds', 9) as never);
+    await settle();
+    expect([value('Name')(), value('Number')()]).toEqual(['Sheds', '9']);
+    await press('Done');
+    await shut();
+
+    const me = { id: 's1', name: 'Kitchen iPad', kind: 'tablet', this: true };
+    server = { 'GET screens': () => [me] };
+    await open(ThisScreen);
+    await type('Device name', 'Kitchen iPadx');
+    await type('Device name', 'Kitchen iPad');
+    house.screens = [{ ...me, name: 'Den laptop' }] as never;
+    await settle();
+    expect([value('Device name')(), buttons('Save')]).toEqual(['Den laptop', []]);
+    expect(sent).toEqual([]);
+  });
+  it('signs nobody out for a username that was typed and erased', async () => {
+    const services = (username: string) => ({
+      subtitles: { hasKey: true, username },
+      trakt: { people: [], clientId: '' },
+    });
+    server = { 'GET services': () => services(''), 'PUT services/trakt': () => services('second-login') };
+    await open(Online);
+    await type('Username', 'x');
+    await type('Username', '');
+    await type('Client ID', 'abc');
+    await press('Save'); // the answer brings the login that another device has added
+    expect(value('Username')()).toBe('second-login');
+    expect(buttons('Save and test')[0]!.disabled).toBe(true);
+  });
+  it('writes nothing for the choice that stands, of who uses a device and how long a PIN lasts', async () => {
+    const me = { id: 's1', name: 'Kitchen iPad', kind: 'tablet', this: true, trust: 'shared' };
+    session.boot = { screen: me, locks: { pin: true, minutes: 10, start: false, settings: false } } as never;
+    server = { 'GET screens': () => [me] };
+    await open(ThisScreen);
+    await pick('Who uses this device?', 'Shared');
+    await pick('Remember PIN for', '10 minutes');
+    expect(sent).toEqual([]);
+  });
   it('writes no logo that is there already', async () => {
     server = {
       'GET channels/c:a': () => ({ card: { key: 'c:a', kind: 'channel', title: 'Lumen' }, channel: { variants: [] } }),
@@ -888,7 +969,7 @@ describe('typed back, or chosen again', () => {
     await setPrefs({ theme: DEFAULT_PREFS.theme, languages: [...DEFAULT_PREFS.languages] });
     expect(sent).toEqual([]);
   });
-  it('writes no feed that is tried first already, and no version that was picked', async () => {
+  it('writes no feed that is tried first already', async () => {
     const c = {
       card: { key: 'c:a', kind: 'channel', title: 'Lumen' },
       first: 1,
@@ -905,15 +986,18 @@ describe('typed back, or chosen again', () => {
     await open(Variants, { c: c as never, onplay: () => undefined });
     document.querySelectorAll<HTMLElement>('button[role=radio]')[1]!.click(); // after "Automatic"
     await settle();
-    await shut();
+    expect(sent).toEqual([]);
+  });
+  it('plays the version that is pressed, also where another device has picked since', async () => {
+    server = { 'PUT titles/t:1/copy': () => ({}) };
     const played = vi.fn();
     const copy = { source: 1, label: 'HD', rawName: 'H', best: true, picked: true };
     const page = { title: { key: 't:1' }, card: { kind: 'film' }, copies: [copy] };
     await open(CopySheet, { open: true, page: page as never, onplay: played });
     document.querySelector<HTMLElement>('button.copy')!.click();
     await settle();
+    expect(sent).toEqual([['PUT titles/t:1/copy', { source: 1 }]]);
     expect(played).toHaveBeenCalledOnce();
-    expect(sent).toEqual([]);
   });
   it('writes no order of a list and no age of a recording that stand', async () => {
     const list = { id: 'genre:news', kind: 'genre', name: 'News', count: 1, sort: 'name' } as Scope;
@@ -926,6 +1010,43 @@ describe('typed back, or chosen again', () => {
     menu.now!.items.find((i) => i?.checked)!.run!();
     await settle();
     expect(sent).toEqual([]);
+  });
+});
+
+describe('chosen where the tick is of before', () => {
+  it('writes the order of a list, who uses a device and a logo', async () => {
+    const list = { id: 'genre:news', kind: 'genre', name: 'News', count: 1, sort: 'name' } as Scope;
+    const lines = scopeMenu(list).filter(Boolean) as MenuItem[];
+    data.scopes().put([{ ...list, sort: '' }]); // another device has put it back since
+    server = { 'PUT scopes/genre:news': () => ({}) };
+    lines.find((i) => i.label === 'By name')!.run!();
+    await settle();
+
+    const tv = { id: 's1', name: 'Den TV', kind: 'tv', trust: 'shared' };
+    server = {
+      'GET screens': () => [tv],
+      'PUT screens/s1': () => [tv],
+      'GET house': () => ({ names: [], source: {} }),
+      'GET logs': () => [],
+    };
+    await open(Screens);
+    await press('More for Den TV');
+    house.screens = [{ ...tv, trust: 'personal' }] as never;
+    await item('Shared');
+    await shut();
+
+    const card = { card: { key: 'c:a', kind: 'channel', title: 'Lumen' }, channel: { variants: [] } };
+    server = { 'GET channels/c:a': () => card, 'PUT channels/c:a': () => ({ count: 1 }) };
+    await open(ChangeSheet, { open: true, of: 'c:a' });
+    await press('Choose logo');
+    data.channel('c:a').put({ ...card, edit: { logo: 'own' } } as never);
+    await item('Original logo');
+
+    expect(sent).toEqual([
+      ['PUT scopes/genre:news', { sort: 'name' }],
+      ['PUT screens/s1', { trust: 'shared' }],
+      ['PUT channels/c:a', { logo: '' }],
+    ]);
   });
 });
 
@@ -948,6 +1069,24 @@ describe('days added to a series of a keyword', () => {
     await press('Fri');
     await press('Save');
     expect(sent).toEqual([['PUT series/7', { ...rule, nights: [5], either: true }]]);
+  });
+});
+
+describe('the preview of a series', () => {
+  it('goes at once with another choice, until that one is answered', async () => {
+    const rule = { channel: 'c:a', title: 'Mirror', nights: [3], at: '18:00', minutes: 30 } as SeriesRule;
+    let asked = 0;
+    server = {
+      'GET series': () => [],
+      'POST series/try': (tried) =>
+        asked++ ? undefined : { rule: tried, say: 'Until 6:30 PM.', coming: [], leftOut: [] },
+    };
+    const seed = { series: { id: 7, rule, card: { key: 'c:a', kind: 'channel', title: 'Lumen' } } };
+    await open(SeriesSheet, { seed: seed as never, onclose: () => undefined });
+    await settle(100);
+    expect(document.body.textContent).toContain('Until 6:30 PM.');
+    await pick('Duration', '1 hour');
+    expect(document.body.textContent).not.toContain('Until 6:30 PM.');
   });
 });
 

@@ -651,3 +651,26 @@ test("a provider's groups are told apart in the guide's list: their names are wh
   );
   expect(cut).toEqual([]);
 });
+
+test('the bar under the guide follows when the listing of the box that is selected comes in', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  let hold = false;
+  const held: (() => void)[] = [];
+  await page.route('**/api/guide?**', async (route) => {
+    if (hold) await new Promise<void>((go) => held.push(go));
+    await route.continue();
+  });
+  await page.goto(`${app.url}/guide`);
+  const reader = page.getByRole('region', { name: 'About the program' });
+  await expect(reader.getByRole('button', { name: 'Program details' })).toBeVisible();
+  hold = true;
+  const details = reader.getByRole('button', { name: 'Program details' });
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight');
+    await expect(details).toBeHidden({ timeout: 100 });
+  }).toPass(); // as far as nothing is known yet
+  hold = false;
+  held.forEach((go) => go());
+  await expect(details).toBeVisible();
+});

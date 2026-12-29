@@ -3,6 +3,7 @@
   import { count } from '../lib/format/words';
   import { scopeMenu } from '../lib/channels/scopeMenu';
   import { slice } from '../lib/guide/scopes.svelte';
+  import { read } from '../lib/holds.svelte';
   import { contextMenu, Icon, Skeleton, type MenuItems } from '../lib/ui';
   import Unread from '../lib/ui/Unread.svelte';
 
@@ -21,15 +22,18 @@
   // The group being looked at is never folded away.
   const groups = $derived(all || value.startsWith('group:'));
 
-  const menuFor = (s: Scope) => (): MenuItems =>
-    s.id.startsWith('list:')
-      ? [
-          { label: 'Rename list', icon: 'edit', run: () => onlist(s) },
-          { label: 'Delete list', icon: 'trash', run: () => ondrop(s) },
-          null,
-          ...scopeMenu(s),
-        ]
-      : scopeMenu(s);
+  const menuFor = (s: Scope) => (): MenuItems => {
+    if (!s.id.startsWith('list:')) return scopeMenu(s);
+    const moved = () =>
+      read(scopes, (all) => (all.some((x) => x.id === s.id) ? undefined : `${s.name} was deleted meanwhile.`));
+    const lines: MenuItems = [
+      { label: 'Rename list', icon: 'edit', run: () => onlist(s) },
+      { label: 'Delete list', icon: 'trash', run: () => ondrop(s) },
+      null,
+      ...scopeMenu(s),
+    ];
+    return lines.map((line) => line && { ...line, moved });
+  };
 </script>
 
 {#snippet one(s: Scope)}

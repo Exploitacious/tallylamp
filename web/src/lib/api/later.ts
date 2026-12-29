@@ -74,7 +74,7 @@ export const later = {
     get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
   history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
-  // My list's programs, by channel@start, and a whole kind of the list at once.
+  // My list's programs, by channel@start, and of a whole kind what was counted at once.
   saveProgram: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
   /** Exactly what is named leaves the Watchlist page, in one step with one id to take it back. */

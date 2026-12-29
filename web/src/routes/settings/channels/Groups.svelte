@@ -5,7 +5,7 @@
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { read, standsWhile } from '../../../lib/holds.svelte';
-  import { Button, Field, Icon, menu, Select, Skeleton, Switch } from '../../../lib/ui';
+  import { Button, Field, Icon, menu, Select, Skeleton, Switch, type MenuItems } from '../../../lib/ui';
   import Item from '../Item.svelte';
   import Unread from '../../../lib/ui/Unread.svelte';
 
@@ -92,36 +92,39 @@
     if (ids.join() !== groups.map((x) => x.id).join()) await setRules({ by: 'hand', keys: ids });
   }
   function more(g: Group, at: Element) {
+    const moved = () =>
+      read(page, (all) => (all.groups.some((x) => x.id === g.id) ? undefined : `${g.name} was deleted meanwhile.`));
+    const lines: MenuItems = [
+      { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = was = g.name)) },
+      g.named && {
+        label: `Restore name “${g.was}”`,
+        run: () => void run(() => later.changeGroup(g.id, { name: '' })),
+      },
+      {
+        label: g.locked ? 'Unlock' : 'Lock',
+        icon: 'lock',
+        note: g.locked ? undefined : 'Asks for an adult PIN on shared devices.',
+        run: () => void run(() => later.changeGroup(g.id, { locked: !g.locked })),
+      },
+      {
+        label: g.hidden ? 'Show for my profile' : 'Hide for my profile',
+        icon: 'close',
+        run: () => void run(() => later.chooseScope(g.id, { hidden: !g.hidden })),
+      },
+      null,
+      { label: 'Move to top', run: () => void move(g, -2) },
+      { label: 'Move up', run: () => void move(g, -1) },
+      { label: 'Move down', run: () => void move(g, 1) },
+      g.kind === 'house' && null,
+      g.kind === 'house' && {
+        label: 'Delete this group',
+        icon: 'trash',
+        note: 'Its channels stay in their other groups.',
+        run: () => void drop(g),
+      },
+    ];
     menu.open(
-      [
-        { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = was = g.name)) },
-        g.named && {
-          label: `Restore name “${g.was}”`,
-          run: () => void run(() => later.changeGroup(g.id, { name: '' })),
-        },
-        {
-          label: g.locked ? 'Unlock' : 'Lock',
-          icon: 'lock',
-          note: g.locked ? undefined : 'Asks for an adult PIN on shared devices.',
-          run: () => void run(() => later.changeGroup(g.id, { locked: !g.locked })),
-        },
-        {
-          label: g.hidden ? 'Show for my profile' : 'Hide for my profile',
-          icon: 'close',
-          run: () => void run(() => later.chooseScope(g.id, { hidden: !g.hidden })),
-        },
-        null,
-        { label: 'Move to top', run: () => void move(g, -2) },
-        { label: 'Move up', run: () => void move(g, -1) },
-        { label: 'Move down', run: () => void move(g, 1) },
-        g.kind === 'house' && null,
-        g.kind === 'house' && {
-          label: 'Delete this group',
-          icon: 'trash',
-          note: 'Its channels stay in their other groups.',
-          run: () => void drop(g),
-        },
-      ],
+      lines.map((line) => line && { ...line, moved }),
       { at, title: g.name },
     );
   }
@@ -142,21 +145,36 @@
     ...(clean !== undefined && { clean }),
     ...(strip !== undefined && words.join() !== (rules?.strip ?? []).join() && { strip: words }),
   });
+  /** The choice in words: what only reads the page anew asks for no other preview. */
+  const choice = $derived(JSON.stringify(changed));
   let preview = $state.raw<GroupName[]>();
+  let unread = $state('');
+  let tries = $state(0);
   $effect(() => {
-    const ask = changed;
-    if (!Object.keys(ask).length) return void (preview = undefined);
+    void tries;
+    // A preview belongs to the choice it stands beside: with another one it goes at once.
+    preview = undefined;
+    unread = '';
+    if (choice === '{}') return;
     let on = true;
     const wait = setTimeout(async () => {
       try {
-        const names = await later.previewGroups(ask);
-        if (on) preview = names.filter((n) => n.was !== n.name);
+        const names = await later.previewGroups(JSON.parse(choice) as GroupRules);
+        if (on) preview = names;
       } catch (err) {
-        notices.fail(err);
+        if (!(err instanceof ApiError)) throw err;
+        if (on) unread = err.message;
       }
     }, 250);
     return () => ((on = false), clearTimeout(wait));
   });
+  /** What would read otherwise than it does now. A name somebody gave stays. */
+  const renamed = $derived(
+    preview?.flatMap(({ id, was, name: to }) => {
+      const g = groups.find((x) => x.id === id);
+      return g && !g.named && g.name !== (to || was) ? [{ id, from: g.name, to: to || was }] : [];
+    }),
+  );
   async function keep() {
     if (await setRules(changed)) clean = strip = undefined;
   }
@@ -248,23 +266,30 @@
       checked={cleanNow}
       label="Remove country codes and symbols"
       note="USA | SPORTS HD becomes Sports HD."
-      onchange={(on) => (clean = on === rules?.clean ? undefined : on)}
+      onchange={(on) => (clean = on === (rules?.clean ?? false) ? undefined : on)}
     />
     <Field
       value={stripNow}
-      oninput={(e) => (strip = e.currentTarget.value)}
+      oninput={(e) =>
+        (strip = e.currentTarget.value === (rules?.strip ?? []).join(', ') ? undefined : e.currentTarget.value)}
       label="Other prefixes to remove"
       hint="Separate prefixes with commas."
     />
-    {#if preview}
-      <div class="preview" role="status">
-        {#each preview.slice(0, 12) as n (n.id)}
-          <p class="t-small"><span class="ink-3">{n.was}</span> {n.name}</p>
-        {:else}<p class="t-small ink-2">No group names will change.</p>{/each}
-        {#if preview.length > 12}<p class="t-small ink-2">and {preview.length - 12} more</p>{/if}
-      </div>
+    {#if choice !== '{}'}
+      {#if unread}
+        <Unread title="Couldn't load the preview" why={unread} again={() => tries++} />
+      {:else if !renamed}
+        <Skeleton w="60%" />
+      {:else}
+        <div class="preview" role="status">
+          {#each renamed.slice(0, 12) as n (n.id)}
+            <p class="t-small"><span class="ink-3">{n.from}</span> {n.to}</p>
+          {:else}<p class="t-small ink-2">No group names will change.</p>{/each}
+          {#if renamed.length > 12}<p class="t-small ink-2">and {renamed.length - 12} more</p>{/if}
+        </div>
+      {/if}
       <div class="do">
-        <Button kind="primary" onclick={() => void keep()}>Apply names</Button>
+        <Button kind="primary" disabled={!renamed} onclick={() => void keep()}>Apply names</Button>
         <Button kind="quiet" onclick={() => (clean = strip = undefined)}>Cancel</Button>
       </div>
     {/if}

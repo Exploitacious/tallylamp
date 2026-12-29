@@ -18,7 +18,7 @@
   let password = $state('');
   let secret = $state('');
   let sure = $state('');
-  /** Undefined until somebody types: an untouched field says what the server has. */
+  /** Undefined until somebody types, and once it is typed back: such a field says what the server has. */
   let username = $state<string>();
   let clientId = $state<string>();
   const had = $derived({ username: s?.subtitles.username ?? '', clientId: s?.trakt.clientId ?? '' });
@@ -118,7 +118,7 @@
           <Field
             label="Username"
             autocomplete="off"
-            bind:value={() => username ?? had.username, (v) => (username = v)}
+            bind:value={() => username ?? had.username, (v) => (username = v === had.username ? undefined : v)}
           />
           <Field
             label="Password"
@@ -190,7 +190,7 @@
           <Field
             label="Client ID"
             autocomplete="off"
-            bind:value={() => clientId ?? had.clientId, (v) => (clientId = v)}
+            bind:value={() => clientId ?? had.clientId, (v) => (clientId = v === had.clientId ? undefined : v)}
           />
           <Field
             label="Client secret"

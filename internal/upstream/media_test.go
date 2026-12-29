@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -210,6 +211,52 @@ func TestBusyOnASessionURLIsNotRetried(t *testing.T) {
 	}
 	if n := len(p.requests()) - before; n != 1 {
 		t.Fatalf("a busy line was asked %d times", n)
+	}
+}
+
+// A file that is named goes by its provider's number in the address, each with a session of its own, and no
+// message says the number.
+func TestANamedFileHasItsOwnAddress(t *testing.T) {
+	var minted atomic.Int32
+	p := newPanel(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("session_id") == "" {
+			q := r.URL.Query()
+			q.Set("session_id", strconv.Itoa(int(minted.Add(1))))
+			http.Redirect(w, r, r.URL.Path+"?"+q.Encode(), http.StatusMovedPermanently)
+			return
+		}
+		if r.URL.Query().Get("stream_id") == "81234567" {
+			http.Error(w, "gone", http.StatusNotFound)
+			return
+		}
+		ranged(w, r)
+	})
+	c := newClient(t, p.URL)
+	open := func(stream int) error {
+		r, err := c.OpenFile(context.Background(), "movie:7", "mkv", 0, stream)
+		if err == nil {
+			_, err = readAll(t, r.Body)
+		}
+		return err
+	}
+	for _, stream := range []int{41, 42, 41, 0} {
+		if err := open(stream); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var asked []string
+	for _, r := range p.requests() {
+		q, err := url.ParseQuery(r.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked = append(asked, q.Get("stream_id")+"/"+q.Get("session_id"))
+	}
+	if want := []string{"41/", "41/1", "42/", "42/2", "41/1", "/", "/3"}; !slices.Equal(asked, want) {
+		t.Errorf("asked for %v, want %v", asked, want)
+	}
+	if err := open(81234567); err == nil || strings.Contains(err.Error(), "81234567") || strings.Contains(err.Error(), "stream_id") {
+		t.Errorf("the error says %v", err)
 	}
 }
 

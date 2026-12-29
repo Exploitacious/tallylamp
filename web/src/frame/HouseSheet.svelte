@@ -45,7 +45,11 @@
   /** What the question was asked about: its words stay, and somebody else by then is not stopped. */
   let sure = $state.raw<Line>();
   $effect(() => {
-    if (!open) sure = undefined;
+    if (!open) return void (sure = undefined);
+    // Who has the line can stay while somebody joins, or a recording starts on it: the press would take those too.
+    if (!sure || line.stops === sure.stops) return;
+    sure = undefined;
+    untrack(() => notices.say('What would be stopped has changed.'));
   });
   // The list of screens is read again when the sheet opens. While it is open the server says when it is another one
   // (`changed` with `screens`: a screen joined what was on, left it or plays something else).

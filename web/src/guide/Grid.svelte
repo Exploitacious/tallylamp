@@ -661,7 +661,12 @@
     }
     if (at.row >= source.total) at.row = Math.max(0, source.total - 1);
   }
-  const settle = () => settleCursor(!last || (!byMouse && last.channel.key !== source.row(at.row)?.channel.key));
+  /** What is said of the ring's box is said anew when its listing comes, or is another one now. */
+  function settle(): void {
+    if (byMouse) hot = ''; // and of the mouse's at its next move
+    const p = here();
+    settleCursor(!last || (!byMouse && (last.channel.key !== p?.channel.key || last.cell?.p !== p.cell?.p)));
+  }
   // A star, a recording or a reminder changed: here at once, or on another screen. What the rows brought themselves is drawn with them.
   let marked = untrack(() => `${programs().marks} ${marks.stars}`);
   $effect(() => {

@@ -105,6 +105,12 @@ const (
 // begins, and it is 0 when the server ignored the range. Body ends with an
 // error if the server stops short of what it promised.
 func (c *Client) OpenFilm(ctx context.Context, id model.SourceID, ext string, from int64) (*model.Range, error) {
+	return c.OpenFile(ctx, id, ext, from, 0)
+}
+
+// OpenFile is OpenFilm for one of several files an engine holds under a number: stream is the
+// provider's number of it, which Dispatcharr takes as stream_id, and 0 names none.
+func (c *Client) OpenFile(ctx context.Context, id model.SourceID, ext string, from int64, stream int) (*model.Range, error) {
 	const op = "upstream: film"
 	kind, num, err := sourceID(id, "movie", "episode")
 	if err != nil {
@@ -122,6 +128,9 @@ func (c *Client) OpenFilm(ctx context.Context, id model.SourceID, ext string, fr
 		dir = "series"
 	}
 	first := c.base + "/" + dir + "/" + c.creds + "/" + num + "." + ext
+	if stream > 0 {
+		first += "?stream_id=" + strconv.Itoa(stream)
+	}
 
 	if at, ok := c.session(first); ok {
 		r, _, err := c.openRange(ctx, op, at, from)

@@ -309,7 +309,7 @@ func (it *item) andTheFar(body string, options []api.ConflictOption) (string, []
 	return strings.TrimSpace(body + " " + sayFarToo(x.choice.Run)), append(options, it.anyway(x))
 }
 
-// sayLengths is "runs 2 h 8 min, but the movie is 48 min long."
+// sayLengths is "runs 2 hours 8 minutes, but the movie is 48 minutes long."
 func sayLengths(r copies.Run) string {
 	if r.Unsure {
 		return "runs " + copies.Span(r.Seconds) + ", another version " + copies.Span(r.Than) + "."

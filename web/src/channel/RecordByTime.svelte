@@ -34,11 +34,12 @@
   });
 
   const now = $derived(clock.minute);
+  // The chosen day stays on offer once it is yesterday: a span that runs past midnight may still be on.
   const days = $derived(
-    Array.from({ length: 8 }, (_, i) => daysOn(midnight(now), i)).map((t) => ({
-      value: String(t),
-      label: dayName(t, now),
-    })),
+    [
+      ...(day && Number(day) < midnight(now) ? [Number(day)] : []),
+      ...Array.from({ length: 8 }, (_, i) => daysOn(midnight(now), i)),
+    ].map((t) => ({ value: String(t), label: dayName(t, now) })),
   );
   const at = (time: string, on: number) => {
     const m = /^(\d\d):(\d\d)/.exec(time);

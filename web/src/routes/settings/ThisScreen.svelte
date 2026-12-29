@@ -80,7 +80,11 @@
       >
         <Field
           value={shown}
-          oninput={(e) => (name = e.currentTarget.value)}
+          oninput={(e) => {
+            // Typed back to what it is: it follows the server again, also a name given on another device.
+            const typed = e.currentTarget.value;
+            name = typed === me?.name ? undefined : typed;
+          }}
           label="Device name"
           maxlength={40}
           hint="Others see this name when you play something."

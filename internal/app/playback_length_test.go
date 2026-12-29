@@ -45,13 +45,13 @@ func TestPlayOnAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	}
 	sam.stop(on.Session.ID)
 	p := page(two.Key)
-	if len(p.Copies) != 2 || p.Copies[0].Source != on.Session.Source || !p.Copies[1].Odd || !strings.HasPrefix(p.Copies[1].Here, "Runs 8 min instead of 2 min: probably another movie") || p.Title.RuntimeMin != 2 {
+	if len(p.Copies) != 2 || p.Copies[0].Source != on.Session.Source || !p.Copies[1].Odd || !strings.HasPrefix(p.Copies[1].Here, "Runs 8 minutes instead of 2 minutes: probably another movie") || p.Title.RuntimeMin != 2 {
 		t.Errorf("the page says %d min, %+v", p.Title.RuntimeMin, p.Copies)
 	}
 
 	one := film("Small Hours in Vell")
 	c := sam.sheet(one.Key)
-	if c.Title != "This may be another movie" || c.Body != "The only version of Small Hours in Vell runs 8 min, but the movie is 2 min long." || len(c.Options) != 1 || c.Options[0].Label != "Play it anyway" {
+	if c.Title != "This may be another movie" || c.Body != "The only version of Small Hours in Vell runs 8 minutes, but the movie is 2 minutes long." || len(c.Options) != 1 || c.Options[0].Label != "Play it anyway" {
 		t.Fatalf("%+v", c)
 	}
 	if n := len(h.opened()); n != 1 {

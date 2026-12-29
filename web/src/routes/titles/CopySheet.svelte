@@ -70,15 +70,13 @@
       busy = false;
     }
   }
-  function take(c: CopyLine) {
-    const play = () => {
+  // Also the one marked as picked is written: another device may have picked another since this page was read, and
+  // what plays is what the server has picked.
+  const take = (c: CopyLine) =>
+    void choose(c.source, () => {
       open = false;
       onplay();
-    };
-    // The one that was picked before only plays: there is nothing to write.
-    if (c.picked) play();
-    else void choose(c.source, play);
-  }
+    });
   /** `stands`: what the sentence says is still so, by what is read; somebody else may put it otherwise. */
   interface Correction {
     run: () => Promise<unknown>;

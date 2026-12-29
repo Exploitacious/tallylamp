@@ -126,3 +126,62 @@ describe('the rules for the provider’s group names', () => {
     expect(set.mock.calls).toEqual([[{ clean: true }]]);
   });
 });
+
+describe("the preview of the provider's names", () => {
+  const sports = { id: 'group:a', name: 'Sports', kind: 'group', count: 1 } as Group;
+  const named = { id: 'group:b', name: 'Films', kind: 'group', count: 1, named: true } as Group;
+  const raw = [
+    { id: 'group:a', was: 'CA | SPORTS', name: 'CA | SPORTS' },
+    { id: 'group:b', was: 'CA | FILMS', name: 'CA | FILMS' },
+  ];
+  const debounced = async () => {
+    await new Promise((done) => setTimeout(done, 300));
+    await settle();
+  };
+  const button = (words: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === words)!;
+  async function off() {
+    vi.spyOn(later, 'groups').mockImplementation(() => new Promise(() => undefined));
+    laterData.groups().put({ groups: [sports, named], rules: { clean: true } });
+    const made = mount(Groups, { target: document.body });
+    close = () => void unmount(made);
+    await settle();
+    document.querySelector<HTMLElement>('[role=switch]')!.click();
+    await settle();
+  }
+
+  it('lists what would read otherwise than now', async () => {
+    vi.spyOn(later, 'previewGroups').mockResolvedValue(raw);
+    await off();
+    await debounced();
+    const lines = [...document.querySelectorAll('.preview p')].map((p) => p.textContent);
+    expect(lines).toEqual(['Sports CA | SPORTS']);
+  });
+
+  it('goes with its choice, and says why the next one did not come', async () => {
+    const asked = vi.spyOn(later, 'previewGroups').mockResolvedValue(raw);
+    await off();
+    await debounced();
+    asked.mockRejectedValue(new ApiError(503, 'starting', 'The server is starting.'));
+    const prefixes = document.querySelector<HTMLInputElement>('input[aria-describedby]')!;
+    prefixes.value = 'CA';
+    prefixes.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(document.querySelector('.preview')).toBeNull();
+    expect(document.querySelector('span[aria-hidden=true].text'), 'it shows that it loads').not.toBeNull();
+    expect(button('Apply names').disabled).toBe(true);
+    await debounced();
+    expect(document.body.textContent).toContain('The server is starting.');
+    expect(button('Apply names').disabled).toBe(true);
+    asked.mockResolvedValue(raw);
+    button('Try again').click();
+    await debounced();
+    expect(button('Apply names').disabled).toBe(false);
+    // Typed back to the prefixes there are: only the switch is another choice now.
+    prefixes.value = '';
+    prefixes.dispatchEvent(new Event('input', { bubbles: true }));
+    laterData.groups().put({ groups: [sports, named], rules: { clean: true, strip: ['UK'] } });
+    await settle();
+    expect(prefixes.value).toBe('UK');
+  });
+});

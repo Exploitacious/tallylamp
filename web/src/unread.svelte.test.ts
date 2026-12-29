@@ -68,6 +68,8 @@ interface Part {
   does?: () => unknown;
   /** How it says that it loads, where that is in words. */
   loads?: string;
+  /** How it names what did not come, where the words matter. */
+  failed?: string;
   /** What is there once it was answered. */
   there: string | RegExp;
 }
@@ -344,6 +346,7 @@ const PARTS: [string, Part][] = [
         stage.panel = 'second';
         up(Second);
       },
+      failed: "Couldn't load the videos you can add",
       there: 'Nothing else is available right now.',
     },
   ],
@@ -483,6 +486,7 @@ describe.each(PARTS)('%s', (_name, part) => {
     answer(new Response('{"error":{"code":"starting","message":"The server is starting."}}', { status: 503 }));
     await settle();
     expect(said()).toContain('The server is starting.');
+    if (part.failed) expect(said()).toContain(part.failed);
     expect(again().length, 'the way to ask again').toBeGreaterThan(0);
     again()[0]!.click();
     await settle(60);
@@ -542,6 +546,35 @@ describe('what has no read of its own', () => {
     props.key = 't:2';
     await settle();
     expect(said()).not.toContain('Herons only');
+  });
+  it("lets go of the last title's subtitles and search when they come late", async () => {
+    const late: (() => void)[] = [];
+    const item = { id: 1, name: 'Herons only', lang: 'en' };
+    const offer = { id: 'o', name: 'Herons found', lang: 'en' };
+    vi.stubGlobal('fetch', (url: string) => {
+      if (!url.includes('t%3A1')) return new Promise(() => undefined);
+      const answer = url.includes('/find')
+        ? { items: [offer] }
+        : { items: [item], change: true, find: true, languages: [] };
+      return new Promise<Response>((done) => late.push(() => done(new Response(JSON.stringify(answer)))));
+    });
+    const props = $state({ open: true, key: 't:1', title: 'Heron' });
+    up(SubtitleSheet, props);
+    await settle();
+    late.shift()!(); // the sheet of the first is there
+    await settle();
+    click('Search');
+    props.open = false; // closed and opened again: one more reading is on its way, and the search
+    await settle();
+    props.open = true;
+    await settle();
+    expect(late).toHaveLength(2);
+    props.key = 't:2';
+    await settle();
+    late.splice(0).forEach((answer) => answer());
+    await settle();
+    expect(said()).not.toContain('Herons only');
+    expect(said()).not.toContain('Herons found');
   });
   it('asks again for a row of the channel list that did not come', async () => {
     const asked = vi.fn();

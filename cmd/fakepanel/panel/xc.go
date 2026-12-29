@@ -106,9 +106,16 @@ func (p *Panel) playerAPI(w http.ResponseWriter, r *http.Request) {
 		})
 	case "get_vod_info":
 		id, _ := strconv.Atoi(q("vod_id"))
-		if m := p.film(id); m != nil {
+		// The provider knows its files by its own numbers, and nothing of what the engine did with them.
+		if account == providerUser {
+			if m := p.cat.Movie(id); m != nil {
+				writeJSON(w, http.StatusOK, p.movieInfo(root, m))
+				return
+			}
+		} else if m := p.film(id); m != nil {
+			out := p.movieInfo(root, p.cat.Movie(p.files(m.ID)[0])) // about the file it would hand out
 			p.asked(m, account)
-			writeJSON(w, http.StatusOK, p.movieInfo(root, m))
+			writeJSON(w, http.StatusOK, out)
 			return
 		}
 		writeJSON(w, http.StatusNotFound, obj{"error": "not found"})

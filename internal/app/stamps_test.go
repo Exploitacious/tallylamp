@@ -152,6 +152,14 @@ func TestADeletionFollowsTheWritesItNames(t *testing.T) {
 	put("/api/lists/"+l.ID, "l3", `{"name":"Mine","keys":[]}`)
 	gone(409, "/api/lists/"+l.ID, was, "l3")
 
+	// Undone by somebody else and made again by them: not one's own anymore.
+	h.want(200, "POST", "/api/lists", "sam", `{"name":"Evenings","keys":[]}`, &l)
+	put("/api/lists/"+l.ID, "l4", `{"name":"Late","keys":[]}`)
+	h.want(200, "PUT", "/api/lists/"+l.ID, "sam", `{"name":"Evenings","keys":[]}`, nil)
+	was = listed().Stamp
+	h.want(200, "PUT", "/api/lists/"+l.ID, "sam", `{"name":"Late","keys":[]}`, nil)
+	gone(409, "/api/lists/"+l.ID, was, "l4")
+
 	h.want(200, "POST", "/api/groups", "sam", fmt.Sprintf(`{"name":"Kitchen","keys":[%q]}`, toons), &g)
 	was = grouped().Stamp
 	put("/api/groups/"+g.ID, "g1", `{"name":"Den"}`)

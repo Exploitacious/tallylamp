@@ -49,12 +49,12 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 		t.Fatalf("%d min, %+v", p.Title.RuntimeMin, p.Copies)
 	}
 	// All else being well, the sentence stands alone.
-	if x := p.Copies[1]; x.Source != other || !x.Odd || x.Best || x.Here != "Runs 1 h 56 min instead of 1 h 23 min: probably another movie" {
+	if x := p.Copies[1]; x.Source != other || !x.Odd || x.Best || x.Here != "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie" {
 		t.Errorf("the other one: %+v", x)
 	}
 	if x := page(lone); x.Title.RuntimeMin != 48 || x.Copies[0].Source != only || x.Copies[0].Best || x.Copies[0].Why != "" || !x.Copies[0].Odd {
 		t.Errorf("the only one: %d min, %+v", x.Title.RuntimeMin, x.Copies[0])
-	} else if x.Line != "Runs 2 h 8 min instead of 48 min: probably another movie" || x.Copies[0].Line == "" {
+	} else if x.Line != "Runs 2 hours 8 minutes instead of 48 minutes: probably another movie" || x.Copies[0].Line == "" {
 		t.Errorf("the page's line %q, the copy's %q", x.Line, x.Copies[0].Line) // the TV app shows the page's
 	}
 	if p.Line != p.Copies[0].Line {
@@ -120,7 +120,7 @@ func TestThePageOfAFilmWithAnotherMovieUnderItsName(t *testing.T) {
 	w.ok(w.b.Pick(ctx, w.sam, film, other))
 	if x := page(film); x.Copies[0].Source != other || !x.Copies[0].Best || !x.Copies[0].Odd {
 		t.Errorf("the picked one: %+v", x.Copies[0])
-	} else if x.Line != "Runs 1 h 56 min instead of 1 h 23 min: probably another movie" {
+	} else if x.Line != "Runs 1 hour 56 minutes instead of 1 hour 23 minutes: probably another movie" {
 		t.Errorf("the page's line: %q", x.Line)
 	}
 	// It is the movie then: its file counts, and so does a place kept in it.

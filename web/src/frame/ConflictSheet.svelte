@@ -40,16 +40,16 @@
     } else open = false;
   });
   /**
-   * Whoever the question is about has let go, so what it offers is no longer so. What was asked for is asked for again, and
-   * the server plays it, or asks about whoever has the connection by now. Once for each thing the line says: an answer
-   * that is ahead of the line then stands.
+   * Whoever the question is about has let go, or somebody has joined them, so what it offers is no longer so. What was asked
+   * for is asked for again, and the server plays it, or asks in the words of now. Once for each thing the line says: an
+   * answer that is ahead of the line then stands.
    */
   let about: Line | undefined;
   $effect(() => {
     const line = house.line;
-    const who = player.conflict?.holder.holder;
-    if (!who || line === about || line.state === 'unknown' || line.holder === who || player.asking !== undefined)
-      return;
+    const was = player.conflict?.holder;
+    if (!was?.holder || line === about || line.state === 'unknown' || player.asking !== undefined) return;
+    if (line.holder === was.holder && line.stops === was.stops) return;
     about = line;
     untrack(() => player.target && void player.play(player.target, { card: player.card, how: 'card' }));
   });

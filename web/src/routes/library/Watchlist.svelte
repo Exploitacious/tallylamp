@@ -74,6 +74,10 @@
     );
   }
   const holds = () => [...shown.map(listKey), ...listed.map((c) => c.key)].join();
+  /**
+   * Each line takes what it counted, by key: this page may not have heard yet of what was saved since. Once it has, the
+   * counts are not of the watchlist anymore.
+   */
   function emptying(e: MouseEvent) {
     const had = holds();
     const moved = () => (holds() === had ? undefined : 'Your watchlist was changed meanwhile.');
