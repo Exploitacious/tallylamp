@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app: when you move quickly to later hours of the guide, the bar below names the program and offers "Remind me" as soon as its listing arrives. It could stay with the channel's name.
 - Fixed in the web app: the long names of your provider's groups are whole in the guide's list, where two that differ only in their last word looked the same.
 - Fixed in the web app: the guide goes all the way to the hour you ask for. From a search such as "Guide at 8 PM", "Tonight" or another day it could stop at once, or halfway, when its listings arrived while it was moving.
 - Fixed: Stop pressed in the very moment a picture starts left it running on the server for half a minute, with your provider's connection taken. It ends at once now, in the web app and on the TV. `POST /api/play` and `/seek` take a name for the request (`ask`), and `DELETE /api/play/{ask}` ends what was opened for it.
