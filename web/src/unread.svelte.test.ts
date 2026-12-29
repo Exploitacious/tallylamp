@@ -68,6 +68,8 @@ interface Part {
   does?: () => unknown;
   /** How it says that it loads, where that is in words. */
   loads?: string;
+  /** How it names what did not come, where the words matter. */
+  failed?: string;
   /** What is there once it was answered. */
   there: string | RegExp;
 }
@@ -344,6 +346,7 @@ const PARTS: [string, Part][] = [
         stage.panel = 'second';
         up(Second);
       },
+      failed: "Couldn't load the videos you can add",
       there: 'Nothing else is available right now.',
     },
   ],
@@ -483,6 +486,7 @@ describe.each(PARTS)('%s', (_name, part) => {
     answer(new Response('{"error":{"code":"starting","message":"The server is starting."}}', { status: 503 }));
     await settle();
     expect(said()).toContain('The server is starting.');
+    if (part.failed) expect(said()).toContain(part.failed);
     expect(again().length, 'the way to ask again').toBeGreaterThan(0);
     again()[0]!.click();
     await settle(60);

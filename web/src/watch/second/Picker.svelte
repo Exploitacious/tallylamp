@@ -41,7 +41,7 @@
 
 <Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second video" over>
   {#if unread}
-    <Unread title="Couldn't load what can stand beside it" why={unread} again={ask} />
+    <Unread title="Couldn't load the videos you can add" why={unread} again={ask} />
   {:else if !rows}
     <Skeleton w="70%" /><Skeleton w="55%" />
   {:else if full}
