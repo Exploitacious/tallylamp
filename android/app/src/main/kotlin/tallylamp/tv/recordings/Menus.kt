@@ -33,7 +33,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
@@ -104,7 +104,9 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val now = LocalNow.current
     val says = tv.keeping.says
     SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
-        for ((i, d) in does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).withIndex()) ListRow(
+        val all = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any)
+        if (all.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
+        for ((i, d) in all.withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r)
@@ -221,8 +223,8 @@ internal fun OtherShowings(r: Recording) {
     }
     SideSheet("Other airings", r.card.title) {
         when (val f = said.answer) {
-            null -> Waiting("Searching the guide")
-            is Failed -> Unavailable(f.say, again = said.again)
+            null -> SheetWaiting("Searching the guide") { tv.sheets.close("again") }
+            is Failed -> Unavailable(f.say, { tv.sheets.close("again") }, again = said.again)
             is Good -> if (f.value.isEmpty()) NothingHere("No other airings in the guide.") { tv.sheets.close("again") } else f.value.take(12).forEachIndexed { i, c ->
                 ListRow(says.time(c.starts, now), {
                     tv.sheets.close("again")

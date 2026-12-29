@@ -141,6 +141,7 @@ private fun LockedThings() {
     val hub = tv.hub.value ?: return
     var all by remember { mutableStateOf<List<Locked>?>(null) }
     var off by remember { mutableStateOf(emptySet<String>()) }
+    val busy = remember { mutableSetOf<String>() }
     var why by remember { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(again) {
@@ -159,13 +160,14 @@ private fun LockedThings() {
         else if (it.isEmpty()) NothingHere("Nothing is locked. Long press OK on a channel or a group and choose Lock.") { tv.sheets.close() }
         fun turn(x: Locked) {
             val on = x.key in off
-            off = if (on) off - x.key else off + x.key
+            // It is shown once the house has done it: it may ask for a PIN first, and nothing is open before that.
+            if (!busy.add(x.key)) return
             tv.scope.launch {
                 val no = (if (x.group) hub.client.saveGroup(x.key, tallylamp.core.wire.GroupChange(locked = on)) else hub.client.changeChannel(x.key, tallylamp.core.wire.ChannelChange(locked = on))) as? Failed
-                if (no != null) {
-                    off = if (on) off + x.key else off - x.key
-                    tv.notices.say(no.say, Notices.Kind.WARN)
-                } else {
+                busy -= x.key
+                if (no != null) tv.notices.say(no.say, Notices.Kind.WARN)
+                else {
+                    off = if (on) off - x.key else off + x.key
                     tv.notices.say(if (on) "${x.name} is locked." else "${x.name} is unlocked for everyone.", Notices.Kind.GOOD)
                     hub.stale()
                 }

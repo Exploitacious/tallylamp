@@ -135,16 +135,19 @@ fun RecordingsPage() {
                     if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, away.focusName("do/order"), named = false)
                 }
                 // A line of their own: beside the name of the page the second one was cut at its edge. With large words and margins it takes a second one.
-                FlowRow(away.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Arrangement.spacedBy(look.space.s8)) {
-                    if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
-                    Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
+                if (keeping.grown) FlowRow(away.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Arrangement.spacedBy(look.space.s8)) {
+                    Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
+                    Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own"), icon = Icon.CLOCK)
                 }
                 // Without them a series would stand there without its rule, or not at all.
                 if (kept != null) keeping.noSeries?.let { no -> ListRow("Series didn't load", { hub.did("recordings") }, Modifier.focusName("series/again"), no.say, end = "Try again") }
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
                     kept.isEmpty -> Empty(
-                        "No recordings", "To record one program, long press OK on it in the guide and choose Record. To record a series or a set time, use the buttons above.", icon = Icon.RECORD,
+                        "No recordings",
+                        if (keeping.grown) "To record one program, long press OK on it in the guide and choose Record. To record a series or a set time, use the buttons above."
+                        else "Recordings you can watch appear here. Only adults can record.",
+                        icon = Icon.RECORD,
                         answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
                     )
                     else -> {
@@ -326,7 +329,8 @@ internal fun Told(at: Looked) {
                 if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
                 for (say in listOf(r.clash, r.note, r.plan, r.goes).filter { it.isNotBlank() }.map(Say::sentence).distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
                 if (r.about.isNotEmpty()) Words(r.about, style = look.type.small, lines = 6)
-                Words(hintOf(r), Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
+                val hint = hintOf(r, tv.keeping.grown)
+                if (hint.isNotEmpty()) Words(hint, Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
             }
         }
         is Looked.Of -> Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
@@ -340,10 +344,11 @@ internal fun Told(at: Looked) {
 /** The rule without the name, which stands above it. */
 internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
 
-private fun hintOf(r: Recording) = when {
+private fun hintOf(r: Recording, grown: Boolean) = when {
     r.card.lock == LockShut -> "OK asks for the PIN."
     r.state == "recording" && r.since > 0 -> "OK to watch from the beginning. Long press OK for options."
     r.state == "recording" -> "OK to watch the channel. Long press OK for options."
+    (r.isAhead || r.state == "missed") && !grown -> ""
     r.isAhead -> "OK to change or cancel."
     r.state == "missed" -> "OK for other airings."
     else -> "OK to play. Long press OK for more."

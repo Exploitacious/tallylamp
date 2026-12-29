@@ -17,7 +17,7 @@ import tallylamp.core.settings.Settings
 import tallylamp.core.wire.ProfileRequest
 import tallylamp.tv.guide.GuideDesk
 
-/** A child and a grown-up on one TV: what is the child's stays with the child, and how the TV works for everybody is not theirs to change. */
+/** A child and a grown-up on one TV: what is the child's stays with the child, and how the TV works for everybody is not theirs to change. It runs alone: the child stays in the house after it. */
 class ChildTest {
     private val h = HouseHands.it
     private val tv get() = h.tv
@@ -58,6 +58,28 @@ class ChildTest {
             assertTrue(tv.settings.now[All.Remote.upIsNext])
             Hands.onMain { assertTrue("how one channel fills the screen is", tv.settings.choose(All.Picture.shape, PictureShape.ZOOM, last.key)) }
             Hands.sees("Only an adult can change this.")
+            // What only a grown-up may do is not offered, and the page does not send a child to it either.
+            runBlocking {
+                for (r in (h.phone.recordings() as Good).value) h.phone.removeRecording(r.id)
+                for (s in (h.phone.series() as Good).value) h.phone.endSeries(s.id)
+            }
+            Hands.onMain { tv.open(Page.Recordings) }
+            Hands.sees("Only adults can record.")
+            Thread.sleep(700)
+            Hands.shot("k-1b-recordings-of-a-child")
+            for (of in listOf("Schedule a recording", "Record a series", "choose Record")) assertFalse("$of is not for a child: ${Hands.words}", of in Hands.words)
+            Hands.focusOn("Open the guide")
+            val soon = System.currentTimeMillis() / 1000 + 7200
+            runBlocking { assertTrue(h.phone.record(tallylamp.core.keep.RecordWrite(last.key, soon, soon + 1800, "Tomorrow's Bread")) is Good) }
+            Hands.sees("Tomorrow's Bread")
+            Hands.walk(KEYCODE_DPAD_DOWN, "Tomorrow's Bread")
+            Thread.sleep(500)
+            assertFalse("nor to change one: ${Hands.words}", "OK to change" in Hands.words)
+            Hands.press(KEYCODE_DPAD_CENTER)
+            Hands.sees("Only adults can change recordings.")
+            Hands.focusOn("Close")
+            Hands.shot("k-1c-a-recording-to-a-child")
+            Hands.press(KEYCODE_DPAD_CENTER)
             Hands.onMain { tv.open(Page.People) }
             Hands.sees("Who's watching?")
             Hands.shot("k-2-faces")

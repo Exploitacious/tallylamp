@@ -277,6 +277,25 @@ class LocksOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Locked again")
         until("shut") { e.hub.boot.value?.locks?.open == false }
+        // The pad stands in front of a list that says how things are: nothing is unlocked before the PIN is in, nor after it was not given.
+        Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("News")
+        press(KEYCODE_DPAD_CENTER)
+        until("the pad") { tv.locks.asks != null }
+        Thread.sleep(500)
+        Hands.picture("lock-14b-pad-over-what-is-locked")
+        assertTrue("still locked: ${Hands.words}", "Unlocked" !in Hands.words)
+        press(KEYCODE_BACK)
+        until("no pad") { tv.locks.asks == null }
+        Hands.focusOn("News")
+        assertTrue("and still: ${Hands.words}", "Unlocked" !in Hands.words && phone { groups() }.groups.first { it.id == "news" }.locked)
+        press(KEYCODE_DPAD_CENTER)
+        until("the pad again") { tv.locks.asks != null }
+        types("1357")
+        Hands.sees("Unlocked")
+        until("open for everybody again") { phone { groups() }.groups.first { it.id == "news" }.locked.not() }
+        press(KEYCODE_BACK)
     }
 
     @Test
