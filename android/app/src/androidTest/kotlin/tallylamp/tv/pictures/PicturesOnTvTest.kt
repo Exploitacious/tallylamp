@@ -410,11 +410,6 @@ class PicturesOnTvTest {
         bringsBack("p74-large-four-names")
     }
 
-    private fun becomes(id: String, pin: String = "") {
-        assertNull(runBlocking(Dispatchers.Main) { Evening.hub.choose(id, pin) })
-        Hands.until("a list for the arrows") { Evening.hub.lineup.value != null }
-    }
-
     @Test
     fun j_theSetIsTheirsAndLookedAtBeforeItIsNamed() {
         val two = three.take(2)
@@ -425,7 +420,7 @@ class PicturesOnTvTest {
         val sam = people.first { it.name == "Sam" }
         try {
             // Somebody else sits down: none of it is theirs.
-            becomes(people.first { it.name == "Ada" }.id, "1357")
+            Evening.becomes(people.first { it.name == "Ada" }.id, "1357")
             Evening.watch(b)
             button("multiview")
             Hands.until("there is something to choose from") { desk.lastTime.isNotEmpty() || tv.sheets.any && desk.offers != null }
@@ -436,7 +431,7 @@ class PicturesOnTvTest {
             Evening.shut()
 
             // Theirs again, and by now one of the channels is locked.
-            becomes(sam.id)
+            Evening.becomes(sam.id)
             Evening.watch(b)
             runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = true)) is Good) }
             Hands.until("this TV knows of the lock") { Evening.hub.lineup.value?.get(a.key)?.lock == LockShut }
@@ -452,7 +447,7 @@ class PicturesOnTvTest {
                 assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = false)) is Good)
                 Evening.phone.lockAgain()
             }
-            becomes(sam.id)
+            Evening.becomes(sam.id)
             Hands.until("this TV knows it is open again") { Evening.hub.lineup.value?.get(a.key)?.lock.orEmpty().isEmpty() }
         }
     }

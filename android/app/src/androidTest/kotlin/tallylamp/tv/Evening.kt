@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import tallylamp.core.house.CookiesInMemory
 import tallylamp.core.house.Good
@@ -115,6 +117,12 @@ object Evening {
 
     /** The picture alone, without waiting for the banner to leave. */
     fun alone() = Hands.onMain { tv.watch.gone() }
+
+    /** Somebody else says who they are on the TV. */
+    fun becomes(id: String, pin: String = "") {
+        assertNull(runBlocking(Dispatchers.Main) { hub.choose(id, pin) })
+        Hands.until("a list for the arrows") { hub.lineup.value != null }
+    }
 
     /** Who holds the phone. */
     fun phoneIs(name: String, pin: String = "") = runBlocking {
