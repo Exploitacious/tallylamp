@@ -162,6 +162,8 @@ export const later = {
   restoreChannel: (k: string) => inTurn(`channel/${k}`, () => del<T.ChannelsChanged>(`channels/${key(k)}?undo=1`)),
   changeChannels: (c: T.ChannelsChange) =>
     inTurn('channel', (n) => post<T.ChannelsChanged>(`${by('channels/edit', n)}&undo=1`, c, { deadline: 60_000 })),
+  /** How many a change would be about; nothing is changed. */
+  countChannels: (c: T.ChannelsChange) => post<T.ChannelsChanged>('channels/edit', { ...c, try: true }),
   /** Gives each channel that a change wrote over what it had. */
   undoChannels: (press: string) =>
     inTurn('channel', () => post<T.ChannelsChanged>(`channels/undo/${id(press)}`, undefined, { deadline: 60_000 })),

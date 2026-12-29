@@ -549,6 +549,10 @@ export interface ChannelsChange {
   outOf?: string[]; // and take them out of these
   reset?: boolean; // first of all, back to how the lists have them
   try?: boolean; // only say how many that would be
+  /**
+   * Except are channels of Where that are not meant: all of the list but these.
+   */
+  except?: string[];
 }
 /**
  * ChannelFilter is a list of the guide as GET /api/guide has it.
@@ -575,6 +579,10 @@ export interface ChannelsChanged {
    * ?undo=1 and left something to give back.
    */
   undo?: string;
+  /**
+   * Excepted is how many channels of the list ChannelsChange.Except took out of it; said when only asked (try).
+   */
+  excepted?: number /* int */;
 }
 export interface Renumbered {
   key: string;

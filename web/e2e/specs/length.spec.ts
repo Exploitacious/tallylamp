@@ -55,3 +55,33 @@ test('where another movie is all there is, it asks, and plays after "Play it any
   await waitForPicture(page);
   expect(await runs(app)).toBeGreaterThan(400);
 });
+
+test('that question, closed without an answer, leaves the paused movie paused in its corner', async ({ app }) => {
+  const page = app.page;
+  const picture = () =>
+    page.evaluate(() => [document.querySelector('video')!.paused, document.querySelector('video')!.currentTime]);
+  await app.open('The Tin Meridian');
+  await playOnPage(app);
+  await waitForPicture(page);
+  await page.keyboard.press(' ');
+  await expect.poll(async () => (await picture())[0]).toBe(true);
+  const [, at] = await picture();
+  await page.keyboard.press('Escape'); // to the page it was started from, the picture in its corner
+
+  await app.open('Small Hours in Vell');
+  const from = page.url();
+  await playOnPage(app);
+  const sheet = page.getByRole('dialog', { name: 'This may be another movie' });
+  await expect(sheet).toBeVisible();
+  // Behind the question is the movie it asks about, and nothing of the other one.
+  await expect(page.locator('video')).toBeHidden();
+  await expect(page.getByText(/SD, stereo/)).toHaveCount(0);
+  await expect(app.bar).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(from);
+  await expect(page.getByRole('region', { name: 'Mini player' })).toContainText('The Tin Meridian');
+  await page.waitForTimeout(1500);
+  expect(await picture()).toEqual([true, at]);
+});

@@ -207,7 +207,7 @@
 
 <section>
   <h2 class="t-head">Other TV apps using this connection</h2>
-  <Item id="apps">
+  <Item id="apps" read={!apps.length}>
     {#if apps.length}
       <form
         class="apps"

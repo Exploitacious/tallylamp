@@ -478,6 +478,8 @@ type ChannelsChange struct {
 	OutOf []string       `json:"outOf,omitempty"` // and take them out of these
 	Reset bool           `json:"reset,omitempty"` // first of all, back to how the lists have them
 	Try   bool           `json:"try,omitempty"`   // only say how many that would be
+	// Except are channels of Where that are not meant: all of the list but these.
+	Except []string `json:"except,omitempty"`
 }
 
 // ChannelFilter is a list of the guide as GET /api/guide has it.
@@ -498,6 +500,8 @@ type ChannelsChanged struct {
 	// Undo names this change for POST /api/channels/undo/{id}, for a day. It is there when the change was asked with
 	// ?undo=1 and left something to give back.
 	Undo string `json:"undo,omitempty"`
+	// Excepted is how many channels of the list ChannelsChange.Except took out of it; said when only asked (try).
+	Excepted int `json:"excepted,omitempty"`
 }
 
 type Renumbered struct {
