@@ -112,22 +112,27 @@ test('the list of channels says a new name, number and order at once, and keeps 
     await app.sheet.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   };
+  // Its sheet begins with what is known of the channel, and a moment later with what the server says.
+  const opens = async (name: string) => {
+    await edit(name).click();
+    await expect(app.sheet.getByLabel('Name')).toHaveValue(name);
+  };
   await expect(list.getByRole('listitem')).toHaveCount(1); // the filter has answered
 
-  await edit(other.name).click();
+  await opens(other.name);
   await app.sheet.getByLabel('Name').fill(renamed);
   await done();
   await expect(row(renamed)).toBeVisible();
   await expect(edit(renamed)).toBeFocused();
   await expect(filter).toHaveValue(other.name);
 
-  await edit(renamed).click();
+  await opens(renamed);
   await app.sheet.getByLabel('Number').fill('9503');
   await done();
   await expect(row(renamed)).toContainText('9503');
   await expect(inList()).toHaveCount(1); // where it was, whichever channel stands there now
 
-  await edit(renamed).click();
+  await opens(renamed);
   await app.sheet.getByRole('button', { name: 'Reset to provider default' }).click();
   await expect(app.says(`${other.name} is back to the provider's settings.`)).toBeVisible();
   await done();
@@ -140,13 +145,13 @@ test('the list of channels says a new name, number and order at once, and keeps 
   await app.api('PUT', `channels/${encodeURIComponent(key(news.name))}`, { name: 'Quillfeather Two' });
   await filter.fill('Quillfeather');
   await expect(list.getByRole('listitem')).toHaveCount(2);
-  await edit('Quillfeather One').click();
+  await opens('Quillfeather One');
   await app.sheet.getByLabel('Name').fill('Night Shift');
   await done();
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(inList()).toHaveCount(1);
   await expect(filter).toHaveValue('Quillfeather');
-  await edit('Quillfeather Two').click();
+  await opens('Quillfeather Two');
   await app.sheet.getByLabel('Name').fill('Day Shift');
   await done();
   await expect(list.getByRole('listitem')).toHaveCount(0);
