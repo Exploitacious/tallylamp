@@ -49,6 +49,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         box.resumed()
+        looksWhere()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        for (ms in longArrayOf(500, 2_000)) window.decorView.postDelayed(::looksWhere, ms)
     }
 
     override fun onStop() {
@@ -75,12 +81,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        corner = isInPictureInPictureMode
+        stands(isInPictureInPictureMode)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        looksWhere()
+    }
+
+    /** A busy box does not always say that the picture has gone into its corner, or it says so and nobody hears it. Then a reminder would be drawn in there, where nobody can read it: so the box is asked as well. */
+    private fun looksWhere() = stands(isInPictureInPictureMode)
+
+    private fun stands(inCorner: Boolean) {
+        if (inCorner == corner) return
+        corner = inCorner
         if (corner) box.pictures.closes() // a corner of the television has room for one
-        box.corners(this, isInPictureInPictureMode)
+        box.corners(this, corner)
         box.reminders.looks() // a card that stands in the window moves over the other app with the picture, and back
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
-        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
+        if (!corner && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
