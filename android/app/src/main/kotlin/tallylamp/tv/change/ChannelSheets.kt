@@ -188,11 +188,13 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
                     { when (k) { '<' -> rub(); '>' -> save(); else -> digit(k) } }, Modifier.focusName("digit/$k", begins = k == '1'),
                     says = when (k) { '<' -> "Delete digit"; '>' -> "Save"; else -> "$k" }, align = Alignment.Center,
                 ) { focused ->
-                    Box(Modifier.size(72.dp, 38.dp).background(if (k == '>' && n > 0) look.tones.focus else if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(look.space.control)), Alignment.Center) {
+                    // As on the PIN pad: the light is where OK leads, so the check mark is dark while the ring is on a digit.
+                    val ink = if (focused) look.tones.onFocus else if (k == '>' && n == 0) look.tones.ink3 else look.tones.ink1
+                    Box(Modifier.size(72.dp, 38.dp).background(if (focused) look.tones.focus else look.tones.glass2, RoundedCornerShape(look.space.control)), Alignment.Center) {
                         when (k) {
-                            '<' -> Drawing(Icon.BACK, size = 18.dp)
-                            '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (n > 0) look.tones.onFocus else look.tones.ink3)
-                            else -> Words("$k", style = look.type.head)
+                            '<' -> Drawing(Icon.BACK, size = 18.dp, color = ink)
+                            '>' -> Drawing(Icon.CHECK, size = 18.dp, color = ink)
+                            else -> Words("$k", style = look.type.head, color = ink)
                         }
                     }
                 }

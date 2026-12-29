@@ -1,7 +1,10 @@
 package tallylamp.tv.pictures
 
 import android.view.KeyEvent.*
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,12 +16,21 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runners.MethodSorters
 import tallylamp.core.house.Good
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyOutcome
+import tallylamp.core.keys.Press
 import tallylamp.core.pages.Page
+import tallylamp.core.pictures.LastSet
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Corner
+import tallylamp.core.settings.Size
+import tallylamp.core.settings.SoundGoes
 import tallylamp.core.tune.Phase
 import tallylamp.core.watch.BarRow
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Target
 import tallylamp.tv.Evening
 import tallylamp.tv.Hands
@@ -41,6 +53,7 @@ class PicturesOnTvTest {
         Hands.onMain {
             desk.strict = false // no emulator has a chip for this
             desk.closes()
+            desk.sets.clear() // what an earlier test had side by side is not what this one is about
         }
         films // before anything has the line
     }
@@ -213,7 +226,7 @@ class PicturesOnTvTest {
         small()
         Hands.onMain { desk.add(films[1]) }
         Hands.until("a third one opens the page of all") { tv.pages.top == Page.Pictures && desk.all.size == 3 && desk.all.all(::plays) }
-        Hands.until("the last set is known") { tv.settings.now[All.Picture.besideLast].size == 3 }
+        Hands.until("the last set is known") { kept().size == 3 }
         Hands.onMain { desk.closes() }
         Evening.watch(b)
         button("multiview")
@@ -224,7 +237,7 @@ class PicturesOnTvTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("all of them", 90_000) { desk.all.size == 3 && desk.all.all(::plays) }
         assertEquals(a.key, state.session?.key)
-        Hands.until("the ring and the sound are on the first") { desk.ring == Ringed.On(0) && tv.player.glass!!.loud && desk.seconds.none { it.glass.loud } }
+        Hands.until("the ring and the sound are where they were, on the third") { desk.ring == Ringed.On(2) && desk.seconds[1].glass.loud && !tv.player.glass!!.loud && !desk.seconds[0].glass.loud }
         Hands.shot("p31-they-are-back")
         // Somebody leaves the app: nothing goes on without them, and the line is free.
         Hands.shell("input keyevent $KEYCODE_HOME")
@@ -321,9 +334,259 @@ class PicturesOnTvTest {
         Hands.until("and on") { !desk.seconds[0].state.paused }
     }
 
+    private val names get() = listOf(a.title) + three.map { it.title }
+    private val keys get() = listOf(a.key) + three.map { it.key }
+
+    /** What is written down for whoever is here, by its keys. */
+    private fun kept() = LastSet.read(desk.sets[tv.known.person].orEmpty()).map { it.target.key }
+
+    /** A channel and movies beside each other, all of them playing, with the channel first. */
+    private fun together(with: List<Card> = three) {
+        Evening.watch(a)
+        Hands.until("the house has said what can stand beside") { desk.can(with[0]) != null }
+        Hands.onMain { with.forEach { desk.add(it) } }
+        Hands.until("all of them", 120_000) { tv.pages.top == Page.Pictures && desk.all.size == with.size + 1 && desk.all.all { it.state.phase in setOf(Phase.PLAYING, Phase.ENDED) } }
+    }
+
+    /** Back with the ring on that one: it alone stays, and all of them are still the last set. */
+    private fun leavesWith(at: Int) {
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT)
+        if (at == 1) Hands.press(KEYCODE_DPAD_RIGHT)
+        ringOn(names[at])
+        val whole = Hands.onMain { desk.all.map { it.state.session!!.key } }
+        Hands.press(KEYCODE_BACK)
+        // Asked of the app at once: on a busy machine the sentence is gone again before the screen has been read.
+        val said = Hands.onMain { tv.notices.now?.say.orEmpty() }
+        assertTrue(said, "Choose Multiview to bring them back" in said)
+        Hands.until("that one alone", 60_000) { !desk.several && tv.pages.top == Page.Watching && state.session?.key == keys[at] && state.phase in setOf(Phase.PLAYING, Phase.ENDED) }
+        assertEquals("all of them are kept", whole, Hands.onMain { kept() })
+    }
+
+    /** The button on the page has every name in sight, and pressed it brings all back, each where it stood. */
+    private fun bringsBack(shot: String) {
+        button("multiview")
+        Hands.sees("Same as last time")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        ringOn("Same as last time")
+        val seen = Hands.picture(shot)
+        for (n in names) assertTrue("$n is named: ${Hands.focused}", n in Hands.focused)
+        assertTrue("and none is cut short: ${Hands.cut}", Hands.cut.none { it in names })
+        val last = checkNotNull(Hands.stands(names.last())) { "no line for ${names.last()}" }
+        assertTrue("the last one is on the screen: $last", last.height() > 0 && last.bottom < seen.height)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("all four, each where it stood", 120_000) { desk.all.map { it.state.session?.key } == keys && desk.all.all { it.state.phase in setOf(Phase.PLAYING, Phase.ENDED) } }
+    }
+
+    @Test
+    fun h_backKeepsAllOfThemWhicheverStays() {
+        together()
+        Hands.until("written down") { kept() == keys }
+        leavesWith(0)
+        bringsBack("p70-four-names")
+        leavesWith(1)
+        // The sheet names them all too, with a movie in front.
+        button("corner")
+        Hands.sees("Same as last time")
+        for (n in names) Hands.sees(n)
+        Hands.picture("p71-four-names-in-the-sheet")
+        assertTrue("none is cut short: ${Hands.cut}", Hands.cut.none { c -> names.any { it in c } })
+        Hands.press(KEYCODE_BACK)
+        bringsBack("p72-four-names-again")
+
+        // One that somebody closes is not brought back any more.
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT)
+        ringOn(names[1])
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Close this one")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("three, and three are kept") { desk.all.size == 3 && kept() == keys - keys[1] }
+    }
+
+    @Test
+    fun i_allNamesAtLargeText() {
+        Hands.onMain { tv.settings.choose(All.Look.text, Size.LARGE) }
+        together()
+        leavesWith(0)
+        button("corner")
+        Hands.sees("Same as last time")
+        for (n in names) Hands.sees(n)
+        Hands.picture("p73-large-four-names-in-the-sheet")
+        assertTrue("none is cut short: ${Hands.cut}", Hands.cut.none { c -> names.any { it in c } })
+        Hands.press(KEYCODE_BACK)
+        bringsBack("p74-large-four-names")
+    }
+
+    @Test
+    fun j_theSetIsTheirsAndLookedAtBeforeItIsNamed() {
+        val two = three.take(2)
+        together(two)
+        Hands.until("written down") { kept().size == 3 }
+        leavesWith(0)
+        val people = (runBlocking { Evening.phone.boot() } as Good).value.profiles
+        val sam = people.first { it.name == "Sam" }
+        try {
+            // Somebody else sits down: none of it is theirs.
+            Evening.becomes(people.first { it.name == "Ada" }.id, "1357")
+            Evening.watch(b)
+            button("multiview")
+            Hands.until("there is something to choose from") { desk.lastTime.isNotEmpty() || tv.sheets.any && desk.offers != null }
+            Hands.sees(two[0].title)
+            assertFalse("what somebody else had side by side: ${Hands.words}", "Same as last time" in Hands.words)
+            assertEquals(emptyList<String>(), Hands.onMain { kept() })
+            Hands.picture("p80-nothing-of-somebody-else")
+            Evening.shut()
+
+            // Theirs again, and by now one of the channels is locked.
+            Evening.becomes(sam.id)
+            Evening.watch(b)
+            runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = true)) is Good) }
+            Hands.until("this TV knows of the lock") { Evening.hub.lineup.value?.get(a.key)?.lock == LockShut }
+            button("multiview")
+            Hands.sees("Same as last time")
+            Hands.picture("p81-without-the-locked-one")
+            assertFalse("a locked one is not named: ${Hands.words}", a.title in Hands.words)
+            assertEquals(two.map { it.key }, Hands.onMain { desk.lastTime.map { it.target.key } })
+        } finally {
+            // Taking a lock off asks for a PIN, and what is left locked here would stop the tests that come after.
+            runBlocking {
+                Evening.phone.unlock("1357", "settings")
+                assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = false)) is Good)
+                Evening.phone.lockAgain()
+            }
+            Evening.becomes(sam.id)
+            Hands.until("this TV knows it is open again") { Evening.hub.lineup.value?.get(a.key)?.lock.orEmpty().isEmpty() }
+        }
+    }
+
+    @Test
+    fun k_ofWhatIsWatchedPrivatelyNothingIsKeptOrPromised() {
+        Hands.onMain { Evening.hub.tuner.stop() } // what comes on from here on is private
+        assertTrue(runBlocking(Dispatchers.Main) { Evening.hub.privately(true, quietly = true) })
+        try {
+            together(three.take(2))
+            Hands.press(KEYCODE_BACK)
+            val said = Hands.onMain { tv.notices.now?.say.orEmpty() }
+            assertTrue(said, "Closed the other pictures" in said && "bring them back" !in said)
+            assertEquals(emptyList<String>(), Hands.onMain { kept() })
+        } finally {
+            Hands.onMain { Evening.hub.tuner.stop() }
+            runBlocking(Dispatchers.Main) { Evening.hub.privately(false, quietly = true) }
+        }
+    }
+
+    @Test
+    fun l_nothingThatIsSaidLiesOnTheNames() {
+        together()
+        Hands.until("written down") { kept() == keys }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT)
+        ringOn(names[0])
+        // Back, and at once Multiview again, as a quick thumb does: what sends somebody there has nothing left to say.
+        val still = Hands.onMain {
+            desk.takes(KeyOutcome.Run(Action.BACK, Key.BACK, Press.SHORT))
+            desk.beside()
+            tv.notices.now?.say.orEmpty()
+        }
+        assertFalse(still, "bring them back" in still)
+        Hands.sees("Same as last time")
+        for ((size, big) in listOf(Size.NORMAL to "", Size.LARGE to "-large")) {
+            Hands.onMain { tv.settings.choose(All.Look.text, size) }
+            val said = "That picture is still loading"
+            Hands.onMain { tv.notices.say(said) }
+            Hands.sees(said)
+            Hands.picture("p75-a-sentence-on-the-page$big")
+            val at = checkNotNull(Hands.stands(said))
+            val button = checkNotNull(Hands.heard("Same as last time"))
+            assertTrue("the sentence at $at stands above the buttons, this one at $button", at.bottom < button.top)
+        }
+    }
+
+    @Test
+    fun m_theOneThatWasHeardAndTheLargeOneComeBackSo() {
+        Hands.onMain { tv.settings.choose(All.Picture.besideSound, SoundGoes.STAYS) }
+        together()
+        Hands.until("written down") { kept() == keys }
+        ringOn(names[3])
+        Hands.press(KEYCODE_DPAD_LEFT)
+        ringOn(names[2])
+        chooses("Audio from this one")
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT)
+        ringOn(names[1])
+        chooses("Larger")
+        Hands.until("the second is large") { desk.large === desk.all[1] }
+        Hands.press(KEYCODE_BACK)
+        Hands.until("that one alone", 60_000) { !desk.several && tv.pages.top == Page.Watching && state.session?.key == keys[1] }
+        bringsBack("p76-as-they-were")
+        Hands.until("the third is heard, and only that") { !tv.player.glass!!.loud && desk.seconds.map { it.glass.loud } == listOf(false, true, false) }
+        assertEquals("the ring begins on it", Ringed.On(2), Hands.onMain { desk.ring })
+        assertTrue("and the second is large again", Hands.onMain { desk.large === desk.all[1] })
+        Hands.picture("p77-the-third-heard-the-second-large")
+    }
+
+    /** Takes that line of the menu of the one with the ring. */
+    private fun chooses(line: String) {
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, line)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the menu is closed") { !tv.sheets.any }
+    }
+
+    @Test
+    fun n_whenTheSetIsWithdrawnTheRingIsNotLeftOnNothing() {
+        small()
+        Hands.until("written down") { kept().size == 2 }
+        Hands.onMain { desk.closes() }
+        Evening.watch(b)
+        button("multiview")
+        Hands.sees("Same as last time")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        ringOn("Same as last time")
+        // Another screen changes a name: the house is asked anew, and the button stays where it is meanwhile.
+        val offered = ArrayList<Boolean>()
+        val watches = Hands.onMain { tv.scope.launch { snapshotFlow { desk.offersLast }.collect { offered += it } } }
+        try {
+            runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(name = "Harbor at Night")) is Good) }
+            Hands.until("it is named anew") { desk.lastTime.firstOrNull()?.title == "Harbor at Night" }
+            assertEquals("the button did not go and come", listOf(true), Hands.onMain { offered.toList() })
+            // Then it is locked there, and with one picture left there is no set.
+            runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = true)) is Good) }
+            Hands.until("the button has gone") { !desk.offersLast }
+            ringOn("Add a picture")
+            Hands.picture("p82-the-ring-after-the-button-went")
+        } finally {
+            Hands.onMain { watches.cancel() }
+            runBlocking {
+                Evening.phone.unlock("1357", "settings")
+                assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = false)) is Good)
+                Evening.phone.restoreChannel(a.key)
+                Evening.phone.lockAgain()
+            }
+            Hands.until("this TV knows it is as it was") { Evening.hub.lineup.value?.get(a.key)?.let { it.lock.isEmpty() && it.title == a.title } == true }
+        }
+    }
+
+    @Test
+    fun o_lookingAlongDropsNothingFromTheSet() {
+        together()
+        Hands.until("written down") { kept() == keys }
+        // The app closes one by itself, and then somebody looks along the others: the sound goes with the ring, and the set is what it was.
+        Hands.onMain { desk.close(desk.all[3], "This device can't play a second picture like this one.") }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT)
+        ringOn(names[0])
+        Hands.until("the sound is there") { tv.player.glass!!.loud }
+        Thread.sleep(500)
+        assertEquals("the one that the app closed is still in it", keys, Hands.onMain { kept() })
+    }
+
     companion object {
         /** Two movies that are all here. The provider's are small, and come in within seconds. */
-        val films: List<Card> by lazy {
+        val films: List<Card> by lazy { here(2) }
+
+        /** And one more, for four pictures. */
+        val three: List<Card> by lazy { here(3) }
+
+        private fun here(many: Int): List<Card> =
             runBlocking {
                 val all = (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.filter { "4K" !in it.badges }.take(8)
                 val here = ArrayList<Card>()
@@ -336,11 +599,10 @@ class PicturesOnTvTest {
                         }
                         delay(400)
                     }
-                    if (here.size == 2) break
+                    if (here.size == many) break
                 }
-                check(here.size == 2) { "two movies in the house, and there are ${here.map { it.title }}" }
+                check(here.size == many) { "$many movies in the house, and there are ${here.map { it.title }}" }
                 here
             }
-        }
     }
 }

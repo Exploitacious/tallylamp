@@ -41,6 +41,7 @@ import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.look.look
 
 /** What opens over the picture. [beside]: the picture is made smaller, so that nothing of it is covered. */
@@ -95,7 +96,7 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
     val still = settings[All.Look.still]
     val small = at.beside || settings[All.Banner.listForm] == ListForm.BESIDE
     val plot = settings[All.Banner.listPlot]
-    val painter = remember(texts, settings, small) { ChannelsPainter(drawn, density, texts, room.logos(), plot && !small) }
+    val painter = remember(texts, settings, small) { ChannelsPainter(drawn, density, texts, room.logos(), plot && !small, over = !small) }
     val move = look.move
     val comes = remember { Animatable(if (move.still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
@@ -112,7 +113,7 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> !desk.bare && with(painter) { paint(desk, millis, still) } },
                 )
-                Nothing(desk, Modifier.align(Alignment.Center).padding(horizontal = space.s24))
+                SeeThroughGlass(if (small) look.tones.glass1 else look.tones.over) { Nothing(desk, Modifier.align(Alignment.Center).padding(horizontal = space.s24)) }
             }
             if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp).underTheMenu(desk))
             ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))

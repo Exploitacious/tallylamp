@@ -4,10 +4,12 @@ import android.util.SparseArray
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -25,6 +27,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.under
 import tallylamp.tv.look.Look
 import tallylamp.tv.look.Type
 
@@ -60,8 +63,10 @@ interface GridFacts {
  * Draws the grid: the hours, the channels, and the cells with what is on in color. It is made anew when a color, a size or a setting changes, and otherwise a frame draws what [GuideGrid.frame] says and asks
  * for no memory but for words that come into sight.
  */
-class GridPainter(private val look: Look, s: Settings, density: Density, private val words: Say, private val texts: Texts, logos: Logos) : Density by density {
+class GridPainter(private val look: Look, s: Settings, density: Density, private val words: Say, private val texts: Texts, logos: Logos, /** It lies on glass over the picture: hours and channels have the dark under them there, the cells have their own. */ over: Boolean = false) : Density by density {
     private val tones = look.tones
+    private val dark = if (over) tones.under() else Color.Transparent
+    private val numberInk = if (over) tones.ink2 else tones.ink3
     private val small = Texts.Kind(look.type.small)
     private val ruler = Texts.Kind(look.type.small)
     private val day = Texts.Kind(look.type.label)
@@ -147,7 +152,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         for (i in 0 until f.rowCount) if (facts.carried == f.rows[i].index) {
             val y = f.rows[i].y + rulerHeight
             val h = rowHeight - gap
-            for (n in 1..4) drawRoundRect(androidx.compose.ui.graphics.Color.Black, Offset(-n * line, y - n * line / 2 + 2 * line), Size(channels + 2 * n * line, h + n * line), round, alpha = 0.10f)
+            for (n in 1..4) drawRoundRect(Color.Black, Offset(-n * line, y - n * line / 2 + 2 * line), Size(channels + 2 * n * line, h + n * line), round, alpha = 0.10f)
             scale(1.04f, Offset(channels / 2, y + h / 2)) { channel(f.rows[i], facts, y, grid, fast) }
         }
     }
@@ -162,7 +167,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             // Where the column is only as wide as a logo the day has no room, and half a day says nothing.
             today = if (channels - dotRoom < 130.dp.toPx()) words.clock(now) else "${words.shortDate(now)}, ${words.clock(now)}"
         }
-        words(texts.get(HEAD, day, today, (channels - dotRoom).toInt()), dotRoom, 0f, rulerHeight, tones.ink1)
+        hour(texts.get(HEAD, day, today, (channels - dotRoom).toInt()), dotRoom, tones.ink1)
         // The day stands where the hours begin when it is another one than today, and at midnight where the next one does.
         val left = grid.viewport.left.toLong() + 60
         var from = channels
@@ -171,7 +176,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             day0 = words.day(left, now)
         }
         if (day0 != "Today") texts.get(DAY, day, day0, (size.width - channels).toInt())?.let {
-            words(it, channels + pad, 0f, rulerHeight, tones.ink1)
+            hour(it, channels + pad, tones.ink1)
             from = channels + pad + it.size.width + pad
         }
         // With many hours in sight only the full ones have room for their words.
@@ -183,9 +188,14 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             if (close && Math.floorMod(f.tickTimes[i], 2 * HALF_HOUR) != 0L) continue
             val at = tick(f.tickTimes[i], now)
             val midnight = !tickWords[at][0].isDigit()
-            words(texts.get(tickWords[at], ruler, tickWords[at], (size.width - x - pad).toInt().coerceAtMost(220)), x + pad, 0f, rulerHeight, if (midnight) tones.ink1 else tones.ink2)
+            hour(texts.get(tickWords[at], ruler, tickWords[at], (size.width - x - pad).toInt().coerceAtMost(220)), x + pad, if (midnight) tones.ink1 else tones.ink2)
         }
         if (!f.nowX.isNaN()) drawCircle(tones.lamp, 3.5.dp.toPx(), Offset(channels + f.nowX, rulerHeight - 4.dp.toPx()))
+    }
+
+    private fun DrawScope.hour(it: TextLayoutResult?, x: Float, color: Color) {
+        under(dark, x, rulerHeight / 2 - 9.dp.toPx(), it.endsAt(x), rulerHeight / 2 + 9.dp.toPx())
+        words(it, x, 0f, rulerHeight, color)
     }
 
     private fun tick(t: Long, now: Long): Int {
@@ -223,7 +233,11 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         } else if (facts.glass?.channel == c.key) drawCircle(tones.lamp, 4.dp.toPx(), Offset(dotRoom / 2, middle))
         if (numbers) {
             val laid = if (c.number > 0) texts.get(c, number, numberOf(c.number), numberRoom.toInt()) else null
-            if (laid != null) words(laid, x + numberRoom - pad - laid.size.width, y, h, if (row.focused) tones.ink1 else tones.ink3)
+            if (laid != null) {
+                val left = x + numberRoom - pad - laid.size.width
+                under(dark, left + laid.getLineLeft(0), middle - 9.dp.toPx(), left + laid.size.width, middle + 9.dp.toPx())
+                words(laid, left, y, h, if (row.focused) tones.ink1 else numberInk)
+            }
             x += numberRoom
         }
         if (shows) {
@@ -244,6 +258,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         if (!wideNames) return
         val ink = if (row.focused) tones.ink1 else tones.ink2
         val laid = texts.get(c, name, c.name, (end - x).toInt())
+        if (laid != null) under(dark, x, middle - laid.size.height / 2f, x + laid.size.width, middle + laid.size.height / 2f)
         // A name that does not fit is read by resting on it: it goes along once and comes back.
         val whole = if (lit && !fast && laid != null && laid.isLineEllipsized(laid.lineCount - 1)) texts.get(c, long, c.name, 4000) else null
         val by = if (whole != null) slide(whole.size.width - (end - x), facts.rested) else 0f

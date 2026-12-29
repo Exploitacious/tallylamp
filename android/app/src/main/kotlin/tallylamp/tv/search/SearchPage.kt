@@ -123,7 +123,9 @@ private fun TheSearch(page: Page.Search) {
             override suspend fun numbers(digits: String) = client.numbers(digits)
         }, page.titles)
     }
-    var words by rememberFor("words/${page.words}") { page.words }
+    // What was typed is theirs who typed it: somebody else on this TV begins with an empty field.
+    val boot by hub.boot.collectAsState()
+    var words by rememberFor("words/${boot?.profile?.id}/${page.words}") { page.words }
     LaunchedEffect(words) { finder.type(words) }
     LaunchedEffect(finder) { hub.changed.collect { if (it == SHUT) finder.forgets() } }
     val found by finder.state.collectAsState()
@@ -421,7 +423,11 @@ private val LIVE = setOf("channel", "program", "event")
 private fun Kind(label: String, on: Boolean, modifier: Modifier, onPress: () -> Unit) {
     val tones = look.tones
     Pressable(onPress, modifier, says = label, align = Alignment.Center) { focused ->
-        Box(Modifier.background(if (on) tones.ink2 else if (focused) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control)).height(28.dp).padding(horizontal = 10.dp), Alignment.Center) { Words(label, style = look.type.small, color = if (on) tones.onFocus else tones.ink1) }
+        val ink = if (focused) tones.onFocus else tones.ink1
+        Row(Modifier.background(if (focused) tones.focus else if (on) tones.glass4 else tones.glass2, RoundedCornerShape(look.space.control)).height(28.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            if (on) Drawing(Icon.CHECK, size = 13.dp, color = ink)
+            Words(label, style = look.type.small, color = ink)
+        }
     }
 }
 

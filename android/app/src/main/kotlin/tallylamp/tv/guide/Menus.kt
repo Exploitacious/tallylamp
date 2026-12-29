@@ -416,10 +416,7 @@ fun GroupsSheet(at: Where) {
             if (no != null) {
                 restored = if (shown) restored - id else restored + id
                 at.tv.notices.say(no.say, Notices.Kind.WARN)
-            } else {
-                at.tv.notices.say(if (shown) "$name is shown again." else "$name is hidden.", Notices.Kind.GOOD)
-                at.room.hub.did("hidden")
-            }
+            } else at.room.hub.did("hidden") // its switch says how it stands
         }
     }
     SideSheet("Visible groups on this TV", "Choose which groups appear in the guide and channel list on this TV.") {

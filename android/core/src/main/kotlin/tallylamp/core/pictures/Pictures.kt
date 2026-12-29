@@ -1,9 +1,17 @@
 package tallylamp.core.pictures
 
+import java.time.OffsetDateTime
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import tallylamp.core.house.HouseClient
+import tallylamp.core.house.orNull
 import tallylamp.core.settings.Corner
 import tallylamp.core.watch.Way
 import tallylamp.core.wire.Beside
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.ChannelDetail
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 
@@ -94,20 +102,49 @@ fun standsBeside(b: Beside?, c: Card, on: Set<String>): Target? {
 /** Seconds that a disk may lack of a beginning or an end without anybody minding. */
 private const val EARLY = 60L
 
-/** A picture of the last set: what it showed, and what that is called. */
-data class Kept(val target: Target, val title: String, val kind: String = "")
+/** A picture of the last set: what it showed, what that is called, and whether it was the one that was heard or the large one. */
+data class Kept(val target: Target, val title: String, val kind: String = "", val heard: Boolean = false, val large: Boolean = false)
 
-/** The last set of pictures as it is kept in the settings of this screen: one line of text for each. */
+/** The last set of pictures as this TV keeps it for each person: one line of text for each. */
 object LastSet {
-    fun write(all: List<Kept>): List<String> = all.map { k -> listOf(k.target.key, "${k.target.start}", "${k.target.stop}", k.target.source, k.kind, k.title).joinToString("|") { it.replace("%", "%25").replace("|", "%7C") } }
+    fun write(all: List<Kept>): List<String> = all.map { k ->
+        val marks = (if (k.heard) "h" else "") + (if (k.large) "l" else "")
+        listOf(k.target.key, "${k.target.start}", "${k.target.stop}", k.target.source, k.kind, k.title, marks).joinToString("|") { it.replace("%", "%25").replace("|", "%7C") }
+    }
 
     /** What cannot be read is as if it had never been there. */
     fun read(lines: List<String>): List<Kept> = lines.mapNotNull { line ->
         val p = line.split('|').map { it.replace("%7C", "|").replace("%25", "%") }
-        if (p.size != 6 || p[0].isEmpty()) return@mapNotNull null
-        Kept(Target(p[0], start = p[1].toLongOrNull() ?: return@mapNotNull null, stop = p[2].toLongOrNull() ?: return@mapNotNull null, source = p[3]), p[5], p[4])
+        if (p.size != 7 || p[0].isEmpty()) return@mapNotNull null
+        Kept(Target(p[0], start = p[1].toLongOrNull() ?: return@mapNotNull null, stop = p[2].toLongOrNull() ?: return@mapNotNull null, source = p[3]), p[5], p[4], 'h' in p[6], 'l' in p[6])
     }
 
-    /** "River Arts and The Lantern". */
-    fun say(all: List<Kept>): String = all.map { it.title }.filter { it.isNotEmpty() }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString(", ") + " and " + it.last() }
+    /** A line for each: in one sentence a long set is cut off, and then nobody knows what comes back. */
+    fun say(all: List<Kept>): String = all.map { it.title }.filter { it.isNotEmpty() }.joinToString("\n")
+
+    /**
+     * What of a kept set may be named to whoever is on the screen now, and can still be played, as the house says at this moment: not what is gone, not for them or locked, and not what it does not
+     * say. With fewer than two left there is no set. [now] is in unix seconds.
+     */
+    suspend fun there(all: List<Kept>, house: HouseClient, now: Long): List<Kept> = coroutineScope {
+        all.map { async { there(it, house, now) } }.awaitAll().filterNotNull().takeIf { it.size > 1 }.orEmpty()
+    }
+
+    private suspend fun there(k: Kept, house: HouseClient, now: Long): Kept? {
+        val key = k.target.key
+        val card = when (key.substringBefore(':')) {
+            "c" -> house.channel(key).orNull()?.takeIf { it.has(k.target, now) }?.card
+            "e" -> return k.takeIf { house.games(on = "now").orNull()?.events.orEmpty().any { it.key == key } } // one that is on locked channels alone is not listed
+            "r" -> house.recordings().orNull()?.firstOrNull { it.card.key == key }?.card
+            else -> house.title(key.substringBefore('/')).orNull()?.card
+        }
+        if (card == null || card.lock == LockShut) return null
+        return if (card.kind == "channel") k.copy(title = card.title) else k // as it is called now
+    }
+
+    /** Whether the hours of it that were kept are still to be had: on the disk, or from the provider's catch-up. */
+    private fun ChannelDetail.has(t: Target, now: Long): Boolean {
+        fun unix(at: String) = OffsetDateTime.parse(at).toEpochSecond()
+        return t.start == 0L || t.start > now - channel.catchup * 86_400L || reel.any { unix(it.to) > t.start && (t.stop == 0L || unix(it.from) < t.stop) }
+    }
 }

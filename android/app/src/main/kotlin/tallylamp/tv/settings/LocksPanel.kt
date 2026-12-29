@@ -166,9 +166,8 @@ private fun LockedThings() {
                 val no = (if (x.group) hub.client.saveGroup(x.key, tallylamp.core.wire.GroupChange(locked = on)) else hub.client.changeChannel(x.key, tallylamp.core.wire.ChannelChange(locked = on))) as? Failed
                 busy -= x.key
                 if (no != null) tv.notices.say(no.say, Notices.Kind.WARN)
-                else {
+                else { // its line says how it stands
                     off = if (on) off - x.key else off + x.key
-                    tv.notices.say(if (on) "${x.name} is locked." else "${x.name} is unlocked for everyone.", Notices.Kind.GOOD)
                     hub.stale()
                 }
             }

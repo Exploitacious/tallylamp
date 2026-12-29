@@ -96,7 +96,8 @@ class WordsDesk(private val tv: Tv) {
     fun reads(it: Subtitle) {
         val track = tv.player.state.value.tracks.firstOrNull { t -> t.id == trackOf(it.id) } ?: return
         tv.watch.read(track)
-        tv.notices.say("${languageOf(it.lang).ifEmpty { it.name }} subtitles are on", Notices.Kind.GOOD)
+        // A sheet of subtitles that is open has its check on it by now.
+        if (tv.sheets.all.none { s -> s.id == "watch/SUBTITLES" || s.id == "words/find" }) tv.notices.say("${languageOf(it.lang).ifEmpty { it.name }} subtitles are on", Notices.Kind.GOOD)
     }
 
     /** One more, wherever it comes from: it is tried at once. */

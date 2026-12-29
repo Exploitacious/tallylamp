@@ -280,6 +280,8 @@ private fun SleepSheet(s: TunerState) {
     fun does(what: () -> Unit) {
         what()
         tv.sheets.close()
+        // Opened from its button, the button is there again and says how long it is.
+        if (desk.shows(MenuButton.SLEEP)) return
         val left = sleepNow(desk.sleep, BoxClock.now, s)
         tv.notices.say(if (desk.sleep == SleepAt.Never) "Sleep timer is off" else if (desk.sleep is SleepAt.Time) "Playback stops in ${left.removeSuffix(" left")}" else "Playback stops when this ends")
     }

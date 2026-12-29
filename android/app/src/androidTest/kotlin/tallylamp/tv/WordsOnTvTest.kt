@@ -168,7 +168,7 @@ class WordsOnTvTest {
         val starts = tv.player.state.value.picture.starts
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("on, with one press") { "A line from the stand-in." in said || "And the rest of it." in said }
-        Hands.sees("subtitles are on")
+        assertTrue("the check on its line says it, and no sentence", "subtitles are on" !in Hands.words)
         assertEquals("and the film did not notice", starts, tv.player.state.value.picture.starts)
         assertEquals(Phase.PLAYING, Evening.state.phase)
         Hands.shot("w10-got-it")

@@ -25,11 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,8 +70,12 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     val under = listOf(holds != null, lampSays.isNotEmpty() || lamp != LampState.UNKNOWN).count { it }
     val row = minOf(space.controlHeight, (LocalConfiguration.current.screenHeightDp.dp - space.gutterY * 2 - space.s4 * (rows + under) - (two + space.s4 * 2) * under) / rows)
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
+    val screen = LocalConfiguration.current.screenWidthDp.dp
     Column(
-        modifier.fillMaxHeight().width(wide).clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
+        modifier.fillMaxHeight().width(wide)
+            // Open, it dims what lies beside it, the same on every page, with a picture in a corner of it or not.
+            .drawBehind { if (open) drawRect(tones.veil, Offset(size.width, 0f), Size(screen.toPx(), size.height)) }
+            .clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
             // Coming in from the page leads to the page's own entry, and not to what happens to stand at that height. Only Left leads here, or whoever names something in it (FocusMemory.go): when
             // what had focus on the page is gone, Android gives it to whatever stands first, and nobody wants the menu to open for that. The page has something that is for it (FocusArea).
             .focusProperties {

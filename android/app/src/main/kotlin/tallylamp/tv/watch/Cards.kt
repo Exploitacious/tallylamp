@@ -45,6 +45,7 @@ import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Poster
 import tallylamp.tv.kit.Pressable
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Wide
 import tallylamp.tv.kit.Words
@@ -85,8 +86,7 @@ internal fun PromptCard(p: Prompt) {
             Ring(left, seconds)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            // Until somebody has gone to it nothing in it looks as if OK would press it.
-            answers.forEachIndexed { i, o -> Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0), if (tv.corner.entered && i == 0) Weight.PRIMARY else Weight.PLAIN) }
+            answers.forEachIndexed { i, o -> Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0)) }
         }
         answers.firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
         Words(if (tv.corner.entered) "Back leaves it for now." else if (p.default == answers.firstOrNull()?.id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
@@ -177,7 +177,7 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
     val show = card.key.substringBefore('/')
     val more by produceState(emptyList<Card>(), show) { if (over.next == null) (hub.client.title(show) as? Good)?.let { value = it.value.more.flatMap { r -> r.cards }.distinctBy { c -> c.key }.take(6) } }
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
-        Column(Modifier.widthIn(max = 860.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
+        SeeThroughGlass(look.tones.veil) { Column(Modifier.widthIn(max = 860.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Words(card.title, style = look.type.title, color = look.tones.overInk)
                 partOf(tv, card).let { if (it.isNotEmpty()) Words(it, color = look.tones.overInk2) }
@@ -203,6 +203,6 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
                     more.forEach { c -> Pressable({ tv.open(Page.Title(c.key)) }, Modifier.focusName("end/${c.key}"), radius = look.space.tube, lift = true, says = c.title) { Poster(c, 96.dp) } }
                 }
             }
-        }
+        } }
     }
 }

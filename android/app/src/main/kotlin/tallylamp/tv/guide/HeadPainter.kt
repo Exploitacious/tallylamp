@@ -15,11 +15,17 @@ import tallylamp.core.guide.Program
 import tallylamp.core.guide.facts
 import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.under
 import tallylamp.tv.look.Look
 
 /** What the program somebody is on is about: whose it is, its name, when, what is known of it, and three lines of description once the cursor rests. It is drawn, so that it goes along with a held key. */
-class HeadPainter(private val look: Look, density: Density, private val words: Say, private val texts: Texts) : Density by density {
+class HeadPainter(private val look: Look, density: Density, private val words: Say, private val texts: Texts, /** It lies on glass over the picture. */ over: Boolean = false) : Density by density {
     private val tones = look.tones
+    private val dark = if (over) tones.under() else Color.Transparent
+
+    /** As far as words have been drawn, for the dark under all of them. */
+    private var widest = 0f
+    private var lowest = 0f
     private val whose = Texts.Kind(look.type.small)
     private val title = Texts.Kind(look.type.title, 2)
     private val titleShort = Texts.Kind(look.type.title)
@@ -58,10 +64,22 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
 
     private fun DrawScope.line(it: TextLayoutResult?, x: Float, y: Float, color: Color): Float {
         words(it, x, y, it?.size?.height?.toFloat() ?: 0f, color)
+        if (it != null) {
+            widest = maxOf(widest, x + it.size.width)
+            lowest = maxOf(lowest, y + it.size.height)
+        }
         return it?.size?.width?.toFloat() ?: 0f
     }
 
     fun DrawScope.paint(desk: GuideDesk) {
+        widest = 0f
+        lowest = 0f
+        about(desk)
+        // One block for all of them, and under what is drawn already: the words stay as they are.
+        under(dark, 0f, 0f, widest, lowest)
+    }
+
+    private fun DrawScope.about(desk: GuideDesk) {
         val mode = desk.editing
         if (mode != null) return paint(mode)
         val c = desk.grid.channel ?: return line(texts.get(desk.group, title, desk.group.name, size.width.toInt()), 0f, 21.dp.toPx(), tones.ink1).let { }

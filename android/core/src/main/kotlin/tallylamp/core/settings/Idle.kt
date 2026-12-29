@@ -11,4 +11,4 @@ val IDLE: Set<String> = setOf(
 val Setting<*>.isIdle: Boolean get() = id in IDLE
 
 /** What the app keeps for itself in the same place, for this screen: it is chosen by using it, and no page lists it. */
-val OWN: Set<String> = setOf("play.elsewhere-app", "beside.last")
+val OWN: Set<String> = setOf("play.elsewhere-app")

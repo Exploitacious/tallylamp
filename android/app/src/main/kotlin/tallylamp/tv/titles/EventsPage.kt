@@ -234,7 +234,7 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
                 val on = marked.has(Of.FOLLOWED, t.key, true)
                 val next = t.next
                 ListRow(
-                    t.name, { acts.follow(t.key, t.name, !on) }, Modifier.focusName("team/${t.key}", begins = i == 0), if (next == null) "No upcoming game" else "${next.title}, ${Say.midway(say.around(next.on?.start ?: next.starts, now))}",
+                    t.name, { acts.follow(t.key, t.name, !on, says = false) }, Modifier.focusName("team/${t.key}", begins = i == 0), if (next == null) "No upcoming game" else "${next.title}, ${Say.midway(say.around(next.on?.start ?: next.starts, now))}",
                     onHold = next?.let { { acts.tv.sheets.close("teams"); acts.menu(it) } }, icon = if (on) Icon.STAR_ON else Icon.STAR, subLines = 2,
                 )
             }

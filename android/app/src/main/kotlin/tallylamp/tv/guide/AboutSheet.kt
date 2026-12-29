@@ -49,6 +49,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalSolid
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.covers
 import tallylamp.tv.kit.focusName
@@ -70,7 +71,7 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
         Column(
             Modifier.covers().fillMaxHeight().width(400.dp).background(if (solid) tones.glass1 else tones.over, shape).then(if (solid) Modifier.border(1.dp, tones.lineStrong, shape) else Modifier)
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY).verticalScroll(scroll),
-        ) {
+        ) { SeeThroughGlass(if (solid) tones.glass1 else tones.over) {
             if (art.isNotEmpty() && !whole) Art(art, 340.dp, Modifier.padding(horizontal = space.s12).fillMaxWidth().height(150.dp).clip(RoundedCornerShape(space.tube)).background(tones.glass2))
             Column(Modifier.padding(horizontal = space.s12).padding(top = if (art.isEmpty()) 0.dp else space.s12), Arrangement.spacedBy(space.s4)) {
                 if (over.isNotEmpty()) Words(over, style = look.type.small, color = tones.ink2)
@@ -86,7 +87,7 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
                 below()
                 if (cut && !whole) ListRow("Read more", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
             }
-        }
+        } }
     } }
     // All of the text at once, from its beginning.
     LaunchedEffect(whole) { if (whole) scroll.animateScrollTo(0) }

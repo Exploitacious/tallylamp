@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -64,6 +66,9 @@ class PictureRoom {
 
     /** Null: the whole screen. */
     internal val rect: IntRect? get() = slots.lastOrNull { it.rect != null }?.rect
+
+    /** What lies over the pictures for a while, in the window's dots, by who says it ([offTheCaptions]). */
+    internal val lies = androidx.compose.runtime.mutableStateMapOf<Any, android.graphics.Rect>()
 }
 
 val LocalPictureRoom = staticCompositionLocalOf { PictureRoom() }
@@ -97,6 +102,19 @@ fun PictureSlot(modifier: Modifier = Modifier, radius: Dp = look.space.tubeLarge
     )
 }
 
+/** This lies over the picture for a while, such as a sentence or a card in the corner: captions that would be under it stand clear of it ([PictureFrame.keeps]). */
+@Composable
+fun Modifier.offTheCaptions(): Modifier {
+    val lies = LocalPictureRoom.current.lies
+    val by = remember { Any() }
+    DisposableEffect(lies) { onDispose { lies.remove(by) } }
+    return onGloballyPositioned { at ->
+        val here = at.boundsInWindow().let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+        // Told only when it has moved: each telling draws the picture anew, and that lays out again what would tell it once more, without end.
+        if (lies[by] != here) lies[by] = here
+    }
+}
+
 /** What is drawn here has a hole with the corners of a tube where [picture] says that the picture is: whatever a page draws lies over it. */
 fun Modifier.leavesOut(radius: Dp, picture: Density.(Size) -> Rect?): Modifier = drawWithCache {
     val hole = picture(size)?.let { Path().apply { addRoundRect(RoundRect(it, CornerRadius(radius.toPx()))) } }
@@ -106,6 +124,8 @@ fun Modifier.leavesOut(radius: Dp, picture: Density.(Size) -> Rect?): Modifier =
 /** Draws the surface. [covered]: nothing is on, or the page has no room for it, and it lies under the page's glass. */
 @Composable
 internal fun PictureGlass(frame: PictureFrame, room: PictureRoom, covered: Boolean) {
+    val lies = room.lies.values.toList()
+    SideEffect { frame.keeps(lies) }
     AndroidView(
         { frame.also { (it.parent as? ViewGroup)?.removeView(it) } },
         Modifier.zIndex(if (covered) 0f else 2f).layout { measurable, all ->

@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.core.house.speaksOf
 import tallylamp.core.words.Say
+import tallylamp.tv.frame.offTheCaptions
 import tallylamp.tv.look.look
 
 /**
@@ -191,7 +192,7 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
         AnimatedVisibility(n != null, enter = fadeIn(tween(if (look.move.still) 0 else 120)), exit = fadeOut(tween(if (look.move.still) 0 else 200))) {
             val it = last ?: return@AnimatedVisibility
             Row(
-                Modifier.widthIn(max = 620.dp).background(look.tones.glass3, RoundedCornerShape(space.control)).padding(horizontal = space.s16, vertical = space.s8),
+                Modifier.widthIn(max = 620.dp).offTheCaptions().background(look.tones.glass3, RoundedCornerShape(space.control)).padding(horizontal = space.s16, vertical = space.s8),
                 Arrangement.spacedBy(space.s12), Alignment.CenterVertically,
             ) {
                 if (it.kind == Notices.Kind.WARN) Drawing(Icon.WARN, size = 18.dp, color = look.tones.warn)

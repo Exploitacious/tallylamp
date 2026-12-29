@@ -259,11 +259,12 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     // Nothing here says that something is done before the house has said yes, and nothing offers to undo it before then. The mark alone changes at once, and a refused one goes back by itself.
 
-    fun list(c: Card) = save(c.titleKey, nameOf(c), !marked.listed(c))
+    /** [says]: false where what was pressed shows by itself that it is on the list. */
+    fun list(c: Card, says: Boolean = true) = save(c.titleKey, nameOf(c), !marked.listed(c), says)
 
     /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). What is taken off can be put back where it stood: the server says how (POST /api/undo). */
-    fun save(key: String, name: String, on: Boolean) =
-        if (on) marks.set<Unit>(Of.LISTED, key, Marked.YES, { tv.notices.say(listed(name, true), Notices.Kind.GOOD, about(Of.LISTED, key)) }) { client.watchlist(key, true) }
+    fun save(key: String, name: String, on: Boolean, says: Boolean = true) =
+        if (on) marks.set<Unit>(Of.LISTED, key, Marked.YES, { if (says) tv.notices.say(listed(name, true), Notices.Kind.GOOD, about(Of.LISTED, key)) }) { client.watchlist(key, true) }
         else marks.set<Undoable>(Of.LISTED, key, Marked.NO, { press ->
             tv.notices.show(listed(name, false), Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
                 ask({ client.undo(press.undo) }) {
@@ -350,8 +351,8 @@ class Acts(val tv: Tv, val hub: Hub) {
         )
     }
 
-    fun follow(team: String, name: String, on: Boolean) =
-        marks.set<Unit>(Of.FOLLOWED, team, Marked.of(on), { tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD, about(Of.FOLLOWED, team)) }) { client.follow(team, on) }
+    fun follow(team: String, name: String, on: Boolean, says: Boolean = true) =
+        marks.set<Unit>(Of.FOLLOWED, team, Marked.of(on), { if (says) tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD, about(Of.FOLLOWED, team)) }) { client.follow(team, on) }
 
     // ---- what is to come ----
 

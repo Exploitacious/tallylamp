@@ -140,7 +140,7 @@ internal val CORNER_WIDE = 400.dp
 /** What lies in the corner over everything: glass of its own, so that it is read over a bright picture. */
 @Composable
 internal fun CornerCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Box(modifier.widthIn(max = CORNER_WIDE).background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s16)) { content() }
+    Box(modifier.widthIn(max = CORNER_WIDE).offTheCaptions().background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s16)) { content() }
 
 /** On every page, over everything but what the box itself asks. */
 @Composable

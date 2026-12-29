@@ -39,6 +39,18 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the web app: "Test and save" saves exactly what it tested, also when a field changes during the test.
 - Fixed in the web app: a sheet or part of a page that needs your server shows that it is loading, and when it can't, why, with "Try again".
 - Fixed in the web app: when you move quickly to later hours of the guide, the bar below names the program and offers "Remind me" as soon as its listing arrives. It could stay with the channel's name.
+- In the TV app the light fill marks only what OK presses now: a main button without the ring looks like any other button, and what is switched on or chosen (private watching, statistics, a filter) has a check.
+- Fixed in the TV app: words over the picture can be read on a white one at every menu transparency. Under the words and around the selection there is as much dark as they need; between and beside the lines the picture still shows. The day a channel's schedule shows has a line under its name.
+- Fixed in the TV app: a sentence, the sleep timer's last minute, a reminder and "Paused" no longer lie on captions, which move out of their way.
+- The TV app no longer says in a sentence what the screen already shows, such as the time left on the sleep timer's button or a switch you just turned.
+- Fixed in the TV app: the menu at the side dims every page alike.
+- Fixed in the TV app: a small picture in the corner is no longer seen through a menu that lies over it.
+- Fixed in the TV app: a long menu comes to rest on a whole line.
+- Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text. The one that was heard and the large one are so again.
+- Fixed in the TV app: the last Multiview is kept for each profile, and checked before it is named: what is locked, gone or not for you is left out. A set that was kept for the whole TV is dropped.
+- Fixed in the TV app: a sentence on the Multiview page stands at the top and no longer lies on the buttons, such as the names under "Same as last time".
+- Fixed in the TV app: words typed into Search, or a name that was pressed to search for it, are not there for the next profile.
+- Fixed in the TV app: with "Default player" set to another app and no such app installed, Settings says that videos play on this TV, also after an app is installed or removed.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

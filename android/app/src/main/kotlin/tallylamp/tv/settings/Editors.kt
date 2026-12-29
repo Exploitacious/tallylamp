@@ -239,7 +239,6 @@ internal fun startChannel(tv: Tv) = tv.sheets.show("start-channel") {
     ChannelPicker(tv.settings.now[All.ThisTv.channel]) { c ->
         tv.sheets.close("start-channel")
         tv.settings.choose(All.ThisTv.channel, c.key)
-        tv.notices.say("${c.title} is now the startup channel.", tallylamp.tv.kit.Notices.Kind.GOOD)
     }
 }
 

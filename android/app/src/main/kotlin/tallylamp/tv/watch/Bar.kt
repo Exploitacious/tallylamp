@@ -59,10 +59,12 @@ import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.LocalUnder
 import tallylamp.tv.kit.Passed
 import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.ring
+import tallylamp.tv.kit.under
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.BUTTONS_NAME
 
@@ -110,7 +112,7 @@ private fun TimeRows(s: TunerState) {
         val live = keys.firstOrNull()?.first == PlayKey.LIVE
         Column(Modifier.padding(top = look.space.s8)) {
             Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-                keys.forEachIndexed { i, (key, can) -> if (key == PlayKey.LIVE) LivePill(s, i == chosen, can) else Round(iconOf(key, s, desk), nameOf(key, s, desk), i == chosen, can, on = key == PlayKey.RECORD && desk.records(s) != null) }
+                keys.forEachIndexed { i, (key, can) -> if (key == PlayKey.LIVE) LivePill(s, i == chosen, can) else Round(iconOf(key, s, desk), nameOf(key, s, desk), i == chosen, can) }
             }
             Under(keys.getOrNull(chosen)?.first?.let { nameOf(it, s, desk) }.orEmpty(), if (chosen < 0) 0.dp else if (live && chosen == 0) PILL / 2 else (if (live) PILL - ROUND else 0.dp) + (ROUND + GAP) * chosen + ROUND / 2)
         }
@@ -141,13 +143,19 @@ private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     }
 }
 
-/** A round button. What cannot be pressed now is there all the same, faintly: nothing changes its place. */
+/**
+ * A round button. What cannot be pressed now is there all the same, faintly: nothing changes its place. [on]: what it turns on is on, which a check at its edge says; the light fill is for the one that is
+ * carried, which OK puts down.
+ */
 @Composable
 internal fun Round(icon: Icon, says: String, focus: Boolean, can: Boolean = true, on: Boolean = false, carried: Boolean = false) {
     val tones = look.tones
-    Box(
-        Modifier.has(focus, says).ring(focus, ROUND / 2).size(ROUND).background(if (on || carried) tones.focus else if (focus) tones.glass3 else tones.glass2.copy(alpha = if (can) 1f else 0.4f), CircleShape), Alignment.Center,
-    ) { Drawing(icon, size = 19.dp, color = if (on || carried) tones.onFocus else if (can) tones.ink1 else tones.ink3) }
+    Box(Modifier.has(focus, says).ring(focus, ROUND / 2)) {
+        Box(Modifier.size(ROUND).background(if (carried) tones.focus else if (focus) tones.glass3 else tones.glass2.copy(alpha = if (can) 1f else 0.4f), CircleShape), Alignment.Center) {
+            Drawing(icon, size = 19.dp, color = if (carried) tones.onFocus else if (can) tones.ink1 else tones.ink3)
+        }
+        if (on) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(15.dp).background(tones.ink1, CircleShape), Alignment.Center) { Drawing(Icon.CHECK, size = 11.dp, color = tones.glass0) }
+    }
 }
 
 /** The name of the button that has the focus, under it, and inside the screen where the button stands at its edge. On a plate of its own: it is most of what says what the button does, also over a bright picture. */
@@ -224,7 +232,10 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
             layout(room.maxWidth, room.maxHeight) { it.place((room.maxWidth * line.share(at) - it.width / 2f).toInt().coerceIn(0, maxOf(0, room.maxWidth - it.width)), 0) }
         }
         val gap = 3.dp
+        val dark = LocalUnder.current
         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            // The line and its knob are what is gone by: they are seen on a white picture too.
+            if (dark != null) under(dark, 0f, 4.dp.toPx(), size.width, size.height - 4.dp.toPx())
             val high = (if (here) 7.dp else 5.dp).toPx()
             val top = (size.height - high) / 2
             val round = CornerRadius(high / 2)
@@ -279,8 +290,8 @@ private fun Recents(s: TunerState) {
     }
     val hint = remember { tv.hints("bar") }
     Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
-        // The row reaches a little over its edges, so that the ring of the first tile is whole and the tile itself stands under the plate.
-        LazyRow(Modifier.wider(6.dp).height(TILE_HIGH + 12.dp), list, PaddingValues(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
+        // The row reaches a little over its edges, so that the ring of the first tile is whole, with the dark around it over the picture, and the tile itself stands under the plate.
+        LazyRow(Modifier.wider(14.dp).height(TILE_HIGH + 12.dp), list, PaddingValues(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
             each(tiles, { t -> if (t is RecentTile.Of) t.card.key else t.toString() }) { i, tile ->
                 when (tile) {
                     RecentTile.Guide -> WordTile(Icon.GUIDE, "Guide", i == at)

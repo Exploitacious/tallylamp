@@ -62,7 +62,7 @@ private fun rememberMillis(): Long {
 /** All that is said of a reminder to somebody who may be anybody. */
 internal const val SOMETHING = "Scheduled reminder"
 
-/** A reminder: what begins, where and when, and what somebody can say to it. [hint]: nobody has gone to it yet, so nothing in it looks as if OK would press it. */
+/** A reminder: what begins, where and when, and what somebody can say to it. [hint]: how somebody gets to it, while nobody has. */
 @Composable
 internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val now = rememberMillis()
@@ -83,7 +83,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
         }
         // Close together: with large words the three of them fill the card to its edge.
         Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
-            if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
+            if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), Weight.PRIMARY)
             if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("Remind at start", { desk.later() }, Modifier.focusName("remind/later"))
             Button("Dismiss", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
             if (quiet && desk.away) Button("Open Tallylamp", desk::watch, Modifier.focusName("remind/open")) // the pad comes first, and after it the channel

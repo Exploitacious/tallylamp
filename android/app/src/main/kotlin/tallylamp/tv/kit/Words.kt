@@ -2,9 +2,15 @@ package tallylamp.tv.kit
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -27,13 +33,25 @@ fun Words(
     color: Color = look.tones.ink1,
     lines: Int = 1,
     align: TextAlign = TextAlign.Unspecified,
-) = BasicText(
-    text, modifier, style.copy(color = color, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = lines,
-    onTextLayout = Clipped.hears?.let { tell -> { r ->
-        // Letters of a tall script may miss a dot or two of the air around them, and nobody sees that.
-        if (r.didOverflowHeight && (0 until r.lineCount).none(r::isLineEllipsized) && r.multiParagraph.height - r.size.height > r.multiParagraph.getLineHeight(0) / 5) tell(text)
-    } },
-)
+) {
+    val dark = LocalUnder.current
+    var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val hears = Clipped.hears
+    BasicText(
+        text,
+        if (dark == null) modifier else modifier.drawBehind {
+            val r = laid?.takeIf { text.isNotEmpty() } ?: return@drawBehind
+            val all = 0 until r.lineCount
+            under(dark, all.minOf(r::getLineLeft), 0f, all.maxOf(r::getLineRight), r.getLineBottom(r.lineCount - 1))
+        },
+        style.copy(color = color, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = lines,
+        onTextLayout = if (dark == null && hears == null) null else { r ->
+            if (dark != null) laid = r
+            // Letters of a tall script may miss a dot or two of the air around them, and nobody sees that.
+            if (hears != null && r.didOverflowHeight && (0 until r.lineCount).none(r::isLineEllipsized) && r.multiParagraph.height - r.size.height > r.multiParagraph.getLineHeight(0) / 5) hears(text)
+        },
+    )
+}
 
 /** As wide as the widest of [words] in [style]: for a column that has to hold each of them whole, also with large text. */
 @Composable

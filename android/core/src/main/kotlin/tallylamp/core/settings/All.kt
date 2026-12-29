@@ -83,7 +83,6 @@ object All {
         val elsewhereApp = add("play.elsewhere-app", "Chosen app", "", Kind.Text)
         val besideAt = add("beside.corner", "Picture in picture position", Corner.TOP_RIGHT, One(listOf(Corner.TOP_LEFT, Corner.TOP_RIGHT, Corner.BOTTOM_LEFT, Corner.BOTTOM_RIGHT)), "Where the small video sits. While it is highlighted, the arrows move it too.")
         val besideLarge = add("beside.large", "Larger picture in picture", false, Switch, "Shows the small video larger.")
-        val besideLast = add("beside.last", "Last multiview", emptyList(), Kind.Keys)
 
         // ---- what is heard and read, the next part of the page ----
 

@@ -52,6 +52,7 @@ import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.guide.ChannelsOver
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.SeeThroughGlass
 import tallylamp.tv.kit.TuningCard
 import tallylamp.tv.look.look
 import tallylamp.tv.play.isOnlyHeard
@@ -173,7 +174,7 @@ private fun Lies(low: Boolean, card: Boolean, content: @Composable () -> Unit) {
     val on = look.tones.over
     if (card) return Column(
         Modifier.padding(horizontal = space.gutterX - space.s8, vertical = space.gutterY - space.s8).fillMaxWidth().background(on, RoundedCornerShape(space.sheet)).padding(space.s16), Arrangement.spacedBy(space.s16),
-    ) { content() }
+    ) { SeeThroughGlass(content = content) }
     val rise = 64.dp
     val ramp = with(LocalDensity.current) { rise.toPx() }.let { high ->
         // Dark enough under the first line also over snow, and gone long before the middle of the picture, however much stands on it.
@@ -183,7 +184,7 @@ private fun Lies(low: Boolean, card: Boolean, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth().then(if (low) Modifier else Modifier.graphicsLayer { scaleY = -1f }).background(ramp).then(if (low) Modifier else Modifier.graphicsLayer { scaleY = -1f })
             .padding(start = space.gutterX, end = space.gutterX, top = if (low) rise + space.s4 else space.gutterY, bottom = if (low) space.gutterY else rise + space.s4),
         Arrangement.spacedBy(space.s16),
-    ) { content() }
+    ) { SeeThroughGlass(content = content) }
 }
 
 /** There is no picture that somebody could go on looking at. */

@@ -103,8 +103,9 @@ class WatchBarTest {
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         Hands.focusOn("Add to favorites")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("to favorites")
         Hands.focusOn("Remove from favorites")
+        Thread.sleep(1000) // the house has it by now, and the button says it: nothing says it again
+        assertFalse("to favorites" in Hands.words)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Add to favorites")
 
@@ -185,8 +186,8 @@ class WatchBarTest {
         opens("sleep", "In 15 minutes")
         Hands.shot("b13-sleep")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("Playback stops in 30 minutes")
         Hands.focusOn("Sleep timer: 30 minutes left")
+        assertFalse("the button says it, and no sentence after it", "Playback stops in" in Hands.words)
         Hands.onMain { desk.sleeps(tallylamp.core.watch.SleepAt.Never) }
 
         opens("screens", "Devices")

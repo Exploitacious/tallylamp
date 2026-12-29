@@ -103,6 +103,13 @@ object Hands {
             ?.boundsInRoot?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
     }
 
+    /** Where what is heard as [what] stands, read the same way: a button or a picture that is drawn and has no words. */
+    fun heard(what: String): android.graphics.Rect? = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+            .firstOrNull { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { what in it } }
+            ?.boundsInRoot?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+    }
+
     /** Where each line of these words begins, from the left edge of their own box. */
     fun begins(text: String): List<Float> = onMain {
         ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.firstNotNullOfOrNull { n ->

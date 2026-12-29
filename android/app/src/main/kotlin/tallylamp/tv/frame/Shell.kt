@@ -136,8 +136,8 @@ private fun Everything(tv: Tv, hub: Hub?) {
             FocusArea(Modifier.fillMaxSize().leadsToUndo(tv.notices), active = !covered, shows = top) { PageOf(top, hub) }
         }
     }
-    // A sheet is opened by a page and has what a page has.
-    CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
+    // A sheet is opened by a page and has what a page has. A list beside a smaller picture is a page too, and that picture would be read through the sheet.
+    CompositionLocalProvider(LocalSolid provides (top != Page.Watching || LocalPictureRoom.current.rect != null)) {
         if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null)
     }
     // Each of them by itself: where holding OK in one opens another, the release of that OK is no press on the first line of the new one.
@@ -154,8 +154,8 @@ private fun Everything(tv: Tv, hub: Hub?) {
     LockPad(tv)
     // Over the full picture the bottom is the banner's. What is said in passing keeps off the pad, off the sheet on top, and off the card in the corner.
     val asked = if (tv.locks.asks != null) tv.locks.panel else tv.sheets.all.lastOrNull()?.panel
-    // A card stands at the foot, and the rows beside it are where the ring mostly is by then: the sentence goes to the head.
-    NoticeHost(tv.notices, top = top == Page.Watching || tv.corner.panel != null, over = listOfNotNull(asked, tv.corner.panel).reduceOrNull(::around))
+    // A card stands at the foot, and the rows beside it are where the ring mostly is by then: the sentence goes to the head. So do the buttons under several pictures.
+    NoticeHost(tv.notices, top = top == Page.Watching || top == Page.Pictures || tv.corner.panel != null, over = listOfNotNull(asked, tv.corner.panel).reduceOrNull(::around))
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
 }
