@@ -55,6 +55,8 @@ type numbers struct {
 	dead  map[model.SourceID]time.Time      // what the engine did not know, and when it was asked
 	since time.Time                         // the lists are behind the engine since then; zero: they are not
 	last  time.Time                         // when they were last read again for that
+
+	said map[model.SourceID]said // which file a row means, as the engine last told (files.go)
 }
 
 // Now is the number a row goes by today: the one it was asked for with, unless the row was
@@ -116,6 +118,7 @@ func (n *numbers) add(moves map[model.SourceID]model.SourceID) {
 	for _, to := range moves {
 		delete(n.now, to) // it goes by its own number again
 	}
+	clear(n.said) // what was said goes by the numbers
 }
 
 func (c *Catalog) find(ctx context.Context, src, tried model.SourceID) (model.SourceID, error) {

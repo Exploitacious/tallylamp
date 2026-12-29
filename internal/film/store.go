@@ -44,9 +44,14 @@ type Options struct {
 	// the store.
 	OnChange func(model.FilmStatus)
 
-	// OnInfo is told what a film is made of whenever its header has been read. It must not
-	// call the store.
+	// OnInfo is told what a film is made of whenever its header has been read, unless nobody can say
+	// which file that was. It must not call the store.
 	OnInfo func(model.SourceID, model.FilmInfo)
+
+	// Which is asked before what is here of a film is read: here is the file that is here (model.Range.File),
+	// and the answer is the one it has to be. 0 is for an engine that has one file under a number; where it
+	// names one, a copy of another file, or of nobody knows which, is thrown away.
+	Which func(ctx context.Context, src model.SourceID, here int) int
 
 	// Wait is the longest a read waits for bytes before it gives up with
 	// ErrWait. Default 20 s.
@@ -90,6 +95,7 @@ var (
 	ErrClosed  = errors.New("film: closed")
 	ErrLength  = errors.New("film: the provider does not say how long the file is")
 	ErrNoRoom  = errors.New("film: no room on the disk") // for more of a film somebody watches; or in the budget, for one nobody does
+	ErrUnsure  = errors.New("film: nobody can say which file this is")
 )
 
 var (
@@ -146,6 +152,7 @@ type meta struct {
 	Source model.SourceID `json:"source"`
 	Ext    string         `json:"ext"`
 	Total  int64          `json:"total"`
+	Of     int            `json:"of,omitempty"` // see file.of
 	Have   extents        `json:"have"`
 	Used   time.Time      `json:"used"`
 	Queued time.Time      `json:"queued,omitzero"`
@@ -218,7 +225,7 @@ func (s *Store) loadOne(path string) (*file, error) {
 	if st.Size() != m.Total {
 		return nil, errors.New("the file is not the length its map says")
 	}
-	f.total, f.have = m.Total, m.Have
+	f.total, f.of, f.have = m.Total, m.Of, m.Have
 	return f, nil
 }
 
@@ -274,9 +281,47 @@ func (s *Store) Fetch(_ context.Context, src model.SourceID, ext string) error {
 	return err
 }
 
+// here is what is here of a film: of which file, and whether there is anything.
+func (s *Store) here(src model.SourceID) (of int, some bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := s.at(src)
+	if f == nil {
+		return 0, false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.of, f.total > 0
+}
+
+// another throws away what is here of a film when it is not of the file of, and keeps its place in the
+// queue. Who is watching it keeps it. When nobody can say which file that has to be, a copy nothing is
+// known about becomes one that nobody can name, and its header is not told. Called with the lock held.
+func (s *Store) another(src model.SourceID, of int) error {
+	f := s.at(src)
+	if f == nil || of == 0 {
+		return nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if of == model.UnsureFile && f.of == 0 {
+		f.of = of
+	}
+	if of == model.UnsureFile || f.total == 0 || f.of == of || len(f.readers) > 0 {
+		return nil
+	}
+	queued := f.queued
+	if err := s.drop(f); err != nil || queued.IsZero() {
+		return err
+	}
+	g := s.newFile(src, f.ext)
+	g.queued, s.files[src] = queued, g
+	return g.save()
+}
+
 // lookInside reads the header of a film that came in while nobody watched, from the disk.
 func (s *Store) lookInside(src model.SourceID, ext string) {
-	r, err := s.OpenAt(s.ctx, src, ext, 0, func(model.Priority) (model.Grant, error) { return nil, ErrClosed })
+	r, err := s.openAt(s.ctx, src, ext, 0, func(model.Priority) (model.Grant, error) { return nil, ErrClosed }, opening{came: true})
 	if err != nil {
 		s.log.Debug("film: what came in could not be looked at", "source", src, "err", err)
 		return

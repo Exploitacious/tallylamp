@@ -1,12 +1,14 @@
 package dispatcharr
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,27 +24,46 @@ import (
 // copy when somebody opens it, and everything else is asked of the provider itself.
 // docs/DISPATCHARR.md says more.
 
-// ProviderFilm is the provider's own number of a film in Dispatcharr's lists. It reads what
-// Dispatcharr knows and changes nothing there.
-func (e *Engine) ProviderFilm(ctx context.Context, id int) (int, error) {
-	const op = "dispatcharr: film"
-	var copies []struct {
-		ID     flex.Int `json:"id"`
-		Stream flex.Int `json:"stream_id"`
+// relation is one file Dispatcharr holds under a film. Only these fields are read:
+// the account beside them carries the provider's login.
+type relation struct {
+	ID      flex.Int    `json:"id"`
+	Stream  flex.Int    `json:"stream_id"`
+	Ext     flex.String `json:"container_extension"`
+	Account flex.Object[struct {
+		Priority flex.Int `json:"priority"`
+	}] `json:"m3u_account"`
+	Custom flex.Object[struct {
+		Row flex.Object[struct {
+			Name flex.String `json:"name"`
+		}] `json:"basic_data"` // the provider's row, as it listed it
+	}] `json:"custom_properties"`
+}
+
+// Files is what Dispatcharr holds under the number of a film. The first is what it hands out when no file is
+// named. It reads what Dispatcharr knows and changes nothing there.
+func (e *Engine) Files(ctx context.Context, src model.SourceID) ([]model.File, error) {
+	const op = "dispatcharr: files"
+	id, err := strconv.Atoi(strings.TrimPrefix(string(src), "movie:"))
+	if err != nil {
+		return nil, &neterr.Error{Op: op, Why: "nothing under this number", Kind: model.ErrGone}
 	}
-	if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &copies); err != nil {
-		return 0, err
+	var list []relation
+	if err := e.call(ctx, op, http.MethodGet, fmt.Sprintf("/api/vod/movies/%d/providers/", id), nil, &list); err != nil {
+		return nil, err
 	}
-	var oldest, stream flex.Int // of films that were joined, the oldest copy is what plays
-	for _, c := range copies {
-		if c.Stream > 0 && (stream == 0 || c.ID < oldest) {
-			oldest, stream = c.ID, c.Stream
+	slices.SortFunc(list, func(a, b relation) int {
+		return cmp.Or(cmp.Compare(b.Account.V.Priority, a.Account.V.Priority), cmp.Compare(a.ID, b.ID))
+	})
+	var out []model.File
+	for _, x := range list {
+		if x.Stream > 0 {
+			// The row is as the provider sent it, and a listed name is cleaned: they are compared.
+			name := clean(x.Custom.V.Row.V.Name)
+			out = append(out, model.File{Stream: int(x.Stream), Name: name, Ext: strings.ToLower(string(x.Ext))})
 		}
 	}
-	if stream == 0 {
-		return 0, &neterr.Error{Op: op, Why: "no copy with a number", Kind: model.ErrGone}
-	}
-	return int(stream), nil
+	return out, nil
 }
 
 // Find is what Dispatcharr has under the name a film or a show is listed under. A film that was
@@ -72,12 +93,15 @@ func (e *Engine) Find(ctx context.Context, show bool, listed string) ([]model.Li
 	}
 	var found []model.ListedRow
 	for _, x := range page.Results {
-		if asListed(string(x.Name), string(x.Language)) == listed {
+		if clean(flex.String(asListed(string(x.Name), string(x.Language)))) == listed {
 			found = append(found, model.ListedRow{ID: int(x.ID), Year: int(x.Year)})
 		}
 	}
 	return found, nil
 }
+
+// clean is what is done to a name of the lists (internal/upstream).
+func clean(name flex.String) string { return flex.Clean(name, flex.MaxName) }
 
 // asListed is the name the lists have, which ends in the language when one is known.
 func asListed(name, language string) string {

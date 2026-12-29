@@ -12,16 +12,23 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-func TestProviderFilm(t *testing.T) {
+// What Dispatcharr holds under a number: the files, each with the provider's own number and name, the one
+// it hands out unnamed first. An account of a higher priority goes before an older entry. Nothing of the
+// account is read, which has the provider's login in it.
+func TestFiles(t *testing.T) {
+	const account = `"m3u_account":{"id":2,"priority":0,"server_url":"http://provider.invalid","username":"CANARY-USER","password":"CANARY-PASS"}`
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.Header.Get("X-API-Key") == "" {
 			t.Errorf("%s %s without a key", r.Method, r.URL.Path)
 		}
 		switch r.URL.Path {
 		case "/api/vod/movies/7/providers/":
-			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"mp4","m3u_account":{"id":2,"server_url":"http://x"}}]`)
-		case "/api/vod/movies/8/providers/": // two films that were joined: the older copy plays
-			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527},{"id":91,"stream_id":"81286"},{"id":80,"stream_id":""}]`)
+			// As the provider sent it: with blanks around it, a line break and what cannot be seen.
+			_, _ = io.WriteString(w, `[{"id":90,"stream_id":"1154080","container_extension":"MP4",`+account+`,"custom_properties":{"basic_data":{"name":"\t EN - Kite\nSeason\u0007 "}}}]`)
+		case "/api/vod/movies/8/providers/": // two films that were joined, the older file first
+			_, _ = io.WriteString(w, `[{"id":95,"stream_id":952527,"m3u_account":2,"custom_properties":null},{"id":91,"stream_id":"81286","custom_properties":{"basic_data":false}},{"id":80,"stream_id":""}]`)
+		case "/api/vod/movies/11/providers/":
+			_, _ = io.WriteString(w, `[{"id":1,"stream_id":5},{"id":2,"stream_id":6,"m3u_account":{"priority":3}}]`)
 		case "/api/vod/movies/9/providers/":
 			_, _ = io.WriteString(w, `[]`)
 		default:
@@ -30,14 +37,20 @@ func TestProviderFilm(t *testing.T) {
 	}))
 	defer s.Close()
 	e := newEngine(t, Config{URL: s.URL})
-	for id, want := range map[int]int{7: 1154080, 8: 81286} {
-		if got, err := e.ProviderFilm(context.Background(), id); err != nil || got != want {
-			t.Errorf("film %d: %d, %v, want %d", id, got, err, want)
-		}
-	}
-	for _, id := range []int{9, 10} {
-		if _, err := e.ProviderFilm(context.Background(), id); !errors.Is(err, model.ErrGone) {
-			t.Errorf("film %d: %v", id, err)
+	for _, c := range []struct {
+		src  model.SourceID
+		want []model.File
+		gone bool
+	}{
+		{"movie:7", []model.File{{Stream: 1154080, Name: "EN - Kite Season", Ext: "mp4"}}, false},
+		{"movie:8", []model.File{{Stream: 81286}, {Stream: 952527}}, false},
+		{"movie:11", []model.File{{Stream: 6}, {Stream: 5}}, false},
+		{"movie:9", nil, false},
+		{"movie:10", nil, true},
+	} {
+		got, err := e.Files(context.Background(), c.src)
+		if errors.Is(err, model.ErrGone) != c.gone || err != nil && !c.gone || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %+v, %v, want %+v", c.src, got, err, c.want)
 		}
 	}
 }
@@ -53,7 +66,7 @@ func TestFind(t *testing.T) {
 		case "/api/vod/movies/ EN - The Glass Harbor - 2025":
 			_, _ = io.WriteString(w, `{"count":3,"results":[{"id":7,"name":"EN - The Glass Harbor - 2025 [4K]","language":""},{"id":8,"name":"EN - The Glass Harbor - 2025","language":"en"},{"id":9,"name":"EN - The Glass Harbor - 2025","language":"de"}]}`)
 		case "/api/vod/movies/ EN - Twins":
-			_, _ = io.WriteString(w, `{"results":[{"id":1,"name":"EN - Twins","year":1988},{"id":2,"name":"EN - Twins","year":null}]}`)
+			_, _ = io.WriteString(w, `{"results":[{"id":1,"name":"EN - Twins","year":1988},{"id":2,"name":" EN - Twins ","year":null}]}`)
 		case "/api/vod/series/ EN - Harbor Lights":
 			_, _ = io.WriteString(w, `{"results":[{"id":30,"name":"EN - Harbor Lights","language":null,"year":"2020"}]}`)
 		default:

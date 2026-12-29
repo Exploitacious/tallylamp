@@ -24,7 +24,8 @@ const (
 type Conn struct {
 	ID       string    `json:"id"`
 	Kind     string    `json:"kind"`
-	Source   string    `json:"source"` // "live:1001", "movie:100001", "episode:30001001"
+	Source   string    `json:"source"`         // "live:1001", "movie:100001", "episode:30001001"
+	File     int       `json:"file,omitempty"` // of a film: the provider's number of the file that goes out
 	Account  string    `json:"account"`
 	Client   string    `json:"client,omitempty"` // user agent, or the outside app's name
 	Addr     string    `json:"addr,omitempty"`
@@ -46,6 +47,7 @@ type Event struct {
 	Event   string    `json:"event"` // open, gone, close, overlap, handover, violation, refused, hold, release, fault
 	Kind    string    `json:"kind,omitempty"`
 	Source  string    `json:"source,omitempty"`
+	File    int       `json:"file,omitempty"`
 	Account string    `json:"account,omitempty"`
 	Client  string    `json:"client,omitempty"`
 	Holder  string    `json:"holder,omitempty"` // source that had the line
@@ -178,7 +180,7 @@ func (l *line) open(ctx context.Context, c *Conn, grace, wait time.Duration, sha
 	l.mu.Unlock()
 	for {
 		l.mu.Lock()
-		event := Event{Kind: c.Kind, Source: c.Source, Account: c.Account, Client: c.Client}
+		event := Event{Kind: c.Kind, Source: c.Source, File: c.File, Account: c.Account, Client: c.Client}
 		shared := share && l.sharable(c)
 		if shared || l.used() < l.max {
 			c.Shared = shared
