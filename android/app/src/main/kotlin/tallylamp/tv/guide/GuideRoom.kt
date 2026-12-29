@@ -55,11 +55,9 @@ import tallylamp.tv.box.SmallFile
 import tallylamp.tv.box.Standing
 import tallylamp.tv.box.TAG
 import tallylamp.tv.box.Tv
+import tallylamp.tv.kit.AGAIN
 
 /** Where somebody was in the guide, for whoever comes back within a minute. */
-/** Milliseconds before the server is asked again for what it did not answer. */
-private const val AGAIN = 4000L
-
 class WasIn(val group: String, val channel: String, val moment: Long?, val playing: String?, val at: Long)
 
 /**

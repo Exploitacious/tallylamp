@@ -59,7 +59,12 @@ internal class Changes(private val at: Where) {
             val moved: suspend () -> String? = { mine?.await()?.let { left -> looks()?.let { now -> if (now == left) null else "" } } }
             at.tv.notices.undo(say, back = {
                 does {
-                    if (moved() != null) return@does at.tv.notices.say("This has changed again since, so it was left as it is.", Notices.Kind.WARN)
+                    // Unread is not unchanged: an Undo that cannot see how it stands would write over whatever another screen has made of it.
+                    val left = mine?.await()
+                    val now = looks?.invoke()
+                    val no = if (looks != null && (left == null || now == null)) "Your server didn't say how this stands now, so nothing was undone."
+                        else if (left != now) "This has changed again since, so it was left as it is." else null
+                    if (no != null) return@does at.tv.notices.say(no, Notices.Kind.WARN)
                     (back() as? Failed)?.let(::warn)
                     hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
                 }

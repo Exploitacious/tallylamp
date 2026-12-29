@@ -107,6 +107,16 @@ class HouseClient(
         }
     }
 
+    /** A change that is made from what is there, read right before in the same turn: [write] lays it over that. Where that cannot be read, nothing is written. */
+    private suspend fun <W, T> edits(kind: Stamped, read: suspend () -> Answer<W>, write: suspend (W) -> Answer<T>): Answer<T> = onItsWay {
+        turns.getValue(kind).withLock {
+            when (val now = read()) {
+                is Good -> write(now.value)
+                is Failed -> now
+            }
+        }
+    }
+
     private suspend fun writesRecording(write: suspend () -> Answer<Recording>) =
         writes(Stamped.RECORDING, { recordings().map { all -> all.associate { "${it.id}" to it.stamp } } }, { mapOf("${it.id}" to it.stamp) }, write)
 
@@ -376,15 +386,10 @@ class HouseClient(
     suspend fun saveList(id: String, name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "PUT", body(ListRequest.serializer(), ListRequest(name, keys)), "lists", id)
 
     /** The house takes a list as a whole, so it is read right before it is written: what another screen has put into it, or what it is called there since, stays. */
-    suspend fun editList(id: String, name: String? = null, how: (List<String>) -> List<String>): Answer<Scope> = onItsWay {
-        turns.getValue(Stamped.LIST).withLock {
-            when (val all = lists()) {
-                is Good -> all.value.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { was ->
-                    saveList(id, name ?: was.name, how(was.keys)).also { if (it is Good) notes(Stamped.LIST, id, was.stamp, it.value.stamp) }
-                } ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
-                is Failed -> all
-            }
-        }
+    suspend fun editList(id: String, name: String? = null, how: (List<String>) -> List<String>): Answer<Scope> = edits(Stamped.LIST, ::lists) { all ->
+        all.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { was ->
+            saveList(id, name ?: was.name, how(was.keys)).also { if (it is Good) notes(Stamped.LIST, id, was.stamp, it.value.stamp) }
+        } ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
     }
 
     /** A deletion carries the [stamp] of what was pressed on: the house keeps what was changed since, and says so. */
@@ -397,6 +402,11 @@ class HouseClient(
     /** The same with times of one's own, or a change of one that is planned (grown-ups). What is not said stays as it is, or is as the house has it. */
     suspend fun record(write: RecordWrite): Answer<Recording> = writesRecording { change(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings") }
     suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = writesRecording { change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString()) }
+    /** A form's change of one that is there: [how] is given it as the house has it now, so that only what was changed in the form is laid over that. */
+    suspend fun editRecording(id: Long, how: (Recording?) -> RecordWrite): Answer<Recording> = edits(Stamped.RECORDING, ::recordings) { all ->
+        val was = all.firstOrNull { it.id == id }
+        change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), how(was)), "recordings", id.toString()).also { if (it is Good && was != null) notes(Stamped.RECORDING, id, was.stamp, it.value.stamp) }
+    }
     suspend fun stopRecording(id: Long): Answer<Recording> = writesRecording { change(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop") }
     suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> =
         writesRecording { change(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep") }
@@ -410,6 +420,11 @@ class HouseClient(
     suspend fun addSeries(rule: SeriesRule): Answer<Series> = change(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
     suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = writes(Stamped.SERIES, { series().map { all -> all.associate { "${it.id}" to it.stamp } } }, { mapOf("${it.id}" to it.stamp) }) {
         change(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
+    }
+    /** The same for a rule, which the house takes whole. */
+    suspend fun editSeries(id: Long, how: (SeriesRule?) -> SeriesRule): Answer<Series> = edits(Stamped.SERIES, ::series) { all ->
+        val was = all.firstOrNull { it.id == id }
+        change(Series.serializer(), "PUT", body(SeriesRule.serializer(), how(was?.rule)), "series", id.toString()).also { if (it is Good && was != null) notes(Stamped.SERIES, id, was.stamp, it.value.stamp) }
     }
     suspend fun endSeries(id: Long, stamp: String = ""): Answer<Unit> = deletes(Stamped.SERIES, id, stamp, "series", id.toString())
     suspend fun findSeries(words: String): Answer<SeriesFind> = get(SeriesFind.serializer(), "series", "find", query = mapOf("q" to words))

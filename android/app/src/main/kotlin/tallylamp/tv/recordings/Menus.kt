@@ -115,7 +115,9 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
         tv.notices.say("${calledOf(r)} was removed meanwhile.")
     }
     SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
-        for ((i, d) in does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).withIndex()) ListRow(
+        // A show that is not recorded anymore keeps its episodes, and there is nothing of it left to stop.
+        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || !tv.keeping.ruled }
+        for ((i, d) in lines.withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r, rule)

@@ -2,6 +2,7 @@ package tallylamp.tv
 
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
+import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -9,6 +10,9 @@ import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,16 +29,22 @@ import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
+import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.ChannelEdit
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.SeriesRule
+import tallylamp.tv.change.Changes
 import tallylamp.tv.change.LogoSheet
 import tallylamp.tv.change.NewGroupSheet
 import tallylamp.tv.change.NumberSheet
 import tallylamp.tv.change.ShiftGroupSheet
+import tallylamp.tv.guide.GuidesSheet
 import tallylamp.tv.guide.ListingsSheet
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.guide.SortSheet
 import tallylamp.tv.recordings.GoesAfter
+import tallylamp.tv.settings.HIDDEN
+import tallylamp.tv.settings.LOCKED_THINGS
 
 /**
  * What a form writes, what it keeps of what was typed into it, and what stands where a read failed, with the keys of a remote against the real house (app/evening.sh tallylamp.tv.FormsOnTvTest). The TV is let in
@@ -287,5 +297,79 @@ class FormsOnTvTest {
         door.slow = 20_000
         Hands.onMain { tv.only(Page.Settings(Group.HOUSE.name)) }
         says("Loading program guides", "", "household-loading")
+    }
+
+    /** Unread is not unchanged: Undo does not write where it cannot see what another device has done meanwhile. */
+    @Test
+    fun anUndoThatCannotSeeHowTheThingStandsWritesNothing() {
+        comesIn()
+        val a = at
+        phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 0)) }
+        try {
+            Hands.onMain { Changes(a).shift(row, ChannelEdit(), 30) }
+            Hands.sees("Listings for")
+            Thread.sleep(1000) // it has been looked at as the change left it
+            Hands.press(KEYCODE_DPAD_DOWN)
+            Hands.focusOn("Undo")
+            refuses("GET /api/channels/[^?]*")
+            phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 60)) }
+            h.ok()
+            says("so nothing was undone", shot = "undo-unread")
+            Thread.sleep(2000)
+            assertEquals("theirs stands", 60, phone { h.phone.channel(channel.key) }.edit?.shift)
+        } finally {
+            phone { h.phone.changeChannel(channel.key, ChannelChange(shift = 0)) }
+        }
+    }
+
+    @Test
+    fun aGuideIsNotRemovedWhereWhoFollowsItCannotBeRead() {
+        comesIn()
+        // An address is typed on a phone, so the app has no way to add one. The pretend provider has one beside its own.
+        val body = """{"address":"http://127.0.0.1:${house.toHttpUrl().port + 1}/another/guide.xml","name":"Meridian"}""".toRequestBody("application/json".toMediaType())
+        h.phone.http.newCall(Request.Builder().url("${house.removeSuffix("/")}/api/guides").header("Origin", house.removeSuffix("/")).post(body).build()).execute().use { check(it.isSuccessful) { "${it.code}" } }
+        try {
+            Hands.eventually("it is read", 90_000) { phone { h.phone.guides() }.sources.singleOrNull()?.let { !it.busy && it.fetched > 0 } == true }
+            val a = at
+            Hands.onMain { a.sheet("guides") { GuidesSheet(a) } }
+            Hands.sees("Meridian")
+            Thread.sleep(1000)
+            h.goTo("Meridian")
+            Hands.hold(KEYCODE_DPAD_CENTER)
+            h.goTo("Remove it")
+            h.ok()
+            Hands.sees("Remove Meridian?")
+            refuses("GET /api/guides")
+            Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+            says("The door says no", shot = "guide-kept")
+            Thread.sleep(2000)
+            assertEquals("the guide stands", 1, phone { h.phone.guides() }.sources.size)
+        } finally {
+            for (g in phone { h.phone.guides() }.sources) phone { h.phone.removeGuide(g.id) }
+        }
+    }
+
+    /** What stands on a list may be old where it could not be read anew, and then the list says so. */
+    @Test
+    fun aListThatCouldNotBeReadAnewSaysSo() {
+        comesIn()
+        for ((group, line, route, what) in listOf(
+            listOf(Group.CHANNELS.name, HIDDEN, "GET /api/hidden", "hidden"),
+            listOf(Group.PEOPLE.name, LOCKED_THINGS, "GET /api/groups", "all"),
+        )) {
+            refuses("")
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.only(Page.Settings(group)) }
+            Hands.sees(line)
+            Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+            h.goTo(line)
+            h.ok()
+            Hands.sees(if (what == "hidden") "Press OK to show one again" else "OK removes the lock")
+            Thread.sleep(1500)
+            assertTrue(Hands.words, "Try again" !in Hands.words)
+            refuses(route)
+            Hands.onMain { h.hub.did(what) }
+            says("The door says no", shot = "read-anew-$what")
+            says("Try again", shot = "read-anew-$what")
+        }
     }
 }

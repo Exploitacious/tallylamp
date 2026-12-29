@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.orNull
 import tallylamp.core.browse.readAnew
 import tallylamp.core.wire.EditedChannel
 import tallylamp.core.wire.Group as HouseGroup
@@ -159,14 +158,15 @@ private fun LockedThings() {
         fun locked(groups: List<HouseGroup>, channels: List<EditedChannel>) =
             groups.filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
                 channels.filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
-        all = locked((groups as? Good)?.value?.groups.orEmpty(), (channels as? Good)?.value.orEmpty())
+        all = readAnew(all.orEmpty(), locked((groups as? Good)?.value?.groups.orEmpty(), (channels as? Good)?.value.orEmpty()), off) { it.key }
         // Read anew as another device locks or unlocks, without a pad over whoever only looks. What was turned here keeps its line.
         hub.changed.collect { what ->
             if (what != "all") return@collect
-            val g = hub.client.groups().orNull() ?: return@collect
-            val c = hub.client.changedChannels().orNull() ?: return@collect
-            why = ""
-            all = readAnew(all.orEmpty(), locked(g.groups, c), off) { it.key }
+            val g = hub.client.groups()
+            val c = hub.client.changedChannels()
+            // What stands here may be old where either did not come, and that is said over it.
+            why = ((g as? Failed) ?: (c as? Failed))?.say.orEmpty()
+            if (g is Good && c is Good) all = readAnew(all.orEmpty(), locked(g.value.groups, c.value), off) { it.key }
         }
     }
     SideSheet(LOCKED_THINGS, "OK removes the lock for everyone. Press OK again to put it back.") {

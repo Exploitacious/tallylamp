@@ -477,6 +477,8 @@ private fun HiddenThings() {
     }
     SideSheet(HIDDEN, "Press OK to show one again.") {
         if (found.value == null) return@SideSheet NotYet(found)
+        // What is here may be old where it could not be read anew, and that is said over it.
+        found.no?.let { Unavailable(it.say, begins = false, again = found.again) }
         if (rows.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val hide = key in shown

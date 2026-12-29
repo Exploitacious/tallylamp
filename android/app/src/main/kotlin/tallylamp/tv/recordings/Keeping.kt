@@ -383,19 +383,20 @@ class Keeping(private val tv: Tv) {
         }
         // A rule that is changed stays a rule: it never falls through to one more recording beside the one that goes on.
         if (form.rule > 0) changes(hub, form.rule, first.rule(says, home, now), form.rule(says, home, now)) { done() }
-        else if (form.nights != null) save(hub, 0, form.rule(says, home, now)) { done() }
+        else if (form.nights != null) add(hub, form.rule(says, home, now)) { done() }
         else if (form.recording == 0L) hub.client.record(form.write(says)).or(::came)
-        // As it is now, of which only what was changed here is written.
-        else hub.client.recordings().or { all -> hub.client.saveRecording(form.recording, form.write(says, first, all.firstOrNull { it.id == form.recording })).or(::came) }
+        else hub.client.editRecording(form.recording) { form.write(says, first, it) }.or(::came)
     }
 
     /** A rule from its sheet: a new one, or the changes to one that was [was] as the sheet opened. */
-    fun save(id: Long, was: SeriesRule, rule: SeriesRule, done: (Series) -> Unit) = does { hub -> if (id > 0) changes(hub, id, was, rule, done) else save(hub, 0, rule, done) }
+    fun save(id: Long, was: SeriesRule, rule: SeriesRule, done: (Series) -> Unit) = does { hub -> if (id > 0) changes(hub, id, was, rule, done) else add(hub, rule, done) }
+
+    private suspend fun add(hub: Hub, rule: SeriesRule, done: (Series) -> Unit) = saved(hub.client.addSeries(rule), done)
 
     private suspend fun changes(hub: Hub, id: Long, was: SeriesRule, to: SeriesRule, done: (Series) -> Unit) =
-        hub.client.series().or { all -> save(hub, id, all.firstOrNull { it.id == id }?.rule?.taking(was, to) ?: to, done) }
+        saved(hub.client.editSeries(id) { it?.taking(was, to) ?: to }, done)
 
-    private suspend fun save(hub: Hub, id: Long, rule: SeriesRule, done: (Series) -> Unit) = (if (id > 0) hub.client.saveSeries(id, rule) else hub.client.addSeries(rule)).or {
+    private fun saved(answer: Answer<Series>, done: (Series) -> Unit) = answer.or {
         val s = it.here()
         series = series.map { had -> if (had.id == s.id) s else had } // a form that is opened again shows it, also where no page follows the rules
         done(s) // first: it puts the form away, and what follows may be a sheet of its own

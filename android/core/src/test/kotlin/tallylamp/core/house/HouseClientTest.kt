@@ -193,6 +193,8 @@ class HouseClientTest {
             suspend { house.saveRecording(7, RecordWrite("c:a", 0, 0, "X", must = true)) } to suspend { house.removeRecording(7, "a") },
             suspend { house.recordingGoes(7, 3) } to suspend { house.removeRecording(7, "a") },
             suspend { house.saveSeries(2, SeriesRule("c:a", "X")) } to suspend { house.endSeries(2, "a") },
+            suspend { house.editRecording(7) { RecordWrite("c:a", 0, 0, "X", must = true) } } to suspend { house.removeRecording(7, "a") },
+            suspend { house.editSeries(2) { SeriesRule("c:a", "X") } } to suspend { house.endSeries(2, "a") },
             suspend { house.editList("list:1", "Nights") { it } } to suspend { house.removeList("list:1", "a") },
             suspend { house.saveGroup("house:3", GroupChange(locked = true)) } to suspend { house.removeGroup("house:3", "a") },
             suspend { house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange(), into = listOf("house:3"))) } to suspend { house.removeGroup("house:3", "a") },
@@ -206,6 +208,21 @@ class HouseClientTest {
             assertTrue("$answer after ${seen.map { s -> s.method + " " + s.path }}", answer is Good)
             assertEquals("b", deletions().first())
         }
+    }
+
+    @Test
+    fun `a form's change is made from one reading of what is there, and not at all where that cannot be read`() = test {
+        reply = Stamps()::answers
+        var had = 0L
+        house.editRecording(7) { had = it!!.id; RecordWrite("c:a", 0, 0, "X", must = true) }
+        house.editSeries(2) { SeriesRule("c:a", "X") }
+        assertEquals(listOf("GET /api/recordings", "PUT /api/recordings/7", "GET /api/series", "PUT /api/series/2"), seen.map { "${it.method} ${it.path}" })
+        assertEquals(7L, had)
+        reply = { Reply(500, "{}") }
+        seen.clear()
+        assertTrue(house.editRecording(7) { RecordWrite("c:a", 0, 0, "X") } is Failed)
+        assertTrue(house.editSeries(2) { SeriesRule("c:a", "X") } is Failed)
+        assertEquals(listOf("GET", "GET"), seen.map { it.method })
     }
 
     @Test

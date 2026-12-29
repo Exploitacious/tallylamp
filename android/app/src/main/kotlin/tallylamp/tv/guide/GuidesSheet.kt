@@ -65,10 +65,11 @@ fun GuidesSheet(at: Where) {
     }
     fun really(those: List<GuideSource>) {
         at.room.scope.launch {
-            // The question said how many channels go back to the provider's guide. Where more follow one of these by now, nothing is removed.
-            val said = client.past { client.guides() }
-            if ((said as? Failed)?.code == Failed.LEFT) return@launch
-            val now = (said as? Good)?.value?.sources.orEmpty()
+            // The question said how many channels go back to the provider's guide. Where more follow one of these by now, or that cannot be read, nothing is removed.
+            val now = when (val said = client.past { client.guides() }) {
+                is Good -> said.value.sources
+                is Failed -> return@launch at.tv.notices.say(said.say, Notices.Kind.WARN) // no words where a PIN pad was left
+            }
             those.firstOrNull { was -> now.any { it.id == was.id && it.channels > was.channels } }?.let {
                 at.tv.notices.say("${it.name} was changed meanwhile, so nothing was removed.", Notices.Kind.WARN)
                 return@launch read(client.guides())
