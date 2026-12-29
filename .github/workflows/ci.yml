@@ -42,7 +42,9 @@ jobs:
       GOFLAGS: -buildvcs=false # the files belong to somebody else in here, and git stops at that
       XDG_CACHE_HOME: /cache # what Go compiled, and the films of the demo provider
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends ffmpeg
+      # A mirror that hangs is asked again soon, and a step that still hangs does not take the whole job's time.
+      - run: apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=20 update && apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=20 install -y --no-install-recommends ffmpeg
+        timeout-minutes: 8
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
@@ -88,7 +90,8 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             web/e2e/package-lock.json
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=20 update && sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=20 install -y --no-install-recommends ffmpeg # as above
+        timeout-minutes: 8
       - uses: actions/cache@v6
         with:
           path: ~/.cache/tallylamp # the films and pictures of the demo provider, slow to make
