@@ -252,6 +252,7 @@ func (p *Panel) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/core/logs/dispatcharr.log/", p.admin(p.serveLog))
 	mux.HandleFunc("GET /proxy/stats/", p.admin(p.stats))
 	mux.HandleFunc("GET /api/vod/movies/{id}/providers/", p.admin(p.copiesOf))
+	mux.HandleFunc("GET /api/vod/series/{id}/episodes/", p.admin(p.episodesOf))
 	mux.HandleFunc("GET /api/vod/movies/{$}", p.admin(p.search("movie")))
 	mux.HandleFunc("GET /api/vod/series/{$}", p.admin(p.search("series")))
 	mux.HandleFunc("POST /proxy/ts/stop_client/{uuid}", p.admin(p.stopClient))
