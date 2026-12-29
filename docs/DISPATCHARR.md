@@ -148,8 +148,8 @@ stays over refreshes. So every opening of a movie or an episode names its file: 
 - **What is known about a file** is asked about that file: the provider by the file's own number. Without the provider's login Dispatcharr answers for the file it would hand out, and what it says of another one than the row's is not
   kept.
 
-What was kept before this could be about another file. The length decides what plays by itself, so the update forgot the lengths of all movies once: they come again from the provider when somebody presses Play (with its login), or
-from the file's header when it plays. The rest is replaced when the copy is played or looked up again. A movie that had already come into the house whole from the wrong file stays on the disk as it is until it makes room for others.
+What was kept before this could be about another file. The length decides what plays by itself, so the update forgot the lengths of all movies once: they come again from the provider when somebody opens the movie's page or presses
+Play (with its login), or from the file's header when it plays. The rest is replaced when the copy is played or looked up again. A movie that had already come into the house whole from the wrong file stays on the disk as it is until it makes room for others.
 
 ## Whom it turned away
 
