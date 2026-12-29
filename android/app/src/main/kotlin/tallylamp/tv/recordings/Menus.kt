@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,6 +28,7 @@ import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Recording
+import tallylamp.core.wire.Series
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -64,7 +67,10 @@ private fun Does.icon() = when (this) {
     Does.DELETE, Does.DROP -> Icon.TRASH
 }
 
-private fun Does.label(r: Recording) = when (this) {
+/** A rule by the clock records a time slot and no series. One rule has one name, in every menu of what it records. */
+internal fun stopsRule(s: Series?) = if (s != null && s.rule.minutes > 0) "Stop recording this time slot" else "Stop recording this series"
+
+private fun Does.label(r: Recording, rule: Series?) = when (this) {
     Does.LIVE -> "Watch live"
     Does.FROM_START -> if (r.state == "recording") "Watch from beginning" else "Start over"
     Does.RESUME -> "Resume"
@@ -82,7 +88,7 @@ private fun Does.label(r: Recording) = when (this) {
     Does.STOP -> "Stop and keep"
     Does.SHOW -> "View all episodes"
     Does.AGAIN -> "Other airings"
-    Does.END_SERIES -> "Stop recording this series"
+    Does.END_SERIES -> stopsRule(rule)
     Does.CANCEL -> "Cancel recording"
     Does.OFF_LIST -> "Remove from list"
     Does.DELETE -> "Delete"
@@ -96,7 +102,7 @@ internal fun GoesAfter(r: Recording) {
     val hub = tv.hub.value ?: return
     // Only the label of the default needs it, so no pad comes for it: where it cannot be read, the default is not said to be anything.
     val house by produceState<Int?>(null) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays }
-    SideSheet("Auto-delete", r.goes.ifEmpty { "${r.card.title} is kept until someone deletes it." }) {
+    SideSheet("Auto-delete", r.goes.ifEmpty { "${tv.keeping.says.called(r.card)} is kept until someone deletes it." }) {
         for (d in goesChoices(r.goAfter)) ListRow(goesSay(d, house), { tv.sheets.close("goes"); tv.keeping.goes(r, d) }, Modifier.focusName("goes/$d", begins = d == r.goAfter), if (d > 0) "Counted from the end of the recording, or from today if that is later" else "", chosen = d == r.goAfter, subLines = 2)
     }
 }
@@ -111,23 +117,28 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val rules = rememberRead(r.id) { if (r.series > 0) tv.hub.value?.client?.series() else null }
     val had = remember { tv.keeping.series }
     val rule = (rules.value ?: had).firstOrNull { it.id == r.series }
+    // Whether it has one is known: that there is none is an answer too.
+    val known = rules.value != null || tv.keeping.ruled
+    // Where its episodes stand now, taken with the menu: a series that has ended has no page under its number any more.
+    val page = remember(known) { tv.keeping.kept()?.showOf(r).orEmpty() }
     // Deleted elsewhere while this stood: nothing in it offers anything any more.
     if (tv.keeping.all?.none { it.id == r.id } == true) LaunchedEffect(Unit) {
         tv.sheets.close("recording")
-        tv.notices.say("${calledOf(r)} was removed meanwhile.")
+        tv.notices.say("${calledOf(r, says)} was removed meanwhile.")
     }
-    SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
+    // The heading of one that goes by its channel has the channel and the hour: under it stands the day.
+    SideSheet(says.called(r.card), if (Say.byChannel(r.card)) says.day(r.start, now) else listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
         // A show that is not recorded anymore keeps its episodes, and there is nothing of it left to stop.
-        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { it != Does.END_SERIES || rule != null || rules.value == null }
+        val lines = does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).filter { (it != Does.END_SERIES || rule != null || rules.value == null) && (it != Does.SHOW || page.isNotEmpty() || !known) }
         if (lines.isEmpty()) NothingHere("Only adults can change recordings.") { tv.sheets.close("recording") }
         for ((i, d) in lines.withIndex()) if (d == Does.END_SERIES && rule == null) {
             // Without the rule there is nothing for the line to end: in its place stands that it is on its way, or why it did not come.
             val no = rules.no
             if (no == null) Waiting("Loading the series rule") else ListRow("Try again", rules.again, Modifier.focusName("does/rule"), "The series rule didn't load. ${no.say}", icon = Icon.REFRESH, subLines = 9)
         } else ListRow(
-            d.label(r), {
+            d.label(r, rule), {
                 tv.sheets.close("recording")
-                tv.keeping.run(d, r, rule)
+                tv.keeping.run(d, r, rule, page)
             },
             // What OK does to whoever is watching stands on the line, before it is pressed.
             Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 9,
@@ -183,10 +194,10 @@ internal fun StopQuestion(r: Recording, stop: () -> Unit, close: () -> Unit) {
     // Stopped elsewhere, or over: there is nothing left to ask about.
     if (tv.keeping.all?.none { it.id == r.id && it.isOpen } == true) LaunchedEffect(Unit) {
         close()
-        tv.notices.say("${calledOf(r)} is not being recorded anymore.")
+        tv.notices.say("${calledOf(r, tv.keeping.says)} is not being recorded anymore.")
     }
     QuestionSheet(
-        "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
+        "Stop recording ${tv.keeping.says.called(r.card)}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
         listOf(Answer("Keep recording", primary = true, onPress = close), Answer("Stop and keep", icon = Icon.STOP) {
             close()
             stop()
@@ -210,7 +221,7 @@ internal fun ShowMenu(s: Show) {
         if (!keeping.grown) return@SideSheet
         s.series?.let { of ->
             ListRow("Edit recording rule", act { if (of.rule.minutes > 0) keeping.ownTime(OwnTime.of(of, System.currentTimeMillis() / 1000, keeping.says, keeping.home)) else keeping.show(of) }, Modifier.focusName("show/rule"), icon = Icon.EDIT)
-            ListRow("Stop recording this series", act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
+            ListRow(stopsRule(of), act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
         }
         val done = s.episodes.filter { it.card.seen && !it.keep }
         if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, episodes = s.title, watched = true) }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
@@ -244,7 +255,7 @@ internal fun OtherShowings(r: Recording) {
             is Failed -> a
         }
     }
-    SideSheet("Other airings", r.card.title) {
+    SideSheet("Other airings", says.called(r.card)) {
         when (val f = said.answer) {
             null -> SheetWaiting("Searching the guide") { tv.sheets.close("again") }
             is Failed -> Unavailable(f.say, { tv.sheets.close("again") }, again = said.again)

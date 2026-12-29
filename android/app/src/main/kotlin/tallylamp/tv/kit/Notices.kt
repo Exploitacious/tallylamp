@@ -56,6 +56,8 @@ class Notices(private val scope: CoroutineScope) {
         val moved: (suspend () -> String?)? = null,
         /** It ended for that, and not by its time: what waited to be done is not done. */
         val lost: (String) -> Unit = {},
+        /** News of any of these ends it without asking [moved], which has no way to see them. */
+        val ends: List<String> = emptyList(),
     )
     enum class Kind { INFO, GOOD, WARN }
 
@@ -97,12 +99,13 @@ class Notices(private val scope: CoroutineScope) {
 
     fun show(
         words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}, about: List<String> = emptyList(), moved: (suspend () -> String?)? = null, lost: (String) -> Unit = {},
+        ends: List<String> = emptyList(),
     ) {
         if (words.isEmpty()) return // whoever left a PIN pad knows what they did (Failed.LEFT)
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
         held = false // its button goes with it: the page has the ring again where it was, and the new one's time runs
         // A whole sentence, as everywhere in the house, whoever wrote it.
-        now = Notice(++ids, Say.sentence(words), kind, action, onAction, gone, about, moved, lost)
+        now = Notice(++ids, Say.sentence(words), kind, action, onAction, gone, about, moved, lost, ends)
         waits()
     }
 
@@ -111,7 +114,10 @@ class Notices(private val scope: CoroutineScope) {
      * same, and leaves it be: the house tells a press of its own only of what is checked here ([Notice.moved]).
      */
     fun heard(what: String, key: String = "") {
-        val n = now?.takeIf { it.about.any { a -> speaksOf(a, what, key) } } ?: return
+        val n = now ?: return
+        fun of(all: List<String>) = all.any { speaksOf(it, what, key) }
+        if (of(n.ends)) return ends(n.id, "")
+        if (!of(n.about)) return
         val moved = n.moved ?: return ends(n.id, "")
         scope.launch { moved()?.let { ends(n.id, it) } }
     }

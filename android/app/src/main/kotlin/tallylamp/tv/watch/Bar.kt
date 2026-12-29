@@ -188,8 +188,8 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
         PlayKey.RESTART -> "Start over"
         PlayKey.RECORD -> desk.recordSays(s)
         PlayKey.EPISODES -> "Episodes"
-        PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
-        PlayKey.NEXT -> "Next: ${s.session?.next?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
+        PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { tv.keeping.says.beside(it, System.currentTimeMillis() / 1000) }.orEmpty()}"
+        PlayKey.NEXT -> "Next: ${s.session?.next?.let { tv.keeping.says.beside(it, System.currentTimeMillis() / 1000) }.orEmpty()}"
         PlayKey.SUBTITLES -> "Subtitles: ${subtitlesNow(player)}"
         PlayKey.SOUND -> "Audio: ${soundNow(tv)}"
         PlayKey.SPEED -> "Speed: ${speedOf(player.speed)}"

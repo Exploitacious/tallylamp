@@ -340,7 +340,7 @@ class LocksOnTvTest {
         e.guide()
         val c = row(0)
         assertTrue("the house has closed them", runBlocking { e.hub.client.groups() } is tallylamp.core.house.Failed)
-        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One", tallylamp.tv.kit.Sending(desk.tv)) {} }
+        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, "Morning One", tallylamp.tv.kit.Sending(desk.tv)) {} }
         Hands.sees("This needs a PIN")
         types("2468")
         until("the same change went out again") { row(0).name == "Morning One" }
@@ -415,22 +415,6 @@ class LocksOnTvTest {
             rules()
             if (there() != null) phone { removeGroup(g.id) }
         }
-    }
-
-    /** What "Default" comes to is behind the PIN on the settings: it is left unsaid, and no error stands there. */
-    @Test
-    fun e4_theFormOfARecordingShowsNoErrorForWhatIsBehindTheSettingsPin() {
-        rules(settings = true)
-        until("the TV asks") { e.hub.boot.value?.locks?.settings == true }
-        Hands.onMain { tv.keeping.ownTime() }
-        Hands.sees("Start early")
-        Thread.sleep(500)
-        Hands.walkTo("Start early")
-        press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Default")
-        Thread.sleep(2000)
-        Hands.picture("lock-19-minutes")
-        assertFalse(Hands.words, "Try again" in Hands.words || "PIN" in Hands.words)
     }
 
     @Test

@@ -25,18 +25,27 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import tallylamp.core.browse.Marked
+import tallylamp.core.house.Doorkeeper
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
+import tallylamp.core.keep.OwnTime
+import tallylamp.core.wire.ReminderRequest
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
+import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.GroupChange
+import tallylamp.core.wire.LockRules
+import tallylamp.core.wire.ProfileRequest
 import tallylamp.core.wire.RecordRequest
-import tallylamp.core.wire.ReminderRequest
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.Taste
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
+import tallylamp.tv.guide.GuideDesk
+import tallylamp.tv.guide.Marking
+import tallylamp.tv.change.ShiftGroupSheet
 import tallylamp.tv.kit.Notices
 
 /**
@@ -85,8 +94,9 @@ class KeptOnTvTest {
         Hands.until("the list the arrows go through") { h.hub.lineup.value != null }
     }
 
-    /** The TV goes through the door from now on. */
-    private fun throughTheDoor(): Door = Door(address).also {
+    /** The TV goes through the door from now on. [refuse]: from its first question on, which a stream that is open already would not be. */
+    private fun throughTheDoor(refuse: Regex? = null): Door = Door(address).also {
+        it.refuse = refuse
         door = it
         enter("http://127.0.0.1:${it.port}".toHttpUrl())
     }
@@ -377,6 +387,487 @@ class KeptOnTvTest {
             runBlocking { withContext(Dispatchers.Main) { hub.choose(sam.id) } }
             house { h.phone.judge(film.key, null) }
         }
+    }
+
+    /** A program that is saved and reminded of is two things on the Watchlist: ticking one takes that one, and the button stays in sight among the cards. */
+    @Test
+    fun aSavedProgramAndAReminderOfOneBroadcastAreTickedApart() {
+        house { h.phone.library() }.let { l -> l.watchlist.forEach { house { h.phone.watchlist(it.key, false) } }; l.favorites.forEach { house { h.phone.favorite(it.key, false) } }; l.programs.forEach { house { h.phone.watchlist(it.key, false) } } }
+        val c = h.channels[0]
+        val p = house { h.phone.channel(c.key) }.schedule.first { it.s > now + 1800 }
+        val key = "${c.key}@${p.s}"
+        house { h.phone.watchlist(key, true) }
+        house { h.phone.remind(key, ReminderRequest(c.key, p.s, p.t, 5)) }
+        fun saved() = house { h.phone.library() }.programs.map { it.key }
+        fun told() = house { h.phone.reminders() }.map { it.key }
+        Hands.onMain { tv.open(Page.MyList) }
+        Hands.sees("Upcoming reminders")
+        h.goTo("History", KEYCODE_DPAD_UP, 6)
+        h.goTo("Select multiple", KEYCODE_DPAD_RIGHT, 4)
+        h.ok()
+        Hands.sees("Nothing selected")
+        h.ok() // the saved program, which is where the ring goes
+        Hands.sees("Remove 1")
+        Hands.press(KEYCODE_DPAD_DOWN) // among the reminders, the same broadcast
+        Thread.sleep(900)
+        h.shot("k-20-ticked-among-the-cards")
+        Hands.sees("1 selected")
+        assertTrue("the button is in sight: ${Hands.words}", Hands.where("Remove 1") != null)
+        h.goTo("Remove 1", KEYCODE_DPAD_UP, 6)
+        h.ok()
+        Hands.eventually("the saved program is gone") { saved().isEmpty() }
+        assertEquals("and the reminder is not", listOf(key), told())
+        Hands.sees("from your watchlist")
+        Hands.onMain { tv.notices.act() }
+        Hands.eventually("back") { saved() == listOf(key) }
+        assertEquals(listOf(key), told())
+    }
+
+    /** The check for a newer reminder that could not be read was permission to write: the server decides now. */
+    @Test
+    fun undoOfACanceledReminderLeavesOneThatHasBeenSetSince() {
+        val c = h.channels[0]
+        val p = house { h.phone.channel(c.key) }.schedule.first { it.s > now + 7200 }
+        val key = "${c.key}@${p.s}"
+        house { h.phone.remind(key, ReminderRequest(c.key, p.s, p.t, 5)) }
+        val d = throughTheDoor(Regex("GET /api/stream.*")) // no news takes the sentence away
+        Hands.onMain { tv.only(Page.Home) }
+        Hands.until("the TV knows it") { tv.keeping.isTold(key) }
+        Hands.onMain { tv.keeping.forgetReminder(key) }
+        Hands.sees("canceled")
+        house { h.phone.remind(key, ReminderRequest(c.key, p.s, p.t, 30)) }
+        d.refuse = Regex("GET /api/(stream|reminders).*")
+        Hands.until("Undo is still offered") { tv.notices.now?.action == Notices.UNDO }
+        d.asked.clear()
+        Hands.onMain { tv.notices.act() }
+        Hands.eventually("the TV has asked for it back") { d.asked.any { it.startsWith("PUT /api/reminders/") } }
+        Thread.sleep(2000)
+        assertEquals("the newer one stands", listOf(30), house { h.phone.reminders() }.map { it.before })
+    }
+
+    /** By the id of the change: nothing is read before it, so a read that fails keeps neither the change nor its Undo. */
+    @Test
+    fun aGroupsListingTimesAreChangedAndGivenBackWithoutReadingWhatWas() {
+        for (e in house { h.phone.changedChannels() }) house { h.phone.restoreChannel(e.card.key) }
+        for (g in house { h.phone.groups() }.groups.filter { it.kind == "house" }) house { h.phone.removeGroup(g.id) }
+        val group = house { h.phone.addGroup("Late night", listOf(h.channels[0].key)) }
+        val d = throughTheDoor()
+        d.refuse = Regex("GET /api/channels/edits.*")
+        fun shifts() = house { h.phone.changedChannels() }.map { it.edit.shift }.filter { it != 0 }
+        try {
+            Hands.onMain { tv.open(Page.Guide) }
+            Hands.until("the guide") { GuideDesk.now?.let { it.grid.channel != null && it.groups.any { g -> g.id == group.id } } == true }
+            Hands.onMain { GuideDesk.now!!.let { desk -> desk.sheet("shift") { ShiftGroupSheet(desk, desk.groups.first { it.id == group.id }) } } }
+            Hands.sees("Left and Right change by 30 minutes")
+            Thread.sleep(500)
+            Hands.press(KEYCODE_DPAD_RIGHT)
+            h.ok()
+            Hands.eventually("moved") { shifts() == listOf(30) }
+            Hands.sees("30 minutes later")
+            Hands.onMain { tv.notices.act() }
+            Hands.eventually("and back") { shifts().isEmpty() }
+        } finally {
+            house { h.phone.removeGroup(group.id) }
+        }
+    }
+
+    /** What the group held when its menu opened could not be read: it is not known to be what the menu named. */
+    @Test
+    fun aGroupWhoseContentsWereNotReadIsNotDeleted() {
+        for (g in house { h.phone.groups() }.groups.filter { it.kind == "house" }) house { h.phone.removeGroup(g.id) }
+        val group = house { h.phone.addGroup("Late night", listOf(h.channels[0].key)) }
+        val d = throughTheDoor()
+        try {
+            Hands.onMain { tv.open(Page.Guide) }
+            Hands.until("the guide") { GuideDesk.now?.groups?.any { it.id == group.id } == true }
+            Hands.onMain { GuideDesk.now!!.choose(GuideDesk.now!!.groups.first { it.id == group.id }) }
+            Hands.until("in it") { GuideDesk.now!!.group.id == group.id && GuideDesk.now!!.grid.channel != null }
+            d.refuse = Regex("GET /api/(groups|guide).*") // neither its version nor what is in it
+            Thread.sleep(500)
+            Hands.hold(KEYCODE_DPAD_CENTER)
+            h.goTo("Delete this group")
+            Thread.sleep(2000) // the menu's own reading has been refused by now
+            d.refuse = null
+            h.ok()
+            Hands.sees("so it was not deleted")
+            assertTrue(house { h.phone.groups() }.groups.any { it.id == group.id })
+        } finally {
+            house { h.phone.removeGroup(group.id) }
+        }
+    }
+
+    /** A recording by hand without a name goes by its channel, and "Default" for its extra minutes is the household's, when it is made and when it is changed. */
+    @Test
+    fun anUnnamedRecordingSaysItsHourAndDefaultIsTheHouseholds() {
+        val c = h.channels[0]
+        val was = house { h.phone.houseSettings() }
+        house { h.phone.saveHouse(was.copy(padStart = 2, padStop = 5), was) }
+        fun one() = house { h.phone.recordings() }.singleOrNull()
+        try {
+            recordings()
+            Hands.onMain { tv.keeping.ownTime(OwnTime.empty(now, tv.keeping.says, c).copy(day = java.time.LocalDate.now().plusDays(1), from = 18 * 60 + 15)) }
+            h.goTo("Schedule recording")
+            h.ok()
+            Hands.eventually("made") { one() != null }
+            val r = one()!!
+            assertEquals("its channel alone", listOf(c.title, 2, 5), listOf(r.card.title, r.padStart, r.padStop))
+            val called = "${c.title} at ${says.clock(r.start)}"
+            fun changes(end: String, comes: Int) {
+                Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Recordings) }
+                h.goTo(c.title)
+                h.ok()
+                Hands.sees(called) // over its menu
+                h.shot("k-21-menu-of-an-unnamed-one")
+                h.goTo("Change times")
+                h.ok()
+                h.goTo("End late")
+                h.ok()
+                Hands.sees("Shared setting: 5 minutes")
+                h.goTo(end, KEYCODE_DPAD_UP, 12)
+                h.ok()
+                h.goTo("Save")
+                h.ok()
+                Hands.eventually("saved") { one()?.padStop == comes }
+            }
+            changes("None", 0)
+            changes("Default", 5)
+        } finally {
+            house { h.phone.saveHouse(was, house { h.phone.houseSettings() }) }
+        }
+    }
+
+    /** A saved one is a tile with no hours beside it but what it says of itself. */
+    @Test
+    fun theTileOfAnUnnamedRecordingSaysWhenItWas() {
+        // Alone on the page, so that all of its tile is in sight.
+        for (p in house { h.phone.library() }.programs) house { h.phone.watchlist(p.key, false) }
+        val c = h.channels[0]
+        val r = house { h.phone.record(RecordRequest(c.key, 0, now + 900, c.title, fromReel = true)) }
+        Hands.eventually("it has a picture", 60_000) { house { h.phone.recordings() }.first { it.id == r.id }.since > 0 }
+        Thread.sleep(5000)
+        house { h.phone.stopRecording(r.id) }
+        house { h.phone.keepRecording(r.id, true) }
+        try {
+            val start = house { h.phone.recordings() }.first { it.id == r.id }.start
+            Hands.onMain { tv.open(Page.MyList) }
+            Hands.sees("Protected recordings")
+            Thread.sleep(800)
+            h.shot("k-22-tile-of-an-unnamed-one")
+            Hands.sees("${c.title} at ${says.clock(start)}")
+        } finally {
+            house { h.phone.removeRecording(r.id) }
+        }
+    }
+
+    /** A rule's preview belongs to the choice beside it, "Default" says what it comes to, and what did not refresh says so. */
+    @Test
+    fun aPreviewGoesWithItsChoiceAndALaterReadThatFailsIsSaid() {
+        val was = house { h.phone.houseSettings() }
+        house { h.phone.saveHouse(was.copy(padStart = 2), was) }
+        val d = throughTheDoor()
+        try {
+            val c = h.channels[0]
+            Hands.onMain { tv.keeping.show(rule = SeriesRule(c.key, "A Show Nobody Lists")) }
+            val sentence = Regex("A Show Nobody Lists, [^|]+ on ${c.title}[^|]*")
+            Hands.eventually("the preview") { Hands.find(sentence) != null }
+            val preview = checkNotNull(Hands.find(sentence))
+            h.goTo("Start early")
+            h.ok()
+            Hands.sees("Shared setting: 2 minutes")
+            h.back()
+            d.slow = 6000
+            d.refuse = Regex("POST /api/series/try.*")
+            h.goTo("Include reruns", KEYCODE_DPAD_UP, 8)
+            h.ok()
+            Thread.sleep(700)
+            h.shot("k-23-while-it-is-asked")
+            assertFalse("the old answer is gone: ${Hands.words}", preview in Hands.words)
+            Hands.sees("The door says no")
+            d.slow = 1500
+
+            d.refuse = null
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home) }
+            house { h.phone.record(RecordRequest(c.key, now + 7200, now + 9000, "The Harbor Game", fromReel = false)) }
+            recordings()
+            Hands.sees("The Harbor Game")
+            d.refuse = Regex("GET /api/recordings.*")
+            house { h.phone.record(RecordRequest(c.key, now + 14400, now + 16200, "Second Feature", fromReel = false)) }
+            Hands.sees("Recordings didn't refresh")
+            h.shot("k-24-recordings-not-refreshed")
+
+            d.refuse = null
+            Hands.onMain { tv.only(Page.Home); tv.open(Page.Settings(Group.RECORDINGS.name)) }
+            Hands.sees("Start early")
+            Hands.sees("2 minutes")
+            d.refuse = Regex("GET /api/house.*")
+            house { h.phone.saveHouse(was.copy(padStart = 1), was.copy(padStart = 2)) }
+            Hands.sees("New household settings unavailable")
+            h.shot("k-25-household-not-refreshed")
+        } finally {
+            house { h.phone.saveHouse(was, house { h.phone.houseSettings() }) }
+        }
+    }
+
+    /** What comes in above the first line in sight must not push the first rows under the tabs. */
+    @Test
+    fun theFirstUpcomingRowStandsClearOfTheTabs() {
+        val c = h.channels[0]
+        house { h.phone.addSeries(SeriesRule(c.key, "A Show Nobody Lists")) }
+        throughTheDoor(Regex("GET /api/stream.*")) // so that all five come in one reading
+        recordings()
+        Hands.sees("By series")
+        // The ring is on one of the buttons over the list, wherever the page began.
+        fun over() = "Schedule a recording" in Hands.focused || "Record a series" in Hands.focused
+        if (!over()) Hands.press(KEYCODE_DPAD_UP)
+        assertTrue(Hands.focused, over())
+        for (n in 1..5) house { h.phone.record(RecordRequest(c.key, now + n * 7200, now + n * 7200 + 1800, "Coming $n", fromReel = false)) }
+        Hands.onMain { h.hub.did("recordings") }
+        Hands.sees("Show all 5 upcoming")
+        Thread.sleep(1200)
+        h.shot("k-26-first-row")
+        val tabs = checkNotNull(Hands.where("Series")) { Hands.words }
+        val first = checkNotNull(Hands.where("Coming 1")) { "the first row is out of sight: ${Hands.words}" }
+        assertTrue("$first under $tabs", first.top >= tabs.bottom)
+        assertEquals("the heading over it, beside the tab of that name", 2, Hands.places("Upcoming").size)
+    }
+
+    private fun types(pin: String) {
+        for (d in pin) Hands.press(KEYCODE_0 + (d - '0'))
+        Hands.press(KEYCODE_DPAD_CENTER)
+    }
+
+    /** The settings are locked on this TV while [walk] goes, Sam's PIN is 2468, and none has been entered lately. */
+    private fun locked(walk: () -> Unit) {
+        val sam = house { h.phone.boot() }.profiles.first { it.name == "Sam" }
+        fun pin(p: String) = house { h.phone.savePerson(sam.id, ProfileRequest(sam.name, sam.kind, sam.color, p, sam.sees)) }
+        val screen = Hands.onMain { h.hub.boot.value!!.screen!!.id }
+        fun rule(on: Boolean) = house { h.phone.past { h.phone.saveLocks(screen, LockRules(-1, false, on)) } }
+        h.phone.door = Doorkeeper { runBlocking { h.phone.unlock("2468", "settings") } is Good }
+        try {
+            pin("2468")
+            rule(true)
+            Hands.until("the TV knows") { h.hub.boot.value?.locks?.settings == true }
+            house { h.hub.client.lockAgain(settings = true) }
+            walk()
+        } finally {
+            Hands.onMain { tv.sheets.clear() }
+            rule(false)
+            pin("")
+            h.phone.door = null
+        }
+    }
+
+    private fun guideOn(group: String) {
+        Hands.onMain { tv.open(Page.Guide) }
+        Hands.until("the guide") { GuideDesk.now?.let { it.grid.channel != null && it.groups.any { g -> g.id == group } } == true }
+        Hands.onMain { GuideDesk.now!!.let { desk -> desk.choose(desk.groups.first { it.id == group }) } }
+        Hands.until("in it") { GuideDesk.now!!.group.id == group && GuideDesk.now!!.grid.channel != null }
+        Thread.sleep(500)
+    }
+
+    /** The menu cannot read the group before the PIN, and nobody is asked for one because a menu opened. */
+    @Test
+    fun aGroupIsDeletedAtTheFirstTryWhereTheSettingsAreLocked() {
+        for (g in house { h.phone.groups() }.groups.filter { it.kind == "house" }) house { h.phone.removeGroup(g.id) }
+        val group = house { h.phone.addGroup("Late night", listOf(h.channels[0].key)) }
+        try {
+            guideOn(group.id)
+            locked {
+                Hands.hold(KEYCODE_DPAD_CENTER)
+                h.goTo("Delete this group")
+                Thread.sleep(1000) // the menu's own reading has been refused by now
+                h.ok()
+                Hands.sees("This needs a PIN")
+                types("2468")
+                Hands.sees("Deleted Late night")
+                assertTrue(house { h.phone.groups() }.groups.none { it.id == group.id })
+            }
+        } finally {
+            if (house { h.phone.groups() }.groups.any { it.id == group.id }) house { h.phone.removeGroup(group.id) }
+        }
+    }
+
+    @Test
+    fun tryAgainAsksForThePinWhereDefaultCannotBeSaid() {
+        val c = h.channels[0]
+        house { h.phone.record(RecordRequest(c.key, now + 7200, now + 9000, "The Harbor Game", fromReel = false)) }
+        locked {
+            recordings()
+            h.goTo("The Harbor Game")
+            h.ok()
+            h.goTo("Change times")
+            h.ok()
+            h.goTo("End late")
+            h.ok()
+            Hands.sees("Enter an adult PIN")
+            h.goTo("Try again")
+            h.ok()
+            Hands.sees("This needs a PIN")
+            types("2468")
+            Hands.sees("Shared setting: ")
+        }
+    }
+
+    /** "Clear" counts as its sheet opens. What another screen takes off before the press is not said to have gone by this one. */
+    @Test
+    fun clearSaysWhatWentWhereAnotherScreenHasTakenSome() {
+        house { h.phone.library() }.let { l -> l.watchlist.forEach { house { h.phone.watchlist(it.key, false) } }; l.programs.forEach { house { h.phone.watchlist(it.key, false) } } }
+        val films = house { h.phone.browse("films", mapOf("sort" to "rating")) }.cards.take(2)
+        for (f in films) house { h.phone.watchlist(f.key, true) }
+        fun counted(n: String) {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.MyList) }
+            Hands.sees(n)
+            // Up to the row of buttons, wherever the page began, and along it from its start.
+            Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
+            h.goTo("History", KEYCODE_DPAD_LEFT, 4)
+            h.goTo("Clear", KEYCODE_DPAD_RIGHT, 4)
+            h.ok()
+            Hands.sees("Clear watchlist")
+            Hands.focusOn("Movies")
+        }
+        try {
+            counted("2 movies")
+            house { h.phone.watchlist(films[0].key, false) }
+            h.ok()
+            Hands.sees("Removed 1 from your watchlist.")
+            h.shot("k-27-clear-of-one-that-was-left")
+            house { h.phone.watchlist(films[0].key, true) }
+            counted("1 movie")
+            house { h.phone.watchlist(films[0].key, false) }
+            h.ok()
+            Hands.sees("Already removed from your watchlist.")
+        } finally {
+            for (f in films) house { h.phone.watchlist(f.key, false) }
+        }
+    }
+
+    /** What has an Undo is not asked about as if there were none. */
+    @Test
+    fun theQuestionBeforeAResetDoesNotSayItCannotBeUndone() {
+        for (e in house { h.phone.changedChannels() }) house { h.phone.restoreChannel(e.card.key) }
+        Hands.onMain { tv.open(Page.Guide) }
+        Hands.until("the guide") { GuideDesk.now?.grid?.channel != null }
+        Hands.onMain { GuideDesk.now!!.mark() }
+        Hands.until("ticks") { GuideDesk.now!!.editing is Marking }
+        Thread.sleep(500)
+        h.ok()
+        Hands.sees("1 selected")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Reset to original")
+        h.ok()
+        Hands.sees("Reset 1 channel to original?")
+        h.shot("k-28-reset-question")
+        assertFalse("it has an Undo: ${Hands.words}", "be undone" in Hands.words)
+    }
+
+    /** What was in the group as the sheet opened is what it named: a channel that comes into it then is left as it is. */
+    @Test
+    fun aChannelAddedWhileTheListingsDialIsOpenIsNotMoved() {
+        for (e in house { h.phone.changedChannels() }) house { h.phone.restoreChannel(e.card.key) }
+        for (g in house { h.phone.groups() }.groups.filter { it.kind == "house" }) house { h.phone.removeGroup(g.id) }
+        val (a, b) = h.channels
+        house { h.phone.changeChannel(b.key, ChannelChange(shift = 60)) }
+        val group = house { h.phone.addGroup("Late night", listOf(a.key)) }
+        try {
+            guideOn(group.id)
+            Hands.onMain { GuideDesk.now!!.let { desk -> desk.sheet("shift") { ShiftGroupSheet(desk, desk.groups.first { it.id == group.id }) } } }
+            Hands.sees("Left and Right change by 30 minutes")
+            house { h.phone.saveGroup(group.id, GroupChange(keys = listOf(a.key, b.key))) }
+            Thread.sleep(1500)
+            Hands.press(KEYCODE_DPAD_RIGHT)
+            h.ok()
+            Hands.sees("Listings for 1 channel now show 30 minutes later.")
+            assertEquals(mapOf(a.key to 30, b.key to 60), house { h.phone.changedChannels() }.associate { it.card.key to it.edit.shift })
+        } finally {
+            house { h.phone.removeGroup(group.id) }
+            for (e in house { h.phone.changedChannels() }) house { h.phone.restoreChannel(e.card.key) }
+        }
+    }
+
+    /** The menu of the small picture, the other app's sheet and History's notice have no hours beside a name: the name says one. */
+    @Test
+    fun anUnnamedRecordingSaysItsHourWhereNoHoursStandBesideIt() {
+        val c = h.channels[0]
+        val r = house { h.phone.record(RecordRequest(c.key, 0, now + 900, c.title, fromReel = true)) }
+        Hands.eventually("it has a picture", 60_000) { house { h.phone.recordings() }.first { it.id == r.id }.since > 0 }
+        Thread.sleep(45_000) // long enough that watching it is history (internal/play, started)
+        house { h.phone.stopRecording(r.id) }
+        Hands.eventually("saved", 60_000) { house { h.phone.recordings() }.first { it.id == r.id }.state in setOf("done", "partial") }
+        val made = house { h.phone.recordings() }.first { it.id == r.id }
+        val called = "${c.title} at ${says.clock(made.start)}"
+        house { h.phone.forgetAllHistory() }
+        try {
+            Hands.onMain { tv.outside.asks(checkNotNull(made.card.play), made.card) }
+            Hands.sees("Player for $called")
+            Hands.onMain { tv.sheets.clear(); tv.watch(h.channels[1]) }
+            h.plays("a channel")
+            Hands.onMain { tv.pictures.add(made.card) }
+            Hands.until("the small picture") { tv.pictures.small?.state?.card?.kind == "recording" }
+            Thread.sleep(1500)
+            Hands.onMain { tv.pictures.menu(tv.pictures.small!!) }
+            Hands.sees("$called | Today")
+            h.shot("k-29-menu-of-the-small-picture")
+            Hands.onMain { tv.sheets.clear(); tv.pictures.closes() }
+            Hands.onMain { tv.watch(made.card) }
+            Hands.until("the recording", 60_000) { h.hub.tuner.state.value.session?.key == made.card.key && tv.player.state.value.picture.shown > 5 }
+            Thread.sleep(40_000) // half a minute of it is history
+            Hands.onMain { h.hub.tuner.stop(); tv.only(Page.History()) }
+            Hands.eventually("watched") { house { h.phone.history() }.items.any { it.card.key == made.card.key } }
+            h.goTo(c.title)
+            Hands.hold(KEYCODE_DPAD_CENTER)
+            h.goTo("Remove from history")
+            h.ok()
+            Hands.sees("Removing $called from history.")
+        } finally {
+            Hands.onMain { tv.sheets.clear(); tv.pictures.closes(); h.hub.tuner.stop() }
+            house { h.phone.removeRecording(r.id) }
+        }
+    }
+
+    /** A reminder that is there keeps its own minutes; where reminders could not be read, the TV does not know them. */
+    @Test
+    fun remindMeWhileRemindersAreUnreadNamesNoTimeThatIsNotItsOwn() {
+        val c = h.channels[0]
+        val p = house { h.phone.channel(c.key) }.schedule.first { it.s > now + 7200 }
+        val key = "${c.key}@${p.s}"
+        val d = throughTheDoor(Regex("GET /api/reminders.*"))
+        house { h.phone.remind(key, ReminderRequest(c.key, p.s, p.t, 30)) }
+        Hands.until("they could not be read") { tv.keeping.noTold != null && !tv.keeping.toldRead }
+        Thread.sleep(2000)
+        Hands.onMain { tv.keeping.remind(c.key, p.s, p.t) }
+        Hands.sees("A reminder for ${p.t} is set.")
+        assertFalse("no time it does not know: ${Hands.words}", "minutes before" in Hands.words)
+        Thread.sleep(2000)
+        d.refuse = null
+        Hands.onMain { tv.keeping.remind(c.key, p.s, p.t) }
+        Hands.sees("30 minutes before")
+        assertEquals("the one that was there", listOf(30), house { h.phone.reminders() }.map { it.before })
+    }
+
+    /** One rule has one name: a time slot is not called a series. */
+    @Test
+    fun aRuleByTheClockIsCalledATimeSlotByItsMenus() {
+        house { h.phone.addSeries(SeriesRule(h.channels[0].key, "By The Clock", nights = (0..6).toList(), at = "15:00", minutes = 60)) }
+        recordings()
+        Hands.until("the rule is known") { tv.keeping.kept()?.shows?.size == 1 && tv.keeping.all?.isNotEmpty() == true }
+        h.goTo("By The Clock")
+        h.ok()
+        Hands.sees("Stop recording this time slot")
+        h.back()
+        h.goTo("Next ")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Stop recording this time slot")
+        h.shot("k-30-time-slot")
+        h.goTo("Edit recording rule")
+        h.ok()
+        Hands.sees("To end this time slot, use Stop recording this time slot.")
+        h.back()
+        h.goTo("Next ")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Stop recording this time slot")
+        h.ok()
+        Hands.sees("By The Clock won't be recorded anymore.")
+        Hands.onMain { tv.notices.act() }
     }
 
     @Test

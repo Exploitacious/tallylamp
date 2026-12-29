@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import tallylamp.core.words.Say
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 import tallylamp.core.tune.Broken
@@ -122,7 +123,7 @@ class BoxPlayer(
                 stocked = s.joined || m.stocked,
                 // The box tells its own bar, a voice and other apps what is on. Of what is watched privately it does not know.
                 title = if (s.private) "" else s.card.title,
-                under = if (s.private) "" else s.card.on?.title ?: s.card.sub,
+                under = if (s.private) "" else if (Say.byChannel(s.card)) Say(prefs()?.clock24 == true).under(s.card, System.currentTimeMillis() / 1000) else s.card.on?.title ?: s.card.sub,
                 tag = m.id.toString(),
             ),
             run = run,

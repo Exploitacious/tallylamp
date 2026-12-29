@@ -102,7 +102,7 @@ internal fun LeadStage(lead: Lead) {
             if (s.isLive || !stands) Row(Modifier.padding(top = space.s8), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 if (s.isLive) Lamp(LampState.ON, size = 9.dp)
                 Words(if (s.isLive) card.title else "Playing", style = look.type.small, color = tones.ink2)
-                Words(s.program?.t ?: if (s.isLive) "" else card.title, Modifier.weight(1f), look.type.small)
+                Words(s.program?.t ?: if (s.isLive) "" else LocalTv.current.keeping.says.called(card), Modifier.weight(1f), look.type.small)
             }
         }
         // Beside the picture the words take what it leaves: with large ones the three buttons need all of it, and margins for a set that cuts its edges leave less.
@@ -115,7 +115,7 @@ internal fun LeadStage(lead: Lead) {
             }
             val sides = if (c.kind == "event") Board.sides(c.title) else null
             if (sides != null) Column { Words(sides.first, style = look.type.display); Words(sides.second, style = look.type.display) }
-            else Words(if (c.kind == "channel") on?.title ?: c.title else c.title, style = look.type.display, lines = if (lead.plot.isEmpty()) 3 else 2)
+            else Words(if (c.kind == "channel") on?.title ?: c.title else say.called(c), style = look.type.display, lines = if (lead.plot.isEmpty()) 3 else 2)
             if (c.kind == "channel") {
                 if (on != null) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                     Words(c.title, Modifier.weight(1f, fill = false), look.type.label, tones.ink2)

@@ -99,12 +99,12 @@ fun PosterTile(card: Card, width: Dp, onPress: () -> Unit, onHold: () -> Unit, m
             Badges(card, m)
         }
         Words(card.title, Modifier.padding(top = look.space.s8), if (small) look.type.cell else look.type.label)
-        Words(quiet(card, ratings), style = look.type.small, color = look.tones.ink2)
+        Words(quiet(card, ratings, LocalSay.current, LocalNow.current), style = look.type.small, color = look.tones.ink2)
     }
 }
 
-private fun quiet(c: Card, ratings: Boolean): String = c.why.ifEmpty {
-    listOfNotNull(Say.year(c.year).ifEmpty { null }, Say.rating(c.rating).takeIf { ratings && it.isNotEmpty() }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ").ifEmpty { c.sub }
+private fun quiet(c: Card, ratings: Boolean, say: Say, now: Long): String = c.why.ifEmpty {
+    listOfNotNull(Say.year(c.year).ifEmpty { null }, Say.rating(c.rating).takeIf { ratings && it.isNotEmpty() }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ").ifEmpty { say.under(c, now) }
 }
 
 /** What somebody did with it, in the corner of its picture, on a dark disc: it is read over a bright poster too. */
@@ -126,16 +126,17 @@ fun StillTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Mod
             Wide(card, Form.WIDE.width)
             Badges(card, m, marks = false)
         }
-        Words(card.title, Modifier.padding(top = look.space.s8), look.type.label)
-        Words(leftOf(card), style = look.type.small, color = look.tones.ink2)
+        Words(LocalSay.current.called(card), Modifier.padding(top = look.space.s8), look.type.label)
+        Words(leftOf(card, LocalSay.current, LocalNow.current), style = look.type.small, color = look.tones.ink2)
     }
 }
 
 /** "S2 E4, 18 minutes left". */
-fun leftOf(c: Card): String {
+fun leftOf(c: Card, say: Say, now: Long): String {
     val left = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) }
-    val what = Say.episode(c.play?.key?.takeIf { c.kind == "show" } ?: c.key).ifEmpty { if (left == null) c.sub else "" }
-    return listOfNotNull(what.ifEmpty { null }, left ?: c.sub.takeIf { it != what && what.isNotEmpty() }?.ifEmpty { null }, c.year.takeIf { c.kind == "film" && it > 0 }?.toString()).take(2).joinToString(", ")
+    // Of one that goes by its channel the name above has the hour, and here stands the day, also in the middle of it.
+    val what = Say.episode(c.play?.key?.takeIf { c.kind == "show" } ?: c.key).ifEmpty { if (Say.byChannel(c)) say.day(c.starts, now) else if (left == null) c.sub else "" }
+    return listOfNotNull(what.ifEmpty { null }, left ?: c.sub.takeIf { it != what && what.isNotEmpty() && !Say.byChannel(c) }?.ifEmpty { null }, c.year.takeIf { c.kind == "film" && it > 0 }?.toString()).take(2).joinToString(", ")
 }
 
 /** A channel: its plate, its name, what is on and how much of that is over. */
@@ -257,6 +258,7 @@ fun factsOf(c: Card, m: Marked, say: Say, now: Long, genres: List<String> = empt
     "event", "program" -> listOf(c.sub, if (Menus.isOn(c, now)) "On now" + (if (c.ends > now) ", ${Say.left(c.ends - now)}" else "") else if (c.starts > 0) say.time(c.starts, now) else "", c.why).filter { it.isNotEmpty() }
     "person" -> listOf(c.sub).filter { it.isNotEmpty() }
     else -> listOfNotNull(
+        say.day(c.starts, now).takeIf { Say.byChannel(c) },
         Say.episode(c.play?.key?.takeIf { c.kind == "show" && c.progress != null } ?: c.key).ifEmpty { null },
         Say.year(c.year).ifEmpty { null },
         runtime.takeIf { it > 0 }?.let { Say.span(it * 60L) },

@@ -6,7 +6,6 @@ import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.kit.Sent
 import androidx.compose.runtime.mutableIntStateOf
-import tallylamp.core.house.map
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +21,6 @@ import tallylamp.core.browse.Menus
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.map
 import tallylamp.core.house.programOf
 import tallylamp.core.house.rowOf
 import tallylamp.core.settings.All
@@ -106,12 +104,13 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
 @Composable
 internal fun ShiftGroupSheet(at: Where, g: Scope) {
     val here = remember { (at as? GuideDesk)?.takeIf { it.group.id == g.id }?.grid?.channel?.key }
-    val first = rememberRead(g.id) { if (here != null) Good(here) else at.room.hub.client.guide(g.id, 0, 1, hours = 1.0).map { it.channels.firstOrNull()?.key.orEmpty() } }
-    val key = first.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(first) }
-    if (key.isEmpty()) return SideSheet(Menus.SHIFT_TIMES, g.name) { NothingHere("There are no channels in this group.") { at.tv.sheets.close() } }
+    // Who is in it is taken as the sheet opens: what is added while somebody turns the dial is not moved.
+    val members = rememberRead(g.id) { Changes(at).members(g) }
+    val keys = members.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(members) }
+    val key = here ?: keys.firstOrNull() ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NothingHere("There are no channels in this group.") { at.tv.sheets.close() } }
     val read = rememberDetail(at, key, A_DAY_BACK)
     val d = read.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(read) }
-    ShiftDial(g.name, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now(), many = true) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
+    ShiftDial(g.name, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now(), many = true) { to -> at.closing { Changes(at).shiftGroup(keys, to) } }
 }
 
 /** What can be done with everything that was ticked. The house counts first, and nothing happens before somebody has read how many that is. */
@@ -161,7 +160,7 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
                     desk.closing { set(ChannelChange(shift = to)) { moved(count(it), to) } }
                 }
             } }, Modifier.focusName("shift"), "The same change for all of them", icon = Icon.CLOCK)
-            ListRow("Reset to original", { sure("Reset # to original?", "Removes custom names, numbers, logos, listing times, and locks. This can't be undone.", "Reset") { changes.asTheyCame(keys, desk::marked) } }, Modifier.focusName("reset"), icon = Icon.RESTART)
+            ListRow("Reset to original", { sure("Reset # to original?", "Removes custom names, numbers, logos, listing times, and locks.", "Reset") { changes.asTheyCame(keys, desk::marked) } }, Modifier.focusName("reset"), icon = Icon.RESTART)
         }
         MenuPart("Selection")
         Ticks(desk, mode)

@@ -228,7 +228,7 @@ private fun GroupName(scope: String) {
 
 /** Which episode of a show it is, by its number and its name; of a recording that is in its entry, and not on its card. */
 internal fun partOf(tv: Tv, card: Card): String = when (card.kind) {
-    "recording" -> tv.keeping.all?.firstOrNull { it.card.key == card.key }?.let { r -> listOf(r.code, episodeOf(r)).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty().ifEmpty { card.sub }
+    "recording" -> tv.keeping.all?.firstOrNull { it.card.key == card.key }?.let { r -> listOf(r.code, episodeOf(r)).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty().ifEmpty { tv.keeping.says.under(card, System.currentTimeMillis() / 1000) }
     else -> Say.part(card)
 }
 

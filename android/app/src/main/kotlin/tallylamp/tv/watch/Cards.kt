@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import tallylamp.tv.frame.LocalNow
 import tallylamp.core.house.Good
 import tallylamp.core.keys.Place
 import tallylamp.core.pages.Page
@@ -141,7 +142,7 @@ internal fun BoxScope.NextUp(offer: After.Offer) {
             Hidden(offer.next, 128.dp)
             Column(Modifier.width(196.dp), Arrangement.spacedBy(look.space.s4)) {
                 Words("Next", style = look.type.small, color = look.tones.ink2)
-                Words(Say.part(offer.next).ifEmpty { offer.next.title }, style = look.type.label, lines = 2)
+                Words(tv.keeping.says.beside(offer.next, LocalNow.current), style = look.type.label, lines = 2)
                 if (offer.note.isNotEmpty()) Words(offer.note, style = look.type.small, color = look.tones.ink2, lines = 3)
                 Box(Modifier.padding(top = look.space.s4).has(true, "Play now")) { CountButton(if (offer.counts) desk.counted else 0f) }
             }
@@ -192,7 +193,7 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
                 Hidden(over.next!!, 176.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(look.space.s4)) {
                     Words("Next", style = look.type.small, color = look.tones.overInk2)
-                    Words(Say.part(over.next!!).ifEmpty { over.next!!.title }, Modifier.widthIn(max = 280.dp), look.type.head, look.tones.overInk, lines = 2)
+                    Words(tv.keeping.says.beside(over.next!!, LocalNow.current), Modifier.widthIn(max = 280.dp), look.type.head, look.tones.overInk, lines = 2)
                     if (over.counts) Words("Starts in ${Say.many((tallylamp.core.watch.COUNTS * (1 - desk.counted)).toInt() + 1, "second")}", style = look.type.small, color = look.tones.overInk2)
                 }
             }

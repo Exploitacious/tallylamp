@@ -109,14 +109,19 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
     }
 }
 
-private fun aboutOf(r: Recording, says: Say, now: Long, own: Boolean): String = when {
+private fun aboutOf(r: Recording, says: Say, now: Long, own: Boolean): String {
+    // Once: what goes by its channel stands there under that name already.
+    val channel = if (own || Say.byChannel(r.card)) "" else r.channelName
+    return when {
     // What stands in its way is a sentence of its own, with a capital of its own.
     r.isAhead && !r.isHere -> listOf(
-        listOf(listOf(if (own) "" else r.channelName, if (own) "" else episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", "), r.clash.ifEmpty { r.note.trimEnd('.') }).filter { it.isNotEmpty() }.joinToString(". "),
+        listOf(listOf(channel, if (own) "" else episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", "), r.clash.ifEmpty { r.note.trimEnd('.') }).filter { it.isNotEmpty() }.joinToString(". "),
     )
-    r.state == "missed" -> listOf(if (own) "" else r.channelName, says.time(r.start, now), r.note.ifEmpty { "Couldn't be recorded." })
-    else -> listOf(if (own) "" else r.channelName, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Say.midway(says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Say.size(r.bytes) else "")
-}.filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
+    r.state == "missed" -> listOf(channel, says.time(r.start, now), r.note.ifEmpty { "Couldn't be recorded." })
+    // One that goes by its channel has no other word than its hour to tell it from the next.
+    else -> listOf(channel, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Say.midway(if (Say.byChannel(r.card)) says.time(r.start, now) else says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Say.size(r.bytes) else "")
+    }.filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
+}
 
 /** It runs: the lamp, how far it is, and until when. */
 @Composable
@@ -131,7 +136,9 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
                 Box(Modifier.size(9.dp).background(look.tones.lamp, CircleShape).semantics { contentDescription = "Recording" })
                 Words(r.card.title, style = look.type.label, color = ink)
             }
-            Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + r.channelName, style = look.type.small, color = quiet)
+            // One that goes by its channel has said the channel: here stands since when.
+            val from = if (Say.byChannel(r.card)) says.time(r.start, now) else r.channelName
+            Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + from, style = look.type.small, color = quiet)
             Passed(((now - r.start).toFloat() / (r.ends - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.widthIn(min = 112.dp, max = WHEN), horizontalAlignment = Alignment.End) {

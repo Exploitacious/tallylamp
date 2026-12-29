@@ -227,7 +227,8 @@ class UndoGroupsTest {
         val scope = Hands.onMain { e.room.scopes.first { it.id == g.id } }
         say("before: ${phone { groups() }.groups.filter { it.name == "Late night" }.map { "${it.id} locked=${it.locked} ${it.keys}" }}")
         val at = Hands.onMain { tallylamp.tv.guide.OnPage(tv, e.hub) }
-        Hands.onMain { tallylamp.tv.change.Changes(at).removeGroup(scope) }
+        val stamp = kotlinx.coroutines.CompletableDeferred(tallylamp.tv.change.Changes.Opened(phone { groups() }.groups.first { it.id == g.id }.stamp, null))
+        Hands.onMain { tallylamp.tv.change.Changes(at).removeGroup(scope, stamp) }
         Hands.until("a pad, or done") { tv.locks.asks != null || tv.notices.now?.action == "Undo" }
         if (Hands.onMain { tv.locks.asks != null }) types("2468")
         Hands.until("Undo is offered") { tv.notices.now?.action == "Undo" }

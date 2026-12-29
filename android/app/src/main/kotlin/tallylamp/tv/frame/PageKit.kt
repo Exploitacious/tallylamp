@@ -104,7 +104,7 @@ fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.grap
         val tuning = s.tuning
         if (heard && tuning == null) s.card?.let { c -> Box(Modifier.fillMaxSize().background(look.tones.glass1), Alignment.Center) { Plate(c.title, c.logo, c.plate, c.hue, 96.dp) } } // a radio has nothing to show but its name
         // Of an episode the number first, so that it is seen at once which one; the name of the show may take a second line rather than be cut.
-        val name = (s.passing ?: s.card)?.let { c -> listOf(Say.episode(c.key), c.title).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty()
+        val name = (s.passing ?: s.card)?.let { c -> listOf(Say.episode(c.key), LocalTv.current.keeping.says.called(c)).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty()
         val say = s.waiting ?: s.trouble?.say ?: if (s.paused && tuning == null) "Paused" else null
         if (tuning != null || s.passing != null || say != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(look.tones.over).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
             SeeThroughGlass {

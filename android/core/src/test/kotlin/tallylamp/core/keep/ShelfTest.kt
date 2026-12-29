@@ -303,25 +303,53 @@ class OwnTimeTest {
     }
 
     @Test
-    fun `a saved name that was made from the channel and the hour is not taken for typed when the form is opened again`() {
+    fun `a saved name that was made from the channel is not taken for typed when the form is opened again`() {
         val at = t("2026-12-28T18:15:00-05:00")
         fun saved(title: String) = Recording(7, Card("r:7", "recording", title), "c:a", "Lumen", at, at + 3600, "scheduled")
-        for (made in listOf("Lumen 6:15 PM", "Lumen 18:15", "Lumen 6:15\u00a0PM")) { // by either clock
+        for (made in listOf("Lumen", "Lumen 6:15 PM", "Lumen 18:15", "Lumen 6:15\u00a0PM")) { // with an hour by either clock, as they were made before
             val form = OwnTime.of(saved(made), says)
-            assertEquals("Lumen. Today, 6:15 to 7:15 PM.", form.copy(day = LocalDate.of(2026, 12, 26)).comes(says, now))
-            assertEquals("and a moved one is named after its new hour", "Lumen 6:30 PM", form.copy(from = 18 * 60 + 30).title(says))
+            assertEquals(made, "Lumen. Today, 6:15 to 7:15 PM.", form.copy(day = LocalDate.of(2026, 12, 26)).comes(says, now))
+            assertEquals("a rule that moves to another channel takes its name along", "Harbor", form.copy(channel = Card("c:b", "channel", "Harbor")).title())
         }
-        for (typed in listOf("Porch Light", "Lumen at night", "Lumen 2", "Harbor 6:15 PM")) assertEquals(typed, OwnTime.of(saved(typed), says).copy(from = 60).title(says))
+        for (typed in listOf("Porch Light", "Lumen at night", "Lumen 2", "Harbor 6:15 PM")) assertEquals(typed, OwnTime.of(saved(typed), says).copy(from = 60).title())
         val rule = Series(3, "Lumen 6:15 PM", "c:a", "Lumen", Card("c:a", "channel", "Lumen"), kept = 0, rule = SeriesRule("c:a", "Lumen 6:15 PM", at = "18:15", minutes = 60, nights = listOf(1, 2, 3, 4, 5)), say = "")
         assertEquals("Lumen. Weekdays, 6:15 to 7:15 PM. Next: Monday.", OwnTime.of(rule, now, says, ny).comes(says, now))
     }
 
     @Test
-    fun `without a channel the name is the hour alone, with nothing in front of it`() {
-        assertEquals("6:15 AM", OwnTime(day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15).title(says))
-        // A reminder is called after its channel alone: its time stands beside it.
+    fun `a recording without a name is called after its channel without an hour`() {
         val c = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 12, 26), from = 6 * 60 + 15)
-        assertEquals(listOf("Lumen", "Porch Light"), listOf(c.title(says, reminds = true), c.copy(name = "Porch Light").title(says, reminds = true)))
+        assertEquals(listOf("Lumen", "Porch Light"), listOf(c.title(), c.copy(name = " Porch Light ").title()))
+        assertEquals("Lumen", c.copy(nights = emptySet()).rule(says, ny, now).title)
+    }
+
+    @Test
+    fun `recordings that go by their channel are one show only with those of their hour`() {
+        val says = Say(zone = ZoneId.of("GMT"))
+        fun own(id: Long, at: String) = rec(id, java.time.Instant.parse("${at}Z").epochSecond, "A").let { it.copy(card = it.card.copy(sub = "A", starts = it.start)) }
+        val all = listOf(own(1, "2026-12-24T18:00:00"), own(2, "2026-12-25T18:00:00"), own(3, "2026-12-24T21:00:00"), own(4, "2026-12-25T21:00:00"), own(5, "2026-12-25T23:00:00"))
+        val k = shelve(all, emptyList(), says = says)
+        assertEquals(listOf("A at 9:00 PM" to listOf(4L, 3L), "A at 6:00 PM" to listOf(2L, 1L)), k.shows.map { s -> s.title to s.episodes.map { it.id } })
+        assertEquals("one of an hour of its own stands alone", listOf(5L), k.single.map { it.id })
+        // A weekly rule of the channel's name is called with its hour as well, on this screen's clock; a show that goes by a name is not.
+        fun weekly(title: String, minutes: Int) = series(9, title).let { it.copy(rule = it.rule.copy(at = "18:00", minutes = minutes)) }
+        assertEquals("A at 11:00 PM", seriesName(weekly("A", 60), says, ny, now))
+        assertEquals("Quiz", seriesName(weekly("Quiz", 60), says, ny, now))
+        assertEquals("by its episodes, not by the clock", "A", seriesName(weekly("A", 0), says, ny, now))
+        assertEquals("A at 11:00 PM", shelve(emptyList(), listOf(weekly("A", 60)), says = says, named = { seriesName(it, says, ny, now) }).shows.single().title)
+    }
+
+    @Test
+    fun `all episodes of an ended series are where they stand now, or nowhere`() {
+        val at = t("2026-12-20T18:00:00-05:00")
+        val kept = listOf(rec(1, at, series = 7), rec(2, at + 86400, series = 7))
+        assertEquals("7", shelve(kept, listOf(series(7, "The Late Lamp"))).showOf(kept[0]))
+        val after = shelve(kept, emptyList())
+        assertEquals("by their name now", after.shows.single().id, after.showOf(kept[0]))
+        assertNull("one alone has no page of a show", shelve(kept.take(1), emptyList()).showOf(kept[0]))
+        // One that is still to come leads to its rule.
+        val coming = rec(3, at, state = "scheduled", series = 7)
+        assertEquals("7", shelve(listOf(coming), listOf(series(7, "The Late Lamp"))).showOf(coming))
     }
 
     @Test
@@ -356,7 +384,7 @@ class OwnTimeTest {
         val o = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 11, 1), from = 60 * 20, minutes = 90) // the clock went back that morning
         assertEquals(t("2026-11-01T20:00:00-05:00"), o.start(ny))
         assertEquals(t("2026-11-01T21:30:00-05:00"), o.stop(ny))
-        assertEquals("Lumen 8:00 PM", o.title(says))
+        assertEquals("Lumen", o.title())
         assertEquals("That time has already passed", o.wrong(ny, now))
         assertEquals("Choose a channel", o.copy(channel = null).wrong(ny, now))
         assertNull("again and again it is never over", o.copy(nights = setOf(1)).wrong(ny, now))

@@ -27,6 +27,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.guide.PageRequest
+import tallylamp.core.wire.WatchlistRemove
 import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.ChannelsChange
 import tallylamp.core.wire.GroupChange
@@ -308,6 +309,28 @@ class HouseClientTest {
         house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange(), into = listOf("list:1")))
         assertTrue(house.removeList("list:9", "x") is Failed)
         assertEquals(listOf("x"), deletions())
+    }
+
+    @Test
+    fun `a change that was asked for its Undo is not sent again, and its Undo is one request`() = test {
+        // Sent twice, the second would take what the first one made for what was there before it.
+        reply = { Reply(200, "", before = { error("the answer is lost") }) }
+        assertTrue(house.changeChannel("c:a", ChannelChange(shift = 30)) is Failed)
+        assertEquals(1, seen.size)
+        reply = { Reply(200, """{"count":1}""") }
+        seen.clear()
+        house.undoChannels("u1")
+        assertEquals("nothing is read for it", listOf("POST /api/channels/undo/u1"), seen.map { "${it.method} ${it.path}" })
+    }
+
+    @Test
+    fun `channel changes are asked with undo, a watchlist removal names each thing in its list`() = test {
+        reply = { s -> Reply(200, if ("watchlist" in s.path) """{"titles":0,"programs":1,"reminders":0,"undo":"w1"}""" else """{"count":1}""") }
+        house.changeChannel("c:a", ChannelChange(shift = 30))
+        house.changeChannels(ChannelsChange(keys = listOf("c:a"), set = ChannelChange()))
+        assertEquals("w1", (house.removeListed(WatchlistRemove(programs = listOf("c:a@1"))) as Good).value.undo)
+        assertEquals(listOf("PUT /api/channels/c:a?undo=1", "POST /api/channels/edit?undo=1", "POST /api/watchlist/remove"), seen.map { "${it.method} ${it.path}" })
+        assertEquals("""{"programs":["c:a@1"]}""", seen.last().body)
     }
 
     @Test

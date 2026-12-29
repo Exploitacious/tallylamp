@@ -534,7 +534,9 @@ class NeatOnTvTest {
             // A group that is deleted after the PIN's time comes back whole.
             runsOut()
             val at = Hands.onMain { tallylamp.tv.guide.OnPage(tv, hub) }
-            Hands.onMain { tallylamp.tv.change.Changes(at).removeGroup(tallylamp.core.wire.Scope(group.id, group.name, "house", 2)) }
+            Hands.onMain { at.sheet("menu") { tallylamp.tv.guide.GroupMenu(at, tallylamp.core.wire.Scope(group.id, group.name, "house", 2)) } }
+            Hands.walkTo("Delete this group")
+            Hands.press(KEYCODE_DPAD_CENTER)
             asksForThePin("group")
             Hands.sees("Deleted ${group.name}")
             Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)

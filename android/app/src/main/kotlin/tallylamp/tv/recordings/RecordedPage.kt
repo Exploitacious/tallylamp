@@ -78,6 +78,7 @@ fun RecordedPage(id: String) {
                 }
                 Head(show.title, listOfNotNull(if (show.episodes.isEmpty()) null else Say.many(show.episodes.size, "episode"), if (show.bytes > 0) Say.size(show.bytes) else null).joinToString(", ")) {}
                 Words(ruleOf(show), Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
+                Stale(keeping)
                 Row(Modifier.onFocusChanged { if (it.hasFocus) looked = null }.padding(start = look.space.s8, top = look.space.s12, bottom = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
                     val next = show.next
                     if (next != null) Button(playing(show, next, says, now), { keeping.play(next) }, Modifier.focusName("do/play", begins = true), Weight.PRIMARY, Icon.PLAY)

@@ -259,7 +259,7 @@ fun CardHead(head: Head, title: String, sub: String = "") {
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            Words(nameOf(c), Modifier.weight(1f, fill = false), look.type.title)
+            Words(nameOf(c, LocalSay.current), Modifier.weight(1f, fill = false), look.type.title)
             if (head.place.isNotEmpty()) Words(head.place, style = look.type.small, color = tones.ink3)
         }
         Facts(c, plot?.genres.orEmpty(), plot?.runtimeMin ?: 0)

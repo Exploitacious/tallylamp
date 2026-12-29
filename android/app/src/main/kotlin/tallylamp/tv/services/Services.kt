@@ -96,6 +96,8 @@ internal fun serviceLines(desk: Desk): List<Line> {
         if (t == null && o == null && !locked && !missing && !coming) return@buildList
         add(Line.Head(ONLINE_SERVICES))
         if (missing) add(lacking("service/missing", ONLINE_SERVICES, no, locked = false) { again++ })
+        // A later look that failed leaves the lines, which may be old by now: that is said.
+        else if (no.isNotEmpty()) add(lacking("service/stale", "New online service status", no, locked = false) { again++ })
         if (coming) add(Line.Says("service/waiting", "Loading online services\u2026"))
         if (t != null) add(
             Line.Does(
@@ -164,11 +166,15 @@ private fun TraktSheet() {
         Words(code.code, style = look.type.display)
         QrCode(if (code.url.trimEnd('/').endsWith("activate")) "${code.url.trimEnd('/')}/${code.code}" else code.url, 148.dp, "Code for a phone: ${code.url}")
     }
+    // A later look that failed leaves what was read, which may be old by now: that is said, with the way to ask again.
+    val stale: @Composable () -> Unit = { if (no.isNotEmpty()) Unavailable(no, begins = false) { turn++ } }
     if (!t.connected) return SideSheet("Trakt", "Connect your own account to keep your watch history there.") {
+        stale()
         ListRow(CONNECT_TRAKT, { asks({ hub.client.connectTrakt() }) { at = it } }, Modifier.focusName("trakt/connect", begins = true), "Uses a code on your phone", icon = Icon.PLUS)
         Words("What you finish here is added to your Trakt history, and what you watched elsewhere is marked as watched here. Channels and private watching are never sent.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 6)
     }
     SideSheet("Trakt", listOf("Connected as ${t.name.ifEmpty { "you" }}", t.problem).filter { it.isNotEmpty() }.joinToString(". ")) {
+        stale()
         fun edit(e: TraktEdit, seen: Trakt) {
             at = seen
             scope.launch {
@@ -207,7 +213,7 @@ private fun SubtitleServiceSheet() {
     var no by remember { mutableStateOf("") }
     var turn by remember { mutableIntStateOf(0) }
     fun takes(a: Answer<Services>) = when (a) {
-        is Good -> at = a.value
+        is Good -> { at = a.value; no = "" }
         is Failed -> no = a.say
     }
     suspend fun asks() = takes(hub.client.services())
@@ -236,6 +242,7 @@ private fun SubtitleServiceSheet() {
     }
     val left = SubtitleWords.left(SubtitleOffers(left = s.left, allowed = s.allowed, reset = s.reset), tv.keeping.says, now)
     SideSheet("OpenSubtitles", listOf(if (s.username.isNotEmpty()) "Signed in as ${s.username}" else "Not signed in", left, s.problem).filter { it.isNotEmpty() }.joinToString(". ")) {
+        if (no.isNotEmpty()) Unavailable(no, begins = false) { turn++ }
         SwitchRow(DOWNLOAD_MISSING, s.auto, { edit(SubtitleServiceEdit(auto = it)) }, Modifier.focusName("os/auto", begins = true), "For movies and episodes with no subtitles in your language. Each counts toward the daily limit.")
         if (s.username.isNotEmpty()) ListRow("Sign out", { tv.sheets.show("os-out") { leaves(tv, "Sign out of OpenSubtitles?", "The API key stays. Without an account you get only a few downloads a day.", "os-out", "Sign out") { edit(SubtitleServiceEdit(signOut = true)) } } }, Modifier.focusName("os/signout"), icon = Icon.SIGN_OUT)
         ListRow(REMOVE_OS, {

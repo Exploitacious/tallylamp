@@ -213,8 +213,8 @@ private fun Line(it: HistoryItem, begins: Boolean, takeOut: () -> Unit) {
     val again = it.replay
     fun replays() = acts.tv.watch(c.copy(play = again))
     ListRow(
-        if (it.then.isNotEmpty()) it.then else nameOf(c), { if (again != null) replays() else acts.press(c) }, Modifier.focusName("h/${it.id}", begins),
-        listOf(if (it.then.isNotEmpty()) nameOf(c) else if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where, if (again != null) "available to watch again" else "").filter { w -> w.isNotEmpty() }.joinToString(", "),
+        if (it.then.isNotEmpty()) it.then else nameOf(c, say), { if (again != null) replays() else acts.press(c) }, Modifier.focusName("h/${it.id}", begins),
+        listOf(if (it.then.isNotEmpty()) nameOf(c, say) else if (Say.byChannel(c)) say.day(c.starts, LocalNow.current) else if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where, if (again != null) "available to watch again" else "").filter { w -> w.isNotEmpty() }.joinToString(", "),
         onHold = {
             acts.menu(c, listOfNotNull(if (again != null) Entry(Do.RESTART, "Watch again", it.then) to ::replays else null, Entry(Do.FORGET_ENTRY, "Remove from history") to takeOut))
         },

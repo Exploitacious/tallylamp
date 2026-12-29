@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import tallylamp.tv.frame.LocalNow
+import tallylamp.core.words.Say
 import tallylamp.core.keys.Place
 import tallylamp.core.pictures.LastSet
 import tallylamp.core.pictures.Spot
@@ -166,7 +168,8 @@ private fun TileOf(p: Picture, at: Spot, focus: Boolean) {
     val s by p.tuner.state.collectAsState()
     val card = s.card ?: p.card
     val heard = (desk.heard ?: desk.all.firstOrNull { it.main }) === p
-    val on = s.program?.t ?: card?.on?.title ?: card?.sub.orEmpty()
+    // Of a recording that goes by its channel its day and hour stand beside the name, and "on now" says nothing of it.
+    val on = card?.takeIf(Say::byChannel)?.let { LocalTv.current.keeping.says.under(it, LocalNow.current) } ?: s.program?.t ?: card?.on?.title ?: card?.sub.orEmpty()
     val name = card?.title.orEmpty()
     val says = listOf(name, on, if (heard && desk.several) "audio on" else "", if (s.paused) "paused" else "").filter { it.isNotEmpty() }.joinToString(", ")
     Column(Modifier.offset(at.x.dp, at.y.dp).width(at.width.dp)) {
