@@ -153,6 +153,18 @@ fun movedOf(was: List<Recording>, now: List<Recording>, changed: (left: Int) -> 
     return there.count { it != null }.let { if (it == 0) "" else changed(it) }
 }
 
+/** Something of it is kept by now: what takes it away deletes that. */
+private val Recording.hasSome get() = isHere || begun
+
+/**
+ * Of what a press offered to delete, by what the house has [now]: first what is still what was offered, then what is not. A booking with nothing of it here is not offered to be deleted once something of
+ * it is, and with [watched] an episode is offered only while it is watched. What is gone is in neither: it is not counted.
+ */
+fun stillOffered(offered: List<Recording>, now: List<Recording>, watched: Boolean = false): Pair<List<Recording>, List<Recording>> {
+    val (yes, no) = offered.mapNotNull { was -> now.firstOrNull { it.id == was.id }?.let { was to it } }.partition { (was, it) -> (was.hasSome || !it.hasSome) && (!watched || it.card.seen) }
+    return yes.map { it.first } to no.map { it.first }
+}
+
 /** Of several that somebody else changed: episodes of a [show], or recordings of any kind. */
 fun keptSay(n: Int, show: String? = null): String {
     val what = if (show != null) "${Say.many(n, "episode")} of $show" else Say.many(n, "recording")

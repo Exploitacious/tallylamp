@@ -66,4 +66,12 @@ class MarksTest {
         org.junit.Assert.assertEquals("", listMoved("4e03", null, "Mornings"))
         org.junit.Assert.assertEquals("Mornings was changed meanwhile, so it was not deleted.", listMoved("4e03", was.copy(name = "Early", stamp = "51aa"), "Mornings"))
     }
+
+    @Test
+    fun `a list read anew keeps in its place what was turned here`() {
+        fun anew(now: List<String>, turned: Set<String> = emptySet()) = readAnew(listOf("a", "b", "c"), now, turned) { it }
+        assertEquals("gone elsewhere, and new ones behind", listOf("a", "c", "d"), anew(listOf("d", "a", "c")))
+        assertEquals("turned here, and so it can be turned back", listOf("a", "b", "c"), anew(listOf("a", "c"), setOf("b")))
+        assertEquals(listOf("b"), anew(emptyList(), setOf("b")))
+    }
 }

@@ -2,6 +2,7 @@ package tallylamp.tv.recordings
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import tallylamp.core.keep.goesSay
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
 import tallylamp.core.keep.ends
+import tallylamp.core.keep.isOpen
 import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
@@ -103,11 +105,20 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
+    // The rule of its series as it is when the menu opens: "Stop recording this series" ends that version or is refused. What a page read earlier may be old by now.
+    val rule by produceState(tv.keeping.series.firstOrNull { it.id == r.series }) {
+        if (r.series > 0) (tv.hub.value?.client?.series() as? Good)?.value?.firstOrNull { it.id == r.series }?.let { value = it }
+    }
+    // Deleted elsewhere while this stood: nothing in it offers anything any more.
+    if (tv.keeping.all?.none { it.id == r.id } == true) LaunchedEffect(Unit) {
+        tv.sheets.close("recording")
+        tv.notices.say("${calledOf(r)} was removed meanwhile.")
+    }
     SideSheet(r.card.title, listOf(r.channelName, Say.midway(says.time(r.start, now))).filter { it.isNotEmpty() }.joinToString(", ")) {
         for ((i, d) in does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
-                tv.keeping.run(d, r)
+                tv.keeping.run(d, r, rule)
             },
             // What OK does to whoever is watching stands on the line, before it is pressed.
             Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 9,
@@ -160,6 +171,11 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
 @Composable
 internal fun StopQuestion(r: Recording, stop: () -> Unit, close: () -> Unit) {
     val tv = LocalTv.current
+    // Stopped elsewhere, or over: there is nothing left to ask about.
+    if (tv.keeping.all?.none { it.id == r.id && it.isOpen } == true) LaunchedEffect(Unit) {
+        close()
+        tv.notices.say("${calledOf(r)} is not being recorded anymore.")
+    }
     QuestionSheet(
         "Stop recording ${r.card.title}?", "What has been recorded is kept. It was set to run until ${tv.keeping.says.on(r.ends, System.currentTimeMillis() / 1000)}.",
         listOf(Answer("Keep recording", primary = true, onPress = close), Answer("Stop and keep", icon = Icon.STOP) {
@@ -188,8 +204,8 @@ internal fun ShowMenu(s: Show) {
             ListRow("Stop recording this series", act { keeping.end(of) }, Modifier.focusName("show/end"), "Recorded episodes are kept", icon = Icon.CLOSE)
         }
         val done = s.episodes.filter { it.card.seen && !it.keep }
-        if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, "Deleting ${Say.many(done.size, "episode")} of ${s.title}.") }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
-        if (s.episodes.size > done.size) ListRow("Delete all ${Say.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, "Deleting ${Say.many(s.episodes.size, "episode")} of ${s.title}.") }, Modifier.focusName("show/all"), icon = Icon.TRASH)
+        if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, episodes = s.title, watched = true) }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
+        if (s.episodes.size > done.size) ListRow("Delete all ${Say.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, episodes = s.title) }, Modifier.focusName("show/all"), icon = Icon.TRASH)
     }
 }
 

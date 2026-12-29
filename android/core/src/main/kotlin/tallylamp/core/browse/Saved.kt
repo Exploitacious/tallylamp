@@ -12,6 +12,16 @@ object Saved {
 
     fun has(l: Library?, key: String): Boolean = l?.programs?.any { it.key == key } == true
 
+    /**
+     * Whether the watchlist has by now more of what "Clear" was to empty ([kind]: "films", "shows", "programs" or "all") than the question [named]: saved programs go by their key, the rest by the title's. The
+     * house empties a whole kind, so it is not asked to once something has come to it since.
+     */
+    fun holdsMore(now: Library, kind: String, named: Set<String>): Boolean {
+        val titles = now.watchlist.filter { kind == "all" || kind == "${it.kind}s" }.map { it.key }
+        val programs = if (kind == "all" || kind == "programs") now.programs.map { it.key } else emptyList()
+        return (titles + programs).any { it !in named }
+    }
+
     /** Something plays it now: it is on, it was recorded, or the archive has it. A word of a newer house is none of these. */
     fun plays(p: SavedProgram): Boolean = p.card.play != null && p.state in setOf("on", "recorded", "archive")
 

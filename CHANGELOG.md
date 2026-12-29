@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a menu, a sheet or a question does only what its words said when it was opened. What another device has changed meanwhile is left as it is and you are told so: a channel group, a series rule, ticked recordings, a program guide, a booking that has begun since, an episode you marked as unwatched, or a watchlist with something new on it. A favorite star goes the way the line said, and a change to a profile or to a PIN rule writes only what you chose.
+- Fixed in the TV app: a deletion or a cancel pressed while your own change to the same thing is still on its way waits for it, instead of saying that it was changed meanwhile.
+- Fixed in the TV app: Hidden channels and groups and Locked channels and groups follow what another device changes while they are open.
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.

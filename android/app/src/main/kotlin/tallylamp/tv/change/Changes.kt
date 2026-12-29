@@ -2,6 +2,7 @@ package tallylamp.tv.change
 
 import tallylamp.core.guide.putBack
 import tallylamp.tv.kit.Sending
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
@@ -10,6 +11,7 @@ import tallylamp.core.guide.Shift
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.Stamped
 import tallylamp.core.house.orNull
 import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.ChannelEdit
@@ -162,10 +164,18 @@ internal class Changes(private val at: Where) {
         ask({ client.addGroup(name, keys) }, null, done, form) { "Created $name for the household." }
     }
 
-    /** Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. */
-    fun removeGroup(g: Scope) = does {
+    /**
+     * Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. [opened]: its stamp as the menu was
+     * opened on it, or nothing where that could not be read; then it goes by the name and the lock the menu said. The guide's count is this person's own and says nothing of the group's.
+     */
+    fun removeGroup(g: Scope, opened: Deferred<String?>? = null) = does {
+        val seen = opened?.await()
+        // First what this TV is still writing to it, so that the group is read with that.
+        val mine = seen?.let { client.ownStamp(Stamped.GROUP, g.id, it) }
         had({ client.groups() }) { all ->
             val was = all.groups.firstOrNull { it.id == g.id } ?: return@had at.tv.notices.say("${g.name} was already deleted.")
+            val changed = if (seen != null) was.stamp != seen && was.stamp != mine else was.name != g.name || was.locked != g.lock.isNotEmpty()
+            if (changed) return@had at.tv.notices.say("${g.name} was changed meanwhile, so it was not deleted.", Notices.Kind.WARN)
             // Somebody who has made one of that name meanwhile has it.
             ask({ client.removeGroup(g.id, was.stamp) }, { client.addGroup(was.name, was.keys, was.locked) }, looks = { client.groups().orNull()?.let { now -> now.groups.none { it.name == was.name } } }) { "Deleted ${g.name}." }
         }

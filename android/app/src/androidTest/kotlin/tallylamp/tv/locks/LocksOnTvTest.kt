@@ -454,4 +454,30 @@ class LocksOnTvTest {
         press(KEYCODE_BACK)
         until("Back leaves it") { tv.locks.asks == null }
     }
+
+    /** What another device locks comes into the list, and a choice made here changes that one rule and leaves what the other device set beside it. */
+    @Test
+    fun i_theListOfWhatIsLockedFollowsAndAChoiceKeepsTheOtherRules() {
+        val (a, b) = phone { guide("mine", limit = 3) }.channels
+        lock(a.key)
+        Hands.onMain { tv.open(Page.Settings(Group.PEOPLE.name)) }
+        Hands.focusOn(Group.PEOPLE.label)
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees(a.name)
+        lock(b.key)
+        Hands.sees(b.name)
+        press(KEYCODE_BACK)
+        until("the sheet is closed") { !tv.sheets.any }
+        Hands.walkTo(tallylamp.tv.settings.PIN_FOR)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("Ask every time")
+        rules(start = true)
+        until("this TV knows") { e.hub.boot.value?.locks?.start == true }
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        until("30 minutes") { e.hub.boot.value?.locks?.minutes == 30 }
+        Thread.sleep(1500)
+        assertTrue("the other rule stands", e.hub.boot.value!!.locks!!.start)
+    }
 }

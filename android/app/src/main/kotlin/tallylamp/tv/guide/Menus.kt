@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tallylamp.core.browse.ChannelNow
 import tallylamp.core.browse.Do
@@ -30,6 +32,7 @@ import tallylamp.core.browse.May
 import tallylamp.core.browse.Menus
 import tallylamp.core.browse.Of
 import tallylamp.core.browse.ProgramNow
+import tallylamp.core.browse.titleKey
 import tallylamp.core.browse.Saved
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.DAY
@@ -59,6 +62,7 @@ import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.iconOf
+import tallylamp.tv.cards.nameOf
 import tallylamp.tv.change.Changes
 import tallylamp.tv.change.GroupsBySheet
 import tallylamp.tv.change.LogoSheet
@@ -164,11 +168,11 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
         Do.SAVE -> closing { Acts(tv, room.hub).save(Saved.key(c.key, p!!.start), p.title, !e.on) }
-        Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).list(t) } }
+        Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).save(t.titleKey, nameOf(t), !e.on) } }
         Do.OPEN -> d?.title?.let { t -> closing { tv.open(Page.Title(t.key)) } }
         Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
         Do.ABOUT -> sheet("about") { ProgramSheet(this, c, p) }
-        Do.STAR -> closing { tv.hub.value?.star(c.card()) }
+        Do.STAR -> closing { tv.hub.value?.star(c.card(), !e.on) }
         Do.CHANGE -> sheet("change") { ChangeSheet(this, c) }
         Do.NAME -> sheet("name") { RenameSheet(this, c) }
         Do.NUMBER -> sheet("number") { NumberSheet(this, c) }
@@ -214,7 +218,7 @@ private fun Doings(all: List<Doing>, first: Boolean = false) = all.forEachIndexe
  * What can be changed about the list somebody is in. [here]: from the column of groups. First what it is called and how it is sorted, then what is locked and hidden, then the groups themselves, and last what goes
  * through many of its channels.
  */
-private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buildList {
+private fun groupEntries(at: Where, g: Scope, here: Boolean, opened: Deferred<String?>): List<Doing> = buildList {
     val desk = at as? GuideDesk
     val grown = at.room.grownUp
     val own = g.id.startsWith(OWN_LIST)
@@ -233,7 +237,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
         if (!own) add(Doing("lock", if (locked) "Remove group lock for everyone" else "Lock this group", if (locked) Icon.UNLOCK else Icon.LOCK, if (locked) "" else Menus.LOCK_HOLDS) { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
     }
     if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name, g.stamp) } })
-    else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g) } })
+    else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g, opened) } })
     if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "For your profile on all devices" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
     add(Doing("by", "Group order", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
@@ -256,6 +260,9 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val m = at.marked()
     val words = at.room.words
     val booked = at.asOpened(c, p)
+    // The group as it was when the menu was opened: its lines name it, and delete or lock that one.
+    val group = remember { at.group }
+    val opened = stampOf(at, group)
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No program information") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
         val star = Menus.star(at.nowOf(c, m).favorite, if (p != null) c.name else "")
@@ -273,9 +280,9 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
         if (rest) {
             MenuPart(c.name)
             Entries(remember { at.entriesOf(c, m).filter { it.does != Do.STAR } }) { at.does(it, c, p, d) }
-            at.group?.let { g ->
+            group?.let { g ->
                 MenuPart(g.name)
-                Doings(groupEntries(at, g, here = false))
+                Doings(groupEntries(at, g, here = false, opened))
             }
         }
     }
@@ -288,9 +295,18 @@ private fun ChangeSheet(at: Where, c: ChannelRow) {
     SideSheet(Menus.EDIT_CHANNEL, "${c.name}, ${Menus.FOR_HOUSEHOLD}") { Entries(remember { Menus.changes(at.nowOf(c, m)) }, begins = true) { at.does(it, c, null) } }
 }
 
+/** The stamp of a group of the house as the menu opens on it: the guide's own entry has none to delete it by. */
+@Composable
+private fun stampOf(at: Where, g: Scope?): Deferred<String?> = remember {
+    at.room.scope.async { g?.takeIf { it.kind == "house" && at.room.grownUp }?.let { at.room.hub.client.groups().orNull()?.groups?.firstOrNull { x -> x.id == it.id }?.stamp } }
+}
+
 /** The same for a group, from the column of groups. */
 @Composable
-fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, Say.many(g.count, "channel")) { Doings(groupEntries(at, g, here = true), first = true) }
+fun GroupMenu(at: Where, g: Scope) {
+    val opened = stampOf(at, g)
+    SideSheet(g.name, Say.many(g.count, "channel")) { Doings(groupEntries(at, g, here = true, opened), first = true) }
+}
 
 /** OK on what is still to come: a reminder first, because it costs nothing. */
 @Composable

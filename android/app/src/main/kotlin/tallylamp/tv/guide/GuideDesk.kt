@@ -439,7 +439,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun detailHere(): ProgramDetail? = detail?.takeIf { it.channel.key == channel?.key && it.program.s == program?.start }
 
     private fun menu() {
-        val c = channel ?: return sheet("menu") { GroupMenu(this, group) }
+        val g = group // the one the menu is opened on, also when the guide reads it anew while the menu stands
+        val c = channel ?: return sheet("menu") { GroupMenu(this, g) }
         sheet("menu") { GuideMenu(this, c, program) }
     }
 

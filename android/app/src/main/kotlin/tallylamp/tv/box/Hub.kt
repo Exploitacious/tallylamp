@@ -718,9 +718,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** Whether a channel has a star: what was said here a moment ago, else what the list of the arrows knows, else the card. */
     fun isFavorite(card: Card): Boolean = catalogue.marks.all.value.star(lists.value?.get(card.key)?.let { card.copy(fav = it.fav) } ?: card)
 
-    /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it, and taken back when the house says no. */
-    fun star(card: Card) {
-        val on = !isFavorite(card)
+    /**
+     * The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it, and taken back when the house says no. [on]: what was offered, where the words were
+     * those of a menu that has stood for a while.
+     */
+    fun star(card: Card, on: Boolean = !isFavorite(card)) {
         val said = if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites."
         // On the watchlist a star that is taken leaves the page, like everything else there, and can be put back where it stood. Anywhere else it is a switch that is in sight.
         val about = tallylamp.tv.cards.about(Of.STAR, card.key)

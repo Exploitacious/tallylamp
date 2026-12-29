@@ -185,7 +185,13 @@ private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empt
             val keys = of.flatMap { r -> r.cards.map { if (r.id == PROGRAMS) it.id else it.key } }
             keys.forEach { marks.show(Of.LISTED, it, Marked.NO) }
             fun back() = keys.forEach { marks.show(Of.LISTED, it, null) }
-            acts.ask({ acts.hub.client.emptyWatchlist(kind) }, ::back) { _ ->
+            acts.ask({
+                // The house empties a whole kind: where something has come to it since the question was put, that would take more than it said.
+                when (val now = acts.hub.client.library()) {
+                    is Good -> if (Saved.holdsMore(now.value, kind, keys.toSet())) Failed.Refused(409, "changed", "Your watchlist was changed meanwhile, so nothing was removed.") else acts.hub.client.emptyWatchlist(kind)
+                    is Failed -> now
+                }
+            }, ::back) { _ ->
                 acts.hub.did("watchlist")
                 acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
                     back()

@@ -23,17 +23,18 @@ class Read<T : Any>(val value: T?, val no: Failed?, val asks: Boolean, val again
 
 /**
  * Asks once for each of [keys], and goes on asking by itself while nobody answers: a house that starts anew is back in half a minute, and whoever has the sheet open need not know that. What was answered stays.
- * [ask] gives null while there is nothing to ask for yet.
+ * [ask] gives null while there is nothing to ask for yet. [anew]: asked again when it moves on, with what is here standing until the new answer is.
  */
 @Composable
-fun <T : Any> rememberRead(vararg keys: Any?, ask: suspend () -> Said<T>?): Read<T> {
+fun <T : Any> rememberRead(vararg keys: Any?, anew: Int = 0, ask: suspend () -> Said<T>?): Read<T> {
     var pressed by remember(*keys) { mutableIntStateOf(0) }
     var asks by remember(*keys) { mutableStateOf(true) }
     val said = remember(*keys) { mutableStateOf<Said<T>?>(null) }
-    produceState(Unit, *keys, pressed) {
+    produceState(Unit, *keys, pressed, anew) {
         while (true) {
             asks = true
-            said.value = ask()
+            val new = ask()
+            if (new is Good || said.value !is Good) said.value = new
             asks = false
             if (said.value !is Failed.Unreachable) break
             delay(AGAIN)

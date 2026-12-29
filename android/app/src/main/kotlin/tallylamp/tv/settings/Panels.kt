@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.browse.readAnew
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.house.Failed
@@ -459,10 +460,18 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var shown by remember { mutableStateOf(emptySet<String>()) }
-    val found = rememberRead { hub.client.hiddenThings() }
+    // Read anew when another device hides or shows something, as the line behind this sheet counts it. What was turned here keeps its line.
+    var news by remember { mutableIntStateOf(0) }
+    LaunchedEffect(hub) { hub.changed.collect { if (it == "hidden" || it == "all") news++ } }
+    val found = rememberRead(anew = news) { hub.client.hiddenThings() }
+    val had = remember { mutableListOf<Triple<String, String, String>>() }
+    val rows = remember(found.value) {
+        val now = found.value?.let { f -> f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") } }
+        if (now == null) emptyList() else readAnew(had.toList(), now, shown) { it.first }.also { had.clear(); had += it }
+    }
     SideSheet(HIDDEN, "Press OK to show one again.") {
-        val f = found.value ?: return@SideSheet NotYet(found)
-        if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
+        if (found.value == null) return@SideSheet NotYet(found)
+        if (rows.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val hide = key in shown
             shown = if (hide) shown - key else shown + key
@@ -476,7 +485,6 @@ private fun HiddenThings() {
                 hub.did("hidden")
             }
         }
-        val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
         val rest = rows.map { it.first } - shown
         // One at a time is a long way for whoever has hidden a whole list. It can be had back as it was, too.
         if (rest.size > 1) ListRow("Show all", {

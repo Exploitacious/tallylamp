@@ -138,6 +138,20 @@ class ShelfTest {
     }
 
     @Test
+    fun `what a press offered to delete is not what has become more since, and what is gone is not counted`() {
+        val booked = rec(1, 10, state = "scheduled")
+        val running = rec(1, 10, state = "recording") { it.copy(since = 10) }
+        val seen = rec(2, 20, seen = true)
+        val unseen = rec(2, 20)
+        assertEquals("a booking that has begun since", emptyList<Recording>() to listOf(booked), stillOffered(listOf(booked), listOf(running)))
+        assertEquals("one that was recorded to its end meanwhile", emptyList<Recording>() to listOf(booked), stillOffered(listOf(booked), listOf(rec(1, 10))))
+        assertEquals("one that ran when it was offered", listOf(running) to emptyList<Recording>(), stillOffered(listOf(running), listOf(rec(1, 10))))
+        assertEquals("gone: in neither", emptyList<Recording>() to emptyList<Recording>(), stillOffered(listOf(booked), emptyList()))
+        assertEquals("unwatched since", emptyList<Recording>() to listOf(seen), stillOffered(listOf(seen), listOf(unseen), watched = true))
+        assertEquals("of no matter where watched was not said", listOf(seen) to emptyList<Recording>(), stillOffered(listOf(seen), listOf(unseen)))
+    }
+
+    @Test
     fun `a removal that waits is not carried out over what somebody else changed meanwhile`() {
         val was = listOf(rec(1, 10, state = "scheduled"), rec(2, 20, state = "scheduled"))
         fun moved(was: List<Recording>, now: List<Recording>) = movedOf(was, now) { "$it changed" }

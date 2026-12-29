@@ -23,6 +23,7 @@ import tallylamp.core.settings.Group
 import tallylamp.core.settings.GroupsBy
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.GroupChange
+import tallylamp.core.wire.GuideChoice
 import tallylamp.tv.Hands
 import tallylamp.tv.guide.Evening
 import tallylamp.tv.guide.GuidesSheet
@@ -294,5 +295,53 @@ class GroupsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("from now on") { phone { prefs() }.watchedFrom > 0 }
         press(KEYCODE_BACK, KEYCODE_BACK)
+    }
+
+    /** A question deletes what it spoke of: a group as the menu was opened on it, a guide only while no more channels follow it than the question said. */
+    @Test
+    fun d_aGroupAndAGuideThatHaveBecomeMoreSinceTheyWereAskedAboutStay() {
+        val first = desk.group.id
+        val c = row(1)
+        for (g in phone { groups() }.groups.filter { it.kind == "house" && it.name.endsWith("night") }) phone { removeGroup(g.id) }
+        val g = phone { addGroup("Late night", listOf(c.key)) }
+        until("the TV has it") { desk.groups.any { it.id == g.id } }
+        Hands.onMain { desk.choose(desk.groups.first { it.id == g.id }) }
+        until("in it") { desk.group.id == g.id && desk.grid.channel?.key == c.key }
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Add to favorites")
+        Thread.sleep(1500) // the lines about the group come a frame later, below what is in sight, and it is read as the menu opens
+        phone { saveGroup(g.id, GroupChange(name = "Very late night")) }
+        until("this TV knows") { desk.groups.any { it.name == "Very late night" } }
+        Hands.walkTo("Delete this group")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Late night was changed meanwhile, so it was not deleted.")
+        assertTrue(phone { groups() }.groups.any { it.id == g.id })
+        phone { removeGroup(g.id) }
+
+        addsGuide()
+        Hands.eventually("it is read", 90_000) { phone { guides() }.sources.singleOrNull()?.let { it.on && !it.busy && it.fetched > 0 } == true }
+        val id = phone { guides() }.sources.single().id
+        Hands.onMain { desk.choose(desk.groups.first { it.id == first }); desk.toGrid() } // a held OK among the groups has no guides
+        until("where they began") { desk.group.id == first && desk.on == On.GRID && desk.grid.channel != null }
+        // One of its channels is off it while the question is put, and takes it again.
+        val key = (1..20).map { row(it).key }.first { phone { channel(it) }.guide?.guide == id }
+        val all = phone { guides() }.sources.single().channels
+        phone { follow(key, GuideChoice("", "")) }
+        Hands.eventually("one fewer follows it") { phone { guides() }.sources.single().channels < all }
+        Thread.sleep(1000)
+        menu("Program guides")
+        Hands.walkTo("Meridian")
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Remove it")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Remove Meridian?")
+        val had = phone { guides() }.sources.single().channels
+        phone { follow(key, null) }
+        Hands.eventually("one more follows it") { phone { guides() }.sources.single().channels > had }
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        Hands.sees("Meridian was changed meanwhile, so nothing was removed.")
+        Thread.sleep(2000)
+        assertEquals("the guide stands", 1, phone { guides() }.sources.size)
+        phone { removeGuide(id) }
     }
 }

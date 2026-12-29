@@ -95,7 +95,8 @@ fun RecordingsPage() {
     val kept = keeping.kept()
     // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
     var part by rememberSaveable { mutableStateOf(Part.ALL) }
-    var ticked by remember { mutableStateOf<Set<Long>?>(null) }
+    // Each as it was when it was ticked: that version is what "Delete" takes, and one that was changed since is refused.
+    var ticked by remember { mutableStateOf<Map<Long, Recording>?>(null) }
     val parts = Part.entries.filter { it == Part.ALL || kept != null && it.has(kept) }
     val at = if (part in parts) part else Part.ALL
     // What the words at the right are about is in the list of this part: another part begins without them.
@@ -109,9 +110,9 @@ fun RecordingsPage() {
     BackHandler(ticked != null && !tv.sheets.any) { ticked = null }
     val rows = RowsOf(
         onLook = { looked = it },
-        ticked = ticked,
-        onTick = { r -> ticked = ticked.orEmpty().let { if (r.id in it) it - r.id else it + r.id } },
-        onSeveral = { r -> ticked = setOf(r.id) },
+        ticked = ticked?.keys,
+        onTick = { r -> ticked = ticked.orEmpty().let { if (r.id in it) it - r.id else it + (r.id to r) } },
+        onSeveral = { r -> ticked = mapOf(r.id to r) },
         begins = begins,
         onAway = { looked = null },
     )
@@ -351,10 +352,10 @@ private fun hintOf(r: Recording) = when {
 
 /** Several at once, instead of the words about one. */
 @Composable
-private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
+private fun Several(ticked: Map<Long, Recording>, k: Kept?, done: () -> Unit) {
     val tv = LocalTv.current
     val memory = LocalFocusMemory.current
-    val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
+    val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ticked }
     // Coming from the list the ring goes to the first button, wherever it stands: with no picture above them both are near the top.
     val first = remember { FocusRequester() }
     Column(Modifier.focusRestorer(first).focusGroup(), Arrangement.spacedBy(look.space.s12)) {
@@ -363,9 +364,9 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
         Button(
             "Delete ${all.size}", {
                 // This button goes with them, and focus back to the list, to the first one that stays.
-                k?.let { (it.running + it.coming + it.single + it.missed).firstOrNull { r -> r.id !in ids } }?.let { memory?.instead("r/${it.id}") }
+                k?.let { (it.running + it.coming + it.single + it.missed).firstOrNull { r -> r.id !in ticked } }?.let { memory?.instead("r/${it.id}") }
                 done()
-                if (all.isNotEmpty()) tv.keeping.remove(all)
+                if (all.isNotEmpty()) tv.keeping.remove(all.map { ticked.getValue(it.id) })
             },
             Modifier.focusRequester(first).focusName("several/delete"), Weight.PLAIN, Icon.TRASH, wide = true,
         )

@@ -21,6 +21,7 @@ import tallylamp.core.guide.Marks
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.Stamped
 import tallylamp.core.keep.Cover
 import tallylamp.core.keep.Does
 import tallylamp.core.keep.Kept
@@ -38,6 +39,7 @@ import tallylamp.core.keep.keepingAll
 import tallylamp.core.keep.keptSay
 import tallylamp.core.keep.movedOf
 import tallylamp.core.keep.stillBooked
+import tallylamp.core.keep.stillOffered
 import tallylamp.core.locks.shut
 import tallylamp.core.keep.partsOf
 import tallylamp.core.keep.isAhead
@@ -468,17 +470,23 @@ class Keeping(private val tv: Tv) {
      * name, "Stop and delete". [of]: the program or game the line stood on.
      */
     fun takes(drawn: Recording, of: Span) {
+        val client = hub?.client ?: return
         acted++
-        when (val it = takeOf(drawn, here, of)) {
-            is Take.Stop -> stops(it.r)
-            is Take.Remove -> remove(listOf(it.r), of = of)
-            Take.Changed -> tv.notices.say(changedSaid(drawn), Notices.Kind.WARN)
-            Take.Gone -> Unit
+        tv.scope.launch {
+            // What this screen changed of it while the menu stood there is its own: the line stands for that version too.
+            val mine = client.ownStamp(Stamped.RECORDING, drawn.id, drawn.stamp)
+            val line = if (here.any { it.id == drawn.id && it.stamp == mine }) drawn.copy(stamp = mine) else drawn
+            when (val it = takeOf(line, here, of)) {
+                is Take.Stop -> stops(it.r)
+                is Take.Remove -> remove(listOf(it.r), of = of)
+                Take.Changed -> tv.notices.say(changedSaid(drawn), Notices.Kind.WARN)
+                Take.Gone -> Unit
+            }
         }
     }
 
-    /** A booking that is not what somebody pressed to take away any more. A locked one keeps its name to itself. */
-    private fun changedSaid(r: Recording) = "${if (r.card.lock == LockShut) "Something on ${r.channelName}" else r.card.title} was changed meanwhile, so it was not deleted."
+    /** A booking that is not what somebody pressed to take away any more. */
+    private fun changedSaid(r: Recording) = "${calledOf(r)} was changed meanwhile, so it was not deleted."
 
     /** It asks first, because what comes after a stop is not recorded any more. */
     fun stops(r: Recording) = tv.sheets.show("stops") { StopQuestion(r, { stop(r) }) { tv.sheets.close("stops") } }
@@ -497,23 +505,43 @@ class Keeping(private val tv: Tv) {
         tv.scope.launch { if (shut.all { tv.locks.opens(LockDesk.CHANNELS, it, "This recording") }) then() }
     }
 
-    /** Leaves the screen at once, and the house six seconds later unless somebody takes it back. [of]: the program it was pressed on, where another booking than its own is named. */
-    fun remove(which: List<Recording>, words: String? = null, of: Span? = null) = opened(which) { removes(which, words ?: of?.let { which.singleOrNull()?.let { r -> canceledSaid(r, it, says) } }) }
+    /**
+     * Leaves the screen at once, and the house six seconds later unless somebody takes it back. [of]: the program it was pressed on, where another booking than its own is named. [episodes]: they are episodes
+     * of that show, and with [watched] they were named as watched ones.
+     */
+    fun remove(which: List<Recording>, of: Span? = null, episodes: String? = null, watched: Boolean = false) = opened(which) { removes(which, of, episodes, watched) }
 
-    private fun removes(which: List<Recording>, words: String?) {
+    /** [which] as they were offered, each in the version it has by [now] where writes of this screen made that one (HouseClient.ownStamp). */
+    private suspend fun asMine(which: List<Recording>, now: List<Recording>): List<Recording> {
+        val client = hub?.client ?: return which
+        return which.map { was ->
+            val mine = client.ownStamp(Stamped.RECORDING, was.id, was.stamp)
+            if (now.any { it.id == was.id && it.stamp == mine }) was.copy(stamp = mine) else was
+        }
+    }
+
+    private fun removes(offered: List<Recording>, of: Span?, episodes: String?, watched: Boolean) {
+        // Only what is still what was offered: what has become more since stays, and what is gone is not counted.
+        val (which, turned) = all?.let { stillOffered(offered, it, watched) } ?: (offered to emptyList())
+        val stays = if (turned.isEmpty()) null else if (episodes == null && turned.size == 1) changedSaid(turned[0]) else keptSay(turned.size, episodes)
+        if (which.isEmpty()) {
+            stays?.let { tv.notices.say(it, Notices.Kind.WARN) }
+            return
+        }
         val ids = which.map { it.id }
         gone += ids
         acted++
         val r = which.singleOrNull()
         // The house has not been asked, and Undo means that it never is: so this says what is about to happen, and not that it has.
-        val say = words ?: when {
+        val named = episodes?.let { "Deleting ${Say.many(ids.size, "episode")} of $it." } ?: of?.let { o -> r?.let { canceledSaid(it, o, says) } }
+        val say = named ?: when {
             r == null -> "Deleting ${Say.many(ids.size, "recording")}."
             r.isAhead -> "Canceling the recording of ${r.card.title}."
             r.state == "missed" -> "Removing ${r.card.title} from the list."
             else -> "Deleting the recording of ${r.card.title}."
         }
         val show = which[0].card.title.takeIf { r == null && which.all { x -> x.card.title == it && x.card.lock != LockShut } }
-        val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { now -> movedOf(which, now) { n -> if (r != null) changedSaid(r) else keptSay(n, show) } } }
+        val moved: suspend () -> String? = { (hub?.client?.recordings() as? Good)?.value?.let { now -> movedOf(asMine(which, now), now) { n -> if (r != null) changedSaid(r) else keptSay(n, show) } } }
         // Somebody else changed them or was quicker: they are shown as they are, and nothing of them is deleted.
         fun back() {
             gone -= ids.toSet()
@@ -523,7 +551,7 @@ class Keeping(private val tv: Tv) {
             back()
             if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
         }
-        tv.notices.undo(say, back = ::back, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
+        tv.notices.undo(listOfNotNull(say, stays).joinToString(" "), back = ::back, about = listOf(RECORDINGS), moved = moved, lost = ::leaves, gone = {
             does { hub ->
                 // Each goes with the stamp of what was pressed on: the house keeps those that were changed since, and the others are gone.
                 val no = hub.client.inOneGo { which.mapNotNull { r -> (hub.client.removeRecording(r.id, r.stamp) as? Failed)?.let { r to it } } }.filter { (it.second as? Failed.Refused)?.status != 404 }
@@ -537,14 +565,17 @@ class Keeping(private val tv: Tv) {
 
     fun end(s: Series) {
         ended += s.id
-        fun since(now: List<Series>): String? = now.firstOrNull { it.id == s.id }.let { if (it == null) "" else if (it.stamp == s.stamp) null else "The rule of ${s.title} was changed meanwhile, so it was not ended." }
+        suspend fun since(now: List<Series>): String? {
+            val it = now.firstOrNull { it.id == s.id } ?: return ""
+            return if (it.stamp == s.stamp || it.stamp == hub?.client?.ownStamp(Stamped.SERIES, s.id, s.stamp)) null else "The rule of ${s.title} was changed meanwhile, so it was not ended."
+        }
         fun leaves(why: String) {
             ended -= s.id
             if (why.isNotEmpty()) tv.notices.say(why, Notices.Kind.WARN)
         }
         tv.notices.undo(
             "Ending the series ${s.title}. What was recorded stays.", back = { ended -= s.id }, about = listOf(RECORDINGS), lost = ::leaves,
-            moved = { (hub?.client?.series() as? Good)?.value?.let(::since) },
+            moved = { (hub?.client?.series() as? Good)?.value?.let { since(it) } },
             gone = {
                 does { hub ->
                     val no = hub.client.endSeries(s.id, s.stamp) as? Failed
@@ -575,9 +606,8 @@ class Keeping(private val tv: Tv) {
         if (fromStart) tv.watch(target.copy(at = 0.0)) else tv.watch(r.card)
     }
 
-    /** What a line of a menu does. The sheet it stood in is closed already. */
-    fun run(what: Does, r: Recording) {
-        val s = series.firstOrNull { it.id == r.series }
+    /** What a line of a menu does. The sheet it stood in is closed already. [rule]: of its series, as it was when the menu was opened. */
+    fun run(what: Does, r: Recording, rule: Series? = null) {
         when (what) {
             Does.LIVE -> tv.watch(Card(r.channel, "channel", r.channelName, logo = r.card.logo, hue = r.card.hue))
             Does.FROM_START -> play(r, fromStart = true)
@@ -596,7 +626,7 @@ class Keeping(private val tv: Tv) {
             Does.STOP -> stops(r)
             Does.SHOW -> tv.open(Page.Recorded("${r.series}"))
             Does.AGAIN -> tv.sheets.show("again") { OtherShowings(r) }
-            Does.END_SERIES -> s?.let(::end)
+            Does.END_SERIES -> rule?.let(::end)
             Does.CANCEL, Does.OFF_LIST, Does.DELETE, Does.DROP -> remove(listOf(r))
         }
     }
@@ -619,6 +649,9 @@ class Keeping(private val tv: Tv) {
     /** A show by its rule. [of]: change that one; otherwise it begins with a name to look for. */
     fun show(of: Series? = null, rule: SeriesRule? = null) = tv.sheets.show("rule") { if (of != null || rule != null) RuleSheet(of?.id ?: 0, rule ?: of!!.rule, of?.card) else FindShow() }
 }
+
+/** What a sentence calls it: a locked one keeps its name to itself. */
+internal fun calledOf(r: Recording) = if (r.card.lock == LockShut) "Something on ${r.channelName}" else r.card.title
 
 /** A question of the house with its times on this clock. */
 internal fun Prompt.here(says: Say, now: Long): Prompt = copy(title = says.written(titleTimed, title, now), options = options.map { it.copy(label = says.written(it.labelTimed, it.label, now)) })

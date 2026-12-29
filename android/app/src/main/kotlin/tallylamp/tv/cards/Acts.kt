@@ -207,7 +207,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.UNRECORD -> if (c.kind == "event") tv.keeping.takes(e.of!!, Board.game(c).span) else OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
             Do.REMIND -> remind(Menus.reminder(c), c.key, c.title, c.starts, !e.on)
             Do.ANYWAY -> tv.watch(c.copy(play = c.play ?: Target(c.key)))
-            Do.LIST -> list(c)
+            Do.LIST -> save(c.titleKey, nameOf(c), !e.on)
             Do.SEEN -> seen(c.key, nameOf(c), !e.on, c.seen)
             Do.FORGET -> forget(c)
             Do.MORE -> judge(c, if (e.on) "" else Marked.MORE)
