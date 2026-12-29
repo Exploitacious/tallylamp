@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
@@ -54,6 +55,41 @@ func TestADeletionNamesWhatItDeletes(t *testing.T) {
 				}
 				if err := d.k.Remove(d.t.Context(), sam, id, now[0].Stamp); err != nil || len(d.k.List(sam)) != 0 {
 					t.Errorf("with the stamp of now: %v", err)
+				}
+			})
+		})
+	}
+}
+
+// "Record series" on a program that is booked by itself: the booking is the series' from then on, and a cancel pressed
+// before that leaves it be.
+func TestABookingThatJoinsASeriesHasAnotherStamp(t *testing.T) {
+	for name, series := range map[string]func(d *den, q api.RecordRequest) error{
+		"from the booking": func(d *den, q api.RecordRequest) error {
+			q.Series = true
+			_, err := d.k.Add(d.t.Context(), sam, q)
+			return err
+		},
+		"from the form": func(d *den, q api.RecordRequest) error {
+			_, err := d.k.AddSeries(d.t.Context(), sam, api.SeriesRule{Channel: q.Channel, Title: q.Title}, false)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inDen(t, func(d *den) {
+				start := time.Now().Add(time.Hour)
+				d.guide.set("c:abc", model.Program{Title: "The Show", Start: start.Unix(), Stop: start.Add(time.Hour).Unix()})
+				q := api.RecordRequest{Channel: "c:abc", Title: "The Show", Start: start.Unix(), Stop: start.Add(time.Hour).Unix()}
+				had, err := d.k.Add(d.t.Context(), sam, q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := series(d, q); err != nil {
+					t.Fatal(err)
+				}
+				refused(t, d.k.Remove(d.t.Context(), sam, had.ID, had.Stamp), "The Show was changed meanwhile, so it was not deleted.")
+				if now := d.k.List(sam); len(now) != 1 || now[0].ID != had.ID || now[0].Series == 0 || now[0].State != string(Scheduled) {
+					t.Fatalf("%+v", now)
 				}
 			})
 		})

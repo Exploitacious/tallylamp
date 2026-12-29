@@ -93,7 +93,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
 | PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>`; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
-| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest; DELETE `?stamp=` | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
+| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest; in a PUT a `start` or `stop` of 0 and padding left out stay as they are; DELETE `?stamp=` | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
 | PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
@@ -367,9 +367,9 @@ What a household changes, in detail. It is kept by the key of a channel and laid
 
 A deletion that says what it deletes. An app that sends a deletion a while after the press (while it offers Undo) must not take away what somebody changed in that while. A recording, a series, a person's own list
 (everywhere it is listed: `/api/lists`, `/api/scopes`, `/api/library`, also an empty one) and a group of the house carry a `stamp`: a short word for what a person can change of it. Send it back as `?stamp=` with
-the DELETE. The server compares and deletes in one step, and when the stamps differ it deletes nothing and answers 409 `changed` with a sentence to show. Read the thing again: it has its new stamp.
+the DELETE. The server compares and deletes in one step, and when the stamps differ it deletes nothing and answers 409 `changed` with a sentence to show. Read the thing again: it has its new stamp. So has the answer to a write of the thing: an app that deletes right after it changed something uses that one.
 
-- A recording: its start and end, padding, priority, protection and time to go. So "Stop and keep" changes it, and so does a guide that moves a program; that it begins, grows and ends does not.
+- A recording: its start and end, padding, priority, protection, time to go and the series it is part of. So "Stop and keep" changes it, so does "Record series" on a program that was booked by itself, and so does a guide that moves a program; that it begins, grows and ends does not.
 - A series: its rule. A list or a group: its name, its channels and their order, and a group's lock.
 - Without `stamp` the deletion is as it always was, for apps and scripts that send none.
 

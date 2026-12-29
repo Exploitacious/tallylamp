@@ -1,6 +1,6 @@
 import { inTurn } from '../api/turns';
 import { ApiError, get, post, put, type CallOptions } from '../api/client';
-import { asked } from '../api/later';
+import { asked, held, laterData } from '../api/later';
 import type { Recording, Series, SeriesFind, SeriesRule, SeriesTry } from '../api/types';
 
 /**
@@ -26,17 +26,26 @@ function overlaid(has: SeriesRule, rule: SeriesRule, was: SeriesRule): SeriesRul
   return out as unknown as SeriesRule;
 }
 
+/** As `held`: the rule and the showings it has set, at once as the server now has them. */
+function ruled(now: Series): Series {
+  laterData.series().patch((all) => all.map((s) => (s.id === now.id ? now : s)));
+  now.coming.forEach(held);
+  return now;
+}
+
 /** The requests about series that only their own pages make, so that they load with those. */
 export const ask = {
   find: (q: string, o?: CallOptions) => get<SeriesFind>('series/find', { q }, o),
   try: (r: SeriesRule, o?: CallOptions) => post<SeriesTry>('series/try', r, o),
-  add: (r: SeriesRule) => post<Series>('series', r),
+  add: (r: SeriesRule) => post<Series>('series', r).then(ruled),
   now,
   /** Saves what was changed in the form. `was`: the rule as the form began. */
   change: (id: number, rule: SeriesRule, was: SeriesRule) =>
-    inTurn(`series/${id}`, async () => put<Series>(`series/${id}`, overlaid((await now(id)).rule, rule, was))),
+    inTurn(`series/${id}`, async () =>
+      ruled(await put<Series>(`series/${id}`, overlaid((await now(id)).rule, rule, was))),
+    ),
   /** Records a showing that a series leaves out. */
   anyway: (id: number, start: number) => post<Recording>(`series/${id}/record`, { start }),
   keep: (rid: number, keep: boolean) =>
-    inTurn(`recording/${rid}`, () => put<Recording>(`recordings/${rid}/keep`, { keep })),
+    inTurn(`recording/${rid}`, () => put<Recording>(`recordings/${rid}/keep`, { keep }).then(held)),
 };

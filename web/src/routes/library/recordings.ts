@@ -61,7 +61,12 @@ export async function remove(r: Recording): Promise<void> {
     send: (o) => later.removeRecording(r.id, r.stamp, o),
     stale: STALE,
     // The list the page itself need not have read: the library brings its rows along.
-    moved: since(data.recordings(), (all) => all, [r], `${What} was changed meanwhile, so it was not deleted.`),
+    moved: since(
+      data.recordings(),
+      (all) => all,
+      [r],
+      () => `${What} was changed meanwhile, so it was not deleted.`,
+    ),
   });
 }
 /** The same for several at once, such as every episode that was watched. */
@@ -71,6 +76,8 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
   const id = list.map(idOf).join(' ');
   batches.add(id);
   const episodes = (n: number) => (n === 1 ? '1 episode' : `${n} episodes`);
+  const kept = (n: number) =>
+    `${episodes(n)} of ${what} ${n === 1 ? 'was' : 'were'} changed meanwhile, so ${n === 1 ? 'it was' : 'they were'} not deleted.`;
   takeAway({
     id,
     say: `Deleting ${episodes(list.length)} of ${what}.`,
@@ -91,19 +98,10 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
         ),
       );
       if (failed) throw failed;
-      if (changed) {
-        const kept = changed === 1 ? 'it was' : 'they were';
-        const say = `${episodes(changed)} of ${what} ${changed === 1 ? 'was' : 'were'} changed meanwhile, so ${kept} not deleted.`;
-        throw new ApiError(409, 'changed', say);
-      }
+      if (changed) throw new ApiError(409, 'changed', kept(changed));
     },
     stale: STALE,
-    moved: since(
-      data.recordings(),
-      (all) => all,
-      list,
-      `The episodes of ${what} were changed meanwhile, so none of them was deleted.`,
-    ),
+    moved: since(data.recordings(), (all) => all, list, kept),
   });
 }
 async function hold(r: Recording, yes: boolean): Promise<void> {
@@ -118,7 +116,7 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
 /** Whether it was ended: a locked one needs the PIN. */
 export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
-  const changed = `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
+  const changed = () => `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
   takeAway({
     id: `series/${s.id}`,
     say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
@@ -133,8 +131,8 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
   try {
     const now = await later.saveRecording(r.id, {
       channel: r.channel,
-      start: r.start,
-      stop: r.stop,
+      start: 0, // 0 keeps what it has: its hours may have been changed elsewhere since this screen read them
+      stop: 0,
       title: r.card.title,
       fromReel: false,
       must: r.must ?? false,

@@ -6,7 +6,7 @@ import { renameList, setInList } from '../guide/scopes.svelte';
 import { houseSettings } from '../house/settings.svelte';
 import { toldRecording } from '../record';
 import { setTaste } from '../taste/say';
-import { removeProgress, saveList, setFollow, setHidden, setPrefs, setSeen } from './acts';
+import { editList, removeProgress, setFollow, setHidden, setPrefs, setSeen } from './acts';
 import { clearCache, invalidate, resource } from './cache.svelte';
 import { api, ApiError } from './client';
 import { later } from './later';
@@ -461,10 +461,11 @@ describe('a newer press on a thing', () => {
     const removed = 'Removed Alpha from Kitchen.';
     notices.say(removed, { about: ['list/list:1/c:a'], action: { label: 'Undo', run: () => undefined } });
 
-    void saveList(list, ['c:b', 'c:c']); // another channel is added
+    const to = (keys: string[], speaks?: string[]) => void editList(list, () => ({ keys }), speaks);
+    to(['c:b', 'c:c'], ['list/list:1/c:c']); // another channel is added
     await arrive();
     expect(said(), 'another channel added').toContain(removed);
-    void saveList({ ...list, keys: ['c:b', 'c:c'] }, ['c:c', 'c:b']);
+    to(['c:c', 'c:b']);
     await arrive();
     expect(said(), 'a new order').toContain(removed);
     void renameList(list.id, 'Den');

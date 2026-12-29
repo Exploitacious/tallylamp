@@ -367,20 +367,21 @@ export interface Removal {
 }
 
 /**
- * For `Removal.moved`, of things that go by a stamp: '' once all of them are gone, `say` once none is as it was pressed
- * on. While one is, the Undo still speaks of it.
+ * For `Removal.moved`, of things that go by a stamp: '' once all of them are gone, `say` of as many as are left once none
+ * is as it was pressed on. While one is, the Undo still speaks of it.
  */
 export function since<D, X extends { id: unknown; stamp?: string }>(
   list: { confirmed: boolean; data: D | undefined },
   all: (now: D) => X[],
   was: X[],
-  say: string,
+  say: (left: number) => string,
 ): () => string | undefined {
   return () =>
     read(list, (data) => {
       const now = was.map((w) => all(data).find((x) => x.id === w.id));
       if (now.some((x, i) => x && x.stamp === was[i]!.stamp)) return undefined;
-      return now.every((x) => !x) ? '' : say;
+      const left = now.filter(Boolean).length;
+      return left ? say(left) : '';
     });
 }
 

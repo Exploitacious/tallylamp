@@ -27,8 +27,8 @@ export function toldRecording(r: Recording, undo?: () => void, about = recordKey
   standsWhile(note, stillBooked(r));
 }
 
-/** Of a booking, what only a person's press changes, and whether it lost its time: its sentence speaks of these. */
-const asBooked = (r: Recording) => [r.start, r.stop, !!r.must, !!r.clash].join();
+/** Of a booking, what only a person's press changes (its stamp has the rest), and whether it lost its time. */
+const asBooked = (r: Recording) => [r.start, r.stop, !!r.must, !!r.clash, r.stamp].join();
 const coming = (r: Recording) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting';
 /** It is on the list as the press left it: not taken off, changed, or ended by somebody else. */
 const stillBooked = (made: Recording) => () =>

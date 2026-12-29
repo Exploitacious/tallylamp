@@ -702,9 +702,10 @@ func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64, stamp s
 	return k.remove(ctx, r)
 }
 
-// stamp is what a person can change of a recording. Its state, size and channel are not: time and the guide move those.
+// stamp is what a person can change of a recording, the series it was made part of among it. Its state, size and channel
+// are not: time and the guide move those.
 func (r *Rec) stamp() string {
-	return model.Stamp(r.Start.Unix(), r.Stop.Unix(), int(r.PadStart/time.Minute), int(r.PadStop/time.Minute), r.Must, r.Held, r.GoDays)
+	return model.Stamp(r.Start.Unix(), r.Stop.Unix(), int(r.PadStart/time.Minute), int(r.PadStop/time.Minute), r.Must, r.Held, r.GoDays, r.Series)
 }
 
 func (k *Keeper) remove(ctx context.Context, r Rec) error {

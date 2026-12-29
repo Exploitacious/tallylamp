@@ -10,8 +10,9 @@ import { games } from '../guide/games.svelte';
 import { programs } from '../guide/programs.svelte';
 import { read, standsWhile } from '../holds.svelte';
 import { recent } from '../search/recent.svelte';
-import { endSeries, remove, removeAll } from '../../routes/library/recordings';
-import { removeList } from './acts';
+import { endSeries, recordingMenu, remove, removeAll } from '../../routes/library/recordings';
+import { ask } from '../series/ask';
+import { editList, removeList } from './acts';
 import { clearCache } from './cache.svelte';
 import { api, ApiError } from './client';
 import { events } from './events.svelte';
@@ -170,6 +171,7 @@ describe('the sentence about a recording', () => {
     ['somebody moved its end', { stop: at + 60 }],
     ['it lost its time', { clash: 'Overlaps Late Watch' }],
     ['it was stopped and kept', { state: 'done' }],
+    ['somebody made it part of a series', { series: 3, stamp: 'of a series' }],
   ] as const)
     it(`goes when ${what}`, async () => {
       await programs().record(on, p);
@@ -265,13 +267,22 @@ describe('a removal that waits', () => {
     expect([1, 2, 3].map((n) => marks.gone(`recording/${n}`))).toEqual([true, false, true]);
     expect(marks.gone('recording/1 recording/2 recording/3')).toBe(false);
   });
-  it('of episodes goes once none of them is as it was', async () => {
+  it('of episodes goes once none of them is as it was, and says how many there were', async () => {
     await episodes();
     [0, 1, 2].forEach((i) => change(i));
     await elsewhere('recordings');
-    expect(said()).toEqual(['The episodes of Mirror were changed meanwhile, so none of them was deleted.']);
+    expect(said()).toEqual(['3 episodes of Mirror were changed meanwhile, so they were not deleted.']);
     await marks.flush();
     expect(stamps).toEqual([]);
+  });
+  it('of one episode that was changed speaks of one', async () => {
+    booked = [booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' })];
+    data.recordings().put(structuredClone(booked));
+    await removeAll(structuredClone(booked), 'Mirror');
+    await settle();
+    change();
+    await elsewhere('recordings');
+    expect(said()).toEqual(['1 episode of Mirror was changed meanwhile, so it was not deleted.']);
   });
   it('of a series goes once its rule was changed, and is sent with its stamp', async () => {
     const series = { id: 7, title: 'Mirror', card: {}, rule: {}, stamp: 'rule-1' } as T.Series;
@@ -309,6 +320,150 @@ describe('a removal that waits', () => {
     removeList(lists[0]!);
     await marks.flush();
     expect(sent).toHaveBeenCalledWith('list:1', 'one', { keepalive: true });
+  });
+});
+
+/** What this screen changed itself is not somebody else's change, however long it takes to read it again. */
+describe('a deletion pressed just after a change made here', () => {
+  const never = () => new Promise<never>(() => undefined);
+  /** The server answers the write when told to, and nothing that is read after it arrives. */
+  const writes = (answer: () => unknown) => {
+    let go!: () => void;
+    const held = new Promise<void>((done) => (go = done));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await held;
+      return new Response(JSON.stringify(answer()));
+    });
+    return go;
+  };
+
+  let there: T.Scope;
+  const shown = () => data.library().data!.lists[0]!;
+  const list = () => {
+    there = { id: 'list:1', name: 'Evenings', kind: 'personal', count: 2, keys: ['c:a', 'c:b'], stamp: 'two' };
+    data.library().put({ lists: [structuredClone(there)] } as unknown as T.Library);
+    vi.mocked(api.library).mockImplementation(never);
+    vi.spyOn(api, 'lists').mockImplementation(async () => structuredClone([there]));
+    const sent = vi.spyOn(later, 'removeList').mockResolvedValue(undefined);
+    const release = writes(() => (there = { ...there, keys: ['c:a'], count: 1, stamp: 'one' }));
+    const takeOff = () => void editList(shown(), ({ keys = [] }) => ({ keys: keys.filter((k) => k !== 'c:b') }));
+    return { sent, release, takeOff };
+  };
+  const goes = async () => {
+    await marks.flush();
+    await settle();
+  };
+
+  it('of a list carries the stamp the write was answered with', async () => {
+    const { sent, release, takeOff } = list();
+    takeOff();
+    release();
+    await settle();
+    removeList(shown());
+    await goes();
+    expect(sent.mock.calls[0]!.slice(0, 2)).toEqual(['list:1', 'one']);
+  });
+  it('of a list carries it also where the write is answered only after the press', async () => {
+    const { sent, release, takeOff } = list();
+    takeOff();
+    await settle();
+    removeList(shown());
+    release();
+    await settle();
+    expect(said(), 'the Undo stays').toEqual(['Deleting the list Evenings.']);
+    await goes();
+    expect(sent.mock.calls[0]!.slice(0, 2)).toEqual(['list:1', 'one']);
+  });
+  it('of a list that somebody else changed before that write keeps the stamp it was pressed on', async () => {
+    const { sent, release, takeOff } = list();
+    there = { ...there, keys: ['c:a', 'c:b', 'c:x'], count: 3, stamp: 'theirs' }; // nobody has said so here
+    takeOff();
+    await settle();
+    removeList(shown());
+    release();
+    await settle();
+    await goes();
+    expect(sent.mock.calls[0]!.slice(0, 2), 'which the server refuses').toEqual(['list:1', 'two']);
+  });
+  it('of a list is not moved along by a write made after the press, which keeps the list', async () => {
+    const { sent, release, takeOff } = list();
+    removeList(shown());
+    takeOff();
+    release();
+    await settle();
+    await goes();
+    expect(said()).toEqual(['Evenings was changed meanwhile, so it was not deleted.']);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  const recording = () => {
+    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' }, { state: 'done' });
+    booked = [made];
+    data.recordings().put(structuredClone(booked));
+    vi.mocked(api.recordings).mockImplementation(never);
+    writes(() => (booked = [{ ...made, stamp: 'changed here' }])[0])();
+  };
+  for (const [what, write] of [
+    ['protected it', () => ask.keep(1, true)],
+    ['gave it a time to go', () => later.goAfter(1, 7)],
+    ['gave it priority', () => later.saveRecording(1, {} as T.RecordRequest)],
+    ['stopped and kept it', () => later.stopRecording(1)],
+  ] as const)
+    it(`of a recording goes through, once this screen has ${what}`, async () => {
+      recording();
+      await write();
+      await remove(data.recordings().data![0]!);
+      await goes();
+      expect(removed).toEqual([1]);
+      expect(stamps).toEqual(['changed here']);
+    });
+
+  it('of a recording goes through from a row of the library, and from a showing of its series', async () => {
+    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' });
+    data.library().put({ recordings: [made], lists: [] } as unknown as T.Library);
+    laterData.series().put([{ id: 7, coming: [made] } as unknown as T.Series]);
+    vi.mocked(api.library).mockImplementation(never);
+    writes(() => ({ ...made, stamp: 'changed here' }))();
+    await ask.keep(made.id, true);
+    expect(data.library().data!.recordings[0]!.stamp).toBe('changed here');
+    expect(laterData.series().data![0]!.coming[0]!.stamp).toBe('changed here');
+  });
+
+  it('of a series carries the stamp of the rule as it was saved here, and of its showings', async () => {
+    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' });
+    data.recordings().put([made]);
+    const series = {
+      id: 7,
+      title: 'Mirror',
+      card: {},
+      rule: {},
+      coming: [made],
+      stamp: 'rule-1',
+    } as unknown as T.Series;
+    laterData.series().put([series]);
+    writes(() => ({ ...series, stamp: 'rule-2', coming: [{ ...made, stamp: 'moved along' }] }))();
+    await ask.add(series.rule);
+    expect(laterData.series().data![0]!.stamp).toBe('rule-2');
+    expect(data.recordings().data![0]!.stamp).toBe('moved along');
+  });
+
+  it('of a group carries the stamp of the name it was given here', async () => {
+    const group = { id: 'house:1', name: 'Den', kind: 'house', count: 1, stamp: 'den' } as T.Group;
+    laterData.groups().put({ groups: [group], rules: { by: 'ours' } });
+    writes(() => ({ ...group, name: 'Kitchen', stamp: 'kitchen' }))();
+    await later.changeGroup(group.id, { name: 'Kitchen' });
+    expect(laterData.groups().data!.groups[0]!.stamp).toBe('kitchen');
+  });
+});
+
+describe('the priority switch of a planned recording', () => {
+  it('sends no hours of its own back: those may have been changed elsewhere', async () => {
+    const made = booking({ channel: 'c:a', start: at, stop: at + 60, title: 'Mirror' });
+    const sent = vi.spyOn(later, 'saveRecording').mockResolvedValue(made);
+    const item = recordingMenu(made).find((i) => i && i.label === 'Record even if someone is watching');
+    (item as { run: () => void }).run();
+    await settle();
+    expect(sent.mock.calls[0]![1]).toMatchObject({ start: 0, stop: 0, must: true });
   });
 });
 

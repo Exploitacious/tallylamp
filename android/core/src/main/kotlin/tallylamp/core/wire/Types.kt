@@ -1537,8 +1537,8 @@ data class Recording(
      */
     val ofProgram: Boolean = false,
     /**
-     * Stamp is what a person can change of it, in short: its hours, padding, priority, protection and time to go. A DELETE
-     * that carries it is refused once one of them differs; what only time changes is not in it.
+     * Stamp is what a person can change of it, in short: its hours, padding, priority, protection, time to go and series. A
+     * DELETE that carries it is refused once one of them differs; what only time changes is not in it.
      */
     val stamp: String = "",
 )

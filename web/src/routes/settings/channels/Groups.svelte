@@ -60,7 +60,12 @@
         say: `Deleting ${g.name}.`,
         send: (o) => later.dropGroup(g.id, g.stamp, o).then(channelsChanged),
         stale: ['scopes'],
-        moved: since(page, (all) => all.groups, [g], `${g.name} was changed meanwhile, so it was not deleted.`),
+        moved: since(
+          page,
+          (all) => all.groups,
+          [g],
+          () => `${g.name} was changed meanwhile, so it was not deleted.`,
+        ),
       });
     }
     const had = new Set(page.data?.groups.map((x) => x.id));
