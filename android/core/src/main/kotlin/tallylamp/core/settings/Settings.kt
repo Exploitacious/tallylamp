@@ -84,8 +84,11 @@ class Settings(entries: Map<String, JsonElement> = emptyMap()) {
         private const val KEY = "key/"
         private const val MANY = 300
 
+        /** Older versions kept the last Multiview here, with its names, for whoever sat down next. It is kept for each person now (LastSet), and this is dropped. */
+        private const val OF_NOBODY = "beside.last"
+
         /** Something else than ours, or nothing: then nobody has chosen anything. */
-        fun read(json: JsonElement): Settings = Settings(((json as? JsonObject)?.get("set") as? JsonObject).orEmpty())
+        fun read(json: JsonElement): Settings = Settings(((json as? JsonObject)?.get("set") as? JsonObject).orEmpty() - OF_NOBODY)
 
         /**
          * Two that both come from [base]: what [mine] changed holds, and for the rest what [theirs] says. When both changed the same thing it is

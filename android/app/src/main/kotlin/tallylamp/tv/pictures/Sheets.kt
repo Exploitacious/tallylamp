@@ -54,6 +54,7 @@ internal fun BesideSheet(desk: PicturesDesk) {
     LaunchedEffect(turn) {
         asked = false
         no = desk.refresh()?.say.orEmpty()
+        if (of == null) desk.looksBack()
         asked = true
     }
     val offers = desk.offers
@@ -64,7 +65,8 @@ internal fun BesideSheet(desk: PicturesDesk) {
     val say = if (any) "You can add one more live channel." else "Only one channel can stream at a time. Everything listed here can play beside it."
     SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty() && (any || offers.rows.any { it.cards.isNotEmpty() })) say else "") {
         when {
-            offers == null && !asked -> return@SideSheet Waiting("Looking for options")
+            // What comes back from last time stands first, and the ring begins there: it is waited for.
+            !asked && (offers == null || of == null) -> return@SideSheet Waiting("Looking for options")
             offers == null && no.isNotEmpty() -> return@SideSheet Unavailable(no) { turn++ }
             offers == null -> return@SideSheet Nothing("Play something first, then add a picture.")
             offers.full.isNotEmpty() && of == null -> return@SideSheet Nothing(offers.full)
@@ -77,7 +79,7 @@ internal fun BesideSheet(desk: PicturesDesk) {
             ListRow("Same as last time", {
                 tv.sheets.close("beside")
                 desk.again()
-            }, Modifier.focusName("last", begins = true), LastSet.say(last), icon = Icon.REFRESH, subLines = 2)
+            }, Modifier.focusName("last", begins = true), LastSet.say(last), icon = Icon.REFRESH, subLines = 8)
             first = false
         }
         // A row may come while the sheet is open: each is known by its name and not by where it stands, or the ring would stay at the place and OK would add something else than what was ringed.

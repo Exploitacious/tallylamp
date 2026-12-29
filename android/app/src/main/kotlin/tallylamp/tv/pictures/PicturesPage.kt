@@ -118,7 +118,7 @@ fun PicturesPage() {
         all.zip(a.spots).forEachIndexed { i, (p, s) -> key(p.id) { TileOf(p, s, desk.ring == Ringed.On(i)) } }
         a.more?.let { AddTile(it, desk.ring == Ringed.More) }
         if (desk.offersMore || desk.offersLast) Column(
-            Modifier.fillMaxWidth().offset(y = a.spots.maxOf { it.y + it.height }.dp + 44.dp), Arrangement.spacedBy(space.s12), Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth().offset(y = a.spots.maxOf { it.y + it.height }.dp + 36.dp), Arrangement.spacedBy(space.s12), Alignment.CenterHorizontally,
         ) {
             if (desk.offersMore) Pill(Icon.PLUS, "Add a picture", desk.ring == Ringed.More)
             if (desk.offersLast) Pill(Icon.REFRESH, "Same as last time", desk.ring == Ringed.LastTime, LastSet.say(desk.lastTime))
@@ -128,20 +128,18 @@ fun PicturesPage() {
     }
 }
 
-/** A button of the page, which has no focus of Compose: the ring is the desk's. [note]: a second line, where the first cannot hold it all. */
+/** A button of the page, which has no focus of Compose: the ring is the desk's. [note]: lines beside its name, each whole where four of them fit under the pictures. */
 @Composable
 private fun Pill(icon: Icon, says: String, focus: Boolean, note: String = "") {
     val tones = look.tones
     Row(
-        Modifier.widthIn(max = 560.dp).has(focus, if (note.isEmpty()) says else "$says: $note").ring(focus, look.space.control).background(if (focus) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control))
-            .heightIn(min = look.space.controlHeight).padding(horizontal = look.space.s16, vertical = if (note.isEmpty()) 0.dp else look.space.s8),
+        Modifier.widthIn(max = 720.dp).has(focus, if (note.isEmpty()) says else "$says: $note").ring(focus, look.space.control).background(if (focus) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control))
+            .heightIn(min = look.space.controlHeight).padding(horizontal = look.space.s16, vertical = if (note.isEmpty()) 0.dp else look.space.s4),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
         Drawing(icon, size = 18.dp)
-        Column {
-            Words(says, style = look.type.label)
-            if (note.isNotEmpty()) Words(note, style = look.type.small, color = tones.ink2, lines = 2)
-        }
+        Words(says, style = look.type.label)
+        if (note.isNotEmpty()) Column(Modifier.padding(start = look.space.s8)) { note.lines().forEach { Words(it, style = look.type.small, color = tones.ink2) } }
     }
 }
 

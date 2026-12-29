@@ -136,7 +136,8 @@ in `core/watch`. Where nothing is on, something does not come or a question stan
 - **What nobody sees stands still** (`Tuner.rests`, `wakesUp`), holds its place, and goes after five minutes. `PicturesDesk.settles` says who is seen; it is asked with every change of page.
 - **What can be added is what the house names** (`GET /api/play/{id}/beside`): `tv.pictures.can(card)` is null for everything else, and then no menu has the line for it. `tv.pictures.add(card)` puts it there.
 - **A second one that does not keep up goes** (`core/pictures/Strain`), and so does one that makes the first one stutter. An emulator decodes without a chip: tests turn that off with `desk.strict = false`.
-- **The set is kept** in this screen's settings (`beside.last`) unless something of it was private.
+- **The last set is kept** for each person on this TV (`beside.json`, `core/pictures/LastSet`) unless something of it was private. It is written as it stood when it was left, and by what somebody closes on purpose. Nothing of it is named before the house has
+  said, thing by thing, what of it this person may see now (`PicturesDesk.looksBack`).
 
 ## Privately
 

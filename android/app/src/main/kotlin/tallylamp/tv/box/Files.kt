@@ -12,6 +12,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import tallylamp.core.browse.Looked
 import tallylamp.core.house.CookieStore
@@ -119,6 +122,9 @@ class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
 
     val known = SmallFile(File(dir, "house.json"), Known.serializer(), scope)
     val left = SmallFile(File(dir, "left.json"), LeftAt.serializer(), scope)
+
+    /** What stood side by side last, by person: LastSet. */
+    val beside = SmallFile(File(dir, "beside.json"), MapSerializer(String.serializer(), ListSerializer(String.serializer())), scope)
 
     /** What this TV has to remind of, so that it does so also without the house. */
     val reminders = SmallFile(File(dir, "reminders.json"), tallylamp.core.remind.Remembered.serializer(), scope)
