@@ -205,6 +205,16 @@ func (p Playable) File(ctx context.Context, src model.SourceID) (model.Which, er
 	return p.c.Catalog.File(ctx, src)
 }
 
+// AboutFile is File before a question about the file.
+func (p Playable) AboutFile(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return p.c.Catalog.AboutFile(ctx, src)
+}
+
+// HeldFile says which file a copy in the house has to be of.
+func (p Playable) HeldFile(ctx context.Context, src model.SourceID, here int) int {
+	return p.c.Catalog.HeldFile(ctx, src, here)
+}
+
 // FileAgain is for a file that the engine did not have where File said.
 func (p Playable) FileAgain(ctx context.Context, src model.SourceID, tried model.Which) (model.Which, bool) {
 	return p.c.Catalog.FileAgain(ctx, src, tried)

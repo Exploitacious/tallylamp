@@ -118,6 +118,7 @@ func TestAFileNamedWithoutItsLanguage(t *testing.T) {
 		{[]string{"EN - Kite Season [4K]", "EN - Kite Season"}, 2},
 		{[]string{"EN - Kite Season", "EN - Kite Season [EN]"}, 2}, // the very name goes first
 		{[]string{"EN - Kite", "Kite Season"}, 0},
+		{[]string{"EN - Kite Season [4K]", "EN - Kite Seaso"}, 0},
 		{[]string{"", ""}, 0},
 	} {
 		var files []model.File
@@ -127,6 +128,11 @@ func TestAFileNamedWithoutItsLanguage(t *testing.T) {
 		if got, _ := pick(files, r); got != c.want {
 			t.Errorf("%q: file %d, want %d", c.names, got, c.want)
 		}
+	}
+	// An engine's name that ends in a blank is listed with two before the language, and the file's has none.
+	r.name = "EN - Kite Season  [EN]"
+	if got, _ := pick([]model.File{{Stream: 1, Name: "EN - Kite Season"}}, r); got != 1 {
+		t.Errorf("file %d", got)
 	}
 }
 
@@ -276,6 +282,111 @@ func TestAFileFoundByNameAloneHasTheSameYear(t *testing.T) {
 		w.e.Held["movie:9100"] = []model.File{w.uhdFile}
 	})
 	w.is(w.uhd, w.uhd, 0) // not the one of 1970: the opening says it is not there
+}
+
+// The number is the very file, whatever year its row has: by the name alone another year's movie is not taken.
+func TestAnotherYearsMovieIsTakenByTheNumberAlone(t *testing.T) {
+	w := newTwo(t)
+	w.is(w.uhd, w.uhd, 502)
+	w.later()
+	w.e.Edit(func() {
+		delete(w.e.Held, w.uhd)
+		w.e.Films_ = append(w.e.Films_, model.RawFilm{ID: 9100, Name: w.uhdFile.Name, Year: 1970})
+		w.e.Held["movie:9100"] = []model.File{{Stream: 999, Name: w.uhdFile.Name, Ext: w.uhdFile.Ext}}
+	})
+	w.is(w.uhd, w.uhd, 502) // the opening says it is not there
+	if _, stream, err := w.st.KeptFile(ctx, w.uhd); err != nil || stream != 502 {
+		t.Errorf("kept %d, %v", stream, err)
+	}
+	w.later()
+	w.e.Edit(func() { w.e.Held["movie:9100"] = []model.File{w.uhdFile} })
+	w.is(w.uhd, "movie:9100", 502)
+}
+
+// Two files of one name and kind under one number cannot be told apart by anything the engine says. The first
+// plays, as it would unnamed, and neither the number nor what is found in it is taken for the row's.
+func TestTwoFilesOfOneNameAreNobodys(t *testing.T) {
+	w := newTwo(t)
+	alike := w.uhdFile
+	alike.Stream = 7
+	w.e.Held[w.uhd] = []model.File{alike, w.uhdFile}
+	if got := w.is(w.uhd, w.uhd, 7); !got.Unsure || got.Of() != model.UnsureFile {
+		t.Errorf("%+v", got)
+	}
+	if _, stream, err := w.st.KeptFile(ctx, w.uhd); err == nil {
+		t.Errorf("kept %d", stream)
+	}
+	// Apart again, after the engine has read its library anew, the row has its own.
+	w.later()
+	w.e.Held[w.uhd] = []model.File{w.uhdFile}
+	if got := w.is(w.uhd, w.uhd, 502); got.Unsure {
+		t.Errorf("%+v", got)
+	}
+}
+
+// What was found under another row's number is taken from there by the engine's next refresh, and named there
+// after that, the first file of that entry would play: such an answer stands only a moment.
+func TestAFileUnderAnotherRowsNumberIsSoonAskedAbout(t *testing.T) {
+	w := newTwo(t)
+	w.join(w.uhd, w.plain)
+	w.is(w.plain, w.uhd, 501)
+	w.e.Edit(func() {
+		w.e.Held[w.uhd], w.e.Held["movie:9000"] = []model.File{w.uhdFile}, []model.File{w.plainFile}
+		for i := range w.e.Films_ {
+			if "movie:"+strconv.Itoa(w.e.Films_[i].ID) == string(w.plain) {
+				w.e.Films_[i].ID = 9000
+			}
+		}
+	})
+	w.at = w.at.Add(fileAway + time.Second)
+	w.is(w.plain, "movie:9000", 501)
+}
+
+// Whether what is found in a file is the row's: not when nobody can say which file it is, yes when the number
+// was kept, and yes where there is nobody to ask at all, as before there was.
+func TestWhenNobodyCanSayWhichFile(t *testing.T) {
+	w := newTwo(t)
+	w.e.Fail["files"] = model.ErrUnavailable
+	if got := w.is(w.uhd, w.uhd, 0); !got.Unsure {
+		t.Errorf("%+v", got)
+	}
+	// A question about the file waits longer than an opening, and is not held off by what an opening got.
+	delete(w.e.Fail, "files")
+	if got, err := w.c.AboutFile(ctx, w.uhd); err != nil || got.Stream != 502 || got.Unsure || got.Before {
+		t.Errorf("%+v, %v", got, err)
+	}
+	w.later()
+	w.e.Fail["files"] = model.ErrUnavailable
+	if got := w.is(w.uhd, w.uhd, 502); got.Unsure {
+		t.Errorf("%+v", got)
+	}
+	w.e.Fail["files"] = errors.ErrUnsupported
+	if got := w.is(w.plain, w.plain, 0); got.Unsure {
+		t.Errorf("%+v", got)
+	}
+}
+
+// A copy in the house of the very file that was kept for the row is taken without asking; of another, or of
+// none that is known, the engine is asked which it has to be.
+func TestACopyOfTheKeptFileNeedsNoAsking(t *testing.T) {
+	w := newTwo(t)
+	w.is(w.uhd, w.uhd, 502)
+	w.later()
+	before := w.e.Calls("files")
+	if got := w.c.HeldFile(ctx, w.uhd, 502); got != 502 || w.e.Calls("files") != before {
+		t.Errorf("%d, asked %d times", got, w.e.Calls("files")-before)
+	}
+	for _, here := range []int{0, 7} {
+		if got := w.c.HeldFile(ctx, w.uhd, here); got != 502 {
+			t.Errorf("here %d: %d", here, got)
+		}
+	}
+	// Where the file is nowhere, nothing that is here can be called the row's.
+	w.later()
+	w.e.Held[w.uhd] = []model.File{{Stream: 9, Name: "another name"}}
+	if got := w.c.HeldFile(ctx, w.uhd, 7); got != model.UnsureFile {
+		t.Errorf("gone: %d", got)
+	}
 }
 
 // Episodes of one slot can be named alike. Nothing is known of this one but its name, and another row's own

@@ -156,7 +156,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 	if p.film, err = film.New(film.Options{
 		Dir: filepath.Join(p.c.Media, "film"), Budget: int64(h.FilmGB) * GB, Upstream: gate, Background: p.fetchGrant,
 		OnInfo: func(src model.SourceID, i model.FilmInfo) { p.c.Catalog.Learn(p.ctx, src, copies.Of(i)) },
-		FFmpeg: p.c.FFmpeg, Render: p.c.GPU, Log: p.log,
+		Which:  p.c.Catalog.HeldFile, FFmpeg: p.c.FFmpeg, Render: p.c.GPU, Log: p.log,
 	}); err != nil {
 		return err
 	}

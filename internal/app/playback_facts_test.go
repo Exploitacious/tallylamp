@@ -125,7 +125,61 @@ func (n oneFile) File(_ context.Context, src model.SourceID) (model.Which, error
 	return model.Which{At: src, Stream: int(n)}, nil
 }
 
+func (n oneFile) AboutFile(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return n.File(ctx, src)
+}
+
+func (n oneFile) HeldFile(context.Context, model.SourceID, int) int { return int(n) }
+
 func (oneFile) FileAgain(context.Context, model.SourceID, model.Which) (model.Which, bool) {
+	return model.Which{}, false
+}
+
+// What nobody can say is the row's file is not asked about at the provider, and what the engine says of the
+// file it would hand out is not taken for the row's.
+func TestWhatNobodyCanNameIsNotTakenForTheRow(t *testing.T) {
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"info":{"duration_secs":100,"video":{"codec_name":"h264","width":1920,"height":1080}},"movie_data":{"stream_id":7}}`)
+	}))
+	defer engine.Close()
+	st, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "lamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	homes, err := newTyped(t.Context(), st, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	room := &engineRoom{log: slog.New(slog.DiscardHandler), homes: homes}
+	c, err := room.connect(store.Source{URL: engine.URL, Username: "lamp", Password: "lamp", AdminKey: "key"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := lister{c.own, c, nameless(70)}
+	if info, err := l.FilmInfo(t.Context(), 7); err != nil || info.Facts != nil || info.RuntimeSec != 0 {
+		t.Errorf("of the engine: %+v, %v", info, err)
+	}
+	c.provider = c.own // any that would answer
+	if info, err := l.FilmInfo(t.Context(), 7); !errors.Is(err, errNoFile) {
+		t.Errorf("of the provider: %+v, %v", info, err)
+	}
+}
+
+// nameless is rows where nobody can say which file a row means.
+type nameless int
+
+func (n nameless) File(_ context.Context, src model.SourceID) (model.Which, error) {
+	return model.Which{At: src, Stream: int(n), Unsure: true}, nil
+}
+
+func (n nameless) AboutFile(ctx context.Context, src model.SourceID) (model.Which, error) {
+	return n.File(ctx, src)
+}
+
+func (nameless) HeldFile(context.Context, model.SourceID, int) int { return model.UnsureFile }
+
+func (nameless) FileAgain(context.Context, model.SourceID, model.Which) (model.Which, bool) {
 	return model.Which{}, false
 }
 

@@ -138,18 +138,29 @@ So another movie, listed by the provider under the same TMDB number, could play 
 stays over refreshes. So every opening of a movie or an episode names its file: to play it, to jump in it, to read its header, to bring it into the house.
 
 - **Which file a row means** is told by its listed name, in Dispatcharr's own list of the files under an entry (`GET /api/vod/movies/ID/providers/`, `GET /api/vod/series/ID/episodes/`, with the admin key;
-  neither changes anything there, and `get_vod_info` is never asked for this). Of two files of one name the kind of file decides. The number is then kept with the row and counts over the name, for as long as the row is
-  listed under that name.
-- **It is asked** once for an opening, and not again for five minutes. It waits about a second at the most: when Dispatcharr does not answer, the address is as it would be without all this (with the number, when one was
-  kept), and that row is not asked about for a minute. Without the admin key there is nobody to ask.
-- **A row whose entry was joined away** is looked for under the other copies of its movie or episode, and a movie also under whatever Dispatcharr lists by its name, for about a second more. It plays where it is found. While it
-  is among the other copies, it stays one of the choices until the lists are read again.
+  neither changes anything there, and `get_vod_info` is never asked for this). Names are compared cleaned, as the lists are read. Of two files of one name the kind of file decides. The number is then kept with the row
+  and counts over the name, for as long as the row is listed under that name.
+- **Two files of one name and kind** under one entry cannot be told apart by anything Dispatcharr says, unless the number was kept before they were joined. The first plays, as it would unnamed, until a refresh separates
+  them, and nothing found in it is kept for the row.
+- **It is asked** once for an opening, and not again for five minutes (ten seconds where the file is under another row's number, because the next refresh takes it from there). An opening waits about a second at the
+  most: when Dispatcharr does not answer, the address is as it would be without all this (with the number, when one was kept), and that row is not asked about for a minute. A question about a file, which nobody waits
+  to see, gets the five seconds that everything else asked of Dispatcharr gets. Without the admin key there is nobody to ask.
+- **A row whose entry was joined away** is looked for under the other copies of its movie or episode, and a movie also under whatever Dispatcharr lists by its name (of another year only for the very number), for about a
+  second more. It plays where it is found. While it is among the other copies, it stays one of the choices until the lists are read again. A movie whose entry was joined into that of a movie of another name is found
+  by neither, and is said to be not there until the next refresh.
 - **An entry that holds only other files** than the one whose number was kept counts as not there: another movie in its place would be worse.
-- **What is known about a file** is asked about that file: the provider by the file's own number. Without the provider's login Dispatcharr answers for the file it would hand out, and what it says of another one than the row's is not
-  kept.
+- **A copy in the house** keeps the number of the file it is of. Before anything of it is read, one that is of another file than the row's, or of nobody knows which, is thrown away and fetched again. One of the very
+  number that is kept for the row needs no asking, and whoever is watching a copy keeps it.
+- **What is known about a file** is asked about that file: the provider by the file's own number. Without the provider's login Dispatcharr answers for the file it would hand out, and what it says of another one than the
+  row's is not kept. Neither is what a header says of a file that nobody can name.
 
-What was kept before this could be about another file. The length decides what plays by itself, so the update forgot the lengths of all movies once: they come again from the provider when somebody opens the movie's page or presses
-Play (with its login), or from the file's header when it plays. The rest is replaced when the copy is played or looked up again. A movie that had already come into the house whole from the wrong file stays on the disk as it is until it makes room for others.
+What was kept before this could be about another file.
+
+- **Movies and episodes already in the house** don't say which file they are of. Each is fetched once more when it is next opened and Dispatcharr says which file its row means.
+- **Lengths** decide what plays by itself, so the update forgot those of all movies once. They come again from the provider when somebody opens the movie's page or presses Play (with its login), or from the file's
+  header when it plays.
+- **Picture, sound and subtitles** that came from the header of a wrong file are replaced when that copy is next played (it can be picked in the movie's list of versions). A lookup does not replace them: what a header
+  said counts over the provider's word.
 
 ## Whom it turned away
 

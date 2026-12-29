@@ -74,8 +74,21 @@ type File struct {
 type Which struct {
 	At     SourceID // the number of the engine it is under
 	Stream int      // the provider's number of the file; 0: what the engine hands out there
+	Unsure bool     // nobody can say that this is the row's file: what is found in it is not kept for the row
 	Other  bool     // what the engine says of its number without a file named may be about another file
 	Before bool     // from an answer of a little while ago
+}
+
+// UnsureFile is Which.Of where nobody can say which file it is.
+const UnsureFile = -1
+
+// Of is what tells the bytes of an opening apart, for a copy that keeps them (Range.File): the provider's
+// number of the file, 0 where the engine has one per number and none is named, or UnsureFile.
+func (w Which) Of() int {
+	if w.Unsure {
+		return UnsureFile
+	}
+	return w.Stream
 }
 
 // RawFilmInfo and RawSeriesInfo are the per-title calls. The engine may ask the
@@ -139,6 +152,7 @@ type Range struct {
 	Start int64
 	Total int64 // whole file, -1 when unknown
 	Type  string
+	File  int // which file it is of (Which.Of)
 }
 
 // Opener opens media. Only holders of a Grant may call it.

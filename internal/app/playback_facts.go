@@ -35,12 +35,12 @@ func (l lister) FilmInfo(ctx context.Context, id int) (model.RawFilmInfo, error)
 	var err error
 	entry := model.SourceID("movie:" + strconv.Itoa(id))
 	if l.c.engine != nil {
-		which, err = l.rows.File(ctx, entry) // before the engine is asked, which can join entries
+		which, err = l.rows.AboutFile(ctx, entry) // before the engine is asked, which can join entries
 	}
 	if l.c.provider == nil {
 		info, ferr := l.Client.FilmInfo(ctx, id)
 		// The engine answers for the file it would hand out, which need not be the row's.
-		if l.c.engine != nil && (err != nil || which.Other || which.At != entry) {
+		if l.c.engine != nil && (err != nil || which.Unsure || which.Other || which.At != entry) {
 			info.Facts, info.RuntimeSec = nil, 0
 		}
 		return info, ferr
@@ -49,7 +49,7 @@ func (l lister) FilmInfo(ctx context.Context, id int) (model.RawFilmInfo, error)
 		switch {
 		case err != nil:
 			return model.RawFilmInfo{}, err
-		case which.Stream == 0:
+		case which.Stream == 0 || which.Unsure:
 			return model.RawFilmInfo{}, errNoFile
 		}
 		id = which.Stream
@@ -71,7 +71,7 @@ func (l lister) Find(ctx context.Context, kind model.TitleKind, name string) ([]
 }
 
 var (
-	errNoSearch = errors.New("app: the engine has no key to be asked with")
+	errNoSearch = fmt.Errorf("app: the engine has no key to be asked with: %w", errors.ErrUnsupported)
 	errNoFile   = fmt.Errorf("app: the engine did not say which file a movie is: %w", model.ErrUnavailable)
 )
 

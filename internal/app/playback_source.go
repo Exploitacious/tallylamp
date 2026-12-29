@@ -37,9 +37,11 @@ type engineRoom struct {
 	now   atomic.Pointer[connection]
 }
 
-// rows knows where the engine has the files of films and episodes (catalog.File, catalog.FileAgain).
+// rows knows where the engine has the files of films and episodes (catalog/files.go).
 type rows interface {
 	File(ctx context.Context, src model.SourceID) (model.Which, error)
+	AboutFile(ctx context.Context, src model.SourceID) (model.Which, error)
+	HeldFile(ctx context.Context, src model.SourceID, here int) int
 	FileAgain(ctx context.Context, src model.SourceID, tried model.Which) (model.Which, bool)
 }
 
@@ -262,7 +264,7 @@ func (r *engineRoom) openFilm(ctx context.Context, door *upstream.Client, id mod
 	which, err := r.rows.File(ctx, id)
 	var rg *model.Range
 	if err == nil {
-		rg, err = door.OpenFile(ctx, which.At, ext, from, which.Stream)
+		rg, err = openWhich(ctx, door, which, ext, from)
 	}
 	if !errors.Is(err, model.ErrGone) {
 		return rg, err
@@ -273,7 +275,16 @@ func (r *engineRoom) openFilm(ctx context.Context, door *upstream.Client, id mod
 	if !ok {
 		return nil, err
 	}
-	return door.OpenFile(ctx, now.At, ext, from, now.Stream)
+	return openWhich(ctx, door, now, ext, from)
+}
+
+// openWhich opens a file so, and says which one came, for what the house keeps of it.
+func openWhich(ctx context.Context, door *upstream.Client, which model.Which, ext string, from int64) (*model.Range, error) {
+	rg, err := door.OpenFile(ctx, which.At, ext, from, which.Stream)
+	if rg != nil {
+		rg.File = which.Of()
+	}
+	return rg, err
 }
 
 // errNoSource: nobody has said yet where television comes from.

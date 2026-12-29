@@ -25,6 +25,7 @@ type file struct {
 	mu      sync.Mutex
 	data    *os.File // open while someone reads or writes
 	total   int64    // zero until the provider has said
+	of      int      // which file the bytes are of, by model.Range.File
 	have    extents
 	synced  extents // the part of have known to be on the platter
 	epoch   int     // grows when the content is thrown away
@@ -190,7 +191,7 @@ func (f *file) save() error {
 	if f.gone {
 		return nil
 	}
-	b, err := json.Marshal(meta{Source: f.src, Ext: f.ext, Total: f.total, Have: f.synced, Used: f.used, Queued: f.queued, Look: f.look})
+	b, err := json.Marshal(meta{Source: f.src, Ext: f.ext, Total: f.total, Of: f.of, Have: f.synced, Used: f.used, Queued: f.queued, Look: f.look})
 	if err != nil {
 		return err
 	}
@@ -230,14 +231,15 @@ func (f *file) flush() error {
 }
 
 // accept checks an answer from the provider against what is known. A different
-// length means a different file: what is here is worthless.
-func (f *file) accept(total int64) error {
+// length means a different file, and so does another number of the file (of, model.Range.File): what is
+// here is worthless.
+func (f *file) accept(total int64, of int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if total <= 0 {
 		return ErrLength
 	}
-	if f.total == total {
+	if f.total == total && (of <= 0 || of == f.of) {
 		return f.ensure()
 	}
 	changed := f.total != 0
@@ -250,7 +252,7 @@ func (f *file) accept(total int64) error {
 		f.epoch++
 		f.media.drop()
 	}
-	f.total = total
+	f.total, f.of = total, of
 	if err := f.ensure(); err != nil {
 		return err
 	}

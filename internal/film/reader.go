@@ -63,11 +63,22 @@ type opening struct {
 	brief  bool
 	quit   context.CancelCauseFunc
 	direct bool
+	came   bool // it has just come in: the header is read as it is
 }
 
 func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), how opening) (*Reader, error) {
 	brief, quit := how.brief, how.quit
+	of := 0
+	if here, some := s.here(src); s.opt.Which != nil && !how.came && (some || brief) {
+		if of = s.opt.Which(ctx, src, here); brief && of == model.UnsureFile {
+			return nil, ErrUnsure // a look is for keeping what it finds
+		}
+	}
 	s.mu.Lock()
+	if err := s.another(src, of); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
 	fresh := s.at(src) == nil
 	f, err := s.get(src, ext)
 	if err != nil {

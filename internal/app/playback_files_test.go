@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/config"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
 // harbor is a film of the stand-in with two plain copies in English, the one with the lower number first.
@@ -65,7 +67,7 @@ func TestTheRightEntryPlaysItsOwnFile(t *testing.T) {
 		if err := v.reload(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		url, rng = v.base+v.names[len(v.names)-2], ""
+		url, rng = v.base+v.names[max(len(v.names)-2, 0)], ""
 	}
 	if _, _, err := sam.get(t.Context(), url, rng); err != nil {
 		t.Fatal(err)
@@ -216,4 +218,120 @@ func TestTheEnginesWordAboutAnotherFileIsNotKept(t *testing.T) {
 	if f := h.cat.c.Facts(first.Source); f != nil {
 		t.Errorf("the other file's facts are kept for %s: %+v", first.Source, f)
 	}
+}
+
+// brought has the copy high, whose entry at the engine also holds the file of low, fetched into the house, and
+// says which files the provider sent for that.
+func (h *house) brought(film model.Title, high model.Copy) []int {
+	h.t.Helper()
+	sam := h.signIn("Desk", h.sam)
+	var set api.House
+	sam.do(http.MethodGet, "/api/house", nil, &set, http.StatusOK)
+	set.FetchWhen, set.FetchFrom, set.FetchTo = "hours", 0, 0 // all day, also without the TV's rule
+	sam.do(http.MethodPut, "/api/house", set, nil, http.StatusOK)
+	before := len(h.panel.Events())
+	sam.do(http.MethodPost, "/api/titles/"+film.Key+"/fetch", map[string]string{"source": string(high.Source)}, nil, http.StatusOK)
+	h.until(90*time.Second, "it to be in the house", func() bool { return h.p.FilmStatus(high.Source).Complete })
+	h.until(15*time.Second, "the line to be free", func() bool { return len(h.panel.Active()) == 0 })
+	return h.delivered(before)
+}
+
+// pressed presses play on it, and says which files the provider sent from then to the first picture.
+func (h *house) pressed(film model.Title, high model.Copy) []int {
+	h.t.Helper()
+	sam := h.signIn("Desk", h.sam)
+	before := len(h.panel.Events())
+	p := sam.play(film.Key, func(r *api.PlayRequest) { r.Target.Source = high.Source })
+	sam.toFirst(p)
+	sam.stop(p.Session.ID)
+	h.until(15*time.Second, "the line to be free", func() bool { return len(h.panel.Active()) == 0 })
+	return h.delivered(before)
+}
+
+// restart is the same house started anew, with the engine's key.
+func (h *house) restart() {
+	h.t.Helper()
+	h.down()
+	h.start(store.Source{URL: h.where, Username: sourceUser, Password: sourcePass, AdminKey: adminKey, TVUsername: "tv", TVPassword: "tv"}, h.dial)
+}
+
+// A copy in the house that may be of another file is not played for the row: one that came while nothing named the
+// files, as every copy did before they were named. The row's own is fetched in its place.
+func TestAHouseCopyFromBeforeFilesWereNamedIsFetchedAnew(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, quick, func(s *setting) { s.noAdmin = true })
+	film, low, high := h.harbor()
+	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	if got, want := h.brought(film, high), []int{rowOf(t, low.Source)}; !slices.Equal(got, want) {
+		t.Fatalf("without the key the provider sent %v, want %v", got, want)
+	}
+	// There is nobody to ask, so what plays is taken for the row's, header and all, as before.
+	h.until(10*time.Second, "its header", func() bool { return h.cat.c.Facts(high.Source).Whole() })
+	h.restart()
+	if got, want := h.pressed(film, high), []int{rowOf(t, high.Source)}; !slices.Equal(got, want) {
+		t.Errorf("with the key the provider sent %v, want %v\n%s", got, want, h.story())
+	}
+	h.noTwo()
+}
+
+// A movie is brought into the house while the list of files is slower than an opening waits. It comes as it would
+// without all this, what the header of that says is not kept for the row, and the copy is not taken for the row's
+// later.
+func TestAFilePlayedUnnamedIsNotKeptForItsRow(t *testing.T) {
+	t.Parallel()
+	var slow atomic.Bool
+	slow.Store(true)
+	h := newHouse(t, quick, func(s *setting) {
+		s.wrap = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if slow.Load() && strings.HasSuffix(r.URL.Path, "/providers/") {
+					time.Sleep(1500 * time.Millisecond)
+				}
+				next.ServeHTTP(w, r)
+			})
+		}
+	})
+	film, low, high := h.harbor()
+	h.panel.Join("movie", rowOf(t, high.Source), rowOf(t, low.Source))
+	if got, want := h.brought(film, high), []int{rowOf(t, low.Source)}; !slices.Equal(got, want) {
+		t.Fatalf("unnamed, the provider sent %v, want %v\n%s", got, want, h.story())
+	}
+	// Its header is read once it is all in. Long enough for that to have been told, had it been.
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if f := h.cat.c.Facts(high.Source); f != nil {
+			t.Errorf("the other file's header is kept: %+v", f)
+			break
+		}
+	}
+	slow.Store(false)
+	h.restart()
+	if got, want := h.pressed(film, high), []int{rowOf(t, high.Source)}; !slices.Equal(got, want) {
+		t.Errorf("and then the provider sent %v, want %v\n%s", got, want, h.story())
+	}
+	h.until(10*time.Second, "its own header", func() bool { return h.cat.c.Facts(high.Source).Whole() })
+	h.noTwo()
+}
+
+// A list of files that takes more than the second an opening waits still tells a page what the provider knows of
+// every copy: a question about a file is nobody's wait for a picture.
+func TestASlowListOfFilesStillTellsAboutTheCopies(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, quick, func(s *setting) {
+		s.provider = config.Provider{Username: "provider", Password: "provider"}
+		s.wrap = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/providers/") {
+					time.Sleep(1500 * time.Millisecond)
+				}
+				next.ServeHTTP(w, r)
+			})
+		}
+	})
+	sam := h.signIn("Desk", h.sam)
+	film, low, high := h.harbor()
+	var page api.TitlePage
+	h.until(60*time.Second, "the page to say what there is", func() bool {
+		sam.do(http.MethodGet, "/api/titles/"+film.Key, nil, &page, http.StatusOK)
+		return page.Title.Plot != "" && h.cat.c.Facts(low.Source) != nil && h.cat.c.Facts(high.Source) != nil
+	})
 }
