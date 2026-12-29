@@ -24,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import tallylamp.core.house.Good
 import tallylamp.core.keep.isHere
 import tallylamp.core.keep.recordHere
 import tallylamp.core.pages.Page
@@ -656,18 +657,20 @@ class HomeScreenTest {
 
     @Test
     fun whoHasToSayFirstWhoTheyAreGetsItAfterThat() {
-        anEvening()
-        leaves()
         val c = house.channels()[0]
-        val intent = row().first { it.id == c.key }.intent
-        // The house wants to know who is on this screen, and the box did not know that as the tile was pressed.
         val sam = house.ask { boot() }.profiles.first { it.name == "Sam" }
+        val guest = house.ask { addPerson(ProfileRequest("Guest", "adult")) }
         house.ask { savePerson(sam.id, ProfileRequest("Sam", "adult", pin = "2468")) }
         try {
+            house.open()
+            assertNull(runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.choose(guest.id) })
+            runBlocking { assertTrue(tv.hub.value!!.client.favorite(c.key, true) is Good) }
+            leaves()
+            val intent = row().first { it.id == c.key }.intent
+            // The box does not know it as the tile is pressed: whoever was on this screen is not in the house any more.
+            house.deletesPerson(guest.id)
             Hands.onMain { tv.settings.choose(All.ThisTv.asLeft, 0) }
             app.startActivity(intent)
-            house.plays("it comes on without waiting for the house to say hello", c.key)
-            Hands.onMain { tv.stands(tallylamp.tv.box.Standing.NoPerson) }
             Hands.sees("Who's watching?")
             assertEquals(Page.People, tv.pages.top)
             assertNull(runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.choose(sam.id, "2468") })

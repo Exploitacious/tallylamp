@@ -6,7 +6,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import tallylamp.core.house.Answer
 import tallylamp.core.house.CookiesInMemory
 import tallylamp.core.house.Failed
@@ -32,7 +35,8 @@ class House {
     val app: Context = runner.targetContext
     private val address = checkNotNull(InstrumentationRegistry.getArguments().getString("house")) { "run it with app/evening.sh" }.toHttpUrl()
     val tv: Tv = Hands.onMain { app.tv }
-    val phone = HouseClient(address, CookiesInMemory())
+    private val kept = CookiesInMemory()
+    val phone = HouseClient(address, kept)
     val state get() = tv.hub.value!!.tuner.state.value
 
     fun <T> Answer<T>.good(): T = when (this) {
@@ -67,6 +71,13 @@ class House {
         phone.taste().good().let { t -> (t.more + t.less).forEach { phone.judge(it.key, null) } }
         phone.forgetAllHistory()
         Hands.onMain { tv.settings.change { tallylamp.core.settings.Settings() } }
+    }
+
+    /** A profile is deleted in the web app; the TV app has no button for that. */
+    fun deletesPerson(id: String) {
+        val cookies = kept.text.lines().drop(1).mapNotNull { Cookie.parse(address, it) }.joinToString("; ") { "${it.name}=${it.value}" }
+        val delete = Request.Builder().url(address.newBuilder().addPathSegments("api/profiles").addPathSegment(id).build()).delete().header("Cookie", cookies).header("Origin", address.toString().removeSuffix("/")).build()
+        OkHttpClient().newCall(delete).execute().use { check(it.isSuccessful) { "the profile stays: ${it.code}" } }
     }
 
     fun open() {

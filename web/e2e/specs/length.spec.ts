@@ -63,6 +63,7 @@ test('what somebody else does with the connection changes nothing about the ques
   const sofa = await otherScreen('Sofa', 'desktop', 'Mila');
   await sofa.watch(news.name);
   await app.open('Small Hours in Vell');
+  await expect(app.page.getByRole('main').getByText(SAYS)).toBeVisible(); // else the first question is who has the connection
   let asked = 0;
   app.page.on('request', (r) => {
     if (r.method() === 'POST' && api('play').test(r.url())) asked++;
