@@ -224,7 +224,7 @@ Details that arrive late find their room kept: nothing jumps.
 
 ## Player
 
-A version that runs far longer or shorter than its movie never starts by itself. Where it is all there is, a question comes first, the sheet that other questions about copies use: **"This may be another movie"**, "The only version of Copper Meridian runs 2 h 8 min, but the movie is 48 min long.", with "Play it anyway". Whatever else is offered there plays the movie, so it comes first and "Play it anyway" last. In the list of versions such a row says the sentence and nothing about picture or size, which would push it out of sight on a TV.
+A version that runs far longer or shorter than its movie never starts by itself. Where it is all there is, a question comes first, the sheet that other questions about copies use: **"This may be another movie"**, "The only version of Copper Meridian runs 2 h 8 min, but the movie is 48 min long.", with "Play it anyway". Whatever else is offered there plays the movie, so it comes first and "Play it anyway" last. A child has no such button, and reads "This may be another movie. An adult can play it." In the list of versions such a row says the sentence and nothing about picture or size, which would push it out of sight on a TV.
 
 Each length of a movie keeps its own place: what was half seen in one version is still there after another one, of a far different length, was watched.
 

@@ -36,6 +36,7 @@ const lengthsWait = 2 * time.Second
 // lengths is what is known about the lengths of a film's copies; zero for anything else.
 type lengths struct {
 	timed       bool
+	child       bool             // it is for one: nothing of another length plays, whoever chose it
 	srcs        []model.SourceID // the copies of the film
 	secs        []int            // and how long each runs
 	least, most int              // the table's
@@ -49,6 +50,7 @@ type lengths struct {
 
 var (
 	errMayBeAnother = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it first, then save it."}
+	errAsksAdult    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. An adult can play it."}
 	errNotBeside    = &Problem{http.StatusUnprocessableEntity, "may_be_another", "This may be another movie. Play it on the whole screen first."}
 )
 
@@ -114,12 +116,13 @@ func (it *item) judge(src model.SourceID, sec int) copies.Run {
 }
 
 // leaveOut takes what is of another length out of what plays by itself, and out of what is offered
-// as a copy in another language. What they picked, or pressed for, stays.
+// as a copy in another language. What they picked, or pressed for, stays, but not for a child: a wrong
+// file can be any movie.
 func (it *item) leaveOut() {
 	split := func(from []try) []try {
 		var keep []try
 		for _, x := range from {
-			if x.choice.Run.Fit == copies.Far && !x.choice.Picked {
+			if x.choice.Run.Fit == copies.Far && (it.child || !x.choice.Picked) {
 				it.far = append(it.far, x)
 			} else {
 				keep = append(keep, x)
@@ -127,7 +130,7 @@ func (it *item) leaveOut() {
 		}
 		return keep
 	}
-	if !it.explicit {
+	if it.child || !it.explicit {
 		it.tries = split(it.tries)
 	}
 	it.others = split(it.others)
@@ -149,9 +152,9 @@ type wrongLength struct{ choice copies.Choice }
 func (*wrongLength) Error() string { return "play: the file is of another length than the film" }
 
 // ofAnotherLength says whether a file that was just opened runs far longer or shorter than the film
-// though nothing has said so before. What somebody picked plays.
+// though nothing has said so before. What a grown-up picked plays.
 func (it *item) ofAnotherLength(x try, seconds float64) (now copies.Choice, far bool) {
-	if !it.timed || it.explicit || x.choice.Picked {
+	if !it.timed || !it.child && (it.explicit || x.choice.Picked) {
 		return now, false
 	}
 	now = *x.choice
@@ -259,7 +262,7 @@ func (it *item) anyway(x try) api.ConflictOption {
 // pickedAnyway keeps a version somebody pressed "Play it anyway" for, as any version they picked. A
 // private screen writes nothing.
 func (p *Player) pickedAnyway(ctx context.Context, who model.Viewer, it *item) {
-	if !it.timed || !it.explicit || who.Private {
+	if !it.timed || !it.explicit || it.child || who.Private {
 		return
 	}
 	it.tries[0].choice.Picked = true
@@ -269,8 +272,9 @@ func (p *Player) pickedAnyway(ctx context.Context, who model.Viewer, it *item) {
 }
 
 // mayBeAnother is the question before a version of another length plays: nothing else is left in a
-// language they understand.
-func (p *Player) mayBeAnother(who model.Viewer, it *item) *api.Conflict {
+// language they understand. A child is not asked: where nothing but another version is left to press, they
+// are told who can play it.
+func (p *Player) mayBeAnother(who model.Viewer, it *item) (*api.Conflict, error) {
 	x := it.far[0]
 	if it.shut > 0 { // the one that was about to play
 		x = it.far[len(it.far)-it.shut]
@@ -286,13 +290,19 @@ func (p *Player) mayBeAnother(who model.Viewer, it *item) *api.Conflict {
 	if len(it.tries) > 0 {
 		options = append(options, again)
 	}
-	return p.sheet(who, sayMayBeAnother, body, append(options, it.anyway(x))...)
+	if !it.child {
+		options = append(options, it.anyway(x))
+	}
+	if len(options) == 0 {
+		return nil, errAsksAdult
+	}
+	return p.sheet(who, sayMayBeAnother, body, options...), nil
 }
 
 // andTheFar adds a version of another length to a sheet about what gave no picture: what it is, and
 // a button to play it all the same.
 func (it *item) andTheFar(body string, options []api.ConflictOption) (string, []api.ConflictOption) {
-	if len(it.far) == 0 {
+	if len(it.far) == 0 || it.child {
 		return body, options
 	}
 	x := it.far[0]

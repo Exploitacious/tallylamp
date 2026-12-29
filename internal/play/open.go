@@ -150,6 +150,11 @@ func (p *Player) tune(s *session) {
 			err = cannot // the one thing that can be said for sure
 		}
 	}
+	if err == nil && it.shut > 0 {
+		c, no := p.mayBeAnother(s.who, &it)
+		p.settled(s, try{}, c, no)
+		return
+	}
 	p.settled(s, try{}, p.troubleFor(s.ctx, s.who, &it, err), nil)
 }
 

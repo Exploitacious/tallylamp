@@ -265,7 +265,8 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 		p.dropWait(who.Screen) // they are doing something else now
 	}
 	if len(it.tries) == 0 && len(it.far) > 0 {
-		return nil, p.mayBeAnother(who, it), nil // nothing that may start by itself
+		c, err := p.mayBeAnother(who, it) // nothing that may start by itself
+		return nil, c, err
 	}
 	take := false
 	switch req.Choice {

@@ -17,9 +17,6 @@ import (
 
 // troubleFor turns why nothing plays into the sheet for it.
 func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err error) *api.Conflict {
-	if err == nil && it.shut > 0 {
-		return p.mayBeAnother(who, it)
-	}
 	if err == nil && it.odd > 0 {
 		return p.unexpected(who, it)
 	}

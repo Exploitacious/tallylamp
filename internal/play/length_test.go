@@ -81,6 +81,53 @@ func pressed(o api.ConflictOption) func(*api.PlayRequest) {
 
 const anyway = "anyway|Play it anyway"
 
+// A wrong file can be any movie. A child is not offered it, and does not get it by choosing that version either.
+func TestAChildGetsNoOtherMovie(t *testing.T) {
+	refused := func(h *home, opt ...func(*api.PlayRequest)) {
+		h.t.Helper()
+		_, c, err := h.press(mila, heat, opt...)
+		if no, ok := errors.AsType[*Problem](err); !ok || c != nil || no.Message != "This may be another movie. An adult can play it." {
+			h.t.Errorf("%+v, %v", c, err)
+		}
+	}
+	from := func(src model.SourceID) func(*api.PlayRequest) {
+		return func(r *api.PlayRequest) { r.Target.Source = src }
+	}
+	t.Run("the only one", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128")
+			refused(h)
+			refused(h, from("movie:other"))
+			refused(h, from("movie:other"), choose(chooseAnyway))
+			h.hasOpened()
+			if h.store.picked != "" {
+				t.Errorf("picked %q", h.store.picked)
+			}
+		})
+	})
+	t.Run("one that only its header tells", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 0")
+			h.films.long["movie:other"] = 128
+			refused(h)
+			refused(h, from("movie:other"))
+		})
+	})
+	t.Run("the movie in another language is offered, and nothing else", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128", "movie:fr fr 48")
+			expect(t, h.sheet(mila, heat), "This may be another movie", "This version of Heat runs 2 h 8 min, but the movie is 48 min long. One more copy, in French.", "copy-1|Play it in French")
+		})
+	})
+	t.Run("nor beside one that failed", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 83, "movie:other en 116", "movie:right en 83")
+			gone(h, "movie:right")
+			expect(t, h.sheet(mila, heat), "Heat isn't coming through right now.", "", "again|Try again")
+		})
+	})
+}
+
 func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 	const far = "Runs 1 h 56 min instead of 1 h 23 min: probably another movie"
 	t.Run("not first, though its picture is better", func(t *testing.T) {

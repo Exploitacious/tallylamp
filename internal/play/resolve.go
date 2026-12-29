@@ -242,6 +242,7 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		}
 		it := &item{key: film.Key, kind: "film", way: wayFilm, title: film.Name, noun: "movie", dur: float64(film.RuntimeMin) * 60}
 		p.lengthsOf(it, film)
+		it.child = !who.Adult
 		return p.filmItem(ctx, who, it, film.Copies, t, v)
 	case kind == "s":
 		show, _, one := strings.Cut(t.Key, "/")
