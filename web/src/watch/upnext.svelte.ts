@@ -16,6 +16,7 @@ class UpNext {
   shown = $derived(
     !!player.next &&
       !player.tune &&
+      player.status !== 'conflict' &&
       (player.credits || player.status === 'ended') &&
       player.status !== 'failed' &&
       player.session?.id !== this.#refused,
