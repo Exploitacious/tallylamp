@@ -77,12 +77,16 @@
   const said = $derived(many(choice.count, 'channel'));
 
   type Change = Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>;
-  /** The channels a menu was opened on, and how many its words say: more or fewer by then, and it closes. */
+  /**
+   * The channels a menu was opened on, and how many its words say: more or fewer by then, and it closes. "All" goes by
+   * the list, which may hold others in the same number once it has changed: then it closes too.
+   */
   function taken() {
     const [which, n] = [choice.said, choice.count];
     return {
       said: many(n, 'channel'),
-      moved: () => (choice.count === n ? undefined : 'The list of channels was changed meanwhile.'),
+      moved: () =>
+        choice.count === n && !(which.where && load.behind) ? undefined : 'The list of channels was changed meanwhile.',
       run: async (c: Change, say: string) => {
         if (await changeMany({ ...which, ...c }, say)) choice.clear();
       },
@@ -157,8 +161,9 @@
     );
   }
   $effect(() => {
-    const failed = load;
-    if (failed.problem) notices.fail(failed.problem, { label: 'Try again', run: () => failed.retry() });
+    const [failed, why] = [load, load.problem];
+    // Untracked: a notice reads the others, and the effect would run itself.
+    if (why) untrack(() => notices.fail(why, { label: 'Try again', run: () => failed.retry() }));
   });
 </script>
 

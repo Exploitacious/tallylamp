@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { aborted, api, ApiError, type BrowseQuery, type CallOptions, type Shelf } from './client';
 import { data } from './resources';
 import { keepBuilt, keepsItself, type Resource } from './cache.svelte';
@@ -23,7 +23,7 @@ export class Pages<T> {
   #asked = new Map<number, AbortController>();
   #want = new Set<number>();
   /** Here, but from before a change. */
-  #old = new Set<number>();
+  #old = new SvelteSet<number>();
   #load: Load<T>;
   readonly size: number;
 
@@ -34,6 +34,10 @@ export class Pages<T> {
   /** How many there are has been heard: until then a total of 0 says nothing. */
   get known(): boolean {
     return this.#pages.size > 0;
+  }
+  /** What was asked for last is from before a change, and not read again yet. */
+  get behind(): boolean {
+    return [...this.#want].some((p) => this.#old.has(p));
   }
   /** Puts a page in that came another way: the first one, from the cache. */
   put(offset: number, total: number, items: T[]): void {

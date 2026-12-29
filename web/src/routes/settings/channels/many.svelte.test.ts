@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearCache, invalidate } from '../../../lib/api/cache.svelte';
 import { api } from '../../../lib/api/client';
 import { notices } from '../../../lib/api/stores.svelte';
+import { ApiError } from '../../../lib/api/client';
 import type * as T from '../../../lib/api/types';
 import { menu } from '../../../lib/ui';
 import MenuHost from '../../../lib/ui/MenuHost.svelte';
@@ -33,11 +34,13 @@ afterEach(async () => {
 });
 
 describe('a menu over all channels of a list', () => {
-  for (const [button, title] of [
-    ['More', '2 channels'],
-    ['Add to', 'Add to'],
+  for (const [button, title, then, how] of [
+    ['More', '2 channels', 3, 'another number'],
+    ['Add to', 'Add to', 3, 'another number'],
+    ['More', '2 channels', 2, 'as many others'],
+    ['Add to', 'Add to', 2, 'as many others'],
   ] as const)
-    it(`${button}: closes and says so once the list holds another number`, async () => {
+    it(`${button}: closes and says so once the list holds ${how}`, async () => {
       let total = 2;
       vi.stubGlobal('fetch', () => new Promise(() => undefined));
       vi.spyOn(api, 'guide').mockImplementation(
@@ -52,10 +55,18 @@ describe('a menu over all channels of a list', () => {
       await press('Select all 2');
       await press(button);
       expect(menu.now?.title).toBe(title);
-      total = 3;
+      total = then;
       await invalidate('guide');
       await settle();
       expect(menu.now).toBeNull();
       expect(notices.items.map((n) => n.say)).toEqual(['The list of channels was changed meanwhile.']);
     });
+});
+
+it('says once that the channels could not be read', async () => {
+  vi.stubGlobal('fetch', () => new Promise(() => undefined));
+  vi.spyOn(api, 'guide').mockRejectedValue(new ApiError(503, 'starting', 'The server is starting.'));
+  made.push(mount(Many, { target: document.body }));
+  await settle();
+  expect(notices.items.map((n) => n.say)).toEqual(['The server is starting.']);
 });
