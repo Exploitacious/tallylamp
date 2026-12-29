@@ -74,10 +74,11 @@ export const later = {
     get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
   history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
-  // My list's programs, by channel@start, and a whole kind of the list at once.
+  // My list's programs, by channel@start, and of a whole kind what was counted at once.
   saveProgram: (k: string) => put<T.Undoable>(`watchlist/${key(k)}?undo=1`, undefined, { twice: false }),
   removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
-  emptyList: (kind: ListKind) => inTurn('listed', () => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`)),
+  emptyList: (kind: ListKind, keys: string[]) =>
+    inTurn('listed', () => call<T.WatchlistEmptied>('DELETE', `watchlist?kind=${kind}`, undefined, { keys }, {})),
   restoreList: (kind: ListKind) => inTurn('listed', () => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`)),
   goAfter: (rid: number, days: number) =>
     inTurn(`recording/${rid}`, (n) => put<T.Recording>(by(`recordings/${rid}/goes`, n), { days }).then(held)),

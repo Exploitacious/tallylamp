@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -122,12 +124,34 @@ func keyRange(kind string) (from, to string) {
 	return "s:", "s;"
 }
 
-// EmptyList takes a whole kind off a person's list and keeps it for a day, so that it can be put back.
-// It returns how many went. Emptying what is empty leaves the last way back as it is.
-func (s *Store) EmptyList(ctx context.Context, profile string, kinds []string) (int, error) {
+// EmptyList takes whole kinds off a person's list, or of them only what keys names (a program as
+// {channel}@{start}), and keeps what went for a day, so that it can be put back. It returns how many
+// went. Where nothing goes, the last way back stays as it is.
+func (s *Store) EmptyList(ctx context.Context, profile string, kinds, keys []string) (int, error) {
+	// A key may be an older one of the same thing, on either side.
+	now := func(key string) string {
+		if channel, start, ok := strings.Cut(key, "@"); ok {
+			return s.Resolve(channel) + "@" + start
+		}
+		return s.Resolve(key)
+	}
+	var named map[string]bool
+	if keys != nil {
+		named = make(map[string]bool, len(keys))
+		for _, k := range keys {
+			named[now(k)] = true
+		}
+	}
+	other := func(row any) bool {
+		if p, ok := row.(SavedProgram); ok {
+			return named != nil && !named[now(p.Channel+"@"+strconv.FormatInt(p.Start, 10))]
+		}
+		return named != nil && !named[now(row.(watchRow).Key)]
+	}
 	total := 0
 	err := s.tx(ctx, func(tx *sql.Tx) error {
-		for _, kind := range kinds {
+		gone := make([][]any, len(kinds))
+		for i, kind := range kinds {
 			var rows []any
 			var err error
 			if kind == ListPrograms {
@@ -138,13 +162,18 @@ func (s *Store) EmptyList(ctx context.Context, profile string, kinds []string) (
 			if err != nil {
 				return fmt.Errorf("store: emptying a list: %w", err)
 			}
-			if len(rows) == 0 {
-				continue
-			}
+			gone[i] = slices.DeleteFunc(rows, other)
+			total += len(gone[i])
+		}
+		if total == 0 {
+			return nil
+		}
+		for i, kind := range kinds {
+			// What can be put back is this emptying, and nothing of an earlier one.
 			if _, err := tx.ExecContext(ctx, "DELETE FROM list_trash WHERE profile = ? AND kind = ?", profile, kind); err != nil {
 				return fmt.Errorf("store: emptying a list: %w", err)
 			}
-			for _, row := range rows {
+			for _, row := range gone[i] {
 				body, err := json.Marshal(row)
 				if err != nil {
 					return fmt.Errorf("store: emptying a list: %w", err)
@@ -152,16 +181,17 @@ func (s *Store) EmptyList(ctx context.Context, profile string, kinds []string) (
 				if _, err := tx.ExecContext(ctx, "INSERT INTO list_trash (profile, kind, body, at) VALUES (?, ?, ?, ?)", profile, kind, string(body), s.now().Unix()); err != nil {
 					return fmt.Errorf("store: emptying a list: %w", err)
 				}
+				var q string
+				var args []any
+				if p, ok := row.(SavedProgram); ok {
+					q, args = "DELETE FROM saved_programs WHERE profile = ? AND channel = ? AND start = ?", []any{profile, p.Channel, p.Start}
+				} else {
+					q, args = "DELETE FROM watchlist WHERE profile = ? AND key = ?", []any{profile, row.(watchRow).Key}
+				}
+				if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+					return fmt.Errorf("store: emptying a list: %w", err)
+				}
 			}
-			q, args := "DELETE FROM saved_programs WHERE profile = ?", []any{profile}
-			if kind != ListPrograms {
-				from, to := keyRange(kind)
-				q, args = "DELETE FROM watchlist WHERE profile = ? AND key >= ? AND key < ?", []any{profile, from, to}
-			}
-			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-				return fmt.Errorf("store: emptying a list: %w", err)
-			}
-			total += len(rows)
 		}
 		return nil
 	})

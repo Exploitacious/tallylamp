@@ -72,7 +72,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | PUT, DELETE `/api/favorites/{key}` P | `?undo=1` | 204; with `?undo=1` Undoable ("Undo", below) |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
 | PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}`; `?undo=1` | 204; with `?undo=1` Undoable |
-| DELETE `/api/watchlist` P | kind=films, shows, programs or all | WatchlistEmptied |
+| DELETE `/api/watchlist` P | kind=films, shows, programs or all; `{keys}` for only those of them | WatchlistEmptied |
 | POST `/api/watchlist/restore` P | kind | WatchlistEmptied: what was last emptied of that kind is back, for a day |
 | GET `/api/taste` P | | Taste: what the picks go by |
 | PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show; `?undo=1` | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it. With `?undo=1`: Undoable |
@@ -425,7 +425,8 @@ My list, history and recordings, in detail:
   person), 403 `locked` with the channel's key, 409 `over` when it was on and nothing can play it, 409 `list_full` at 500. `DELETE` takes it off. `ProgramDetail.saved` and `savable` say which of the two buttons to
   show, `Card.listed` marks a saved program in search and elsewhere, and `GET /api/library` has them all as `programs` (SavedProgram), beside `watchlist`, which stays films and shows. `state` is worked out at every
   reading; `card.play` is what to send to `POST /api/play`. One that nothing can play leaves the list after seven days (`goes` says when). A `changed` event with `what: "watchlist"` says to read again.
-- **Emptying.** `DELETE /api/watchlist?kind=` is one press for a whole kind. For the Undo, `POST /api/watchlist/restore?kind=` with the same word puts back what that press took, for a day; a second emptying of the
+- **Emptying.** `DELETE /api/watchlist?kind=` is one press for a whole kind. A body `{"keys":[...]}` (a program as `{channel}@{start}`) takes only those of it: what the screen had counted, so that what was saved since stays.
+  For the Undo, `POST /api/watchlist/restore?kind=` with the same word puts back what that press took, for a day; a second emptying of the
   same kind replaces what can be put back, and an emptying that found nothing does not.
 - **History without what is gone.** `playable=1` (or `Prefs.historyPlayable`) leaves out entries with nothing to play: a channel's sitting stays when a recording holds the program that was on in its middle, or the
   channel's archive or what is on the disk still reaches it; a film or show stays while the lists have it or it is in the house; a game on its day, then as its channel; a recording while it is here. Pages stay

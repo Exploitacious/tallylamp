@@ -116,8 +116,24 @@ func TestProgramsOnMyList(t *testing.T) {
 	}
 	h.want(200, "DELETE", "/api/watchlist?kind=all", "sam", "", &n)
 	h.want(200, "POST", "/api/watchlist/restore?kind=all", "sam", "", &n)
-	if l := h.library("sam"); len(l.Programs) != 3 || len(l.Watchlist) != 2 {
+	// What can be put back is what that press took: the movie went with an earlier one.
+	if l = h.library("sam"); len(l.Programs) != 3 || len(l.Watchlist) != 1 {
 		t.Fatalf("all of it: %v %+v", programsSaid(l), l.Watchlist)
+	}
+	// Only what is named: what was saved after it was counted stays.
+	show, one := l.Watchlist[0].Key, l.Programs[0].Key
+	h.want(204, "PUT", "/api/watchlist/m:the-forbidden-lantern-2026", "sam", "", nil)
+	h.want(200, "DELETE", "/api/watchlist?kind=all", "sam", fmt.Sprintf(`{"keys":[%q,%q]}`, show, one), &n)
+	if l = h.library("sam"); n.Count != 2 || len(l.Programs) != 2 || len(l.Watchlist) != 1 || l.Watchlist[0].Kind != "film" {
+		t.Fatalf("%d named: %v %+v", n.Count, programsSaid(l), l.Watchlist)
+	}
+	h.want(200, "DELETE", "/api/watchlist?kind=all", "sam", `{"keys":[]}`, &n)
+	if n.Count != 0 {
+		t.Errorf("nothing named took %d", n.Count)
+	}
+	h.want(200, "POST", "/api/watchlist/restore?kind=all", "sam", "", &n)
+	if l = h.library("sam"); n.Count != 2 || len(l.Programs) != 3 || len(l.Watchlist) != 2 {
+		t.Fatalf("%d back: %v %+v", n.Count, programsSaid(l), l.Watchlist)
 	}
 	refusedWith(t, h.do("DELETE", "/api/watchlist", "sam", ""), 400, "bad_request")
 

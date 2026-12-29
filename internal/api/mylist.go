@@ -118,12 +118,22 @@ func listKinds(r *http.Request) ([]string, error) {
 	return nil, badRequest("Choose what to remove: movies, shows, programs or all.")
 }
 
+// emptyList takes whole kinds off the list, or only what a body names of them: what the one who asks had counted, so
+// that what was saved since stays.
 func (s *Server) emptyList(w http.ResponseWriter, r *http.Request, who Who) error {
 	kinds, err := listKinds(r)
 	if err != nil {
 		return err
 	}
-	n, err := s.st.EmptyList(r.Context(), who.Profile.ID, kinds)
+	var in struct {
+		Keys []string `json:"keys"`
+	}
+	if r.ContentLength != 0 {
+		if err := ReadMany(w, r, &in); err != nil {
+			return err
+		}
+	}
+	n, err := s.st.EmptyList(r.Context(), who.Profile.ID, kinds, in.Keys)
 	if err != nil {
 		return err
 	}

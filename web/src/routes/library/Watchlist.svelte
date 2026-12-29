@@ -22,8 +22,6 @@
   /** Also what was just taken off or put back here. */
   const shown = $derived(programs.filter((p) => marks.listed({ key: listKey(p), listed: true })));
   const listed = $derived(cards.filter((c) => marks.listed({ key: c.key, listed: true })));
-  const films = $derived(listed.filter((c) => c.kind === 'film').length);
-  const shows = $derived(listed.filter((c) => c.kind === 'show').length);
 
   const says = (p: SavedProgram): string => {
     switch (p.state) {
@@ -58,9 +56,9 @@
     void data.library().refresh();
   };
   /** At once, with a way back: the server keeps what was taken for a day. */
-  async function empty(kind: ListKind, what: string): Promise<void> {
+  async function empty(kind: ListKind, keys: string[], what: string): Promise<void> {
     try {
-      const { count } = await later.emptyList(kind);
+      const { count } = await later.emptyList(kind, keys);
       again();
       if (!count) return void notices.say('There was nothing to remove.');
       notices.say(`Removed ${what} from your watchlist.`, {
@@ -80,19 +78,33 @@
     }
   }
   const holds = () => [...shown.map(listKey), ...listed.map((c) => c.key)].join();
-  /** The server empties what it has: with something put on or taken off since, the counts are not of that. */
+  /**
+   * Each line takes what it counted, by key: this page may not have heard yet of what was saved since. Once it has, the
+   * counts are not of the watchlist anymore.
+   */
   function emptying(e: MouseEvent) {
     const had = holds();
     const moved = () => (holds() === had ? undefined : 'Your watchlist was changed meanwhile.');
+    const programs = shown.map((p) => p.key);
+    const films = listed.flatMap((c) => (c.kind === 'film' ? [c.key] : []));
+    const shows = listed.flatMap((c) => (c.kind === 'show' ? [c.key] : []));
     const lines: MenuItems = [
-      shown.length > 0 && {
-        label: many(shown.length, 'program'),
+      programs.length > 0 && {
+        label: many(programs.length, 'program'),
         icon: 'clock',
-        run: () => void empty('programs', 'the programs'),
+        run: () => void empty('programs', programs, 'the programs'),
       },
-      films > 0 && { label: many(films, 'movie'), icon: 'movies', run: () => void empty('films', 'the movies') },
-      shows > 0 && { label: many(shows, 'show'), icon: 'shows', run: () => void empty('shows', 'the shows') },
-      { label: 'All items', icon: 'trash', run: () => void empty('all', 'all items') },
+      films.length > 0 && {
+        label: many(films.length, 'movie'),
+        icon: 'movies',
+        run: () => void empty('films', films, 'the movies'),
+      },
+      shows.length > 0 && {
+        label: many(shows.length, 'show'),
+        icon: 'shows',
+        run: () => void empty('shows', shows, 'the shows'),
+      },
+      { label: 'All items', icon: 'trash', run: () => void empty('all', [...programs, ...films, ...shows], 'all items') },
     ];
     menu.open(
       lines.map((line) => line && { ...line, moved }),

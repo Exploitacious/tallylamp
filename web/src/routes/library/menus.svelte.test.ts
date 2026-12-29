@@ -250,6 +250,21 @@ describe('the menu that empties the watchlist', () => {
     expect(said()).toEqual(['Your watchlist was changed meanwhile.']);
     expect(empty).not.toHaveBeenCalled();
   });
+
+  it('takes what each line counted and nothing else', async () => {
+    const empty = vi.spyOn(later, 'emptyList').mockResolvedValue({ count: 0 });
+    const programs = [{ key: 'c:a@5', channel: 'c:a', start: 5, state: 'coming', card: card('c:a@5') }];
+    show(Watchlist, { cards: [card('m:a'), { ...card('s:b'), kind: 'show' }], programs: programs as never });
+    for (const line of ['1 movie', 'All items']) {
+      [...document.querySelectorAll('button')].find((b) => b.textContent!.includes('Clear watchlist'))!.click();
+      await settle();
+      await choose(line);
+    }
+    expect(empty.mock.calls).toEqual([
+      ['films', ['m:a']],
+      ['all', ['c:a@5', 'm:a', 's:b']],
+    ]);
+  });
 });
 
 describe("a recording's menu", () => {
