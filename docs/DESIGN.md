@@ -12,7 +12,7 @@ is on. We use that language and nothing else.
 - **Glass, not black.** The room is the color of a tube that is switched off: a cool grey-green, clearly lighter than black. Black is only ever video. (A true-black theme exists for OLED phones.)
 - **Bars carry meaning.** Color says what kind of thing you are looking at (news, sport, film, kids, documentary, music). It never decorates. Artwork brings the rest.
 - **Red is the lamp.** Red means on the air or recording, nowhere else. Not errors, not delete buttons, not brand.
-- **The primary action is light.** Buttons that matter are the ink color with dark text. Focus is a light ring with a gap. There is no accent hue.
+- **The primary action is light.** Buttons that matter are the ink color with dark text. Focus is a light ring with a gap. In the TV app only what OK presses now is light: there a main button without the ring looks like any other. There is no accent hue.
 - **One typeface, used wide and narrow.** Archivo's width axis does the work a second family would: wide for titles, normal for everything that is read, narrow only where a grid or a table is tight ([Type](#type)).
 - **If it plays, it has tube corners.** Video, posters, stills, channel tiles and the mini player have the soft squared corner of a picture tube. Data (guide cells, tables, menus) has nearly square corners. The shape tells you what you can press play on.
 - **One loud moment: the tuning card.** Opening a channel takes two to three seconds. That wait is a proper test card with the channel's name in it, and its parts fill in as real steps finish. Everything else stays quiet.

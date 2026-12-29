@@ -32,6 +32,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.RecordRequest
+import tallylamp.core.wire.ReminderRequest
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.Taste
 import tallylamp.core.words.Say
@@ -259,6 +260,26 @@ class KeptOnTvTest {
         Hands.sees("That time has already passed")
         Hands.focusOn("Hour") // the wheel stays: it was not taken
         h.shot("k-06-passed")
+    }
+
+    @Test
+    fun whatOneWantsToBeRemindedOfIsNotSaidToTheNext() {
+        val d = throughTheDoor()
+        val people = house { h.phone.boot() }.profiles
+        val c = h.channels[0]
+        val start = now + 3600
+        house { h.phone.remind("${c.key}@$start", ReminderRequest(c.key, start, "Night Ferry", 5)) }
+        fun kept() = tv.files.reminders.read()?.list.orEmpty().map { it.title }
+        Hands.until("the box has it") { kept() == listOf("Night Ferry") }
+        d.refuse = Regex("GET /api/reminders.*") // the house's list for whoever comes now does not
+        try {
+            runBlocking(Dispatchers.Main) { assertTrue(h.hub.choose(people.first { it.name == "Ada" }.id, "1357") == null) }
+            Hands.until("the box has dropped it") { kept().isEmpty() }
+        } finally {
+            d.refuse = null
+            runBlocking(Dispatchers.Main) { h.hub.choose(people.first { it.name == "Sam" }.id) }
+        }
+        Hands.until("and it is there again for whoever set it") { kept() == listOf("Night Ferry") }
     }
 
     @Test

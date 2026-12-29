@@ -24,6 +24,16 @@ class PagesTest {
     }
 
     @Test
+    fun `for somebody else the page they are on stays, and nothing of the way that led there`() {
+        assertEquals(Pages(Home, Title("m:b"), People), Pages(Home, Movies, Title("m:a"), Title("m:b"), People).handedOver())
+        assertEquals("words that were searched for are not theirs", Pages(Home, Search(titles = true), People), Pages(Home, Title("m:a"), Search("ashby", titles = true), People).handedOver())
+        assertEquals("nor is a title it began with", Pages(Movies, People), Pages(Title("m:a"), Movies, People).handedOver())
+        assertEquals(Pages(Guide, Watching), Pages(Guide, Recorded("s"), Watching).handedOver())
+        assertEquals(Pages(People), Pages(People).handedOver())
+        assertEquals(Pages(Home), Pages(Home).handedOver())
+    }
+
+    @Test
     fun `from the full screen it goes to the guide, and from there back to the picture`() {
         assertEquals(Pages(Guide), Pages(Watching).backs(CHANNEL))
         assertEquals("a channel that was opened from Home too", Pages(Home, Guide), Pages(Home, Watching).backs(CHANNEL))

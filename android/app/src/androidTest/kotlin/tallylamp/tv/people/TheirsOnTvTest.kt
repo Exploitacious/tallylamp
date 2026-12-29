@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
+import tallylamp.core.pages.Pages
 import tallylamp.tv.Evening
 import tallylamp.tv.Hands
 
@@ -65,6 +66,27 @@ class TheirsOnTvTest {
             Hands.sees("Search")
             Hands.picture("t02-nor-a-name-that-was-pressed")
             assertFalse("what somebody else searched for: ${Hands.words}", name in Hands.words)
+        } finally {
+            Evening.becomes(people.first { it.name == "Sam" }.id)
+        }
+    }
+
+    @Test
+    fun backDoesNotLeadThroughWhatTheLastOneOpened() {
+        val people = (runBlocking { Evening.phone.boot() } as Good).value.profiles
+        val films = (runBlocking { Evening.phone.browse("films", mapOf("sort" to "rating")) } as Good).value.cards
+        Hands.onMain {
+            tv.only(Page.Home)
+            tv.open(Page.Movies)
+            tv.open(Page.Title(films[0].key))
+            tv.open(Page.Settings())
+            tv.open(Page.People)
+        }
+        Hands.sees("Who's watching?")
+        try {
+            Evening.becomes(people.first { it.name == "Ada" }.id, "1357")
+            Hands.onMain { tv.answeredWho() }
+            Hands.until("on in Settings, with nothing but Home behind it") { tv.pages == Pages(Page.Home, Page.Settings()) }
         } finally {
             Evening.becomes(people.first { it.name == "Sam" }.id)
         }

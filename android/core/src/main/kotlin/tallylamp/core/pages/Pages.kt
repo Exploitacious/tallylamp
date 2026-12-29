@@ -100,6 +100,16 @@ data class Pages(val all: List<Page>, /** What is on was put on from the box's h
     /** They answered at the gate, and begin at [page] or go on where they were. */
     fun through(page: Page): Pages = all.filter { !it.gate }.let { if (it.isEmpty()) Pages(page) else Pages(it) }
 
+    /**
+     * Somebody else goes on from here. The page it was said on stays, and the place where it all begins. What lies between them, and words that were searched for, belong to whoever was here before.
+     */
+    fun handedOver(): Pages {
+        val (gates, were) = all.partition { it.gate }
+        val begins = were.firstOrNull()?.takeIf { it !is Page.Title && it !is Page.Wall && it !is Page.Recorded && it !is Page.Search }
+        val stay = listOfNotNull(begins, were.lastOrNull()).distinctBy { it.id }.map { if (it is Page.Search) Page.Search(titles = it.titles) else it }
+        return copy(all = stay + gates)
+    }
+
     fun back(on: Running): Back {
         val below = all.dropLast(1)
         return when {

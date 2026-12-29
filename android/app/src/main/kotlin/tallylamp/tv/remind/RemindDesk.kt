@@ -100,10 +100,18 @@ class RemindDesk(private val tv: Tv) {
         }
     }
 
+    /** Somebody else is on this screen: what the last person wanted to be reminded of is not said to them, also when the house's list for them does not come at once. */
+    internal fun belongTo(person: String) {
+        if (has.person == person || has.list.isEmpty()) return
+        note(Remembered(person))
+        gone()
+    }
+
     /** The house's list, with the names of the channels, which will not be there to be asked for when it rings. */
     private suspend fun asks(hub: Hub) {
         val who = hub.boot.value?.profile?.id ?: tv.known.person
         val there = (hub.client.reminders() as? Good)?.value ?: return // what was known holds
+        if (who != (hub.boot.value?.profile?.id ?: tv.known.person)) return // somebody else by now: they are asked for anew
         val kept = there.map { r ->
             val had = has.list.firstOrNull { it.key == r.key && it.channelName.isNotEmpty() }
             val c = hub.lineup.value?.get(r.channel) ?: if (had == null) (hub.client.channel(r.channel) as? Good)?.value?.card else null
