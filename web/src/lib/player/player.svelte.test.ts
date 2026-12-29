@@ -738,7 +738,13 @@ describe('a question closed without an answer', () => {
     h.play.mockResolvedValueOnce(film('far', { key: card.key, card }));
     void player.play({ key: card.key }, { card });
     await settle();
-    h.told.get('stage')!({ session: 'far', stage: 'failed', ms: 1, say: '', trouble: sheet([{ id: 'play', label: 'Play it anyway' }]) });
+    h.told.get('stage')!({
+      session: 'far',
+      stage: 'failed',
+      ms: 1,
+      say: '',
+      trouble: sheet([{ id: 'play', label: 'Play it anyway' }]),
+    });
     await settle();
     expect(player.status).toBe('conflict');
     h.play.mockResolvedValueOnce(film('s3'));
@@ -770,7 +776,7 @@ describe('a question closed without an answer', () => {
       key: 'c:us:cnn',
       kind: 'channel',
       mode: 'live',
-      live: { windowStart: 1_799_999_000, edge: 1_800_002_000, catchup: true, programs: [] },
+      live: { windowStart: 1_799_999_000, edge: 1_800_002_000, catchup: 1, programs: [] },
     } as Session);
     void player.play({ key: 'c:us:cnn' });
     await settle();
