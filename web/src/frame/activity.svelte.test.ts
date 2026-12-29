@@ -49,19 +49,35 @@ afterEach(async () => {
 });
 
 describe('"Stop stream", asked and then answered', () => {
-  it('keeps the words of the question, and stops whom it named or nobody', async () => {
+  const ask = async () => {
     const stop = vi.spyOn(later, 'stopLine').mockResolvedValue(undefined);
     house.line = line('h1', 'Stops Kitchen iPad; their place is kept');
     made.push(mount(HouseSheet, { target: document.body, props: { open: true } }));
     await settle();
     button('Stop stream').click();
     await settle();
-    house.line = line('h2', 'Stops the living room TV');
+    return stop;
+  };
+
+  it('stops the holder it was asked about while its words are still so', async () => {
+    const stop = await ask();
+    house.line = { ...line('h2', 'Stops Kitchen iPad; their place is kept'), say: 'Kitchen iPad is paused.' };
     await settle();
-    expect(button('Stop stream').textContent).toContain('Stops Kitchen iPad');
     button('Stop stream').click();
     await settle();
     expect(stop).toHaveBeenCalledWith('h1'); // which the server refuses once another has it
+  });
+
+  it('closes and says so once it would stop more than it named', async () => {
+    const stop = await ask();
+    house.line = line('h1', 'Stops Kitchen iPad; their place is kept. Also stops recording The final');
+    await settle();
+    expect(button('Cancel')).toBeUndefined();
+    expect(notices.items.map((n) => n.say)).toEqual(['What would be stopped has changed.']);
+    expect(stop).not.toHaveBeenCalled();
+    button('Stop stream').click(); // the question again, in the words of now
+    await settle();
+    expect(button('Stop stream').textContent).toContain('Also stops recording The final');
   });
 });
 
