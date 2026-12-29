@@ -5,10 +5,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - Fixed in the web app: a menu that stayed open did more, or other, than it offered. "Delete 1 watched episode" could delete two, ending a rule or deleting a list took what another device had changed meanwhile, and a record line of the player could record the next program. A menu now does what it said when you opened it: to those things, in that version. What has changed is kept and you are told, or the menu closes and says why. The question before "Stop stream" keeps its words and stops whom it named or nobody.
-- Fixed in the web app: the channels of a list, in Favorites and in the guide, follow a change made on another device without a press, and the number beside the list counts the rows that are there. Channels chosen with "Select multiple" are only those still on the screen.
+- Fixed in the web app: the channels of a list, in Favorites and in the guide, follow a change made on another device without a press, and the number beside the list counts the rows that are there.
+- Fixed in the web app: "Select multiple" in Favorites counts and acts on only the channels still on screen, and ends when another list takes the place of the one you chose on, so "Remove" no longer takes them out of Favorites instead.
 - Fixed: deleting or canceling a recording, series, channel list or household group just after you changed it yourself (priority, protection, name, channels) could be refused as "changed meanwhile". Your own change no longer stands in the way, also when you reload while both are on their way. Somebody else's change still does.
-- Fixed in the web app: a new length for a weekly recording is saved and shown in its preview, and pressing a household group on a channel no longer takes the channel out of the other groups.
-- Fixed in the web app: a form writes only what you changed in it, saving one form leaves what you typed in another, and "Test and save" saves exactly what it tested.
+- Fixed in the web app: a new length for a weekly recording is saved and shown in its preview.
+- Fixed in the web app: days added to a series that is recorded by keywords are saved as "Day or keyword", as the sheet promises, and no longer ask for both.
+- Fixed in the web app: pressing a household group on a channel no longer takes the channel out of the other groups.
+- Fixed in the web app: a new channel name is saved also when the channel has no number, or you emptied the number.
+- Fixed in the web app: two quick presses on a channel's "Listing times" move them two steps, not one.
+- Fixed in the web app: "Schedule a recording" keeps the day you chose when midnight passes while it is open.
+- Fixed in the web app: the language of a subtitle file you add starts at "Automatic"; the list no longer shows a language that was not sent.
+- Fixed in the web app: a form writes only what you changed in it, so it no longer puts back what was changed on another device.
+- Fixed in the web app: saving one form leaves what you typed in another one on the same page.
+- Fixed in the web app: "Test and save" saves exactly what it tested, also when a field changes during the test.
 - Fixed in the web app: a sheet or part of a page that needs your server shows that it is loading, and when it can't, why, with "Try again".
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
