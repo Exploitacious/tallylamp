@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app: a new length for a weekly recording is saved and shown in its preview, and pressing a household group on a channel no longer takes the channel out of the other groups.
+- Fixed in the web app: a form writes only what you changed in it, saving one form leaves what you typed in another, and "Test and save" saves exactly what it tested.
+- Fixed in the web app: a sheet or part of a page that needs your server shows that it is loading, and when it can't, why, with "Try again".
 - Fixed: a movie that goes on in the middle now and then asked the provider for the wrong place first, and began a little later for it.
 - Fixed in the TV app: a row that arrives while "Add a picture" is open no longer takes the ring's place, so OK adds what you had selected.
 - Fixed in the TV app: "Earlier on these channels" gives its hours on this TV's clock, also when the TV is in another time zone than your household.
