@@ -102,3 +102,37 @@ test('a notice over the small picture is whole in the window at large text', asy
   await expect(page.getByRole('status').getByText(/Removed Small Hours/)).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Undo' })).toBeInViewport({ ratio: 1 });
 });
+
+// Under the title of the list of versions there is room for less than the sentence: it is read from its beginning.
+test('a sentence with nothing to press is read from its first words where a sheet leaves little room', async ({
+  browser,
+  app,
+  mistakes,
+}) => {
+  await app.addPerson('Mila', 'kid', 'family');
+  const { profiles } = await app.api<{ profiles: { id: string; name: string }[] }>('GET', 'boot');
+  const page = await shaped(browser, app, { width: 320, height: 640, text: 32, touch: true }, mistakes);
+  const asMila = { id: profiles.find((p) => p.name === 'Mila')!.id };
+  await page.context().request.post(`${app.url}/api/profile`, { headers: { Origin: app.url }, data: asMila });
+  await page.goto(app.url);
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeAttached();
+  await page.evaluate(() => {
+    history.pushState(null, '', '/title/m%3Athe-tin-meridian-2019');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /2 versions/i })
+    .evaluate((b: HTMLElement) => b.click());
+  await page
+    .getByRole('dialog', { name: 'Versions' })
+    .getByRole('button', { name: /instead of/i })
+    .evaluate((b: HTMLElement) => b.click());
+  const said = page.locator('.notices p').last();
+  await expect(said).toHaveText('This may be another movie. An adult can play it.');
+  await expect
+    .poll(() =>
+      said.evaluate((p) => p.getBoundingClientRect().top >= p.closest('.notices')!.getBoundingClientRect().top - 1),
+    )
+    .toBe(true);
+});

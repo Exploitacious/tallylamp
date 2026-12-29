@@ -2,7 +2,8 @@
  * Nothing that can be pressed in an open sheet or menu lies under a notice, and the sheet stays where it is. The notices move
  * into the one that is open (NoticeHost.svelte); here they are put where they cover nothing: where they always are, if that
  * is clear of it, else beside it, else above it, else at the very top of the window, no lower than the first thing to press.
- * Where they do not all fit there, the newest is in sight whole and the others are scrolled to. For `{@attach}` on the dialog.
+ * Where they do not all fit there, the newest is in sight whole and the others are scrolled to; one that does not fit by
+ * itself shows its button, and without one its first words. For `{@attach}` on the dialog.
  */
 export function noticesClear(sheet: HTMLElement): () => void {
   let box: HTMLElement | null = null;
@@ -26,11 +27,13 @@ export function noticesClear(sheet: HTMLElement): () => void {
     else {
       move(`max(4px, env(safe-area-inset-top, 0px)) auto auto ${at.left}px`, at.width);
       const most = Math.max(0, first() - 8);
-      const newest = (box.lastElementChild as HTMLElement | null)?.offsetHeight ?? most;
+      const last = box.lastElementChild as HTMLElement | null;
+      const newest = last?.offsetHeight ?? most;
       box.style.maxHeight = `${at.height > most ? Math.min(most, newest) : most}px`;
       box.style.overflowY = 'auto';
       box.style.scrollbarWidth = 'none';
-      box.scrollTop = box.scrollHeight;
+      // By where it stands and not by how long the box is: while a notice slides in, the box is longer than it will be.
+      box.scrollTop = last?.querySelector('.act') ? box.scrollHeight : (last?.offsetTop ?? 0);
     }
   };
   /** Its width came from the two edges it stood between: it keeps it where it is given one. */
