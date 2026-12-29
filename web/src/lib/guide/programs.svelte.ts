@@ -118,17 +118,18 @@ class Programs {
   }
   /** What is being recorded on a channel now and no line about a part says: by which booking, and until when. */
   runningSaid(channel: string, p: Stretch | undefined): string[] {
-    return (this.#byChannel().get(channel) ?? [])
+    const all = (this.#byChannel().get(channel) ?? [])
       .filter((r) => r.since && r.until && r.card.lock !== 'shut' && !(p && covers(r, p) === 'part'))
       .map(
         (r) =>
           `${p && covers(r, p) === 'own' ? 'Recording' : `“${r.card.title}” is recording`} until ${clockTime(r.until!, session.prefs.clock24)}.`,
       );
+    return [...new Set(all)]; // two bookings of one name and end are one sentence
   }
   /** Which part of it is booked, and by which booking; nothing where all of it is. */
   partsSaid(channel: string, p: Stretch): string[] {
     if (this.records(channel, p)) return [];
-    return this.partsOf(channel, p).map((r) => partSaid(r, p, session.prefs.clock24));
+    return [...new Set(this.partsOf(channel, p).map((r) => partSaid(r, p, session.prefs.clock24)))];
   }
   /** Which booking records it, where that is another one than its own: by which hours. */
   otherSaid(channel: string, p: Stretch): string | undefined {

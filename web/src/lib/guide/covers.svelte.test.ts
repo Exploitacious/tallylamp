@@ -307,6 +307,13 @@ describe('one that is being recorded', () => {
     expect(programs().runningSaid(on.key, p)).toEqual(['Recording until 5:05 AM.']);
   });
 
+  it('says one sentence of two bookings that would say the same', () => {
+    has(now('All night', at(3), at(7)), now('All night', at(3, 30), at(7)));
+    expect(programs().runningSaid(on.key, p)).toEqual(['“All night” is recording until 7:05 AM.']);
+    has(now('Mornings', at(4, 30), at(4, 45)), now('Mornings', at(4, 30), at(4, 45)));
+    expect(programs().partsSaid(on.key, p)).toEqual(['“Mornings” is recording 4:30 to 4:50 AM of this.']);
+  });
+
   it('says it in the reader and the sheet', async () => {
     has({ ...now(p.t, p.s, p.e), ofProgram: true });
     const sheet = show(ProgramSheet, { open: true, of: { on, p } });

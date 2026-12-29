@@ -58,7 +58,7 @@ class Games {
   /** Which part of it is booked, and by which booking; nothing where all of it is. */
   partsSaid(e: EventCard): string[] {
     if (this.records(e)) return [];
-    return this.partsOf(e).map((r) => partSaid(r, spanOf(e), session.prefs.clock24));
+    return [...new Set(this.partsOf(e).map((r) => partSaid(r, spanOf(e), session.prefs.clock24)))];
   }
   /** Something of it is kept: from the list of recordings, else as the games came with it. */
   begun = (e: EventCard): boolean => {
