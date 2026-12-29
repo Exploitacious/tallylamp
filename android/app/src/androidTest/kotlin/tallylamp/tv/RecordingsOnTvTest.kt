@@ -440,7 +440,11 @@ class RecordingsOnTvTest {
         h.goTo("Duration")
         h.ok()
         Hands.focusOn("0 hours")
-        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP)
+        Hands.press(KEYCODE_DPAD_UP)
+        Hands.focusOn("1 hour") // one of them is an hour, and not "1 hours"
+        Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP)
+        Hands.focusOn("45 minutes")
+        assertEquals("each unit is read whole", emptyList<String>(), Hands.cut.filter { it.startsWith("hour") || it.startsWith("minute") })
         h.shot("r-12-long")
         h.ok()
         h.goTo("End late")

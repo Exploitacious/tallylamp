@@ -246,17 +246,18 @@ internal fun Length(at: Int, say: (Int) -> String, onDone: (Int) -> Unit) {
     fun to(n: Int) { now = n.coerceIn(5, OwnTime.LONGEST) }
     SideSheet("Duration", say(now)) {
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            Wheel("own/hours", "${now / 60}", "${now / 60} hours", true, { to(now + it * 60) }, done)
-            Words("hours", style = look.type.head, color = look.tones.ink2)
-            Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} minutes", false, { to(turnsMinutes(now, it)) }, done)
-            Words("minutes", style = look.type.head, color = look.tones.ink2)
+            // Each unit stands under its wheel: beside it, "minutes" had no room in a sheet.
+            val hours = if (now / 60 == 1) "hour" else "hours"
+            val minutes = if (now % 60 == 1) "minute" else "minutes"
+            Wheel("own/hours", "${now / 60}", "${now / 60} $hours", true, { to(now + it * 60) }, done, hours)
+            Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} $minutes", false, { to(turnsMinutes(now, it)) }, done, minutes)
         }
         Words(TURNS, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
     }
 }
 
 @Composable
-private fun Wheel(name: String, shows: String, says: String, begins: Boolean, onTurn: (Int) -> Unit, onDone: () -> Unit) {
+private fun Wheel(name: String, shows: String, says: String, begins: Boolean, onTurn: (Int) -> Unit, onDone: () -> Unit, unit: String = "") {
     val turn by rememberUpdatedState(onTurn)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s4)) {
         Drawing(Icon.UP, size = 14.dp, color = look.tones.ink3)
@@ -276,6 +277,7 @@ private fun Wheel(name: String, shows: String, says: String, begins: Boolean, on
             Box(Modifier.background(if (focused) look.tones.glass4 else look.tones.glass2, RoundedCornerShape(look.space.control)).size(72.dp, 60.dp), Alignment.Center) { Words(shows, style = look.type.digitsSmall) }
         }
         Drawing(Icon.DOWN, size = 14.dp, color = look.tones.ink3)
+        if (unit.isNotEmpty()) Words(unit, style = look.type.small, color = look.tones.ink2)
     }
 }
 

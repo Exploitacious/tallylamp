@@ -113,7 +113,7 @@ fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier
 /** On or off: OK turns it over. */
 @Composable
 fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, about: String = "") =
-    ListRow(label, { onChange(!on) }, modifier, about, subLines = 7, after = { ink -> SwitchMark(on, inFocus = ink == look.tones.onFocus) }) // what a switch does is read whole, also with large words
+    ListRow(label, { onChange(!on) }, modifier, about, subLines = 14, after = { ink -> SwitchMark(on, inFocus = ink == look.tones.onFocus) }) // what a switch does is read whole, also with large words: the longest takes eight lines in a sheet, and more when large
 
 /** One of several: it says which, and OK opens the list of them ([ChoiceSheet]). */
 @Composable

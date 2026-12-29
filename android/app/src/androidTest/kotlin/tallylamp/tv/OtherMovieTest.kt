@@ -63,7 +63,10 @@ class OtherMovieTest {
     private fun film(name: String) = h.ask { search(name) }.let { listOfNotNull(it.top) + it.groups.flatMap { g -> g.cards } }.first { it.kind == "film" && it.title == name }.key
 
     private fun opens(name: String) {
-        Hands.onMain { tv.open(Page.Title(film(name))) }
+        // The house measures each version on its own time: a busy box has not always done so when the page is asked for, and an unmeasured one says nothing of its length.
+        val key = film(name)
+        Hands.until("every version of $name is measured", 90_000) { h.ask { title(key) }.copies.all { it.line.isNotEmpty() || it.spec.isNotEmpty() } }
+        Hands.onMain { tv.open(Page.Title(key)) }
         Hands.focusOn("Play", 20_000)
     }
 

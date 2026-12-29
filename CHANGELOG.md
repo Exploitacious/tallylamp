@@ -5,6 +5,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - Fixed in the web app in TV mode: opening a movie or show from a list puts the ring on Play. It could land on "Mark as watched" or another button, depending on where the poster stood.
+- TV: the Duration of a recording at a set time shows each unit under its number and says "1 hour", where "minutes" was cut off and one hour read "1 hours".
+- TV: what a switch does is read to its end in a sheet. The explanation of "Give this device priority" was cut in the middle of its last word.
 - "Record" in the player says that the End late minutes come on top of the program's end, in the web app and on the TV, so the time it offers no longer differs from the time it confirms.
 - Fixed in the web app: "Back to" a channel is offered only right after changing from one channel to another, not over a movie or an episode, and not after Stop.
 - In the TV app, what is being recorded is named by its booking on Home, in the menu and under Recordings, with the time the recording ends, its extra minutes included. A recording of a part says of which program.

@@ -382,6 +382,7 @@ class SettingsOnTvTest {
         h.shot("s-41-screens")
         h.ok()
         Hands.focusOn(FIRST)
+        assertEquals("what the switch does is read to its end", emptyList<String>(), Hands.cut.filter { it.startsWith("Starting a stream here") })
         h.ok()
         Thread.sleep(600)
         h.shot("s-42-screen")
