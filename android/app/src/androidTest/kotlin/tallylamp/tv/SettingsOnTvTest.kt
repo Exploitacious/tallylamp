@@ -563,9 +563,9 @@ class SettingsOnTvTest {
             val (color, to) = if (who.color == "news") "Green" to "sport" else "Blue" to "news"
             h.goTo(color, if (color == "Blue") KEYCODE_DPAD_UP else KEYCODE_DPAD_DOWN)
             h.ok()
-            Hands.sees("color is now")
-            Thread.sleep(1500)
-            assertEquals("Robin" to to, ask { h.phone.boot() }.profiles.first { it.id == who.id }.let { it.name to it.color })
+            fun now() = ask { h.phone.boot() }.profiles.first { it.id == who.id }
+            Hands.eventually("the color is saved") { now().color == to }
+            assertEquals("Robin" to to, now().let { it.name to it.color })
         } finally {
             Hands.onMain { tv.sheets.clear() }
             ask { h.phone.savePerson(who.id, tallylamp.core.wire.ProfileRequest(name = who.name, color = who.color)) }
