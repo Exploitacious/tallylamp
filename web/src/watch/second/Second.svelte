@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { api, ApiError, notices, type Session } from '../../lib/api';
+  import { api, ApiError, notices, session as person, type Session } from '../../lib/api';
   import { able } from '../../lib/api/able';
+  import { calledOf } from '../../lib/format/words';
   import { player } from '../../lib/player';
   import { nativeEngine, type Engine, type EngineEvents } from '../../lib/player/engine';
   import { IconButton } from '../../lib/ui';
@@ -128,11 +129,11 @@
 {#if want}
   <section
     class={['second', `c${second.corner}`, { big: second.big }]}
-    aria-label="Second video: {want.card.title}"
+    aria-label="Second video: {calledOf(want.card, person.prefs.clock24)}"
     data-over-picture
   >
     <video bind:this={video} playsinline muted={!second.sound} disableremoteplayback></video>
-    {#if waiting}<p class="t-label word">{want.card.title}</p>{/if}
+    {#if waiting}<p class="t-label word">{calledOf(want.card, person.prefs.clock24)}</p>{/if}
     <div class="bar" data-nav="row">
       <IconButton
         icon={second.sound ? 'volume' : 'mute'}

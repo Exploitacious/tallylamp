@@ -54,7 +54,7 @@
     if (card.kind === 'program' || event) {
       const begins = event?.begins ?? card.starts ?? 0;
       return [
-        subOf(card, now, h24) ?? KIND[card.kind]!,
+        card.sub ?? KIND[card.kind]!,
         begins
           ? on && begins <= now
             ? `Started ${clockTime(begins, h24)}`
@@ -66,7 +66,7 @@
       KIND[card.kind] ?? '',
       card.year ? String(card.year) : '',
       card.speech ?? '',
-      card.kind === 'show' ? '' : (card.sub ?? ''),
+      card.kind === 'show' ? '' : (subOf(card, now, h24) ?? ''),
     ];
   });
   const art = $derived(

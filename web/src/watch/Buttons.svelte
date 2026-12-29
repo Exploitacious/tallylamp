@@ -1,5 +1,6 @@
 <script lang="ts">
   import { data, marks, session } from '../lib/api';
+  import { calledOf } from '../lib/format/words';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { Button, Icon, IconButton, menu } from '../lib/ui';
@@ -209,8 +210,8 @@
           ? 'Record. Part is being recorded'
           : rec
             ? rec.since
-              ? `Recording ${rec.card.title}`
-              : `Waiting to record ${rec.card.title}`
+              ? `Recording ${calledOf(rec.card, session.prefs.clock24)}`
+              : `Waiting to record ${calledOf(rec.card, session.prefs.clock24)}`
             : 'Recording options',
         rec && !stretch ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
         'r',

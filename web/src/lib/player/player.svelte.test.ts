@@ -650,3 +650,26 @@ describe('a button on a sentence that has grown old', () => {
     expect(offers('Keep watching')).toBe(false);
   });
 });
+
+describe('the lock screen', () => {
+  it('has the hour of a recording that goes by its channel, not the channel twice', async () => {
+    const said: { title?: string; artist?: string }[] = [];
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        constructor(of: { title: string; artist: string }) {
+          said.push(of);
+        }
+      },
+    );
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: { setActionHandler: () => {} } });
+    const starts = new Date().setHours(0, 5, 0, 0) / 1000;
+    const card = { key: 'r:1', kind: 'recording' as const, title: 'Marigold', sub: 'Marigold', starts };
+    h.play.mockResolvedValueOnce(film('s9', { key: 'r:1', kind: 'recording', card }));
+    void player.play({ key: 'r:1' });
+    await settle();
+    expect(said.at(-1)).toMatchObject({ title: 'Marigold', artist: '12:05 AM' });
+    Reflect.deleteProperty(navigator, 'mediaSession');
+    vi.unstubAllGlobals();
+  });
+});

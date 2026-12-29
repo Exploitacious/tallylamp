@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { session } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { left } from '../lib/format/time';
+  import { hourOf } from '../lib/format/words';
   import { IconButton, Progress, rem } from '../lib/ui';
   import { router } from '../router';
   import PictureTools from './PictureTools.svelte';
@@ -145,10 +147,12 @@
   const card = $derived(player.card);
   const live = $derived(player.isLive);
   const sub = $derived(
-    // Until the server has answered, as after a reload, what was on when the page was left, if it still is.
-    (live || (!player.session && (card?.on?.stop ?? 0) > clock.now())
-      ? (player.program?.t ?? card?.on?.title)
-      : undefined) ??
+    // Of a recording that goes by its channel, its hour: the name says nothing more.
+    (card && hourOf(card, clock.minute, session.prefs.clock24)) ??
+      // Until the server has answered, as after a reload, what was on when the page was left, if it still is.
+      (live || (!player.session && (card?.on?.stop ?? 0) > clock.now())
+        ? (player.program?.t ?? card?.on?.title)
+        : undefined) ??
       card?.sub ??
       (player.duration ? left(player.duration - player.position) : ''),
   );

@@ -2,7 +2,6 @@
   import type { ChannelWas } from '../../../lib/api';
   import { laterData } from '../../../lib/api/later';
   import { restore } from '../../../lib/channels/edit';
-  import { read, standsWhile } from '../../../lib/holds.svelte';
   import { changes } from '../../../lib/channels/words';
   import { Button, EmptyState, Plate, Skeleton } from '../../../lib/ui';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
@@ -15,12 +14,7 @@
   let one = $state<string>();
 
   /** Back to what the provider has, with Undo: the edit comes back whole, a picture of its own too. */
-  async function back(key: string, was: ChannelWas) {
-    const note = await restore(key, was.name, `Restored the defaults of ${was.name}.`);
-    // Edited again since, by anybody: there is nothing left to give back.
-    if (note)
-      standsWhile(note, () => read(laterData.channelEdits(), (now) => !now.channels.some((c) => c.card.key === key)));
-  }
+  const back = (key: string, was: ChannelWas) => restore(key, was.name, `Restored the defaults of ${was.name}.`);
 </script>
 
 {#if !page.data && page.error}

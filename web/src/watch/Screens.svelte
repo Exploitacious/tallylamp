@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { data, house, notices, type Screen } from '../lib/api';
+  import { data, house, notices, session, type Screen } from '../lib/api';
+  import { calledOf } from '../lib/format/words';
   import { player } from '../lib/player';
   import { Button, EmptyState, Icon, Sheet, Skeleton, type IconName } from '../lib/ui';
   import { stage } from './stage.svelte';
@@ -33,7 +34,7 @@
       await later.command(s.id, { do: 'play', target });
       close();
       await player.stop();
-      const note = notices.say(`Playing ${card.title} on ${s.name}.`, {
+      const note = notices.say(`Playing ${calledOf(card, session.prefs.clock24)} on ${s.name}.`, {
         kind: 'good',
         stay: 12_000,
         action: { label: 'Bring it back', run: () => void fetchBack(s, card.key) },
@@ -100,7 +101,9 @@
           <Icon name={KIND[s.kind] ?? 'desktop'} size={1.5} />
           <div class="words">
             <p class="t-label cut">{s.name}</p>
-            <p class="t-small ink-2 cut">{s.playing ? (s.playing.on?.title ?? s.playing.title) : 'Nothing playing'}</p>
+            <p class="t-small ink-2 cut">
+              {s.playing ? (s.playing.on?.title ?? calledOf(s.playing, session.prefs.clock24)) : 'Nothing playing'}
+            </p>
           </div>
           <div class="do" data-nav="row">
             {#if s.playing}

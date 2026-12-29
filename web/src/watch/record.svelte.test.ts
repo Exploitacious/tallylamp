@@ -110,3 +110,23 @@ describe('a line of the record menu pressed after the next program has begun', (
     ]);
   });
 });
+
+describe("the player's record button, of a recording that goes by its channel", () => {
+  it('says which one is running or waiting for video, by its hour', () => {
+    session.boot = { features: { recording: true } } as T.Boot;
+    for (const [since, words] of [
+      [at(3, 30), 'Recording Lumen at 3:30 AM'],
+      [undefined, 'Waiting to record Lumen at 3:30 AM'],
+    ] as const) {
+      const card = { key: 'r:1', kind: 'recording', title: 'Lumen', sub: 'Lumen', starts: at(3, 30) };
+      data.recordings().put([{ ...booked('Lumen', at(3, 30), at(5), 'recording'), since, card } as T.Recording]);
+      const made = mount(Buttons, { target: document.body, props: { part: 'tools' } });
+      flushSync();
+      const named = [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+      expect(named).toContain(words);
+      void unmount(made);
+      document.body.innerHTML = '';
+    }
+    session.boot = undefined;
+  });
+});

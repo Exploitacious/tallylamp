@@ -2,7 +2,7 @@
   import { marks, session, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { ago, left, midway } from '../../lib/format/time';
-  import { episodeCode } from '../../lib/format/words';
+  import { episodeCode, hourOf, subOf } from '../../lib/format/words';
   import { Button, CardView, EmptyState, WideCard } from '../../lib/ui';
   import { router } from '../../router';
   import Head from './Head.svelte';
@@ -12,10 +12,11 @@
   /** Where they stopped and how much is left: enough to choose between the living room and the train. */
   function sub(c: Card): string {
     const p = c.progress;
-    if (!p) return c.sub ?? '';
+    if (!p) return subOf(c, clock.minute, session.prefs.clock24) ?? '';
     const here = p.where === session.screen?.name;
     return [
-      c.kind === 'episode' ? episodeCode(c.key) : '',
+      // Two of one channel that nobody named are told apart by their hours.
+      c.kind === 'episode' ? episodeCode(c.key) : hourOf(c, clock.minute, session.prefs.clock24),
       left(p.dur - p.pos),
       `${midway(ago(p.updated, clock.minute))}${p.where && !here ? ` on ${p.where}` : ''}`,
     ]

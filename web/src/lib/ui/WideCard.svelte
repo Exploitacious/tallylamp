@@ -3,7 +3,7 @@
   import { session, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { left } from '../format/time';
-  import { episodeCode, subOf } from '../format/words';
+  import { episodeCode, hourOf, subOf } from '../format/words';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
@@ -25,7 +25,8 @@
     if (sub !== undefined) return sub;
     const p = card.progress;
     const rest = p && p.dur > p.pos ? left(p.dur - p.pos) : '';
-    const what = card.kind === 'episode' ? episodeCode(card.key) : '';
+    // Which one: the episode, or the hour of a recording that goes by its channel.
+    const what = card.kind === 'episode' ? episodeCode(card.key) : hourOf(card, clock.minute, session.prefs.clock24);
     if (rest) return [what, rest].filter(Boolean).join(', ');
     return subOf(card, clock.minute, session.prefs.clock24) || [what, card.year].filter(Boolean).join(', ');
   });

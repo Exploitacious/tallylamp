@@ -6,6 +6,7 @@
   import { router } from '../router';
   import { clock } from '../lib/clock.svelte';
   import { ago, around, left, midway, span } from '../lib/format/time';
+  import { calledOf } from '../lib/format/words';
   import { player } from '../lib/player';
   import {
     Button,
@@ -67,7 +68,7 @@
         s.playing && { label: 'Play or pause', icon: 'pause', moved, run: send({ do: 'toggle' }) },
         s.playing && { label: 'Stop', icon: 'stop', moved, run: send({ do: 'stop' }) },
         player.target && {
-          label: `Play ${player.card?.title ?? 'this'} there`,
+          label: `Play ${player.card ? calledOf(player.card, session.prefs.clock24) : 'this'} there`,
           icon: 'cast',
           run: send({ do: 'play', target: player.target }),
         },
@@ -209,7 +210,7 @@
                   {s.playing
                     ? s.playing.on?.title
                       ? `${s.playing.title}, ${s.playing.on.title}`
-                      : s.playing.title
+                      : calledOf(s.playing, session.prefs.clock24)
                     : s.online
                       ? 'Nothing playing'
                       : s.lastSeen

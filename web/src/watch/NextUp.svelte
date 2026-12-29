@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { session as person } from '../lib/api';
-  import { clockTime } from '../lib/format/time';
-  import { episodeCode } from '../lib/format/words';
+  import { clock } from '../lib/clock.svelte';
+  import { clockTime, midway } from '../lib/format/time';
+  import { episodeCode, hourOf } from '../lib/format/words';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
@@ -16,6 +17,8 @@
   let { raised }: Props = $props();
   const next = $derived(player.next);
   const program = $derived(next?.kind === 'program');
+  /** Of a recording that goes by its channel: which one comes, as its name does not say. */
+  const hour = $derived(next && hourOf(next, clock.minute, person.prefs.clock24));
   const which = $derived(
     !next
       ? ''
@@ -23,7 +26,9 @@
         ? next.starts
           ? `, ${clockTime(next.starts, person.prefs.clock24)}`
           : ''
-        : `: ${episodeCode(next.key)}`,
+        : hour
+          ? `, ${midway(hour)}`
+          : `: ${episodeCode(next.key)}`,
   );
   let box = $state<HTMLElement>();
   /**

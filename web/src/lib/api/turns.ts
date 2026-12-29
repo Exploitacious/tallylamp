@@ -302,6 +302,8 @@ function elsewhere(what: string, key?: string): void {
     (k) => !HELD.test(k) && (what === 'all' || (mark && meets([k], [key ? `${mark}/${key}` : mark]))),
   );
   if (what === 'lists' || what === 'all') said.push(key ? `list/${key}` : 'list');
+  // A change to many channels may have hidden them, or put them on a list: its Undo goes too (channels/edit.ts).
+  if (['hidden', 'favorites', 'lists', 'all'].includes(what)) said.push('channels');
   notices.withdraw(said);
   forget(what, key);
 }

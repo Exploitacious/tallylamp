@@ -18,6 +18,7 @@ import type {
 } from '../api/types';
 import type { FilmStatus, Program } from '../api/model';
 import { clock } from '../clock.svelte';
+import { subOf } from '../format/words';
 import { look } from '../look.svelte';
 import {
   Awake,
@@ -1843,7 +1844,8 @@ class Player {
     if (!s) return;
     const many = this.lineup.length > 1 || this.channels.total > 1;
     mediaSession(
-      s.card,
+      // Of a recording that goes by its channel the second line is its hour, as everywhere.
+      { ...s.card, sub: subOf(s.card, clock.minute, person.prefs.clock24) },
       this.program?.t,
       {
         play: () => this.resume(),
