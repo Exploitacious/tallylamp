@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the web app: a message with "Undo" no longer lies on the buttons of an open sheet or menu. It stands beside or above it, or at the top of the window where there is no room, and the sheet does not move.
 - Fixed in the web app: closing a question without an answer, such as "This may be another movie", who has the connection or the PIN pad, leaves everything as it was. What was paused stays paused at its speed, in the corner or in full, you are back on the page you asked from, and nothing of the other picture shows behind the question.
 - Fixed in the web app: after "Select all", pressing a checked channel kept that one and unchecked every other. It takes that one out now, and the number and what you do next are all but these, also for channels you have not scrolled to. `POST /api/channels/edit` takes `except` beside `where`, and with `try` says how many of them the list has (`excepted`).
 - Fixed in the web app: "Clear watchlist" takes exactly what its line counted, so what was saved since, on this screen or another, stays. Its Undo brings back that removal and no other. `POST /api/watchlist/remove` takes named titles, saved programs and reminders in one step, so an app can remove a saved program and keep the reminder of the same broadcast.

@@ -3,6 +3,7 @@
   import { focusFirst } from '../focus';
   import { look } from '../look.svelte';
   import { router } from '../../router';
+  import { noticesClear } from './clear';
   import IconButton from './IconButton.svelte';
 
   interface Props {
@@ -143,6 +144,7 @@
 {#if shown}
   <dialog
     bind:this={box}
+    {@attach noticesClear}
     class={['sheet', frame, size, { leaving, pulling: pull > 0, over }]}
     data-theme={over ? 'dark' : undefined}
     data-over-picture={over ? '' : undefined}
