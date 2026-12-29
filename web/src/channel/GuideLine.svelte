@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { dayName, within } from '../lib/format/time';
+  import { dayName, midway } from '../lib/format/time';
   import { Button, EmptyState, Field, Pending, Sheet, Skeleton } from '../lib/ui';
   import { later, laterData } from '../lib/api/later';
   import Unread from '../lib/ui/Unread.svelte';
@@ -61,7 +61,7 @@
     <h3 class="t-label">Listings</h3>
     <p class="t-small ink-2">
       {#if guide}
-        From “{guide.channel}”{guide.until ? `, until ${within(dayName(guide.until, clock.minute))}` : ''}.
+        From “{guide.channel}”{guide.until ? `, until ${midway(dayName(guide.until, clock.minute))}` : ''}.
         {reason}
         {#if guide.shift}Shifted by {Math.abs(guide.shift / 3600) === 1
             ? '1 hour'

@@ -94,9 +94,9 @@ export function around(t: number, now: number, h24 = false): string {
   return when(t, now, h24);
 }
 
-/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "Records tomorrow 8:00 PM". */
+/** The same words in the middle of a sentence: "Beacon, started 5 min ago", "until Saturday", "ends today at 5:06 PM". */
 export const midway = (s: string) =>
-  s.replace(/^(?:Started|Starting|Just|Tomorrow|Yesterday|Today)/, (w) => w.toLowerCase());
+  s.replace(/^(Started|Starting|Just|Today|Tomorrow|Yesterday|Tonight|In)\b/, (w) => w.toLowerCase());
 
 /** Long ago in few words: "5 min ago", "2 h ago", "Yesterday", "Tue Dec 1". */
 export function ago(t: number, now: number): string {
@@ -119,7 +119,3 @@ export function place(secs: number): string {
 export function through(start: number, stop: number, now: number): number {
   return stop > start ? Math.min(1, Math.max(0, (now - start) / (stop - start))) : 0;
 }
-
-/** A day or time in the middle of a sentence: "until tomorrow", "until Saturday", "ends today at 5:06 PM". */
-export const within = (words: string): string =>
-  words.replace(/^(Today|Tomorrow|Yesterday|Tonight|In|Just)\b/, (w) => w.toLowerCase());

@@ -2,7 +2,7 @@
   import { ApiError, events, notices, session, type Guides, type GuideSource } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { atClock } from '../../lib/format/before';
-  import { ago, dayName, when, within } from '../../lib/format/time';
+  import { ago, dayName, midway, when } from '../../lib/format/time';
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
@@ -57,7 +57,7 @@
     if (s.busy) return s.fetched ? 'Matching your channels' : 'Downloading listings';
     if (s.problem && !s.channels) return 'No listings received';
     const found = s.channels ? `${many(s.channels, 'channel')} of yours` : 'No matching channels';
-    return [found, s.channels && s.until ? `until ${within(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
+    return [found, s.channels && s.until ? `until ${midway(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
   }
   const remove = (s: GuideSource) => void ask(s.id, () => later.removeGuide(s.id), `Removed ${s.name}.`);
   const sourceMenu = (s: GuideSource, at: Element) =>
@@ -98,7 +98,7 @@
               />
               <div class="more">
                 <p class="t-small ink-3">
-                  {s.host}{#if s.fetched}, checked {within(ago(s.fetched, now))}{/if}
+                  {s.host}{#if s.fetched}, checked {midway(ago(s.fetched, now))}{/if}
                 </p>
                 <IconButton
                   icon="more"
