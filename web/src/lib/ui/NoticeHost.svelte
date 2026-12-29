@@ -221,6 +221,15 @@
       align-self: start;
       max-width: max(44px, 13vw);
     }
+    /* With something to press the sentence has the whole width, or it stands a word to a line and ends above the window. */
+    .notice:has(.act) {
+      grid-template-areas:
+        'say say'
+        'shut act';
+    }
+    .notice:has(.act) > :global(:last-child) {
+      justify-self: start;
+    }
   }
   @keyframes in {
     from {

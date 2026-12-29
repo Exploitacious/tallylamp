@@ -4,6 +4,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
+import { waitForPicture } from '../lib/picture.ts';
 import { type Shape, shaped } from '../lib/shape.ts';
 
 test.use({ serviceWorkers: 'block' });
@@ -74,3 +75,30 @@ for (const shape of shapes) {
     }
   });
 }
+
+// Large text on a small phone, over the small picture and the tabs: little is left above them, and a sentence that
+// stood a word to a line began above the window.
+test('a notice over the small picture is whole in the window at large text', async ({ browser, app, mistakes }) => {
+  const page = await shaped(browser, app, { width: 320, height: 640, text: 32, touch: true }, mistakes);
+  await app.api('PUT', 'watchlist/m:small-hours-in-vell-2019');
+  await page.goto(`${app.url}/title/m%3Athe-tin-meridian-2019`);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^play$/i })
+    .click();
+  await waitForPicture(page);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Mini player' })).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState(null, '', '/title/m%3Asmall-hours-in-vell-2019');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByRole('heading', { level: 1, name: 'Small Hours in Vell' })).toBeVisible();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /watchlist/i })
+    .first()
+    .evaluate((b: HTMLElement) => b.click());
+  await expect(page.getByRole('status').getByText(/Removed Small Hours/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeInViewport({ ratio: 1 });
+});
