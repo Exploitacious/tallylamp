@@ -154,7 +154,13 @@ class PicturesDesk(private val tv: Tv) {
                     }
                 }
                 // What has been locked or taken away since it was asked is not named any longer.
-                launch { hub.changed.collect { if (last.isNotEmpty() && (it == "all" || it == SHUT)) looksBack() } }
+                launch {
+                    hub.changed.collect {
+                        if (last.isEmpty() || it != "all" && it != SHUT) return@collect
+                        last = stillThere() // not emptied first: the button would blink at every change
+                        leftOnNothing()
+                    }
+                }
                 var n = 0
                 while (true) {
                     delay(1000)
@@ -326,13 +332,18 @@ class PicturesDesk(private val tv: Tv) {
             val s = p.state
             val t = s.target?.takeUnless { s.private } ?: return@mapNotNull null
             // One that is still on its way is there all the same.
-            Kept(Target(s.session?.key?.takeIf { s.tuning == null } ?: t.key, start = t.start, stop = t.stop, source = t.source), p.card?.title.orEmpty(), p.card?.kind.orEmpty())
+            Kept(Target(s.session?.key?.takeIf { s.tuning == null } ?: t.key, start = t.start, stop = t.stop, source = t.source), p.card?.title.orEmpty(), p.card?.kind.orEmpty(), (heard ?: main) === p, large === p)
         }
         if (who.isEmpty() || set.size < 2 || set.size != list.size) return false
         sets[who] = LastSet.write(set)
         tv.files.beside.write(sets.toMap())
         last = emptyList() // what was asked about was the set before
         return true
+    }
+
+    /** Which one is heard and which is large changed. Only of a set that is all here: one that the app has closed by itself, or that is changing places, is not dropped from it by that. */
+    private fun marks() {
+        if (!turns && LastSet.read(sets[tv.known.person].orEmpty()).size == list.size) keeps()
     }
 
     /** What of the set of whoever is here the house lets be named now. */
@@ -347,6 +358,12 @@ class PicturesDesk(private val tv: Tv) {
     internal suspend fun looksBack() {
         last = emptyList()
         last = stillThere()
+        leftOnNothing()
+    }
+
+    /** The button for the last set can go while the ring is on it, and something has to stay chosen. */
+    private fun leftOnNothing() {
+        if (ring == Ringed.LastTime && !offersLast) ring = Ringed.More
     }
 
     /** The last set, when it is another one than what is on. */
@@ -371,8 +388,13 @@ class PicturesDesk(private val tv: Tv) {
                 if (withTimeoutOrNull(20_000) { hub.tuner.state.first { it.session?.key == first.target.key && it.tuning == null } } == null) return@launch
                 changing = null
                 for (k in set.drop(1)) add(Card(k.target.key, k.kind.ifEmpty { "channel" }, k.title, play = k.target), k.target)
-                ring = Ringed.On(0)
-                follows()
+                // As they were left: they stand in the order of the set. The ring begins on the one that is heard, which it would take along.
+                val at = set.indexOfFirst { it.heard }.coerceAtLeast(0)
+                ring = Ringed.On(at)
+                heard = list.getOrNull(at)?.takeUnless { it.main }
+                large = list.getOrNull(set.indexOfFirst { it.large })
+                following?.cancel() // each picture that was added asked for the sound
+                sounds()
             }
         }
     }
@@ -488,6 +510,7 @@ class PicturesDesk(private val tv: Tv) {
             delay(RESTS)
             heard = p.takeIf { !it.main }
             sounds()
+            marks()
         }
     }
 
@@ -675,6 +698,7 @@ class PicturesDesk(private val tv: Tv) {
                 // Given to one by hand it stays there, wherever the ring goes.
                 if (!cornered) tv.settings.choose(All.Picture.besideSound, SoundGoes.STAYS)
                 sounds()
+                marks()
             }
             PictureDo.SOUND_GOES -> {
                 val goes = settings[All.Picture.besideSound] != SoundGoes.WITH_RING
@@ -683,8 +707,14 @@ class PicturesDesk(private val tv: Tv) {
             }
             PictureDo.PAUSE -> p.tuner.toggle()
             PictureDo.LIVE -> p.tuner.toLive()
-            PictureDo.LARGER -> if (cornered) tv.settings.choose(All.Picture.besideLarge, true) else large = p
-            PictureDo.SMALLER -> if (cornered) tv.settings.choose(All.Picture.besideLarge, false) else large = null
+            PictureDo.LARGER -> if (cornered) tv.settings.choose(All.Picture.besideLarge, true) else {
+                large = p
+                marks()
+            }
+            PictureDo.SMALLER -> if (cornered) tv.settings.choose(All.Picture.besideLarge, false) else {
+                large = null
+                marks()
+            }
             PictureDo.MOVE -> tv.settings.choose(All.Picture.besideAt, tallylamp.core.pictures.CORNERS.let { all -> all[(all.indexOf(settings[All.Picture.besideAt]) + 1) % all.size] })
             PictureDo.CHANGE -> picks(p)
             PictureDo.SIDE_BY_SIDE -> beside()

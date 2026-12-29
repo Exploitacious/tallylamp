@@ -11,7 +11,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: the menu at the side dims every page alike.
 - Fixed in the TV app: a small picture in the corner is no longer seen through a menu that lies over it.
 - Fixed in the TV app: a long menu comes to rest on a whole line.
-- Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text.
+- Fixed in the TV app: leaving Multiview with Back keeps every picture that was there, not two of them, and "Same as last time" names them all, a line each, also with large text. The one that was heard and the large one are so again.
 - Fixed in the TV app: the last Multiview is kept for each profile, and checked before it is named: what is locked, gone or not for you is left out. A set that was kept for the whole TV is dropped.
 - Fixed in the TV app: a sentence on the Multiview page stands at the top and no longer lies on the buttons, such as the names under "Same as last time".
 - Fixed in the TV app: words typed into Search are not there for the next profile.

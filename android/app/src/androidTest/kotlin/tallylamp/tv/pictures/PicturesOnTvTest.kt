@@ -1,8 +1,10 @@
 package tallylamp.tv.pictures
 
 import android.view.KeyEvent.*
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +25,7 @@ import tallylamp.core.pictures.LastSet
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Corner
 import tallylamp.core.settings.Size
+import tallylamp.core.settings.SoundGoes
 import tallylamp.core.tune.Phase
 import tallylamp.core.watch.BarRow
 import tallylamp.core.wire.Card
@@ -234,7 +237,7 @@ class PicturesOnTvTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("all of them", 90_000) { desk.all.size == 3 && desk.all.all(::plays) }
         assertEquals(a.key, state.session?.key)
-        Hands.until("the ring and the sound are on the first") { desk.ring == Ringed.On(0) && tv.player.glass!!.loud && desk.seconds.none { it.glass.loud } }
+        Hands.until("the ring and the sound are where they were, on the third") { desk.ring == Ringed.On(2) && desk.seconds[1].glass.loud && !tv.player.glass!!.loud && !desk.seconds[0].glass.loud }
         Hands.shot("p31-they-are-back")
         // Somebody leaves the app: nothing goes on without them, and the line is free.
         Hands.shell("input keyevent $KEYCODE_HOME")
@@ -496,6 +499,84 @@ class PicturesOnTvTest {
             val button = checkNotNull(Hands.heard("Same as last time"))
             assertTrue("the sentence at $at stands above the buttons, this one at $button", at.bottom < button.top)
         }
+    }
+
+    @Test
+    fun m_theOneThatWasHeardAndTheLargeOneComeBackSo() {
+        Hands.onMain { tv.settings.choose(All.Picture.besideSound, SoundGoes.STAYS) }
+        together()
+        Hands.until("written down") { kept() == keys }
+        ringOn(names[3])
+        Hands.press(KEYCODE_DPAD_LEFT)
+        ringOn(names[2])
+        chooses("Audio from this one")
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT)
+        ringOn(names[1])
+        chooses("Larger")
+        Hands.until("the second is large") { desk.large === desk.all[1] }
+        Hands.press(KEYCODE_BACK)
+        Hands.until("that one alone", 60_000) { !desk.several && tv.pages.top == Page.Watching && state.session?.key == keys[1] }
+        bringsBack("p76-as-they-were")
+        Hands.until("the third is heard, and only that") { !tv.player.glass!!.loud && desk.seconds.map { it.glass.loud } == listOf(false, true, false) }
+        assertEquals("the ring begins on it", Ringed.On(2), Hands.onMain { desk.ring })
+        assertTrue("and the second is large again", Hands.onMain { desk.large === desk.all[1] })
+        Hands.picture("p77-the-third-heard-the-second-large")
+    }
+
+    /** Takes that line of the menu of the one with the ring. */
+    private fun chooses(line: String) {
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, line)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the menu is closed") { !tv.sheets.any }
+    }
+
+    @Test
+    fun n_whenTheSetIsWithdrawnTheRingIsNotLeftOnNothing() {
+        small()
+        Hands.until("written down") { kept().size == 2 }
+        Hands.onMain { desk.closes() }
+        Evening.watch(b)
+        button("multiview")
+        Hands.sees("Same as last time")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        ringOn("Same as last time")
+        // Another screen changes a name: the house is asked anew, and the button stays where it is meanwhile.
+        val offered = ArrayList<Boolean>()
+        val watches = Hands.onMain { tv.scope.launch { snapshotFlow { desk.offersLast }.collect { offered += it } } }
+        try {
+            runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(name = "Harbor at Night")) is Good) }
+            Hands.until("it is named anew") { desk.lastTime.firstOrNull()?.title == "Harbor at Night" }
+            assertEquals("the button did not go and come", listOf(true), Hands.onMain { offered.toList() })
+            // Then it is locked there, and with one picture left there is no set.
+            runBlocking { assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = true)) is Good) }
+            Hands.until("the button has gone") { !desk.offersLast }
+            ringOn("Add a picture")
+            Hands.picture("p82-the-ring-after-the-button-went")
+        } finally {
+            Hands.onMain { watches.cancel() }
+            runBlocking {
+                Evening.phone.unlock("1357", "settings")
+                assertTrue(Evening.phone.changeChannel(a.key, ChannelChange(locked = false)) is Good)
+                Evening.phone.restoreChannel(a.key)
+                Evening.phone.lockAgain()
+            }
+            Hands.until("this TV knows it is as it was") { Evening.hub.lineup.value?.get(a.key)?.let { it.lock.isEmpty() && it.title == a.title } == true }
+        }
+    }
+
+    @Test
+    fun o_lookingAlongDropsNothingFromTheSet() {
+        together()
+        Hands.until("written down") { kept() == keys }
+        // The app closes one by itself, and then somebody looks along the others: the sound goes with the ring, and the set is what it was.
+        Hands.onMain { desk.close(desk.all[3], "This device can't play a second picture like this one.") }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT)
+        ringOn(names[0])
+        Hands.until("the sound is there") { tv.player.glass!!.loud }
+        Thread.sleep(500)
+        assertEquals("the one that the app closed is still in it", keys, Hands.onMain { kept() })
     }
 
     companion object {

@@ -132,9 +132,9 @@ class PicturesTest {
 
     @Test
     fun `the last set comes back as it was written, whatever its names are`() {
-        val all = listOf(Kept(Target("c:us:harbor"), "Harbor | News 100%", "channel"), Kept(Target("c:us:river", start = 5, stop = 9, source = "a|b"), "River Arts", "channel"))
-        assertEquals(all, LastSet.read(LastSet.write(all)))
-        assertEquals(emptyList<Kept>(), LastSet.read(listOf("", "x", "c:1|a|0|||t", "|0|0|||t")))
+        val all = listOf(Kept(Target("c:us:harbor"), "Harbor | News 100%", "channel", heard = true), Kept(Target("c:us:river", start = 5, stop = 9, source = "a|b"), "River Arts", "channel", large = true))
+        assertEquals("also which one was heard and which was large", all, LastSet.read(LastSet.write(all)))
+        assertEquals(emptyList<Kept>(), LastSet.read(listOf("", "x", "c:1|a|0|||t|", "|0|0|||t|", "c:1|0|0|||t")))
         assertEquals("a line each", "Harbor | News 100%\nRiver Arts", LastSet.say(all))
     }
 

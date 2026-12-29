@@ -102,18 +102,21 @@ fun standsBeside(b: Beside?, c: Card, on: Set<String>): Target? {
 /** Seconds that a disk may lack of a beginning or an end without anybody minding. */
 private const val EARLY = 60L
 
-/** A picture of the last set: what it showed, and what that is called. */
-data class Kept(val target: Target, val title: String, val kind: String = "")
+/** A picture of the last set: what it showed, what that is called, and whether it was the one that was heard or the large one. */
+data class Kept(val target: Target, val title: String, val kind: String = "", val heard: Boolean = false, val large: Boolean = false)
 
 /** The last set of pictures as this TV keeps it for each person: one line of text for each. */
 object LastSet {
-    fun write(all: List<Kept>): List<String> = all.map { k -> listOf(k.target.key, "${k.target.start}", "${k.target.stop}", k.target.source, k.kind, k.title).joinToString("|") { it.replace("%", "%25").replace("|", "%7C") } }
+    fun write(all: List<Kept>): List<String> = all.map { k ->
+        val marks = (if (k.heard) "h" else "") + (if (k.large) "l" else "")
+        listOf(k.target.key, "${k.target.start}", "${k.target.stop}", k.target.source, k.kind, k.title, marks).joinToString("|") { it.replace("%", "%25").replace("|", "%7C") }
+    }
 
     /** What cannot be read is as if it had never been there. */
     fun read(lines: List<String>): List<Kept> = lines.mapNotNull { line ->
         val p = line.split('|').map { it.replace("%7C", "|").replace("%25", "%") }
-        if (p.size != 6 || p[0].isEmpty()) return@mapNotNull null
-        Kept(Target(p[0], start = p[1].toLongOrNull() ?: return@mapNotNull null, stop = p[2].toLongOrNull() ?: return@mapNotNull null, source = p[3]), p[5], p[4])
+        if (p.size != 7 || p[0].isEmpty()) return@mapNotNull null
+        Kept(Target(p[0], start = p[1].toLongOrNull() ?: return@mapNotNull null, stop = p[2].toLongOrNull() ?: return@mapNotNull null, source = p[3]), p[5], p[4], 'h' in p[6], 'l' in p[6])
     }
 
     /** A line for each: in one sentence a long set is cut off, and then nobody knows what comes back. */
