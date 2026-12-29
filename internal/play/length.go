@@ -296,7 +296,7 @@ func (p *Player) mayBeAnother(who model.Viewer, it *item) (*api.Conflict, error)
 	if len(options) == 0 {
 		return nil, errAsksAdult
 	}
-	return p.sheet(who, sayMayBeAnother, body, options...), nil
+	return p.which(who, sayMayBeAnother, body, options...), nil
 }
 
 // andTheFar adds a version of another length to a sheet about what gave no picture: what it is, and

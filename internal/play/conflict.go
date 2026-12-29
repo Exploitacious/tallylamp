@@ -23,7 +23,7 @@ func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err
 	if said, ok := errors.AsType[*Problem](err); ok {
 		if ch, known := p.d.Catalog.Channel(it.key); known && said.Code == CannotShow && it.explicit && len(ch.Variants) > 1 {
 			// They picked this one. What the others have is worth a try, and it is theirs to say.
-			return p.sheet(who, said.Message, "", api.ConflictOption{ID: "other", Label: sayOtherFeed, Target: &api.Target{Key: it.key}}, again)
+			return p.aside(who, said.Message, "", api.ConflictOption{ID: "other", Label: sayOtherFeed, Target: &api.Target{Key: it.key}}, again)
 		}
 		return p.without(who, it, said.Message) // it knows better than we do why
 	}
@@ -46,7 +46,7 @@ func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err
 		return p.without(who, it, sayDown)
 	}
 	if errors.Is(err, model.ErrUnavailable) && it.odd+it.shut == 0 { // else it has just sent another copy
-		return p.sheet(who, sayDown, "", again) // for every copy alike
+		return p.aside(who, sayDown, "", again) // for every copy alike
 	}
 	// It said no, or what it sent has no picture in it: the provider is there, this isn't.
 	return p.without(who, it, it.notComing())
@@ -66,6 +66,20 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 		options[i].Primary = true
 	}
 	c.Free = p.playsNow(who)
+	return c
+}
+
+// aside is a sheet about a film or the provider and not about who has the line: what they watch has no place in it.
+func (p *Player) aside(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
+	c := p.sheet(who, title, body, options...)
+	c.Holder.Card, c.Holder.Since, c.Holder.Until = nil, 0, 0
+	return c
+}
+
+// which is an aside about which version to play. The film is here, so nothing else is offered in its place.
+func (p *Player) which(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
+	c := p.aside(who, title, body, options...)
+	c.Free = nil
 	return c
 }
 

@@ -42,8 +42,10 @@ func expect(t *testing.T, c *api.Conflict, title, body string, opts ...string) {
 	if !slices.Equal(options(c), opts) {
 		t.Errorf("options %q, want %q", options(c), opts)
 	}
-	if len(opts) > 0 && !slices.ContainsFunc(c.Free, func(c api.Card) bool { return c.Key == "m:already-here-2001" }) {
-		t.Error("the sheet does not say what plays right now")
+	// Every sheet says what plays right now, but for a question about which version to play: the film is here.
+	which := c.Title == sayMayBeAnother || strings.Contains(c.Title, " is in ") || strings.Contains(c.Title, "its audio is")
+	if says := slices.ContainsFunc(c.Free, func(c api.Card) bool { return c.Key == "m:already-here-2001" }); len(opts) > 0 && says == which {
+		t.Errorf("%q says what plays right now: %v", c.Title, says)
 	}
 	for _, o := range c.Options {
 		if o.ID == "join" && (o.Target == nil || !o.Primary) {

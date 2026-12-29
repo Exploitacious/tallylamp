@@ -194,6 +194,17 @@ func TestAVersionOfAnotherLengthNeverStartsByItself(t *testing.T) {
 			}
 		})
 	})
+	t.Run("what somebody else watches meanwhile has no place in the question", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			heatIs(h, 48, "movie:other en 128")
+			h.play(mila, espn)
+			c := h.sheet(sam, heat)
+			expect(t, c, "This may be another movie", "The only version of Heat runs 2 hours 8 minutes, but the movie is 48 minutes long.", anyway)
+			if c.Holder.Holder == "" || c.Holder.Card != nil || c.Holder.Since != 0 {
+				t.Errorf("%+v", c.Holder)
+			}
+		})
+	})
 	t.Run("a private screen plays it and writes nothing down", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			heatIs(h, 48, "movie:other en 128")

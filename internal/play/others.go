@@ -22,7 +22,7 @@ const mostOffers = 3 // more buttons than that are a list to study
 func (p *Player) without(who model.Viewer, it *item, title string) *api.Conflict {
 	langs, _ := it.offers(it.others)
 	body, options := it.andTheFar(sayOtherCopies(len(it.others), langs), append([]api.ConflictOption{again}, it.ways()...))
-	return p.sheet(who, title, body, options...) // the first one is the big one
+	return p.aside(who, title, body, options...) // the first one is the big one
 }
 
 // ways are the buttons that play the other copies.
@@ -144,5 +144,5 @@ func (p *Player) unexpected(who model.Viewer, it *item) *api.Conflict {
 	}
 	more, _ := it.offers(rest)
 	body, options := it.andTheFar(sayOtherCopies(len(rest), more), options)
-	return p.sheet(who, saySpeaks(it.title, label, langs), body, options...)
+	return p.which(who, saySpeaks(it.title, label, langs), body, options...)
 }
