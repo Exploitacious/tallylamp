@@ -237,8 +237,8 @@ test('a time is recorded every day, and a single recording is given days', async
   await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
   await shot(page, 'by-the-clock-form');
   await app.choose('Save schedule');
-  // Without a name it is called after its channel.
-  await expect(page.getByRole('heading', { level: 1, name: nightly.name, exact: true })).toBeVisible();
+  // Without a name it is called after its channel, and the page says its hour with it.
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${nightly.name} at \\d`) })).toBeVisible();
   await expect(page.getByText(/from .* to .* on Marigold/).first()).toBeVisible();
   await shot(page, 'by-the-clock', { fullPage: true });
 
