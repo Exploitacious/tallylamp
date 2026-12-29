@@ -49,15 +49,14 @@ export function speedMenu(at: Element): void {
     { at, title: 'Playback speed' },
   );
 }
-/** For a line about what plays now: not so once something else does. */
-function playing(): () => string | undefined {
-  const now = () => `${player.target?.key} ${player.isLive ? player.program?.s : ''}`;
-  const had = now();
-  return () => (now() === had ? undefined : 'Something else is playing now.');
+/** For a line about `what` plays: not so once that is another. */
+function still(what: () => string | undefined): () => string | undefined {
+  const had = what();
+  return () => (what() === had ? undefined : 'Something else is playing now.');
 }
 export function sleepMenu(at: Element): void {
   const ends = player.isLive ? player.program : player.duration ? true : undefined;
-  const moved = playing();
+  const moved = still(() => `${player.target?.key} ${player.isLive ? player.program?.s : ''}`);
   menu.open(
     [
       ...SLEEPS,
@@ -88,7 +87,7 @@ export function moreMenu(at: Element, helped: () => void): void {
         label: back.label,
         icon: 'back',
         note: back.note.replace(/^w/, 'W'),
-        moved: playing(),
+        moved: still(() => player.target?.key),
         run: () => void player.seek(was.pos),
       },
     player.canSpeed && { label: 'Playback speed', icon: 'speed', note: speed(player.rate), run: () => speedMenu(at) },
